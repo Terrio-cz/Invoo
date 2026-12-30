@@ -2,6 +2,7 @@ import type { Invoice } from '../../domain/invoice';
 import { invoiceStats } from '../../domain/invoiceStats';
 import { formatCzkRound } from '../../domain/money';
 import { czechPlural, INVOICES } from '../czechPlural';
+import { PaymentStats } from './PaymentStats';
 
 const MONTH = new Intl.DateTimeFormat('cs-CZ', { month: 'short' });
 const TOP_CUSTOMERS = 5;
@@ -41,7 +42,7 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
       <h3 className="stats-panel__subtitle">Největší odběratelé</h3>
       <ul className="stats-panel__customers">
         {stats.customers.slice(0, TOP_CUSTOMERS).map((c) => (
-          <li key={`${c.name}-${c.count}-${c.cents}`}>
+          <li key={c.key}>
             <span>{c.name || 'Bez názvu'}</span>
             <span className="num">
               {formatCzkRound(c.cents)} · {czechPlural(c.count, INVOICES)}
@@ -49,6 +50,7 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
           </li>
         ))}
       </ul>
+      <PaymentStats invoices={invoices} />
     </section>
   );
 }
