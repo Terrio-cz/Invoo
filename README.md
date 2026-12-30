@@ -20,7 +20,8 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   vejde na jednu stranu A4 v každém vzhledu; velmi dlouhá poznámka nebo hodně položek pokračuje na druhé straně, řádky
   položek se nikdy nepřetrhnou a součty, rozpis DPH, QR platba a patička zůstanou pohromadě
 - tři vzhledy tištěné faktury: **Invoo** (barevný pruh se součtem), **Klasik** (černobílý, s linkami) a **Minimal**
-  (hodně bílého místa); výchozí se vybírá v nastavení s náhledem, u každé faktury jde v editoru změnit
+  (hodně bílého místa); výchozí se vybírá v nastavení s náhledem (z nastavení se tiskne jen tento náhled),
+  u každé faktury jde v editoru změnit
 - volitelná barva zvýraznění (barví jen plochy, text na nich zůstává čitelný; Klasik se tiskne černobíle), volitelné
   logo dodavatele (PNG, JPEG nebo WebP do 5 MB, zmenší se samo, zůstane jen v prohlížeči, v záloze a v připojeném
   souboru) a patička
