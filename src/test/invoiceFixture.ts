@@ -61,6 +61,8 @@ export function fixtureInvoice(overrides: Partial<Invoice> = {}): Invoice {
     showQr: true,
     paid: false,
     paidAt: null,
+    sentAt: null,
+    remindedAt: null,
     savedAt: '',
     ...overrides,
   };

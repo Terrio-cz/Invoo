@@ -2,9 +2,14 @@ import type { CatalogItem, Invoice, Party } from '../domain/invoice';
 import type { StoredLogo } from '../domain/logos';
 import type { SupplierProfile } from '../domain/supplierProfile';
 
-/** Everything Invoo keeps, as stored under `invoo.data.v3` and written to a backup file. */
+// A change of the stored shape that an Invoo already released would refuse to read has to raise this number: a
+// higher version is recognised and left alone, while text that is merely unreadable is ignored by an open tab and
+// replaced by its next save.
+export const CURRENT_VERSION = 4;
+
+/** Everything Invoo keeps, as stored under `invoo.data.v3` (the key kept its name) and written to a backup file. */
 export interface AppData {
-  version: 3;
+  version: typeof CURRENT_VERSION;
   supplier: SupplierProfile | null;
   invoices: Invoice[];
   customers: Party[];
@@ -15,5 +20,13 @@ export interface AppData {
 }
 
 export function emptyAppData(): AppData {
-  return { version: 3, supplier: null, invoices: [], customers: [], items: [], logos: [], lastBackupAt: null };
+  return {
+    version: CURRENT_VERSION,
+    supplier: null,
+    invoices: [],
+    customers: [],
+    items: [],
+    logos: [],
+    lastBackupAt: null,
+  };
 }

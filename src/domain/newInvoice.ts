@@ -36,13 +36,15 @@ export function createBlankInvoice(book: InvoiceBook, today: string, newId: () =
     showQr: true,
     paid: false,
     paidAt: null,
+    sentAt: null,
+    remindedAt: null,
     savedAt: '',
   };
 }
 
 /**
  * A copy dated today with a new number, the same payment term and template, and the current supplier profile with
- * its accent, logo and footer; unpaid.
+ * its accent, logo and footer; unpaid, not sent and not reminded.
  */
 export function duplicateInvoice(source: Invoice, book: InvoiceBook, today: string, newId: () => string): Invoice {
   const blank = createBlankInvoice(book, today, newId);

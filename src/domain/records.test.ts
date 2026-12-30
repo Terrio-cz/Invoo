@@ -13,6 +13,7 @@ import {
   saveInvoice,
   saveProblem,
   setPaid,
+  setSent,
 } from './records';
 
 const invoice = (number: string, customer = 'Odběratel Test a.s.', ico = '27410587') =>
@@ -63,6 +64,19 @@ describe('saveInvoice', () => {
     const copy = { ...invoice('2026-09-001'), paid: true, paidAt: '2026-09-10' };
     const data = saveInvoice(emptyAppData(), copy, 'a', true);
     expect(data.invoices[0]).toMatchObject({ paid: false, paidAt: null });
+  });
+
+  it('keeps the stored sent and reminded dates when an older edit is saved', () => {
+    const stored = { ...invoice('2026-09-001'), sentAt: '2026-09-03', remindedAt: '2026-09-20' };
+    const stale = { ...invoice('2026-09-001'), note: 'Děkujeme.' };
+    const data = saveInvoice({ ...emptyAppData(), invoices: [stored] }, stale, 'b');
+    expect(data.invoices[0]).toMatchObject({ note: 'Děkujeme.', sentAt: '2026-09-03', remindedAt: '2026-09-20' });
+  });
+
+  it('never stores a new invoice as sent or reminded', () => {
+    const copy = { ...invoice('2026-09-001'), sentAt: '2026-09-03', remindedAt: '2026-09-20' };
+    const data = saveInvoice(emptyAppData(), copy, 'a', true);
+    expect(data.invoices[0]).toMatchObject({ sentAt: null, remindedAt: null });
   });
 
   it('refuses a number another invoice already uses', () => {
@@ -121,6 +135,21 @@ describe('setPaid', () => {
     expect(data.invoices[0]).toMatchObject({ paid: true, paidAt: '2026-09-10' });
     data = setPaid(data, '2026-09-001', null);
     expect(data.invoices[0]).toMatchObject({ paid: false, paidAt: null });
+  });
+});
+
+describe('setSent', () => {
+  it('undoes the sent date and nothing else', () => {
+    const marked = {
+      ...invoice('2026-09-001'),
+      paid: true,
+      paidAt: '2026-09-25',
+      sentAt: '2026-09-03',
+      remindedAt: '2026-09-20',
+      savedAt: 'a',
+    };
+    const data = setSent({ ...emptyAppData(), invoices: [marked] }, '2026-09-001', null);
+    expect(data.invoices).toEqual([{ ...marked, sentAt: null }]);
   });
 });
 

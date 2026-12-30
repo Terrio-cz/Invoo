@@ -149,10 +149,17 @@ describe('new invoices', () => {
   });
 
   it('duplicate with a new number, the same term and no migrated rounding', () => {
-    const source = fixtureInvoice({ dueDate: '2026-09-09', paid: true, paidAt: '2026-09-05' });
+    const source = fixtureInvoice({
+      dueDate: '2026-09-09',
+      paid: true,
+      paidAt: '2026-09-05',
+      sentAt: '2026-09-03',
+      remindedAt: '2026-09-10',
+    });
     source.items = [{ ...source.items[0]!, legacyLineCents: 1 }];
     const copy = duplicateInvoice(source, { invoices: [source], supplier: null }, '2026-09-20', newId);
     expect(copy).toMatchObject({ number: '2026-09-002', dueDate: '2026-09-27', paid: false, paidAt: null });
+    expect(copy).toMatchObject({ sentAt: null, remindedAt: null });
     expect(copy.id).not.toBe(source.id);
     expect(copy.items[0]?.legacyLineCents).toBeUndefined();
     expect(copy.items[0]?.id).not.toBe(source.items[0]?.id);
