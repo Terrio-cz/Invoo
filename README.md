@@ -38,10 +38,16 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
 
 ## Soukromí
 
-Faktury, odběratelé, položky ani tvoje údaje z prohlížeče neodcházejí. Jediná výjimka je načtení údajů z ARES: po
-kliknutí na **Načíst z ARES** nebo po Enteru v poli IČO odejde na `https://ares.gov.cz` zadané IČO, a to jen když projde
-kontrolou číslic. Nic jiného se neposílá, ani cookies. Jako každý server vidí ARES IP adresu, ze které se ptáš. Bez
-kliknutí nebo Enteru se neposílá nic a všechny údaje jde vyplnit ručně.
+Faktury, odběratelé, položky ani tvoje údaje z prohlížeče samy neodcházejí. Ven se něco dostane jen ve dvou případech,
+vždy až na tvoje kliknutí nebo Enter:
+
+- **Načtení údajů z ARES**: po kliknutí na **Načíst z ARES** nebo po Enteru v poli IČO odejde na `https://ares.gov.cz`
+  zadané IČO, a to jen když projde kontrolou číslic. Nic jiného se neposílá, ani cookies. Jako každý server vidí ARES
+  IP adresu, ze které se ptáš.
+- **Připomínka platby**: odkaz na e-mail předá text připomínky tvému poštovnímu programu (může to být i webová pošta);
+  odešleš ho ty.
+
+Bez toho se neposílá nic a všechny údaje jde vyplnit ručně.
 
 ## Data a záloha
 
