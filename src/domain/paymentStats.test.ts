@@ -51,8 +51,8 @@ describe('paymentStats', () => {
   });
 
   it.each([
-    ['one IČO under two names', 'Acme', '27410587', 'Acme CZ', '27410587', 1],
-    ['one name with two IČO', 'Acme', '27410587', 'Acme', '00000019', 2],
+    ['one IČO under two names', 'Acme', '00001121', 'Acme CZ', '00001121', 1],
+    ['one name with two IČO', 'Acme', '00001121', 'Acme', '00000019', 2],
   ])('tells customers apart by IČO: %s', (_, firstName, firstIco, secondName, secondIco, count) => {
     const stats = paymentStats([
       paid(firstName, '2026-09-01', '2026-09-15', '2026-09-11', firstIco),

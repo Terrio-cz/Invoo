@@ -15,6 +15,7 @@ import { backupFileName, downloadBackup, readBackup } from '../../storage/backup
 import { newRowId, todayIso } from '../clock';
 import { CUSTOMERS, czechPlural, INVOICES } from '../czechPlural';
 import { AdSlot } from '../components/AdSlot';
+import { AresLookup } from '../components/AresLookup';
 import { Field } from '../components/Field';
 import { IconDownload, IconShield, IconUpload } from '../components/Icons';
 import { InvoicePaper } from '../components/InvoicePaper';
@@ -23,10 +24,12 @@ import { TemplatePicker } from '../components/TemplatePicker';
 import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
 import { LOGO_ERRORS, readLogoFile } from '../logoFile';
+import { onEnter } from '../onEnter';
 import { previewInvoice } from '../previewInvoice';
 import { navigate } from '../router';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
+import { useAresLookup } from '../useAresLookup';
 import { useDocumentTitle } from '../useDocumentTitle';
 
 const BANKS: [string, string][] = [
@@ -73,11 +76,17 @@ export function Settings() {
   const [pending, setPending] = useState<PendingRestore | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const logoInput = useRef<HTMLInputElement>(null);
+  const ares = useAresLookup();
   useDocumentTitle('Nastavení');
 
   const patch = (changes: Partial<SupplierProfile>) => setForm((current) => ({ ...current, ...changes }));
-  const patchParty = (changes: Partial<Party>) =>
+  // A change by the user is newer than a lookup still running, so it drops the lookup.
+  const patchParty = (changes: Partial<Party>) => {
+    ares.reset();
     setForm((current) => ({ ...current, party: { ...current.party, ...changes } }));
+  };
+  const lookUpSupplier = () =>
+    ares.start(form.party.ico, { showsDic: form.vatPayer, fill: (party) => patch({ party }) });
   const patchAppearance = (changes: Partial<InvoiceAppearance>) =>
     setForm((current) => ({ ...current, appearance: { ...current.appearance, ...changes } }));
   const current = data.supplier ?? saved;
@@ -143,6 +152,7 @@ export function Settings() {
 
   const confirmRestore = () => {
     if (!pending) return;
+    ares.reset();
     // A confirmed restore also resumes saving that was off: the restored data replaces the unreadable data.
     const stored = dispatch({ type: 'backup/restore', data: pending.data }).result === 'stored';
     const restored = savedProfile(pending.data) ?? emptyProfile();
@@ -185,16 +195,6 @@ export function Settings() {
           <section className="card">
             <h2 className="card__title">Dodavatel</h2>
             <div className="grid-2">
-              <Field label="Jméno nebo název firmy" htmlFor="s-name" className="span-2">
-                <input
-                  id="s-name"
-                  className="input"
-                  autoComplete="organization"
-                  maxLength={LIMITS.text}
-                  value={form.party.name}
-                  onChange={(event) => patchParty({ name: event.target.value })}
-                />
-              </Field>
               <Field
                 label="IČO"
                 htmlFor="s-ico"
@@ -209,17 +209,18 @@ export function Settings() {
                   maxLength={LIMITS.text}
                   value={form.party.ico}
                   onChange={(event) => patchParty({ ico: event.target.value })}
+                  onKeyDown={(event) => onEnter(event, lookUpSupplier)}
                 />
               </Field>
-              <Field label="E-mail (nepovinné)" htmlFor="s-email">
+              <AresLookup id="s-ares" state={ares.state} onStart={lookUpSupplier} />
+              <Field label="Jméno nebo název firmy" htmlFor="s-name" className="span-2">
                 <input
-                  id="s-email"
+                  id="s-name"
                   className="input"
-                  type="email"
-                  autoComplete="email"
+                  autoComplete="organization"
                   maxLength={LIMITS.text}
-                  value={form.email}
-                  onChange={(event) => patch({ email: event.target.value })}
+                  value={form.party.name}
+                  onChange={(event) => patchParty({ name: event.target.value })}
                 />
               </Field>
               <Field label="Ulice a číslo" htmlFor="s-street" className="span-2">
@@ -251,6 +252,17 @@ export function Settings() {
                   maxLength={LIMITS.text}
                   value={form.party.city}
                   onChange={(event) => patchParty({ city: event.target.value })}
+                />
+              </Field>
+              <Field label="E-mail (nepovinné)" htmlFor="s-email" className="span-2">
+                <input
+                  id="s-email"
+                  className="input"
+                  type="email"
+                  autoComplete="email"
+                  maxLength={LIMITS.text}
+                  value={form.email}
+                  onChange={(event) => patch({ email: event.target.value })}
                 />
               </Field>
             </div>

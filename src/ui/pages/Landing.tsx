@@ -18,7 +18,7 @@ const FEATURES = [
   {
     icon: <IconShield />,
     title: 'Data jen u tebe',
-    text: 'Faktury, odběratelé i tvoje údaje zůstávají v prohlížeči na tvém zařízení. Nic se nikam neposílá.',
+    text: 'Faktury, odběratelé i tvoje údaje zůstávají v prohlížeči na tvém zařízení. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.',
   },
   {
     icon: <IconEye />,
@@ -59,7 +59,7 @@ const FAQ = [
   },
   {
     q: 'Kde jsou moje faktury uložené?',
-    a: 'Jen v prohlížeči na tvém zařízení. Na žádný server se neposílají.',
+    a: 'Jen v prohlížeči na tvém zařízení. Faktury se nikam neposílají. Když si vyžádáš údaje z ARES, odejde do tohoto registru zadané IČO a nic jiného.',
   },
   {
     q: 'Co když změním počítač nebo prohlížeč?',
@@ -82,7 +82,7 @@ export function Landing() {
         <div className="hero__text">
           <h1>Faktury pod dohledem.</h1>
           <p className="hero__lead">
-            Vystav fakturu s QR platbou za pár minut. Bez účtu a bez čekání. Všechno zůstává v tvém prohlížeči a Invoo
+            Vystav fakturu s QR platbou za pár minut. Bez účtu a bez čekání. Faktury zůstávají v tvém prohlížeči a Invoo
             pohlídá, co je po splatnosti.
           </p>
           <div className="hero__actions">

@@ -1,12 +1,15 @@
 # Invoo
 
 Faktury s QR platbou zdarma, bez registrace, na [invoo.cz](https://invoo.cz). Invoo běží celé ve tvém prohlížeči:
-nemá server, nic, co vyplníš, neodchází z tvého zařízení, a nenačítá nic z cizích serverů (ani písma).
+nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizích serverů. Jediný požadavek jinam je načtení
+údajů firmy z registru ARES, a to jen když si o něj řekneš (viz [Soukromí](#soukromí)).
 
 ## Co umí
 
 - údaje dodavatele vyplníš jednou v nastavení (IČO, DIČ, adresa, účet); každá uložená faktura si je uloží k sobě, takže
   pozdější změna nastavení vystavené faktury nezmění
+- název, adresu a DIČ odběratele i dodavatele doplní podle IČO z registru ARES (tlačítko **Načíst z ARES** nebo Enter
+  v poli IČO); údaje jde potom upravit
 - neplátce i plátce DPH: sazby 21 %, 12 % a 0 % u položek, na faktuře „Daňový doklad“, DUZP, DIČ obou stran a rozpis
   základu a DPH podle sazeb
 - částky se počítají přesně v haléřích, DPH se zaokrouhluje jednou za každou sazbu
@@ -39,6 +42,19 @@ nemá server, nic, co vyplníš, neodchází z tvého zařízení, a nenačítá
   limitu i nad 2 536 500 Kč, kdy se plátcem stává hned následující den (§ 4a, § 6 a lhůta pro přihlášku podle § 94
   odst. 1 zákona č. 235/2004 Sb.); překročený limit z loňska zůstane zobrazený i v novém roce; počítá jen faktury
   vystavené v Invoo podle data vystavení, faktury s jiným IČO dodavatele vynechá, není to daňová rada
+
+## Soukromí
+
+Faktury, odběratelé, položky ani tvoje údaje z prohlížeče samy neodcházejí. Ven se něco dostane jen ve dvou případech,
+vždy až na tvoje kliknutí nebo Enter:
+
+- **Načtení údajů z ARES**: po kliknutí na **Načíst z ARES** nebo po Enteru v poli IČO odejde na `https://ares.gov.cz`
+  zadané IČO, a to jen když projde kontrolou číslic. Nic jiného se neposílá, ani cookies. Jako každý server vidí ARES
+  IP adresu, ze které se ptáš.
+- **Připomínka platby**: odkaz na e-mail předá text připomínky tvému poštovnímu programu (může to být i webová pošta);
+  odešleš ho ty.
+
+Bez toho se neposílá nic a všechny údaje jde vyplnit ručně.
 
 ## Data a záloha
 
