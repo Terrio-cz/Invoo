@@ -1,0 +1,65 @@
+import type { Page } from '@playwright/test';
+
+// Invented companies and numbers only. 90000005 passes the IČO check, 19-2000145399/0800 passes mod 11.
+
+interface ItemInput {
+  description: string;
+  quantity: string;
+  price: string;
+  vatRate?: '21' | '12' | '0';
+}
+
+function navLink(page: Page, name: string) {
+  return page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name });
+}
+
+/** Fills and saves the supplier in Nastavení; a DIČ makes the supplier a VAT payer. */
+export async function saveSupplier(page: Page, { dic }: { dic?: string } = {}): Promise<void> {
+  await navLink(page, 'Nastavení').click();
+  await page.getByLabel('Jméno nebo název firmy').fill('Ukázka s.r.o.');
+  await page.getByLabel('IČO', { exact: true }).fill('90000005');
+  await page.getByLabel('Ulice a číslo').fill('Vymyšlená 1');
+  await page.getByLabel('PSČ', { exact: true }).fill('110 00');
+  await page.getByLabel('Město').fill('Praha');
+  if (dic) {
+    await page.getByRole('button', { name: 'Plátce DPH', exact: true }).click();
+    await page.getByLabel('DIČ', { exact: true }).fill(dic);
+  }
+  await page.getByLabel('Předčíslí').fill('19');
+  await page.getByLabel('Číslo účtu', { exact: true }).fill('2000145399');
+  await page.getByLabel('Banka', { exact: true }).selectOption('0800');
+  await page.getByRole('button', { name: 'Uložit údaje' }).click();
+}
+
+/** Opens a new invoice and fills the customer and the items; saving is left to the test. */
+export async function fillNewInvoice(page: Page, items: ItemInput[]): Promise<void> {
+  await navLink(page, 'Nová faktura').click();
+  await page.getByLabel('Název nebo jméno').fill('Odběratel Test a.s.');
+  await page.getByLabel('Ulice a číslo').fill('Testovací 5');
+  await page.getByLabel('PSČ', { exact: true }).fill('602 00');
+  await page.getByLabel('Město').fill('Brno');
+  for (const [index, item] of items.entries()) {
+    if (index > 0) await page.getByRole('button', { name: 'Přidat položku' }).click();
+    await page.getByLabel('Popis', { exact: true }).nth(index).fill(item.description);
+    await page.getByLabel('Množství', { exact: true }).nth(index).fill(item.quantity);
+    const priceLabel = item.vatRate === undefined ? 'Cena za jednotku' : 'Cena bez DPH';
+    await page.getByLabel(priceLabel, { exact: true }).nth(index).fill(item.price);
+    if (item.vatRate !== undefined) {
+      await page.getByLabel('DPH', { exact: true }).nth(index).selectOption(item.vatRate);
+    }
+  }
+}
+
+export async function saveInvoice(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Uložit fakturu' }).first().click();
+}
+
+/** Restores a backup file (a path or its content) through Nastavení. */
+export async function restoreBackup(
+  page: Page,
+  file: string | { name: string; mimeType: string; buffer: Buffer },
+): Promise<void> {
+  await navLink(page, 'Nastavení').click();
+  await page.getByLabel('Obnovit ze souboru').setInputFiles(file);
+  await page.getByRole('button', { name: 'Obnovit data' }).click();
+}

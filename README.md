@@ -118,6 +118,10 @@ pnpm dev
 (částky, DPH, IBAN, QR Platba, úložiště a převod dat) je v čistých modulech v `src/domain`, `src/czech` a
 `src/storage` a pokrývají ji testy ve Vitestu, rozhraní je v `src/ui`.
 
+Hlavní cesty aplikací (vystavení a uložení, tisk na jednu A4, záloha a obnova, offline) zkouší testy v Chromiu
+v `e2e/` nad produkčním sestavením. Poprvé stáhni prohlížeč (`pnpm exec playwright install chromium`), potom stačí
+`pnpm test:browser`.
+
 Formát uložených dat má číslo verze (`version`, teď 4). Každá změna, kterou by už vydaná verze Invoo neuměla přečíst,
 musí číslo zvýšit: vyšší verzi starší Invoo pozná a nechá být, kdežto data, která jen nedokáže přečíst, otevřená
 záložka ignoruje a při dalším uložení přepíše. Číslo zvyšuje i každý přidaný údaj, který by starší verze při svém dalším
