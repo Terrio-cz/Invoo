@@ -31,7 +31,6 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
         Rok {today.slice(0, 4)}: <strong>{formatCzkRound(stats.yearCents)}</strong>,{' '}
         {czechPlural(stats.yearCount, INVOICES)}
       </p>
-      <VatTurnover invoices={invoices} profile={savedProfile(data)} today={today} />
       <ol className="stats-panel__months" aria-label="Fakturováno za posledních 12 měsíců">
         {stats.months.map((m) => (
           <li key={m.month} title={`${monthLabel(m.month)}: ${formatCzkRound(m.cents)}`}>
@@ -44,6 +43,7 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
           </li>
         ))}
       </ol>
+      <VatTurnover invoices={invoices} profile={savedProfile(data)} today={today} />
       <h3 className="stats-panel__subtitle">Největší odběratelé</h3>
       <ul className="stats-panel__customers">
         {stats.customers.slice(0, TOP_CUSTOMERS).map((c) => (

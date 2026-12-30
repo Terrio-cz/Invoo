@@ -28,9 +28,9 @@ nemá server, nic, co vyplníš, neodchází z tvého zařízení, a nenačítá
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
 - rozepsaná nová faktura přežije zavření stránky
 - neplátci DPH ukáže obrat za kalendářní rok proti limitu 2 000 000 Kč, upozorní od 80 % (1 600 000 Kč), po překročení
-  limitu i nad 2 536 500 Kč, kdy se plátcem stává hned následující den (§ 4a a § 6 zákona č. 235/2004 Sb., lhůta pro
-  přihlášku podle informace GFŘ č. j. 11977/25/7100-30118-203500); počítá jen faktury vystavené v Invoo podle data
-  vystavení, není to daňová rada
+  limitu i nad 2 536 500 Kč, kdy se plátcem stává hned následující den (§ 4a, § 6 a lhůta pro přihlášku podle § 94
+  odst. 1 zákona č. 235/2004 Sb.); překročený limit z loňska zůstane zobrazený i v novém roce; počítá jen faktury
+  vystavené v Invoo podle data vystavení, faktury s jiným IČO dodavatele vynechá, není to daňová rada
 
 ## Data a záloha
 

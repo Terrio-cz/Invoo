@@ -62,6 +62,11 @@ describe('vatTurnover', () => {
     expect(previousOver).toEqual({ year: 2026, cents: 200_000_001, state: 'over' });
   });
 
+  it('reports a last year above the immediate limit', () => {
+    const { previousOver } = vatTurnover([invoice(253_650_001)], ICO, '2027-01-01');
+    expect(previousOver).toEqual({ year: 2026, cents: 253_650_001, state: 'overImmediate' });
+  });
+
   it('reports nothing for last year at exactly the limit', () => {
     expect(vatTurnover([invoice(200_000_000)], ICO, '2027-01-01').previousOver).toBeNull();
   });

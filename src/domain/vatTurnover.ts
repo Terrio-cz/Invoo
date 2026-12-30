@@ -3,8 +3,8 @@ import { computeTotals } from './invoiceTotals';
 
 /**
  * Act 235/2004 Sb.: turnover is consideration without tax (§ 4a); a calendar year's turnover above `turnoverCents`
- * (§ 6(1)) or above `immediateCents` (§ 6(2)(b)) makes a payer. The deadline for the application, 10 working days
- * from exceeding, is from GFŘ information ref. 11977/25/7100-30118-203500, points 1.1.1 and 1.4.
+ * (§ 6(1)) or above `immediateCents` (§ 6(2)(b)) makes a payer. The application is due within 10 working days from
+ * the day of exceeding (§ 94(1)).
  */
 export const VAT_LIMITS = {
   warnCents: 160_000_000,
