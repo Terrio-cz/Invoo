@@ -153,7 +153,7 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
               >
                 {years.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {String(option).padStart(4, '0')}
                   </option>
                 ))}
               </select>

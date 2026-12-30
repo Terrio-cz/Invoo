@@ -7,7 +7,7 @@ export type CsvCell = string | { cents: number } | { isoDate: string };
 // A spreadsheet trims leading blanks and quotes before it decides that a cell is a formula.
 const FORMULA = /^[\s'"]*[=+\-@＝＋－＠]/;
 // Text a spreadsheet may read as a number, a date or a truth value: judged by its start, wider than needed on purpose.
-const CONVERTIBLE = /^(?:[\d.,(−\p{Sc}]|(?:pravda|nepravda|true|false)$)/iu;
+const CONVERTIBLE = /^(?:[\d.,(−\p{Sc}]|kč\s*\d|(?:pravda|nepravda|true|false|[ivx]+[\s./-]+\d+)$)/iu;
 // Excel shows 12 and more digits in scientific notation.
 const PLAIN = /^(0|[1-9]\d{0,10})$/;
 

@@ -42,14 +42,26 @@ describe('csvFile', () => {
     },
   );
 
-  it.each(['Pravda', 'NEPRAVDA', 'true', 'False', '(5)', '−5', '5 Kč', '$5', '.5', ',5', '1-XII-2026'])(
-    'keeps %s from being read as a number, date or truth value',
-    (value) => {
-      expect(cell(value).replace(/^"|"$/g, '')).toBe(`\t${value}`);
-    },
-  );
+  it.each([
+    'Pravda',
+    'NEPRAVDA',
+    'true',
+    'False',
+    '(5)',
+    '−5',
+    '5 Kč',
+    '$5',
+    '.5',
+    ',5',
+    '1-XII-2026',
+    'IX/2026',
+    'X-26',
+    'Kč 5',
+  ])('keeps %s from being read as a number, date or truth value', (value) => {
+    expect(cell(value).replace(/^"|"$/g, '')).toBe(`\t${value}`);
+  });
 
-  it.each(['12345678901', 'Pravda s.r.o.', '90000005', 'CZ00001121', 'FV-2026-01', 'Studio 21'])(
+  it.each(['12345678901', 'Pravda s.r.o.', 'Xaver 5', '90000005', 'CZ00001121', 'FV-2026-01', 'Studio 21'])(
     'leaves the ordinary text %s alone',
     (value) => {
       expect(cell(value)).toBe(value);

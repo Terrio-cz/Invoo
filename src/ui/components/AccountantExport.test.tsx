@@ -21,6 +21,10 @@ describe('AccountantExport', () => {
     expect(html).toContain('<option value="2026" selected="">2026</option>');
   });
 
+  it('writes a year below 1000 with four digits', () => {
+    expect(render([fixtureInvoice({ issueDate: '0202-09-02' })])).toContain('>0202</option>');
+  });
+
   it('names the invoices left out for a missing date', () => {
     const html = render([
       fixtureInvoice({ number: '2025-01-002', issueDate: '' }),
