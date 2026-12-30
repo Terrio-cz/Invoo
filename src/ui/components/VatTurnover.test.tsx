@@ -74,7 +74,7 @@ describe('VatTurnover', () => {
   it("shows this year's status after the notice about last year", () => {
     const html = render([invoice('2025-09-02', 210_000_000), invoice('2026-09-02', 260_000_000)]);
     expect(html).toMatch(
-      /obrat za rok 2025 .*Pokud ti registraci mezitím zrušili, sleduj letošní obrat:.*obrat překročil 2 536 500 Kč/,
+      /obrat za rok 2025 .*Pokud tvůj loňský obrat podle zákona limit nepřekročil \(třeba kvůli plněním, která se do něj nezapočítávají\), sleduj letošní obrat:.*obrat překročil 2 536 500 Kč/,
     );
   });
 

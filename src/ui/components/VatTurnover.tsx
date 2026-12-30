@@ -63,7 +63,12 @@ export function VatTurnover({
         Rok {current.year}: <strong>{formatCzk(current.cents)}</strong> z limitu {LIMIT}.
       </p>
       {previousOver && <PreviousStatus {...previousOver} />}
-      {previousOver && current.state !== 'below' && <p>Pokud ti registraci mezitím zrušili, sleduj letošní obrat:</p>}
+      {previousOver && current.state !== 'below' && (
+        <p>
+          Pokud tvůj loňský obrat podle zákona limit nepřekročil (třeba kvůli plněním, která se do něj nezapočítávají),
+          sleduj letošní obrat:
+        </p>
+      )}
       {(!previousOver || current.state !== 'below') && <CurrentStatus {...current} />}
       <p className="vat-turnover__note">
         Orientační přehled, ne daňová rada. Počítají se faktury z Invoo podle data vystavení a bez DPH, kromě těch s
