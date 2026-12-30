@@ -19,7 +19,10 @@ export function keepListView(view: ListView, invoices: readonly Invoice[]): void
   kept = { view, known: new Set(invoices.map(identity)) };
 }
 
-/** The view as it was left. An invoice added since then clears the filter and the search, so it is never hidden. */
+/**
+ * The view as it was left. An invoice not known by number, customer and issue date (new, restored, or edited in one
+ * of them) clears the filter and the search, so it is never hidden.
+ */
 export function returnToListView(invoices: readonly Invoice[]): ListView {
   if (!kept) return { filter: 'all', query: '', sort: DEFAULT_SORT };
   const { view, known } = kept;

@@ -26,7 +26,8 @@ nemá server, nic, co vyplníš, neodchází z tvého zařízení, a nenačítá
   a jak odběratelé platí (průměrná doba do úhrady, podíl po splatnosti; datem úhrady je den, kdy fakturu označíš jako
   zaplacenou)
 - hledání v seznamu faktur podle čísla, odběratele, IČO, textu položky nebo částky (i bez diakritiky) a řazení podle
-  čísla, data vystavení, splatnosti nebo částky; hledání a řazení vydrží do zavření nebo obnovení stránky, nová nebo obnovená faktura hledání a filtr zruší
+  čísla, data vystavení, splatnosti nebo částky; hledání a řazení vydrží do zavření nebo obnovení stránky, hledání
+  a filtr zruší nová faktura nebo faktura s jiným odběratelem či datem vystavení
 - u faktury si přepínačem poznamenáš, kdy odešla (datum je v detailu i v seznamu) a kdy byla připomenutá; obojí jde
   vrátit
 - k faktuře po splatnosti nabídne slušný text připomínky s číslem, částkou, splatností, účtem a variabilním symbolem:
