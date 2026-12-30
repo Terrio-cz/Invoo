@@ -53,7 +53,7 @@ const CURRENT = JSON.stringify(withInvoice);
 const V2 = olderAppData(withInvoice);
 /** What that Invoo stores after one more change. */
 const V2_SINCE = olderAppData({ ...withInvoice, lastBackupAt: '2026-09-30' });
-const NEWER = JSON.stringify({ ...withInvoice, version: 5, somethingNew: [1] });
+const NEWER = JSON.stringify({ ...withInvoice, version: 6, somethingNew: [1] });
 
 /** The draft as an Invoo from before version 3 stores it: without a look and the later dates. */
 function olderDraft(number: string): string {
@@ -118,7 +118,7 @@ describe('loadAppData', () => {
     storage.setItem(LEGACY_DATA_KEY, v1Data);
     const loaded = loadAppData(storage);
     expect(loaded.data.invoices.map((i) => i.number)).toEqual(['2026-09-001']);
-    expect(loaded.data.version).toBe(4);
+    expect(loaded.data.version).toBe(5);
     expect(loaded.storedText).toBe(JSON.stringify(loaded.data));
     expect(snapshot(storage)).toEqual({ [LEGACY_DATA_KEY]: v1Data, [DATA_KEY]: JSON.stringify(loaded.data) });
   });
@@ -568,14 +568,15 @@ describe('readStoredChange', () => {
     const fromV1 = readStoredChange(v1Data);
     expect(fromV1.kind === 'data' && fromV1.data.invoices.map((i) => i.number)).toEqual(['2026-09-001']);
     expect(readStoredChange(NEWER)).toEqual({ kind: 'newer' });
-    expect(readStoredChange('{"version":5}')).toEqual({ kind: 'newer' });
-    expect(readStoredChange('{"version":4.5}')).toEqual({ kind: 'newer' });
+    expect(readStoredChange('{"version":6}')).toEqual({ kind: 'newer' });
+    expect(readStoredChange('{"version":5.5}')).toEqual({ kind: 'newer' });
     expect(readStoredChange('{"version":"5"}')).toEqual({ kind: 'unreadable' });
     expect(readStoredChange('{"version":2}')).toEqual({ kind: 'unreadable' });
     expect(readStoredChange('{"version":2,"invoices":"broken"}')).toEqual({ kind: 'unreadable' });
     expect(readStoredChange(CORRUPT)).toEqual({ kind: 'unreadable' });
     expect(readStoredChange('{"version":3,"invoices":"broken"}')).toEqual({ kind: 'unreadable' });
     expect(readStoredChange('{"version":4,"invoices":"broken"}')).toEqual({ kind: 'unreadable' });
+    expect(readStoredChange('{"version":5,"invoices":"broken"}')).toEqual({ kind: 'unreadable' });
     expect(readStoredChange('{"version":0}')).toEqual({ kind: 'unreadable' });
     expect(readStoredChange('null')).toEqual({ kind: 'unreadable' });
   });

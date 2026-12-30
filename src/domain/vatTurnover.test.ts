@@ -34,6 +34,11 @@ describe('vatTurnover', () => {
     expect(vatTurnover([paid], ICO, '2026-12-30').current.cents).toBe(10_000_000);
   });
 
+  it('counts an invoice after its discount', () => {
+    const discounted = invoice(10_000_000, { discount: { kind: 'percent', basisPoints: 1_000 } });
+    expect(vatTurnover([discounted], ICO, '2026-12-30').current.cents).toBe(9_000_000);
+  });
+
   it('counts only invoices issued in the calendar year of today', () => {
     const invoices = [
       invoice(1, { issueDate: '2026-01-01', taxableSupplyDate: '2025-12-31' }),

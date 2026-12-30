@@ -112,9 +112,9 @@ function migrateCatalog(items: InvoiceItemV1[]): CatalogItem[] {
 }
 
 /**
- * v1 → v4. Items get VAT rate 0 and keep the v1 float line total where exact arithmetic differs, so every issued
+ * v1 → the current version. Items get VAT rate 0 and keep the v1 float line total where exact arithmetic differs, so every issued
  * total stays the same; v1 paid invoices get no invented payment date, no invoice counts as sent or
- * reminded; everything prints in the default look.
+ * reminded; everything prints in the default look, without discounts.
  */
 export function migrateV1(v1: AppDataV1): AppData {
   const taken = new Set<string>();

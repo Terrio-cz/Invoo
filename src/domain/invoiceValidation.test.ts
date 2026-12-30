@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { emptyAppData } from '../storage/appData';
 import { parseAppData } from '../storage/appDataSchema';
 import { fixtureInvoice, fixtureItem as item } from '../test/invoiceFixture';
-import { computeTotals } from './invoiceTotals';
+import type { Discount } from './discount';
+import { invoiceTotals } from './invoiceTotals';
 import { findInvoiceProblem, invoiceProblem, isCompleteSupplier } from './invoiceValidation';
 
 const payerSupplier = () => {
@@ -68,7 +69,56 @@ describe('the total', () => {
   it('restores a backup with a negative quantity, but the editor refuses to save it', () => {
     const backup = { ...emptyAppData(), invoices: [fixtureInvoice({ items: [item('Vratka', '-5', 80_000)] })] };
     const restored = parseAppData(JSON.stringify(backup)).invoices[0]!;
-    expect(computeTotals(restored.items, false).totalCents).toBe(-400_000);
+    expect(invoiceTotals(restored).totalCents).toBe(-400_000);
     expect(invoiceProblem(restored)).toBe('Součet faktury musí být kladný.');
+  });
+});
+
+describe('discounts', () => {
+  const amount = (cents: number): Discount => ({ kind: 'amount', cents });
+  const percent = (basisPoints: number): Discount => ({ kind: 'percent', basisPoints });
+
+  it('refuses an item amount above its line and names the row', () => {
+    const items = [item('Vývoj', '1', 1_000), { ...item('Kniha', '2', 100), discount: amount(201) }];
+    expect(findInvoiceProblem(fixtureInvoice({ items }))).toEqual({
+      message: 'Sleva je vyšší než částka položky.',
+      field: 'itemDiscount',
+      itemId: 'i-Kniha',
+    });
+  });
+
+  it('accepts an item amount equal to its line beside another item', () => {
+    const items = [item('Vývoj', '1', 1_000), { ...item('Kniha', '2', 100), discount: amount(200) }];
+    expect(invoiceProblem(fixtureInvoice({ items }))).toBeNull();
+  });
+
+  it('refuses an amount off a returned item, which would raise the credit', () => {
+    const items = [item('Vývoj', '1', 1_000), { ...item('Vratka', '-1', 100), discount: amount(1) }];
+    expect(findInvoiceProblem(fixtureInvoice({ items }))).toMatchObject({ field: 'itemDiscount', itemId: 'i-Vratka' });
+  });
+
+  it('accepts a percentage off a returned item', () => {
+    const items = [item('Vývoj', '1', 1_000), { ...item('Vratka', '-1', 100), discount: percent(1_000) }];
+    expect(invoiceProblem(fixtureInvoice({ items }))).toBeNull();
+  });
+
+  it('refuses an invoice amount above the sum of the discounted lines', () => {
+    const items = [{ ...item('Vývoj', '1', 1_000), discount: percent(1_000) }];
+    expect(findInvoiceProblem(fixtureInvoice({ items, discount: amount(901) }))).toEqual({
+      message: 'Sleva je vyšší než součet položek.',
+      field: 'discount',
+    });
+  });
+
+  it('refuses 100 % off the whole invoice as a total that is not positive', () => {
+    expect(findInvoiceProblem(fixtureInvoice({ discount: percent(10_000) }))).toEqual({
+      message: 'Součet faktury musí být kladný.',
+      field: 'total',
+    });
+  });
+
+  it('checks the line limit before the discount', () => {
+    const items = [item('Vývoj', '1', 1_000), { ...item('Velká', '100', 100_000_000_000), discount: percent(10_000) }];
+    expect(invoiceProblem(fixtureInvoice({ items }))).toBe('Množství nebo cena položky je mimo povolený rozsah.');
   });
 });

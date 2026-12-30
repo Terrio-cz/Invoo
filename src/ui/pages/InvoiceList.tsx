@@ -4,7 +4,7 @@ import type { Invoice } from '../../domain/invoice';
 import { invoiceSearchText, matchesSearch } from '../../domain/invoiceSearch';
 import { sortInvoices, type InvoiceSort } from '../../domain/invoiceSort';
 import { getStatus, type InvoiceStatus } from '../../domain/invoiceStatus';
-import { computeTotals } from '../../domain/invoiceTotals';
+import { invoiceTotals } from '../../domain/invoiceTotals';
 import { formatCzk, formatCzkRound } from '../../domain/money';
 import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
@@ -56,7 +56,7 @@ export function InvoiceList() {
     () =>
       data.invoices.map((invoice) => {
         // Each invoice with its own supplier snapshot: a later VAT registration never changes an issued total.
-        const total = computeTotals(invoice.items, invoice.supplier.vatPayer).totalCents;
+        const total = invoiceTotals(invoice).totalCents;
         return { invoice, total, status: getStatus(invoice, today), searchText: invoiceSearchText(invoice, total) };
       }),
     [data.invoices, today],

@@ -1,5 +1,5 @@
 import type { Invoice } from './invoice';
-import { computeTotals } from './invoiceTotals';
+import { invoiceTotals } from './invoiceTotals';
 
 /**
  * Act 235/2004 Sb.: turnover is consideration without tax (§ 4a); a calendar year's turnover above `turnoverCents`
@@ -45,7 +45,7 @@ export function vatTurnover(invoices: Invoice[], ico: string, today: string): Va
   const yearTurnover = (year: number): YearTurnover => {
     const cents = counted
       .filter((invoice) => invoice.issueDate.slice(0, 4) === String(year))
-      .reduce((sum, invoice) => sum + computeTotals(invoice.items, invoice.supplier.vatPayer).baseCents, 0);
+      .reduce((sum, invoice) => sum + invoiceTotals(invoice).baseCents, 0);
     return { year, cents, state: turnoverState(cents) };
   };
   const year = Number(today.slice(0, 4));
