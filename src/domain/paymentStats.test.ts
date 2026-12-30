@@ -62,13 +62,13 @@ describe('paymentStats', () => {
   });
 
   const mixed = [
-    paid('Chalupa', '2026-09-01', '2026-09-10', '2026-09-13'),
+    paid('Chalupa', '2026-09-01', '2026-09-10', '2026-09-30'),
     paid('Chalupa', '2026-09-01', '2026-09-30', '2026-09-13'),
     paid('Hora', '2026-09-01', '2026-09-10', '2026-09-12'),
     paid('Dana', '2026-09-01', '2026-09-30', '2026-09-12'),
     paid('Bláha', '2026-09-01', '2026-09-10', '2026-09-13'),
     paid('Bláha', '2026-09-01', '2026-09-30', '2026-09-13'),
-    paid('Adam', '2026-09-01', '2026-09-10', '2026-09-30'),
+    paid('Adam', '2026-09-01', '2026-09-10', '2026-09-13'),
     paid('Adam', '2026-09-01', '2026-09-30', '2026-09-13'),
   ];
 
@@ -77,6 +77,6 @@ describe('paymentStats', () => {
   });
 
   it('ranks late payers by late share, then days late, then name, without the on-time ones', () => {
-    expect(paymentStats(mixed).latePayers.map((c) => c.name)).toEqual(['Hora', 'Adam', 'Bláha', 'Chalupa']);
+    expect(paymentStats(mixed).latePayers.map((c) => c.name)).toEqual(['Hora', 'Chalupa', 'Adam', 'Bláha']);
   });
 });
