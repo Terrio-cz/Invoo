@@ -9,6 +9,9 @@ export interface BackupReminderInput {
   lastBackupAt: string | null;
   snoozedOn: string | null;
   today: string;
+  persistent: boolean;
+  canWrite: boolean;
+  legacyBlocking: boolean;
 }
 
 /** Why to remind the user of a backup, or null when there is no reason to; all dates are ISO. */
@@ -17,7 +20,12 @@ export function backupReminder({
   lastBackupAt,
   snoozedOn,
   today,
+  persistent,
+  canWrite,
+  legacyBlocking,
 }: BackupReminderInput): 'never' | 'old' | null {
+  // In these states the app already shows a stronger warning about saving.
+  if (!persistent || !canWrite || legacyBlocking) return null;
   if (invoiceCount === 0) return null;
   if (snoozedOn !== null) {
     const snoozedFor = diffDays(snoozedOn, today);

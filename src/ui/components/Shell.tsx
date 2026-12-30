@@ -47,7 +47,7 @@ export function Shell({ route, children }: ShellProps) {
       </header>
 
       <StorageNotice />
-      {inApp ? <BackupReminder onClose={() => main.current?.focus({ preventScroll: true })} /> : null}
+      <BackupReminder hidden={!inApp} onClose={() => main.current?.focus({ preventScroll: true })} />
 
       <main className="main" ref={main} tabIndex={-1}>
         {children}

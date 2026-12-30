@@ -12,12 +12,14 @@ import { IconDownload, IconShield } from './Icons';
 import { useToast } from './Toast';
 
 interface BackupReminderProps {
+  /** Set on the landing page: it stays mounted, so a snooze the browser refused to store lasts for the visit. */
+  hidden: boolean;
   /** Called after either button, which makes the banner (and the focused button) disappear. */
   onClose: () => void;
 }
 
-/** A gentle nudge to download a backup; silent while StorageNotice has a stronger warning about saving. */
-export function BackupReminder({ onClose }: BackupReminderProps) {
+/** A gentle nudge to download a backup. */
+export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
   const { data, dispatch, persistent, canWrite, legacyBlocking } = useStore();
   const toast = useToast();
   const { storage } = browserStorage();
@@ -29,8 +31,11 @@ export function BackupReminder({ onClose }: BackupReminderProps) {
     lastBackupAt: data.lastBackupAt,
     snoozedOn,
     today,
+    persistent,
+    canWrite,
+    legacyBlocking,
   });
-  if (!persistent || !canWrite || legacyBlocking || reason === null) return null;
+  if (hidden || reason === null) return null;
 
   const takeBackup = () => {
     const day = todayIso();

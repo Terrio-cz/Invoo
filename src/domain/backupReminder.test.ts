@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { backupReminder } from './backupReminder';
 
-const base = { invoiceCount: 5, lastBackupAt: null, snoozedOn: null, today: '2026-03-31' };
+const base = {
+  invoiceCount: 5,
+  lastBackupAt: null,
+  snoozedOn: null,
+  today: '2026-03-31',
+  persistent: true,
+  canWrite: true,
+  legacyBlocking: false,
+};
 
 describe('backupReminder', () => {
   it.each([
@@ -10,6 +18,14 @@ describe('backupReminder', () => {
     [3, 'never'],
   ])('with %i invoices and no backup yet answers %s', (invoiceCount, expected) => {
     expect(backupReminder({ ...base, invoiceCount })).toBe(expected);
+  });
+
+  it.each([
+    ['the browser blocks storage', { persistent: false }],
+    ['saving is off', { canWrite: false }],
+    ['the Invokit data do not fit', { legacyBlocking: true }],
+  ])('stays silent when %s', (_case, state) => {
+    expect(backupReminder({ ...base, ...state })).toBeNull();
   });
 
   // The span crosses the March DST change and a month end.
