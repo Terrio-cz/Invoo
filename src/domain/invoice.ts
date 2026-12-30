@@ -58,6 +58,9 @@ export interface Invoice {
   paid: boolean;
   /** Known only when marked paid in Invoo; invoices migrated as paid carry null. */
   paidAt: string | null;
+  /** The day the user marked it as sent, and as reminded; null when not. Nothing but the user's switch sets them. */
+  sentAt: string | null;
+  remindedAt: string | null;
   savedAt: string;
 }
 

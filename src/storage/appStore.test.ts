@@ -50,7 +50,7 @@ const OLD = withInvoices(other(1));
 const OLD_SINCE = withInvoices(other(1), other(2));
 const V2 = olderAppData(OLD);
 const V2_SINCE = olderAppData(OLD_SINCE);
-const NEWER = JSON.stringify({ ...OLD, version: 4, somethingNew: [1] });
+const NEWER = JSON.stringify({ ...OLD, version: 5, somethingNew: [1] });
 
 /** Every key the storage holds, to prove that nothing was written or removed. */
 function snapshot(storage: Storage): Record<string, string | null> {
@@ -293,7 +293,7 @@ describe('the move from the previous key', () => {
     expect(snapshot(storage)).toEqual({ [DATA_KEY]: text(store.data) });
     expect(store.data.invoices).toEqual(OLD.invoices);
     expect(store.data.logos).toEqual([{ id: 'logo-1', dataUrl: FIXTURE_LOGO }]);
-    // Version 3 was stored before version 2 went, and the previous key was never written.
+    // The current version was stored before version 2 went, and the previous key was never written.
     expect(storage.written).toEqual([DATA_KEY]);
 
     const reloaded = loadAppData(storage);
@@ -316,7 +316,7 @@ describe('the move from the previous key', () => {
     expect(stored.store.data.invoices.map((i) => i.id).sort()).toEqual(['2026-09-001', 'other-1']);
   });
 
-  it('makes room for version 3 by removing version 2 when both do not fit', () => {
+  it('makes room for the current version by removing version 2 when both do not fit', () => {
     const storage = new QuotaStorage(DATA_KEY.length + V2.length + 400);
     storage.setItem(PREVIOUS_DATA_KEY, V2);
     const { store, written } = changeAppStore(storage, open(storage), { type: 'backup/exported', at: '2026-09-30' });
@@ -324,7 +324,7 @@ describe('the move from the previous key', () => {
     expect(snapshot(storage)).toEqual({ [DATA_KEY]: text(store.data) });
   });
 
-  it('puts version 2 back, byte for byte, when version 3 does not fit even alone', () => {
+  it('puts version 2 back, byte for byte, when the current version does not fit even alone', () => {
     const storage = new QuotaStorage(PREVIOUS_DATA_KEY.length + V2.length);
     storage.setItem(PREVIOUS_DATA_KEY, V2);
     const { store, written } = changeAppStore(storage, open(storage), saveInvoice);
@@ -354,6 +354,38 @@ describe('the move from the previous key', () => {
     const resumed = changeAppStore(storage, unsaved.store, { type: 'saving/resume' });
     expect(resumed.written).toBe('saved');
     expect(snapshot(storage)).toEqual({ [DATA_KEY]: text(resumed.store.data), [PREVIOUS_BROKEN_KEY]: OLDER_COPY });
+  });
+});
+
+describe('version 3 data under the data key', () => {
+  const V3 = olderAppData(OLD, 3);
+  const markSent: AppStoreAction = { type: 'invoice/setSent', id: 'other-1', sentAt: '2026-10-05' };
+
+  it('is stored as version 4 by the first change, not by loading, and never touches the previous key', () => {
+    const storage = holding({ [DATA_KEY]: V3, [PREVIOUS_DATA_KEY]: V2 });
+    const opened = open(storage);
+    expect(opened.data).toEqual(OLD);
+    expect(synced(storage, opened)).toBe(opened);
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: V3, [PREVIOUS_DATA_KEY]: V2 });
+
+    expect(changeAppStore(storage, opened, markSent).written).toBe('saved');
+    expect(JSON.parse(storage.getItem(DATA_KEY)!)).toMatchObject({
+      version: 4,
+      invoices: [{ id: 'other-1', sentAt: '2026-10-05', remindedAt: null }],
+    });
+    expect(storage.getItem(PREVIOUS_DATA_KEY)).toBe(V2);
+  });
+
+  it('saved by another tab before the first change here is followed, not overwritten', () => {
+    const storage = holding({ [DATA_KEY]: V3 });
+    const opened = open(storage);
+    storage.setItem(DATA_KEY, olderAppData(OLD_SINCE, 3));
+    const { store } = changeAppStore(storage, opened, markSent);
+    expect(store.data.invoices.map((i) => [i.id, i.sentAt])).toEqual([
+      ['other-1', '2026-10-05'],
+      ['other-2', null],
+    ]);
+    expect(storage.getItem(DATA_KEY)).toBe(text(store.data));
   });
 });
 
@@ -387,10 +419,10 @@ describe('two tabs of this version on version 2 data', () => {
     expect(synced(storage, moved)).toEqual({ ...store, dataReplaced: true });
   });
 
-  it('take the version 2 text seen for a moment next to the stored version 3 for an older tab’s only until it is gone', () => {
+  it('take the version 2 text seen for a moment next to the stored current version for an older tab’s only until it is gone', () => {
     const storage = holding({ [PREVIOUS_DATA_KEY]: V2 });
     const second = open(storage);
-    // The first tab has stored version 3 and is about to remove the version 2 text.
+    // The first tab has stored the current version and is about to remove the version 2 text.
     storage.setItem(DATA_KEY, text(OLD));
     const between = synced(storage, second);
     expect(between).toMatchObject({ data: OLD, olderTab: 'aside', previousText: null, storedText: text(OLD) });
@@ -460,13 +492,13 @@ describe('an older Invoo saving in another tab', () => {
     expect(followed).toMatchObject({ data: OLD_SINCE, lastWriteFailed: false, olderTab: 'followed' });
   });
 
-  it('cannot change version 3 data: what it saves after the move stays aside, and this tab’s data as it is', () => {
+  it('cannot change current data: what it saves after the move stays aside, and this tab’s data as it is', () => {
     const storage = holding({ [PREVIOUS_DATA_KEY]: V2 });
     const moved = changeAppStore(storage, open(storage), saveLogo).store;
     const stored = text(moved.data);
     expect(snapshot(storage)).toEqual({ [DATA_KEY]: stored });
 
-    // The older tab never read version 3: it saves the data it holds plus its own change.
+    // The older tab never read the current version: it saves the data it holds plus its own change.
     storage.setItem(PREVIOUS_DATA_KEY, V2_SINCE);
     const noted = synced(storage, moved);
     expect(noted).toEqual({ ...moved, olderTab: 'aside' });
@@ -481,7 +513,7 @@ describe('an older Invoo saving in another tab', () => {
     expect(snapshot(storage)).toEqual({ [DATA_KEY]: text(later.store.data), [PREVIOUS_DATA_KEY]: V2_SINCE });
   });
 
-  it('cannot change version 3 data with no tab of this version open: the next visit finds both', () => {
+  it('cannot change current data with no tab of this version open: the next visit finds both', () => {
     const storage = holding({ [PREVIOUS_DATA_KEY]: V2 });
     const moved = changeAppStore(storage, open(storage), saveLogo).store;
     const stored = text(moved.data);
@@ -496,7 +528,7 @@ describe('an older Invoo saving in another tab', () => {
     expect(snapshot(storage)).toEqual({ [DATA_KEY]: stored, [PREVIOUS_DATA_KEY]: V2_SINCE });
   });
 
-  it('is noted by a tab that loaded version 3, also when it saved before that tab listened', () => {
+  it('is noted by a tab that loaded current data, also when it saved before that tab listened', () => {
     const storage = holding({ [DATA_KEY]: text(OLD) });
     const opened = open(storage);
     expect(opened.olderTab).toBeNull();
@@ -522,7 +554,7 @@ describe('an older Invoo saving in another tab', () => {
     expect(synced(storage, cleared).olderTab).toBe('aside');
   });
 
-  it('is never taken over by a tab that has seen version 3 data, even if the data key is emptied', () => {
+  it('is never taken over by a tab that has seen current data, even if the data key is emptied', () => {
     const storage = holding({ [DATA_KEY]: text(OLD_SINCE) });
     const opened = open(storage);
     storage.removeItem(DATA_KEY);
@@ -650,7 +682,7 @@ describe('another tab of this version', () => {
   it('is ignored while what it left under the data key cannot be read; the next change replaces that text', () => {
     const storage = holding({ [DATA_KEY]: text(OLD) });
     const opened = open(storage);
-    for (const unreadable of [CORRUPT, '{"version":3,"invoices":"broken"}', 'null']) {
+    for (const unreadable of [CORRUPT, '{"version":4,"invoices":"broken"}', 'null']) {
       storage.setItem(DATA_KEY, unreadable);
       expect(synced(storage, opened)).toBe(opened);
     }
