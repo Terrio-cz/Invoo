@@ -68,7 +68,8 @@ export function InvoiceList() {
       const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: null });
       toast(withStoredNote(`Faktura ${invoice.number} je zpátky mezi nezaplacenými.`, done));
     } else {
-      const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: today });
+      // The day of the click, not of the last render: the page may have been open since yesterday.
+      const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: todayIso() });
       const tone = done.result === 'stored' ? 'happy' : 'watch';
       toast(withStoredNote(`Faktura ${invoice.number} je zaplacená. Dobrá práce.`, done), tone);
     }

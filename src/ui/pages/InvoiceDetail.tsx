@@ -38,18 +38,18 @@ export function InvoiceDetail({ id }: { id: string }) {
   const total = computeTotals(invoice.items, invoice.supplier.vatPayer).totalCents;
   const reminder = paymentReminder(invoice, today);
 
+  // The marks take the day of the click, not of the last render: the page may have been open since yesterday.
   const togglePaid = () => {
     if (invoice.paid) {
       const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: null });
       toast(withStoredNote(`Faktura ${invoice.number} je zpátky mezi nezaplacenými.`, done));
     } else {
-      const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: today });
+      const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: todayIso() });
       const tone = done.result === 'stored' ? 'happy' : 'watch';
       toast(withStoredNote(`Faktura ${invoice.number} je zaplacená. Dobrá práce.`, done), tone);
     }
   };
 
-  // The day of the click, not of the last render: the page may have been open since yesterday.
   const markSent = (sent: boolean) => {
     const done = dispatch({ type: 'invoice/setSent', id: invoice.id, sentAt: sent ? todayIso() : null });
     const message = sent ? 'je označená jako odeslaná.' : 'už není označená jako odeslaná.';

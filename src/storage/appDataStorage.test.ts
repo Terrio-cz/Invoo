@@ -33,7 +33,7 @@ const v1Invoice = {
   variableSymbol: '202609001',
   bankAccount: '19-2000145399/0800',
   paymentMethod: 'Převodem',
-  supplier: { name: 'Ukázka s.r.o.', street: '', city: '', ico: '27410587', dic: '' },
+  supplier: { name: 'Ukázka s.r.o.', street: '', city: '', ico: '00001121', dic: '' },
   vatPayer: false,
   registryNote: '',
   customer: { name: 'Odběratel Test a.s.', street: '', city: '', ico: '', dic: '' },

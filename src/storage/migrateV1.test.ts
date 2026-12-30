@@ -10,7 +10,7 @@ const supplierV1: PartyV1 = {
   name: 'Ukázka s.r.o.',
   street: 'Vymyšlená 1',
   city: '110 00 Praha 1',
-  ico: '27410587',
+  ico: '00001121',
   dic: '',
 };
 const customerV1: PartyV1 = { name: 'Odběratel Test a.s.', street: 'Testovací 5', city: 'Brno', ico: '', dic: '' };

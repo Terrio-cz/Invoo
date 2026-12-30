@@ -2,7 +2,7 @@ import type { Invoice, InvoiceItem, VatRate } from '../domain/invoice';
 import { defaultAppearance } from '../domain/invoiceAppearance';
 import type { SupplierProfile } from '../domain/supplierProfile';
 
-// Invented companies and numbers only. 27410587 passes the IČO check; both accounts pass mod 11.
+// Invented companies and numbers only. 00001121 passes the IČO check; both accounts pass mod 11.
 
 /** A 1×1 transparent PNG, the smallest valid logo. */
 export const FIXTURE_LOGO =
@@ -26,7 +26,7 @@ export function fixtureItem(
 
 export function fixtureProfile(overrides: Partial<SupplierProfile> = {}): SupplierProfile {
   return {
-    party: { name: 'Ukázka s.r.o.', street: 'Vymyšlená 1', city: 'Praha', zip: '110 00', ico: '27410587', dic: '' },
+    party: { name: 'Ukázka s.r.o.', street: 'Vymyšlená 1', city: 'Praha', zip: '110 00', ico: '00001121', dic: '' },
     vatPayer: false,
     email: '',
     registryNote: 'Zapsáno v obchodním rejstříku (smyšlený záznam).',
@@ -47,7 +47,7 @@ export function fixtureInvoice(overrides: Partial<Invoice> = {}): Invoice {
     taxableSupplyDate: '2026-09-02',
     variableSymbol: '202609001',
     supplier: {
-      party: { name: 'Ukázka s.r.o.', street: 'Vymyšlená 1', city: 'Praha', zip: '110 00', ico: '27410587', dic: '' },
+      party: { name: 'Ukázka s.r.o.', street: 'Vymyšlená 1', city: 'Praha', zip: '110 00', ico: '00001121', dic: '' },
       vatPayer: false,
       email: '',
       registryNote: '',

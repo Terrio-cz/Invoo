@@ -16,7 +16,7 @@ import {
   setSent,
 } from './records';
 
-const invoice = (number: string, customer = 'Odběratel Test a.s.', ico = '27410587') =>
+const invoice = (number: string, customer = 'Odběratel Test a.s.', ico = '00001121') =>
   fixtureInvoice({
     id: number,
     number,
@@ -89,7 +89,7 @@ describe('saveInvoice', () => {
   it('keeps one customer per IČO and lists invoices newest first', () => {
     let data = saveInvoice(emptyAppData(), invoice('2026-09-001'), 'a');
     data = saveInvoice(data, invoice('2026-09-002', 'Odběratel Test s.r.o.'), 'b');
-    data = saveInvoice(data, invoice('2026-09-003', 'Beta', '00001121'), 'c');
+    data = saveInvoice(data, invoice('2026-09-003', 'Beta', '98765434'), 'c');
     expect(data.customers.map((c) => c.name)).toEqual(['Beta', 'Odběratel Test s.r.o.']);
     expect(data.invoices.map((i) => i.number)).toEqual(['2026-09-003', '2026-09-002', '2026-09-001']);
   });
@@ -118,7 +118,7 @@ describe('saveInvoice', () => {
 describe('deleting', () => {
   it('removes an invoice, a customer or a catalog item', () => {
     let data = saveInvoice(emptyAppData(), invoice('2026-09-001'), 'a');
-    data = saveInvoice(data, invoice('2026-09-002', 'Beta', '00001121'), 'b');
+    data = saveInvoice(data, invoice('2026-09-002', 'Beta', '98765434'), 'b');
     data = deleteInvoice(data, '2026-09-001');
     expect(data.invoices.map((i) => i.id)).toEqual(['2026-09-002']);
     data = deleteCustomer(data, { ...data.customers[0]! });

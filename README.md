@@ -46,8 +46,9 @@ vlastním klíčem `invoo.backupReminder.v1`, není součástí zálohy. Připom
 
 Záloha má verzi 4: každá faktura nese datum odeslání a datum připomenutí (`sentAt`, `remindedAt`: `RRRR-MM-DD`, nebo
 `null`, když odeslaná či připomenutá není; chybějící údaj znamená totéž). Zálohy a uložená data verzí 1, 2 a 3 se načtou
-dál, jejich faktury nejsou označené jako odeslané ani připomenuté. Zálohu z novější verze Invoo odmítne a řekne to;
-stejně tak vydaná verze 3 odmítne zálohu verze 4 a svoje data si nechá.
+dál, jejich faktury nejsou označené jako odeslané ani připomenuté. Zálohu z novější verze Invoo odmítne a řekne to.
+Vydané Invoo s verzí dat 3 zálohu verze 4 také odmítne a svoje data si nechá, novější verzi ale nepojmenuje: odpoví jen
+„Soubor není záloha Invoo.“
 
 Od verze 3 každá faktura i nastavení nesou svůj vzhled (šablona, barva, logo, patička) a loga jsou v záloze
 jednou, i když je používá víc faktur (nejvýš 20 log). Loga se v záloze kontrolují stejně přísně jako ostatní údaje:
@@ -58,8 +59,9 @@ Data verze 4 zůstávají pod klíčem `invoo.data.v3` (rozepsaná faktura `invo
 Data verze 3 se pod ním jen přečtou, jako verze 4 se zapíšou až s první změnou. Záložka s verzí Invoo, která zná jen
 data verze 3, pak pozná novější data, přestane ukládat a požádá o obnovení stránky, takže nová pole nesmaže.
 
-Dřívější data z klíče `invoo.data.v2` se jen přečtou; při první uložené změně se zapíšou pod nový klíč a teprve potom se starý klíč
-odstraní (nevejdou-li se obě kopie vedle sebe, uvolní starý klíč místo předem a při neúspěchu se vrátí beze změny).
+Dřívější data z klíče `invoo.data.v2` se jen přečtou; při první uložené změně se zapíšou pod nový klíč a teprve potom
+se starý klíč odstraní (nevejdou-li se obě kopie vedle sebe, uvolní starý klíč místo předem a při neúspěchu se vrátí
+beze změny).
 Rozepsaná faktura z dřívější verze se při tom přenese s daty (zkopíruje se; když se dvě kopie do úložiště nevejdou,
 přesune se). Pod starý klíč už Invoo nic nového nezapisuje.
 
@@ -86,8 +88,9 @@ Mezi záložkami stejné verze se změny přebírají samy; před každým ulož
 uložila jiná, aby to nepřepsala. Nová faktura, jejíž číslo si mezitím vzala faktura uložená v jiné záložce, se
 neuloží přes ni: formulář zůstane otevřený, rozepsaná faktura zůstane (i po obnovení stránky) a Invoo řekne, že číslo
 už existuje. Smaže-li jiná záložka fakturu, kterou máš právě otevřenou k úpravě, formulář zůstane i s tím, co jsi
-napsal, a Invoo na to upozorní; uložením se faktura vrátí mezi uložené, se stavem zaplacení, odeslání a připomenutí, jaký měla při
-otevření, ale bez loga, pokud se s ní z prohlížeče odstranilo i logo, které už nepoužívala žádná jiná faktura ani nastavení.
+napsal, a Invoo na to upozorní; uložením se faktura vrátí mezi uložené, se stavem zaplacení, odeslání a
+připomenutí, jaký měla při otevření, ale bez loga, pokud se s ní z prohlížeče odstranilo i logo, které už nepoužívala
+žádná jiná faktura ani nastavení.
 
 Přechod z Invokitu (dřívější název aplikace): data ze starého klíče `invokit.data.v1` i zálohy verze 1 se při prvním
 spuštění nebo při obnově automaticky převedou na aktuální verzi se stejnými částkami; starý klíč zůstává v prohlížeči
@@ -107,7 +110,8 @@ pnpm dev
 
 Formát uložených dat má číslo verze (`version`, teď 4). Každá změna, kterou by už vydaná verze Invoo neuměla přečíst,
 musí číslo zvýšit: vyšší verzi starší Invoo pozná a nechá být, kdežto data, která jen nedokáže přečíst, otevřená
-záložka ignoruje a při dalším uložení přepíše.
+záložka ignoruje a při dalším uložení přepíše. Číslo zvyšuje i každý přidaný údaj, který by starší verze při svém dalším
+uložení zahodila (proto vznikla verze 4).
 
 Push do `main` nasadí aplikaci na GitHub Pages (`.github/workflows/pages.yml`). `public/CNAME` nese doménu `invoo.cz`;
 vlastní doménu je potřeba nastavit i v Settings → Pages a v DNS.
