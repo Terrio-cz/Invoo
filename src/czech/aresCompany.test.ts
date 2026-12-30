@@ -22,6 +22,7 @@ describe('parseAresCompany', () => {
       dic: 'CZ00001121',
       endedOn: '2025-03-31',
       addressUnsplit: false,
+      vatRegistrationEnded: false,
     });
   });
 
@@ -41,6 +42,54 @@ describe('parseAresCompany', () => {
     { source: 'no DIČ for a company that is not registered', changes: { dic: undefined }, dic: '' },
   ])('takes $source', ({ changes, dic }) => {
     expect(parseAresCompany(response(changes), ICO)).toMatchObject({ dic });
+  });
+
+  it.each([
+    { state: 'ended', changes: { seznamRegistraci: { stavZdrojeDph: 'ZANIKLY' } }, ended: true },
+    { state: 'active', changes: { seznamRegistraci: { stavZdrojeDph: 'AKTIVNI' } }, ended: false },
+    { state: 'missing with the whole register list', changes: {}, ended: false },
+    {
+      state: 'missing in the register list',
+      changes: { seznamRegistraci: { stavZdrojeRes: 'ZANIKLY' } },
+      ended: false,
+    },
+    { state: 'unknown', changes: { seznamRegistraci: { stavZdrojeDph: 'NOVY_STAV' } }, ended: false },
+    {
+      state: 'active for the group, ended for the member',
+      changes: {
+        dicSkDph: 'CZ699999999',
+        seznamRegistraci: { stavZdrojeDph: 'ZANIKLY', stavZdrojeSkDph: 'AKTIVNI' },
+      },
+      ended: false,
+    },
+    {
+      state: 'ended for the group, active for the member',
+      changes: {
+        dicSkDph: 'CZ699999999',
+        seznamRegistraci: { stavZdrojeDph: 'AKTIVNI', stavZdrojeSkDph: 'ZANIKLY' },
+      },
+      ended: true,
+    },
+    {
+      state: 'ended for a company whose group field holds no DIČ',
+      changes: { dicSkDph: 'N/A', seznamRegistraci: { stavZdrojeDph: 'ZANIKLY' } },
+      ended: true,
+    },
+  ])('reads the VAT registration state $state as ended: $ended', ({ changes, ended }) => {
+    expect(parseAresCompany(response(changes), ICO)).toMatchObject({ vatRegistrationEnded: ended });
+  });
+
+  it.each([
+    { problem: 'a text list', seznamRegistraci: 'ZANIKLY' },
+    { problem: 'an array list', seznamRegistraci: [{ stavZdrojeDph: 'ZANIKLY' }] },
+    { problem: 'a null list', seznamRegistraci: null },
+    { problem: 'a numeric state', seznamRegistraci: { stavZdrojeDph: 42 } },
+  ])('keeps the company when the register state is malformed: $problem', ({ seznamRegistraci }) => {
+    expect(parseAresCompany(response({ seznamRegistraci }), ICO)).toMatchObject({
+      name: 'Smyšlená pekárna s.r.o.',
+      dic: 'CZ00001121',
+      vatRegistrationEnded: false,
+    });
   });
 
   it('leaves the address empty when the response has none', () => {

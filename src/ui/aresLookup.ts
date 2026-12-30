@@ -58,6 +58,7 @@ function doneMessage(company: AresCompany, showsDic: boolean): string {
   if (!company.dic && showsDic) parts.push('DIČ z ARES nepřišlo, případně ho doplň.');
   const address = addressNote(company);
   if (address) parts.push(address);
+  if (company.vatRegistrationEnded && showsDic) parts.push('Pozor, registrace k DPH podle ARES zanikla.');
   if (company.endedOn) parts.push(`Pozor, subjekt podle ARES zanikl ${formatCzechDate(company.endedOn)}.`);
   return parts.join(' ');
 }
