@@ -36,6 +36,14 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
 - k faktuře po splatnosti nabídne slušný text připomínky s číslem, částkou, splatností, účtem a variabilním symbolem:
   zkopíruješ ho, nebo ho otevřeš jako předvyplněný e-mail. Invoo samo nic neposílá; text předá tvému poštovnímu
   programu (může to být i webová pošta) až po kliknutí na odkaz, adresu doplníš a e-mail odešleš tam
+- **Export pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo
+  DUZP (faktury neplátce se řadí vždy podle data vystavení); sloupce jsou číslo, data vystavení, DUZP a splatnosti,
+  odběratel s IČO a DIČ, základ a DPH podle sazeb, částka neplátce, celkem, datum úhrady a stav; částky jsou v Kč
+  s desetinnou čárkou, stav platí ke dni exportu, u faktury zaplacené bez data zůstane datum úhrady prázdné; faktury
+  bez data se do exportu nedostanou a Invoo je vyjmenuje. Údaje, které by tabulkový program převedl na číslo nebo datum
+  (třeba IČO s nulami nebo číslo faktury), nesou neviditelný tabulátor, text začínající jako vzorec apostrof.
+  V LibreOffice při otevření zvol UTF-8, oddělovač středník a nezaškrtávej „Pole v uvozovkách jako text“. Export
+  nenahrazuje zálohu
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
 - rozepsaná nová faktura přežije zavření stránky
 - neplátci DPH ukáže obrat za kalendářní rok proti limitu 2 000 000 Kč, upozorní od 80 % (1 600 000 Kč), po překročení

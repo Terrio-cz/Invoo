@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import type { Invoice } from '../domain/invoice';
+import type { Period } from '../domain/period';
+import { fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
+import { accountantCsv, accountantFileName, selectForExport, type ExportDate } from './accountantExport';
+
+const PAYER = { ...fixtureInvoice().supplier, vatPayer: true };
+
+/** The data rows as cells, for invoices whose texts hold no semicolon. */
+function rows(invoices: Invoice[]): string[][] {
+  return accountantCsv(invoices, '2026-09-02')
+    .split('\r\n')
+    .slice(1, -1)
+    .map((line) => line.split(';'));
+}
+
+/** From "Základ 21 %" to "Celkem". */
+const amounts = (invoice: Invoice) => rows([invoice])[0]?.slice(7, 14);
+
+describe('accountantCsv', () => {
+  it('splits a payer invoice by rate and adds up to the total of the app', () => {
+    const invoice = fixtureInvoice({
+      supplier: PAYER,
+      items: [
+        fixtureItem('Vývoj', '3', 123_450, 21),
+        fixtureItem('Kniha', '1', 10_000, 12),
+        fixtureItem('Poštovné', '1', 20_000, 0),
+      ],
+    });
+    expect(amounts(invoice)).toEqual(['"3703,50"', '"777,74"', '100', '12', '200', '', '"4793,24"']);
+  });
+
+  it("puts a non-payer's amount in its own column and leaves DUZP and the rates empty", () => {
+    const row = rows([fixtureInvoice()])[0];
+    expect([row?.[2], ...(row?.slice(7, 14) ?? [])]).toEqual(['', '', '', '', '', '', '8000', '8000']);
+  });
+
+  it("keeps a payer's 0 % supply in the 0 % base", () => {
+    const invoice = fixtureInvoice({ supplier: PAYER, items: [fixtureItem('Export', '1', 20_000, 0)] });
+    expect(amounts(invoice)).toEqual(['', '', '', '', '200', '', '200']);
+  });
+
+  it('invents no paid date for an invoice paid without one', () => {
+    expect(rows([fixtureInvoice({ paid: true, paidAt: null })])[0]?.slice(14)).toEqual(['', 'Zaplaceno']);
+  });
+
+  it('orders the rows by number, not by its text', () => {
+    const numbers = rows([fixtureInvoice({ number: 'F-1000' }), fixtureInvoice({ number: 'F-999' })]);
+    expect(numbers.map((row) => row[0])).toEqual(['F-999', 'F-1000']);
+  });
+});
+
+describe('selectForExport', () => {
+  const september = { from: '2026-09-01', to: '2026-09-30' };
+  const october = { from: '2026-10-01', to: '2026-10-31' };
+
+  it.each<[ExportDate, typeof september, number]>([
+    ['issueDate', september, 1],
+    ['issueDate', october, 0],
+    ['taxableSupplyDate', september, 0],
+    ['taxableSupplyDate', october, 1],
+  ])('filters by %s within %o, ends included', (by, range, count) => {
+    const invoice = fixtureInvoice({ supplier: PAYER, issueDate: '2026-09-30', taxableSupplyDate: '2026-10-01' });
+    expect(selectForExport([invoice], by, range).selected).toHaveLength(count);
+  });
+
+  it('files a non-payer by the issue date even when DUZP is chosen', () => {
+    const invoice = fixtureInvoice({ issueDate: '2026-09-02', taxableSupplyDate: '2026-10-05' });
+    expect(selectForExport([invoice], 'taxableSupplyDate', september).selected).toEqual([invoice]);
+  });
+
+  it('reports an undated invoice instead of placing it', () => {
+    const invoice = fixtureInvoice({ issueDate: '' });
+    expect(selectForExport([invoice], 'issueDate', september)).toEqual({ selected: [], undated: [invoice] });
+  });
+});
+
+describe('accountantFileName', () => {
+  it.each<[Period, ExportDate, string]>([
+    [{ kind: 'month', year: 2026, month: 9 }, 'taxableSupplyDate', 'invoo-faktury-2026-09-podle-duzp.csv'],
+    [{ kind: 'quarter', year: 2026, quarter: 3 }, 'issueDate', 'invoo-faktury-2026-Q3-podle-vystaveni.csv'],
+    [{ kind: 'year', year: 2026 }, 'issueDate', 'invoo-faktury-2026-podle-vystaveni.csv'],
+    [
+      { kind: 'custom', from: '2026-09-01', to: '2026-09-15' },
+      'taxableSupplyDate',
+      'invoo-faktury-2026-09-01-az-2026-09-15-podle-duzp.csv',
+    ],
+  ])('names the file of %o by %s', (period, by, name) => {
+    expect(accountantFileName(period, by)).toBe(name);
+  });
+});

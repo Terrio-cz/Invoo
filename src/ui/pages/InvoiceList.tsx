@@ -6,8 +6,10 @@ import { sortInvoices, type InvoiceSort } from '../../domain/invoiceSort';
 import { getStatus, type InvoiceStatus } from '../../domain/invoiceStatus';
 import { computeTotals } from '../../domain/invoiceTotals';
 import { formatCzk, formatCzkRound } from '../../domain/money';
+import { savedProfile } from '../../domain/supplierProfile';
 import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
+import { AccountantExport } from '../components/AccountantExport';
 import { Eyes } from '../components/Eyes';
 import { IconCheck, IconCopy, IconEye, IconPencil, IconSearch, IconUndo } from '../components/Icons';
 import { StatsPanel } from '../components/StatsPanel';
@@ -119,6 +121,8 @@ export function InvoiceList() {
           <Eyes size={26} mood={stats.overdue.count > 0 ? 'watch' : 'happy'} variant="solid" className="stat__eyes" />
         </div>
       </section>
+
+      <AccountantExport invoices={data.invoices} vatPayer={savedProfile(data)?.vatPayer ?? false} today={today} />
 
       <section className="list-main" aria-label="Seznam faktur">
         <div className="toolbar">
