@@ -10,7 +10,7 @@ const supplierV1: PartyV1 = {
   name: 'Ukázka s.r.o.',
   street: 'Vymyšlená 1',
   city: '110 00 Praha 1',
-  ico: '27410587',
+  ico: '00001121',
   dic: '',
 };
 const customerV1: PartyV1 = { name: 'Odběratel Test a.s.', street: 'Testovací 5', city: 'Brno', ico: '', dic: '' };
@@ -132,12 +132,13 @@ describe('migrateV1', () => {
     expect(computeTotals(migrated.items, false).totalCents).toBe(10_000);
   });
 
-  it('turns a v1 backup file into valid v3 data with the default look and no logos', () => {
+  it('turns a v1 backup file into valid current data with the default look, no logos and nothing sent', () => {
     const file = JSON.stringify(
       dataV1([invoiceV1('2026-09-001', [{ quantity: '1', unit: 'ks', description: 'A', unitPrice: '1' }])]),
     );
     const data = parseAppData(file);
-    expect(data.version).toBe(3);
+    expect(data.version).toBe(4);
+    expect(data.invoices[0]).toMatchObject({ sentAt: null, remindedAt: null });
     expect(data.invoices[0]?.number).toBe('2026-09-001');
     expect(data.logos).toEqual([]);
     expect(data.invoices[0]?.appearance).toEqual(defaultAppearance());

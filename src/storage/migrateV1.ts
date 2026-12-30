@@ -7,7 +7,7 @@ import { uniqueInvoiceId } from '../domain/invoiceNumber';
 import { LIMITS } from '../domain/limits';
 import { lineTotalCents, parseQuantity } from '../domain/money';
 import { profileFromSnapshot, type SupplierProfile } from '../domain/supplierProfile';
-import type { AppData } from './appData';
+import { CURRENT_VERSION, type AppData } from './appData';
 import type { AppDataV1, InvoiceItemV1, InvoiceV1, PartyV1, SavedInvoiceV1, SupplierProfileV1 } from './appDataV1';
 
 // v1 read decimals with this parser and multiplied floats; the migration repeats it so issued totals stay identical.
@@ -80,6 +80,8 @@ function migrateInvoice(invoice: InvoiceV1, id: string, paid: boolean, savedAt: 
     showQr: true,
     paid,
     paidAt: null,
+    sentAt: null,
+    remindedAt: null,
     savedAt: clip(savedAt),
   };
 }
@@ -110,8 +112,9 @@ function migrateCatalog(items: InvoiceItemV1[]): CatalogItem[] {
 }
 
 /**
- * v1 → v3. Items get VAT rate 0 and keep the v1 float line total where exact arithmetic differs, so every issued
- * total stays the same; v1 paid invoices get no invented payment date; everything prints in the default look.
+ * v1 → v4. Items get VAT rate 0 and keep the v1 float line total where exact arithmetic differs, so every issued
+ * total stays the same; v1 paid invoices get no invented payment date, no invoice counts as sent or
+ * reminded; everything prints in the default look.
  */
 export function migrateV1(v1: AppDataV1): AppData {
   const taken = new Set<string>();
@@ -126,7 +129,7 @@ export function migrateV1(v1: AppDataV1): AppData {
   );
   const supplier = v1.supplier ? migrateProfile(v1.supplier) : newest ? profileFromSnapshot(newest.supplier) : null;
   return {
-    version: 3,
+    version: CURRENT_VERSION,
     supplier,
     invoices,
     // v1 kept these lists without a limit; the first ones (v1 sorted them by name) stay within the v2 limits.

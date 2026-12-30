@@ -62,6 +62,10 @@ describe('appReducer', () => {
     const data = saved();
     const gone = { data, problem: INVOICE_GONE };
     expect(applyAppAction(data, { type: 'invoice/setPaid', id: 'smazana', paidAt: '2026-09-10' })).toEqual(gone);
+    expect(applyAppAction(data, { type: 'invoice/setSent', id: 'smazana', sentAt: '2026-09-03' })).toEqual(gone);
+    expect(applyAppAction(data, { type: 'invoice/setReminded', id: 'smazana', remindedAt: '2026-09-20' })).toEqual(
+      gone,
+    );
     expect(applyAppAction(data, { type: 'invoice/delete', id: 'smazana' })).toEqual(gone);
   });
 
@@ -72,6 +76,11 @@ describe('appReducer', () => {
     ).toBeNull();
     expect(applyAppAction(data, { type: 'customer/delete', customer: fixtureInvoice().customer }).problem).toBeNull();
     expect(applyAppAction(data, { type: 'backup/exported', at: '2026-09-30' }).problem).toBeNull();
+  });
+
+  it('marks an invoice reminded without marking it sent', () => {
+    const data = appReducer(saved(), { type: 'invoice/setReminded', id: '2026-09-001', remindedAt: '2026-09-20' });
+    expect(data.invoices[0]).toMatchObject({ sentAt: null, remindedAt: '2026-09-20' });
   });
 
   it('saves the profile as a copy', () => {
