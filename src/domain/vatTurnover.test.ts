@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
+import type { Invoice } from './invoice';
+import { vatTurnover } from './vatTurnover';
+
+const ICO = '27410587';
+
+function invoice(cents: number, overrides: Partial<Invoice> = {}): Invoice {
+  return fixtureInvoice({ items: [fixtureItem('Práce', '1', cents)], ...overrides });
+}
+
+function supplierWith(ico: string, vatPayer = false): Invoice['supplier'] {
+  const { supplier } = fixtureInvoice();
+  return { ...supplier, vatPayer, party: { ...supplier.party, ico } };
+}
+
+describe('vatTurnover', () => {
+  it.each([
+    [159_999_999, 'below'],
+    [160_000_000, 'near'],
+    [200_000_000, 'near'],
+    [200_000_001, 'over'],
+    [253_650_000, 'over'],
+    [253_650_001, 'overImmediate'],
+  ])('puts a turnover of %i haléře into the state %s', (cents, state) => {
+    expect(vatTurnover([invoice(cents)], ICO, '2026-12-30').current.state).toBe(state);
+  });
+
+  it("counts a payer's invoice without VAT", () => {
+    const paid = fixtureInvoice({
+      supplier: supplierWith(ICO, true),
+      items: [fixtureItem('Práce', '1', 10_000_000, 21)],
+    });
+    expect(vatTurnover([paid], ICO, '2026-12-30').current.cents).toBe(10_000_000);
+  });
+
+  it('counts only invoices issued in the calendar year of today', () => {
+    const invoices = [
+      invoice(1, { issueDate: '2026-01-01', taxableSupplyDate: '2025-12-31' }),
+      invoice(20, { issueDate: '2026-12-31' }),
+      invoice(300, { issueDate: '2025-12-31' }),
+      invoice(4_000, { issueDate: '2027-01-01' }),
+    ];
+    expect(vatTurnover(invoices, ICO, '2026-12-30').current.cents).toBe(21);
+  });
+
+  it('lowers the turnover by a negative invoice', () => {
+    expect(vatTurnover([invoice(100_000), invoice(-40_000)], ICO, '2026-12-30').current.cents).toBe(60_000);
+  });
+
+  it('leaves out another IČO and counts a blank or spaced one', () => {
+    const invoices = [
+      invoice(1, { supplier: supplierWith('12345679') }),
+      invoice(20, { supplier: supplierWith('') }),
+      invoice(300, { supplier: supplierWith('274 10 587') }),
+    ];
+    expect(vatTurnover(invoices, ICO, '2026-12-30').current.cents).toBe(320);
+  });
+
+  it("reports last year's exceeded limit in January", () => {
+    const { previousOver } = vatTurnover([invoice(200_000_001)], ICO, '2027-01-01');
+    expect(previousOver).toEqual({ year: 2026, cents: 200_000_001, state: 'over' });
+  });
+
+  it('reports nothing for last year at exactly the limit', () => {
+    expect(vatTurnover([invoice(200_000_000)], ICO, '2027-01-01').previousOver).toBeNull();
+  });
+
+  it('reports nothing for an excess in 2024', () => {
+    const old = invoice(300_000_000, { issueDate: '2024-06-01' });
+    expect(vatTurnover([old], ICO, '2025-01-01').previousOver).toBeNull();
+  });
+
+  it('counts an undated invoice as left out instead of adding it', () => {
+    const result = vatTurnover([invoice(500, { issueDate: '' })], ICO, '2026-12-30');
+    expect(result.undatedCount).toBe(1);
+    expect(result.current.cents).toBe(0);
+  });
+});
