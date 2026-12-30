@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../domain/invoice';
 import type { Period } from '../domain/period';
-import { fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
+import { fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
 import { accountantCsv, accountantFileName, selectForExport, type ExportDate } from './accountantExport';
 
 const PAYER = { ...fixtureInvoice().supplier, vatPayer: true };
@@ -15,7 +15,7 @@ function rows(invoices: Invoice[]): string[][] {
 }
 
 /** From "Základ 21 %" to "Celkem". */
-const amounts = (invoice: Invoice) => rows([invoice])[0]?.slice(7, 14);
+const amounts = (invoice: Invoice) => rows([invoice])[0]?.slice(7, 15);
 
 describe('accountantCsv', () => {
   it('splits a payer invoice by rate and adds up to the total of the app', () => {
@@ -27,7 +27,7 @@ describe('accountantCsv', () => {
         fixtureItem('Poštovné', '1', 20_000, 0),
       ],
     });
-    expect(amounts(invoice)).toEqual(['"3703,50"', '"777,74"', '100', '12', '200', '', '"4793,24"']);
+    expect(amounts(invoice)).toEqual(['"3703,50"', '"777,74"', '100', '12', '200', '', '', '"4793,24"']);
   });
 
   it('exports the bases and VAT left after an item discount and an invoice discount', () => {
@@ -41,25 +41,32 @@ describe('accountantCsv', () => {
       ],
       discount: { kind: 'amount', cents: 10_000 },
     });
-    expect(amounts(invoice)).toEqual(['"2612,90"', '"548,71"', '"387,10"', '"46,45"', '', '', '"3595,16"']);
+    expect(amounts(invoice)).toEqual(['"2612,90"', '"548,71"', '"387,10"', '"46,45"', '', '', '', '"3595,16"']);
   });
 
   it("puts a non-payer's amount in its own column and leaves DUZP and the rates empty", () => {
     const row = rows([fixtureInvoice()])[0];
-    expect([row?.[2], ...(row?.slice(7, 14) ?? [])]).toEqual(['', '', '', '', '', '', '8000', '8000']);
+    expect([row?.[2], ...(row?.slice(7, 15) ?? [])]).toEqual(['', '', '', '', '', '', '', '8000', '8000']);
+  });
+
+  it('gives the reverse charge its own base, so the columns add up to the total', () => {
+    // 6 120,00 + 1 285,20 + 225,00 + 27,00 + 90,00 + 1 620,00 = 9 367,20.
+    const [header = ''] = accountantCsv([], '2026-09-02').split('\r\n');
+    expect(header.split(';').slice(11, 13)).toEqual(['Základ 0 %', 'Základ přenesená daňová povinnost']);
+    expect(amounts(fixtureReverseCharge())).toEqual(['6120', '"1285,20"', '225', '27', '90', '1620', '', '"9367,20"']);
   });
 
   it("keeps a payer's 0 % supply in the 0 % base", () => {
     const invoice = fixtureInvoice({ supplier: PAYER, items: [fixtureItem('Export', '1', 20_000, 0)] });
-    expect(amounts(invoice)).toEqual(['', '', '', '', '200', '', '200']);
+    expect(amounts(invoice)).toEqual(['', '', '', '', '200', '', '', '200']);
   });
 
   it('invents no paid date for an invoice paid without one', () => {
-    expect(rows([fixtureInvoice({ paid: true, paidAt: null })])[0]?.slice(14)).toEqual(['', 'Zaplaceno']);
+    expect(rows([fixtureInvoice({ paid: true, paidAt: null })])[0]?.slice(15)).toEqual(['', 'Zaplaceno']);
   });
 
   it('gives an unpaid invoice no paid date, even with one stored', () => {
-    expect(rows([fixtureInvoice({ paid: false, paidAt: '2026-09-10' })])[0]?.[14]).toBe('');
+    expect(rows([fixtureInvoice({ paid: false, paidAt: '2026-09-10' })])[0]?.[15]).toBe('');
   });
 
   it('orders the rows by number, not by its text', () => {
