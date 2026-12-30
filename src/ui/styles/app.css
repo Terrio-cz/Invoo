@@ -1476,7 +1476,6 @@ select.sort {
 }
 
 .paper {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2.4em;
@@ -1712,17 +1711,21 @@ select.sort {
   --eye: 1em !important;
 }
 
+.paper__head,
 .paper__stamp {
-  position: absolute;
-  top: 10.5em;
-  right: 3.4em;
+  order: -1;
+}
+
+/* A row of its own in the flow, right under the header: a header or a name of any height never runs under it. */
+.paper__stamp {
+  align-self: flex-end;
+  margin: -0.6em 1em -0.6em 0;
   display: inline-flex;
   align-items: center;
   gap: 0.6em;
   padding: 0.5em 1.1em;
   border: 0.18em solid var(--ok-ink);
   border-radius: 99em;
-  background: rgb(255 255 255 / 0.85);
   color: var(--ok-ink);
   font-weight: 800;
   transform: rotate(-6deg);
@@ -2538,7 +2541,7 @@ select.sort {
 }
 
 /* =========================================================================
-   Tisk: na papír jde jen faktura, nic dalšího.
+   Tisk: na papír jde jen faktura (v Nastavení náhled jejího vzhledu), nic dalšího.
    ========================================================================= */
 @media print {
   /* The page margin comes from here (or the print dialog); the paper itself adds none and has no fixed size. */
@@ -2626,6 +2629,12 @@ select.sort {
     font-size: 2.6em;
   }
 
+  .paper__stamp {
+    margin: 0 1em 0 0;
+    padding: 0.15em 1em;
+    transform: rotate(-3deg);
+  }
+
   .paper__parties,
   .paper__items td,
   .paper__vat th,
@@ -2666,6 +2675,27 @@ select.sort {
   /* A printed page is as narrow as a phone: drop the room the mobile layout keeps for the tab bar. */
   .shell--app .main {
     padding: 0;
+  }
+
+  /* Nastavení prints only the look preview; the form and the backup cards are of no use on paper. */
+  .settings__side,
+  .settings__form > :not(:has(.appearance__preview)),
+  .settings__form > .card > :not(.appearance__preview) {
+    display: none !important;
+  }
+
+  .settings {
+    display: block;
+  }
+
+  .settings__form > .card {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .appearance__preview {
+    max-width: none;
   }
 
   /* QR Platba asks for at least 25 mm on paper. */

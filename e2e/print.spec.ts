@@ -1,7 +1,28 @@
+import type { Locator } from '@playwright/test';
 import { largestBackup } from './largestBackup';
 import { fillInvoiceDiscount, fillNewInvoice, restoreBackup, saveInvoice, saveSupplier } from './forms';
 import { expectOneA4Page } from './pdf';
 import { expect, test } from './test';
+
+/** The texts of the paper with a line box that the paid stamp's bounding box touches. */
+function textsUnderStamp(paper: Locator): Promise<string[]> {
+  return paper.evaluate((root) => {
+    const stamp = root.querySelector('.paper__stamp')!;
+    const area = stamp.getBoundingClientRect();
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const covered: string[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (stamp.contains(node) || !node.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const touches = [...range.getClientRects()].some(
+        (line) => line.left < area.right && line.right > area.left && line.top < area.bottom && line.bottom > area.top,
+      );
+      if (touches) covered.push(node.textContent);
+    }
+    return covered;
+  });
+}
 
 test('a non-payer invoice prints as one A4 page with the paper only', async ({ page }) => {
   await page.goto('./');
@@ -104,3 +125,48 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
     await expectOneA4Page(page);
   });
 }
+
+for (const template of ['invoo', 'klasik', 'minimal'] as const) {
+  test(`the paid stamp covers no text of a long customer on one A4 page: ${template}`, async ({ page }) => {
+    const customer = {
+      name: 'Smyšlené sdružení pro zkoušení velmi dlouhých názvů odběratelů a jejich poboček v krajích, spolek',
+      street: 'Třída Vymyšlených zkušebních odběratelů a dlouhých názvů ulic 12345/678',
+    };
+    await page.goto('./');
+    await restoreBackup(page, largestBackup(template, { paidAt: '2026-09-10', customer }));
+    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+    await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+
+    const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+    await expect(paper.getByText(/^Zaplaceno 10\./)).toBeVisible();
+    await expect(paper).toContainText(customer.name);
+    expect(await textsUnderStamp(paper)).toEqual([]);
+
+    await page.emulateMedia({ media: 'print' });
+    // The printable width of A4 with the margins of the print CSS (186 mm), so the lines wrap as on paper.
+    await page.setViewportSize({ width: 703, height: 1047 });
+    await expect(paper.getByText(/^Zaplaceno 10\./)).toBeVisible();
+    expect(await textsUnderStamp(paper)).toEqual([]);
+    await expectOneA4Page(page);
+  });
+}
+
+test('printing Nastavení gives one A4 page with the look preview instead of the form', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+
+  const form = [
+    page.getByRole('heading', { level: 1 }),
+    page.getByLabel('Jméno nebo název firmy'),
+    page.getByRole('button', { name: 'Stáhnout zálohu (JSON)' }),
+    // A control of the card that holds the preview.
+    page.getByText('Patička Vystaveno v Invoo', { exact: true }),
+  ];
+  // Seen on screen first: a locator that matches nothing would pass toBeHidden in print.
+  for (const element of form) await expect(element).toBeVisible();
+
+  await page.emulateMedia({ media: 'print' });
+  for (const element of form) await expect(element).toBeHidden();
+  await expect(page.getByRole('figure', { name: 'Náhled vzhledu faktury' }).getByRole('article')).toBeVisible();
+  await expectOneA4Page(page);
+});
