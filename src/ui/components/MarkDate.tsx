@@ -13,35 +13,43 @@ interface MarkDateProps {
   mark: InvoiceMark;
   /** The stored day; null or '' when the data has none. */
   date: string | null;
-  /** Called only with a valid day that differs from the stored one. */
+  /** The form is shown; the page keeps it, so it knows when another tab takes the mark away under it. */
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  /** Called only with a valid day the user changed. */
   onSave: (date: string) => void;
 }
 
 /** Corrects the day of a mark. */
-export function MarkDate({ mark, date, onSave }: MarkDateProps) {
+export function MarkDate({ mark, date, open, onOpen, onClose, onSave }: MarkDateProps) {
   // The draft is stored only on submit: while a year is typed the input holds complete but wrong dates (0002, 0020).
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  // Compared with the draft instead of `date`: an untouched form must not undo a correction made in another tab.
+  const [openedWith, setOpenedWith] = useState('');
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
-  const open = draft !== null;
   const id = `mark-date-${mark}`;
 
   useEffect(() => {
     if (open) input.current?.focus();
-    else if (wasOpen.current) opener.current?.focus();
+    // Only when the focus fell with the form: opening another mark's form closes this one and keeps the focus there.
+    else if (wasOpen.current && document.activeElement === document.body) opener.current?.focus();
     wasOpen.current = open;
   }, [open]);
 
-  const close = () => {
-    setDraft(null);
+  const start = () => {
+    setDraft(date ?? '');
+    setOpenedWith(date ?? '');
     setError(null);
+    onOpen();
   };
 
-  if (draft === null) {
+  if (!open) {
     return (
-      <button ref={opener} type="button" className="btn btn--ghost btn--sm" onClick={() => setDraft(date ?? '')}>
+      <button ref={opener} type="button" className="btn btn--ghost btn--sm" onClick={start}>
         {mark === 'paid' && !date ? 'Doplnit datum úhrady' : TEXTS[mark].change}
       </button>
     );
@@ -55,14 +63,14 @@ export function MarkDate({ mark, date, onSave }: MarkDateProps) {
       input.current?.focus();
       return;
     }
-    if (draft !== date) onSave(draft);
-    close();
+    if (draft !== openedWith) onSave(draft);
+    onClose();
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
     event.preventDefault();
-    close();
+    onClose();
   };
 
   return (
@@ -86,7 +94,7 @@ export function MarkDate({ mark, date, onSave }: MarkDateProps) {
         <button type="submit" className="btn btn--dark btn--sm">
           Uložit datum
         </button>
-        <button type="button" className="btn btn--ghost btn--sm" onClick={close}>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>
           Zrušit
         </button>
       </div>

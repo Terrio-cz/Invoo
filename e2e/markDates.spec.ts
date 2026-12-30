@@ -1,3 +1,4 @@
+import type { BrowserContext, Page } from '@playwright/test';
 import { fillNewInvoice, saveInvoice, saveSupplier } from './forms';
 import { expect, test } from './test';
 
@@ -44,4 +45,42 @@ test('a payment date is corrected by keyboard, refusing a future day, and surviv
   await page.keyboard.press('Escape');
   await expect(change).toBeFocused();
   await expect(summary.getByText('zaplaceno 28. 08. 2026')).toBeVisible();
+});
+
+/** Two tabs of one browser on the same paid invoice; the second one has the payment date form open. */
+async function openInTwoTabs(context: BrowserContext, first: Page): Promise<Page> {
+  await first.goto('./');
+  await saveSupplier(first);
+  await fillNewInvoice(first, [{ description: 'Údržba webu', quantity: '1', price: '100' }]);
+  await saveInvoice(first);
+  await first.getByRole('button', { name: 'Označit jako zaplacenou' }).click();
+  const second = await context.newPage();
+  await second.goto(first.url());
+  await second.getByRole('button', { name: 'Změnit datum úhrady' }).click();
+  await expect(second.getByLabel('Datum úhrady', { exact: true })).toBeFocused();
+  return second;
+}
+
+test('an untouched form does not undo a date corrected in another tab', async ({ context, page }) => {
+  const other = await openInTwoTabs(context, page);
+
+  await page.getByRole('button', { name: 'Změnit datum úhrady' }).click();
+  await page.getByLabel('Datum úhrady', { exact: true }).fill('2026-08-28');
+  await page.getByRole('button', { name: 'Uložit datum' }).click();
+  await expect(other.getByRole('complementary').getByText('zaplaceno 28. 08. 2026')).toBeVisible();
+
+  await other.keyboard.press('Enter');
+  await expect(other.getByRole('button', { name: 'Změnit datum úhrady' })).toBeFocused();
+  await other.reload();
+  await expect(other.getByRole('complementary').getByText('zaplaceno 28. 08. 2026')).toBeVisible();
+});
+
+test('a form whose mark another tab removed says why it closed and keeps the focus', async ({ context, page }) => {
+  const other = await openInTwoTabs(context, page);
+
+  await page.getByRole('button', { name: 'Vrátit mezi nezaplacené' }).click();
+
+  await expect(other.getByText('Označení mezitím zrušila jiná záložka, datum se nezměnilo.')).toBeVisible();
+  await expect(other.getByRole('heading', { name: /^Faktura 2026-/, level: 1 })).toBeFocused();
+  await expect(other.getByRole('button', { name: 'Označit jako zaplacenou' })).toBeVisible();
 });
