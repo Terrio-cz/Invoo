@@ -51,10 +51,10 @@ describe('invoiceStats', () => {
   it('keys two customers of the same name, count and total apart', () => {
     const first = saved('2026-09-02', '2026-09-16', 10_000, false, 'Acme');
     const second = saved('2026-09-03', '2026-09-17', 10_000, false, 'Acme');
-    first.customer = { ...first.customer, ico: '27410587' };
+    first.customer = { ...first.customer, ico: '00001121' };
     second.customer = { ...second.customer, ico: '00000019' };
     const keys = invoiceStats([first, second], '2026-10-30').customers.map((c) => c.key);
-    expect(keys).toEqual(['27410587', '00000019']);
+    expect(keys).toEqual(['00001121', '00000019']);
   });
 
   it('counts each invoice with its own supplier VAT status', () => {

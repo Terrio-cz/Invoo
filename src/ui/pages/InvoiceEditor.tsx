@@ -23,6 +23,7 @@ import { byDescription, byName, saveProblem } from '../../domain/records';
 import { completeSupplierSnapshot, savedProfile, snapshotOf } from '../../domain/supplierProfile';
 import { newRowId, todayIso } from '../clock';
 import { AdSlot } from '../components/AdSlot';
+import { AresLookup } from '../components/AresLookup';
 import { DecimalInput } from '../components/DecimalInput';
 import { Eyes } from '../components/Eyes';
 import { Field } from '../components/Field';
@@ -32,10 +33,12 @@ import { NotFound } from '../components/NotFound';
 import { TemplatePicker } from '../components/TemplatePicker';
 import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
+import { onEnter } from '../onEnter';
 import { printInvoice } from '../printInvoice';
 import { navigate, toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
+import { useAresLookup } from '../useAresLookup';
 import { useDocumentTitle } from '../useDocumentTitle';
 
 const TERMS = [7, 14, 30];
@@ -201,6 +204,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const [mobileView, setMobileView] = useState<'form' | 'preview'>('form');
   const [problem, setProblem] = useState<EditorProblem | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const ares = useAresLookup();
   const setDraft: typeof setDraftState = (next) => {
     setProblem(null);
     setDraftState(next);
@@ -243,8 +247,16 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const { customer } = invoice;
 
   const patch = (changes: Partial<Invoice>) => setDraft((current) => ({ ...current, ...changes }));
-  const patchCustomer = (changes: Partial<Party>) =>
+  // A change by the user is newer than a lookup still running, so it drops the lookup.
+  const patchCustomer = (changes: Partial<Party>) => {
+    ares.reset();
     setDraft((current) => ({ ...current, customer: { ...current.customer, ...changes } }));
+  };
+  const lookUpCustomer = () =>
+    ares.start(customer.ico, {
+      showsDic: true,
+      fill: (party) => setDraft((current) => ({ ...current, customer: party })),
+    });
   const patchItem = (id: string, changes: Partial<InvoiceItem>) =>
     setDraft((current) => ({
       ...current,
@@ -297,6 +309,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     const done = dispatch({ type: 'invoice/save', invoice: toSave, now: new Date().toISOString(), create: isNew });
     // Nothing was saved, so the form stays.
     if (done.result === 'rejected') return unstorable(done.reason);
+    // An answer during the print dialog would change the form and so store the saved invoice as a draft again.
+    ares.reset();
     if (isNew) saveDraft(null);
     return { invoice: toSave, stored: done.result === 'stored' };
   };
@@ -323,6 +337,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   };
 
   const discard = () => {
+    ares.reset();
     if (isNew) saveDraft(null);
     // An invoice deleted in another tab has no detail to go back to.
     navigate(existing ? { name: 'faktura', id: invoice.id } : { name: 'faktury' });
@@ -411,6 +426,27 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
             ) : null}
 
             <div className="grid-2">
+              <Field
+                label="IČO (nepovinné)"
+                htmlFor="c-ico"
+                hint={
+                  customer.ico && !isValidIco(customer.ico)
+                    ? 'IČO neprošlo kontrolou. U zahraničního odběratele to nevadí.'
+                    : undefined
+                }
+              >
+                <input
+                  id="c-ico"
+                  className="input"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={LIMITS.text}
+                  value={customer.ico}
+                  onChange={(event) => patchCustomer({ ico: event.target.value })}
+                  onKeyDown={(event) => onEnter(event, lookUpCustomer)}
+                />
+              </Field>
+              <AresLookup id="c-ares" state={ares.state} onStart={lookUpCustomer} />
               <Field label="Název nebo jméno" htmlFor="c-name" className="span-2" error={errorFor('c-name')}>
                 <input
                   id="c-name"
@@ -446,25 +482,6 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                   maxLength={LIMITS.text}
                   value={customer.city}
                   onChange={(event) => patchCustomer({ city: event.target.value })}
-                />
-              </Field>
-              <Field
-                label="IČO (nepovinné)"
-                htmlFor="c-ico"
-                hint={
-                  customer.ico && !isValidIco(customer.ico)
-                    ? 'IČO neprošlo kontrolou. U zahraničního odběratele to nevadí.'
-                    : undefined
-                }
-              >
-                <input
-                  id="c-ico"
-                  className="input"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={LIMITS.text}
-                  value={customer.ico}
-                  onChange={(event) => patchCustomer({ ico: event.target.value })}
                 />
               </Field>
               <Field

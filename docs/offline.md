@@ -1,8 +1,8 @@
 # Instalace a offline
 
 Invoo se dá nainstalovat jako aplikace (Chrome, Edge, Android, Safari přes „Přidat na plochu“) a po jedné online návštěvě
-se otevře i bez připojení. Nic z toho nevyžaduje účet ani server: aplikace dál běží celá v prohlížeči a žádná data
-neodcházejí.
+se otevře i bez připojení. Nic z toho nevyžaduje účet ani server: aplikace dál běží celá v prohlížeči a faktury
+nikam neposílá. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.
 
 ## Instalace
 
@@ -13,7 +13,8 @@ z loga projektu (`public/favicon.svg`) příkazem `pnpm icons` a jsou uložené 
 
 Při první návštěvě si prohlížeč stáhne všechny soubory aplikace do Cache Storage: stránku, skripty, styly, obě písma
 (všechny jazykové podmnožiny), ikony a licence písem. Dohromady je to zhruba 0,7 MB. Pak se aplikace otevře i bez
-připojení a funguje jako online, včetně odkazů typu `#faktury`.
+připojení a funguje jako online, včetně odkazů typu `#faktury`. Připojení potřebuje jen načtení údajů z ARES; bez něj
+Invoo řekne, že jsi offline, a údaje vyplníš ručně.
 
 Co service worker (`src/pwa/sw.ts`) dělá a nedělá:
 
@@ -21,7 +22,8 @@ Co service worker (`src/pwa/sw.ts`) dělá a nedělá:
 - soubory bere z mezipaměti aktuální verze; když v ní chybí (prohlížeč ji smí vyčistit), stáhne je ze sítě a při
   připojení si mezipaměť jednou znovu naplní, takže offline znovu funguje i bez nové verze,
 - za stránku aplikace pokládá jen kořen adresáře a `index.html`; jiné adresy (například neexistující) nechává serveru,
-- nikam nic neodesílá a nesahá do `localStorage`.
+- dotazu na ARES si nevšímá: jde rovnou z aplikace na `https://ares.gov.cz` a odpověď se neukládá do žádné mezipaměti,
+- sám nikam nic neodesílá a nesahá do `localStorage`.
 
 ## Nová verze
 
