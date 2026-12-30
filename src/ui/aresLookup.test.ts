@@ -113,11 +113,13 @@ describe('createAresLookup', () => {
     expect(store.getSnapshot().message).toBe('Údaje jsou doplněné z ARES, zkontroluj je.');
   });
 
-  it('does not warn about the VAT registration of a DIČ that the form does not show', async () => {
+  it('warns about an ended VAT registration even when the form does not show the DIČ', async () => {
     const { store, start, answer } = build();
     start(ICO, false);
     await answer(0, found({ vatRegistrationEnded: true }));
-    expect(store.getSnapshot().message).toBe('Údaje jsou doplněné z ARES, zkontroluj je.');
+    expect(store.getSnapshot().message).toBe(
+      'Údaje jsou doplněné z ARES, zkontroluj je. Pozor, registrace k DPH podle ARES zanikla.',
+    );
   });
 
   it.each([
