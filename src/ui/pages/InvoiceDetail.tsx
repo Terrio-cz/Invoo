@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatCzechDate } from '../../domain/dates';
+import type { InvoiceMark } from '../../domain/invoiceMark';
 import { getStatus } from '../../domain/invoiceStatus';
 import { computeTotals } from '../../domain/invoiceTotals';
 import { logoUrl } from '../../domain/logos';
@@ -9,6 +10,7 @@ import { AdSlot } from '../components/AdSlot';
 import { Eyes } from '../components/Eyes';
 import { IconArrowLeft, IconCheck, IconCopy, IconDownload, IconPencil, IconTrash, IconUndo } from '../components/Icons';
 import { InvoicePaper } from '../components/InvoicePaper';
+import { MarkDate } from '../components/MarkDate';
 import { NotFound } from '../components/NotFound';
 import { ReminderCard } from '../components/ReminderCard';
 import { StatusChip } from '../components/StatusChip';
@@ -63,6 +65,12 @@ export function InvoiceDetail({ id }: { id: string }) {
     toast(withStoredNote(`Faktura ${invoice.number} ${message}`, done));
   };
 
+  const correctDate = (mark: InvoiceMark) => (date: string) => {
+    const done = dispatch({ type: 'invoice/correctMarkDate', id: invoice.id, mark, date, today: todayIso() });
+    const what = { sent: 'odeslání', reminded: 'připomenutí', paid: 'úhrady' }[mark];
+    toast(withStoredNote(`Datum ${what} faktury ${invoice.number} je změněné.`, done));
+  };
+
   const remove = () => {
     if (!window.confirm(`Smazat fakturu ${invoice.number}? Smaže se jen z tohoto prohlížeče a nejde to vrátit.`))
       return;
@@ -102,12 +110,18 @@ export function InvoiceDetail({ id }: { id: string }) {
               {invoice.paid ? <IconUndo size={18} /> : <IconCheck size={18} />}
               {invoice.paid ? 'Vrátit mezi nezaplacené' : 'Označit jako zaplacenou'}
             </button>
+            {invoice.paid && (
+              <MarkDate key={`paid-${invoice.id}`} mark="paid" date={invoice.paidAt} onSave={correctDate('paid')} />
+            )}
             <Toggle
               label="Odesláno"
               checked={invoice.sentAt !== null}
               onChange={markSent}
               hint={invoice.sentAt !== null ? formatCzechDate(invoice.sentAt) : 'Zapni, až fakturu pošleš.'}
             />
+            {invoice.sentAt !== null && (
+              <MarkDate key={`sent-${invoice.id}`} mark="sent" date={invoice.sentAt} onSave={correctDate('sent')} />
+            )}
             {status === 'overdue' || invoice.remindedAt !== null || remindedUsed ? (
               <Toggle
                 label="Připomenuto"
@@ -118,6 +132,14 @@ export function InvoiceDetail({ id }: { id: string }) {
                 }
               />
             ) : null}
+            {invoice.remindedAt !== null && (
+              <MarkDate
+                key={`reminded-${invoice.id}`}
+                mark="reminded"
+                date={invoice.remindedAt}
+                onSave={correctDate('reminded')}
+              />
+            )}
             <div className="detail__actions">
               <button
                 type="button"

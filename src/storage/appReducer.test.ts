@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultAppearance } from '../domain/invoiceAppearance';
 import { logoUrl, TOO_MANY_LOGOS } from '../domain/logos';
-import { ID_TAKEN } from '../domain/records';
+import { ID_TAKEN, MARK_GONE } from '../domain/records';
 import { createBlankInvoice } from '../domain/newInvoice';
 import { fullLogoData, printedLogos } from '../test/fullLogoData';
 import { FIXTURE_LOGO, fixtureInvoice, fixtureLogo, fixtureProfile } from '../test/invoiceFixture';
@@ -67,6 +67,32 @@ describe('appReducer', () => {
       gone,
     );
     expect(applyAppAction(data, { type: 'invoice/delete', id: 'smazana' })).toEqual(gone);
+    const correction = {
+      type: 'invoice/correctMarkDate',
+      mark: 'paid',
+      date: '2026-09-01',
+      today: '2026-09-02',
+    } as const;
+    expect(applyAppAction(data, { ...correction, id: 'smazana' })).toEqual(gone);
+  });
+
+  it.each([
+    ['sent', 'sentAt'],
+    ['reminded', 'remindedAt'],
+    ['paid', 'paidAt'],
+  ] as const)('does not bring back the %s mark removed meanwhile', (mark, field) => {
+    const data = saved();
+    const action = { type: 'invoice/correctMarkDate', id: '2026-09-001', mark, date: '2026-09-01' } as const;
+    expect(applyAppAction(data, { ...action, today: '2026-09-02' })).toEqual({ data, problem: MARK_GONE });
+    expect(data.invoices[0]?.[field]).toBeNull();
+  });
+
+  it('keeps the stored date when a correction is refused', () => {
+    const data = appReducer(saved(), { type: 'invoice/setSent', id: '2026-09-001', sentAt: '2026-09-02' });
+    const action = { type: 'invoice/correctMarkDate', id: '2026-09-001', mark: 'sent', today: '2026-09-02' } as const;
+    const applied = applyAppAction(data, { ...action, date: '2026-09-03' });
+    expect(applied.data).toBe(data);
+    expect(applied.problem).toBe('Datum nemůže být v budoucnosti.');
   });
 
   it('reports no problem for an action that is applied or has nothing to change', () => {

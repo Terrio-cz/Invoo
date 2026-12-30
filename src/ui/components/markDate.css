@@ -1,0 +1,13 @@
+.mark-date {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.mark-date__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

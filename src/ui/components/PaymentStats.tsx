@@ -17,7 +17,7 @@ function formatDays(days: number): string {
   return Number.isInteger(rounded) ? czechPlural(rounded, DAYS) : `${DECIMAL.format(rounded)} dne`;
 }
 
-/** How long customers take to pay, by the day each invoice was marked paid. */
+/** How long customers take to pay, by each invoice's payment date: the day it was marked paid unless corrected. */
 export function PaymentStats({ invoices }: { invoices: Invoice[] }) {
   const stats = paymentStats(invoices);
   const leftOut = [
@@ -92,7 +92,7 @@ export function PaymentStats({ invoices }: { invoices: Invoice[] }) {
       )}
       <p className="payment-stats__note">
         {leftOut.length > 0 && `Mimo výpočet: ${leftOut.join(', ')}. `}
-        Datem úhrady je den, kdy byla faktura označena jako zaplacená.
+        Datem úhrady je den, kdy byla faktura označena jako zaplacená; v detailu faktury ho můžeš opravit.
       </p>
     </div>
   );
