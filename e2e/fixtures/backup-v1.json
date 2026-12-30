@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "customers": [],
+  "items": [],
+  "invoices": [
+    {
+      "number": "2025-03-001",
+      "issueDate": "2025-03-10",
+      "dueDate": "2025-03-24",
+      "variableSymbol": "202503001",
+      "bankAccount": "19-2000145399/0800",
+      "paymentMethod": "Převodem",
+      "supplier": {
+        "name": "Ukázka s.r.o.",
+        "street": "Vymyšlená 1",
+        "city": "110 00 Praha",
+        "ico": "90000005",
+        "dic": ""
+      },
+      "vatPayer": false,
+      "registryNote": "",
+      "customer": {
+        "name": "Starý Odběratel s.r.o.",
+        "street": "Testovací 5",
+        "city": "602 00 Brno",
+        "ico": "",
+        "dic": ""
+      },
+      "items": [
+        { "quantity": "2,5", "unit": "h", "description": "Konzultace", "unitPrice": "1200" },
+        { "quantity": "3", "unit": "ks", "description": "Licence šablony", "unitPrice": "99,90" }
+      ],
+      "savedAt": "2025-03-10T09:00:00.000Z",
+      "paid": true
+    }
+  ]
+}

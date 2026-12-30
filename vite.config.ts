@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { serviceWorkerPlugin } from './tools/serviceWorkerPlugin.ts';
 
 // Relative asset URLs: the same build works under a GitHub Pages project path and at the root of invoo.cz.
@@ -7,4 +7,6 @@ export default defineConfig({
   base: './',
   plugins: [react(), serviceWorkerPlugin()],
   build: { target: 'es2022' },
+  // The browser specs in e2e/ belong to Playwright (pnpm test:browser).
+  test: { include: ['src/**/*.test.{ts,tsx}', 'tools/**/*.test.ts'] },
 });
