@@ -30,7 +30,7 @@ test('a non-payer invoice prints as one A4 page with the paper only', async ({ p
 
 test('a VAT payer invoice has the VAT summary and prints as one A4 page without the editor', async ({ page }) => {
   await page.goto('./');
-  await saveSupplier(page, { dic: 'CZ27410587' });
+  await saveSupplier(page, { dic: 'CZ90000005' });
   await fillNewInvoice(page, [
     { description: 'Vývoj webu', quantity: '10', price: '800', vatRate: '21' },
     { description: 'Odborná kniha', quantity: '2', price: '150,25', vatRate: '12' },
@@ -46,7 +46,7 @@ test('a VAT payer invoice has the VAT summary and prints as one A4 page without 
   const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
   await expect(paper).toContainText('Daňový doklad');
   await expect(paper).toContainText('DUZP');
-  await expect(paper).toContainText('DIČ CZ27410587');
+  await expect(paper).toContainText('DIČ CZ90000005');
   await expect(paper.getByRole('row', { name: /^21 %/ })).toContainText(/8\s000,00\sKč\s*1\s680,00\sKč/);
   await expect(paper.getByRole('row', { name: /^12 %/ })).toContainText(/300,50\sKč\s*36,06\sKč/);
   await expect(paper.getByRole('row', { name: /^Celkem/ })).toContainText(/8\s300,50\sKč\s*1\s716,06\sKč/);

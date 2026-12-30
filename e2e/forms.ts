@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-// Invented companies and numbers only. 27410587 passes the IČO check, 19-2000145399/0800 passes mod 11.
+// Invented companies and numbers only. 90000005 passes the IČO check, 19-2000145399/0800 passes mod 11.
 
 interface ItemInput {
   description: string;
@@ -17,7 +17,7 @@ function navLink(page: Page, name: string) {
 export async function saveSupplier(page: Page, { dic }: { dic?: string } = {}): Promise<void> {
   await navLink(page, 'Nastavení').click();
   await page.getByLabel('Jméno nebo název firmy').fill('Ukázka s.r.o.');
-  await page.getByLabel('IČO', { exact: true }).fill('27410587');
+  await page.getByLabel('IČO', { exact: true }).fill('90000005');
   await page.getByLabel('Ulice a číslo').fill('Vymyšlená 1');
   await page.getByLabel('PSČ', { exact: true }).fill('110 00');
   await page.getByLabel('Město').fill('Praha');

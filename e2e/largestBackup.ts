@@ -40,14 +40,14 @@ export function largestBackup(template: 'invoo' | 'klasik' | 'minimal') {
     taxableSupplyDate: '2026-09-02',
     variableSymbol: '202609001',
     supplier: {
-      party: { ...party, name: 'Ukázka s.r.o.', ico: '27410587', dic: 'CZ27410587' },
+      party: { ...party, name: 'Ukázka s.r.o.', ico: '90000005', dic: 'CZ90000005' },
       vatPayer: true,
       email: 'fakturace@example.com',
       registryNote: 'Zapsáno v obchodním rejstříku (smyšlený záznam).',
       bankAccount: '19-2000145399/0800',
     },
     appearance: { template, accent: null, logoId: 'logo-1', brandFooter: true },
-    customer: { ...party, name: 'Odběratel Test a.s.', ico: '27410587', dic: 'CZ27410587' },
+    customer: { ...party, name: 'Odběratel Test a.s.', ico: '90000005', dic: 'CZ90000005' },
     items: Array.from({ length: 15 }, (_, i) => ({
       id: `item-${i + 1}`,
       description: `Položka číslo ${i + 1}`,
