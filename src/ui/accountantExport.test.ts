@@ -30,6 +30,20 @@ describe('accountantCsv', () => {
     expect(amounts(invoice)).toEqual(['"3703,50"', '"777,74"', '100', '12', '200', '', '"4793,24"']);
   });
 
+  it('exports the bases and VAT left after an item discount and an invoice discount', () => {
+    // Lines: 3 000,00 less 10 % = 2 700,00 at 21 %; 500,00 less 100,00 = 400,00 at 12 %. The 100,00 off the invoice
+    // splits 87,10 and 12,90 (the odd haléř to the larger remainder). 2 612,90 + 548,71 + 387,10 + 46,45 = 3 595,16.
+    const invoice = fixtureInvoice({
+      supplier: PAYER,
+      items: [
+        { ...fixtureItem('Vývoj', '3', 100_000, 21), discount: { kind: 'percent', basisPoints: 1_000 } },
+        { ...fixtureItem('Kniha', '1', 50_000, 12), discount: { kind: 'amount', cents: 10_000 } },
+      ],
+      discount: { kind: 'amount', cents: 10_000 },
+    });
+    expect(amounts(invoice)).toEqual(['"2612,90"', '"548,71"', '"387,10"', '"46,45"', '', '', '"3595,16"']);
+  });
+
   it("puts a non-payer's amount in its own column and leaves DUZP and the rates empty", () => {
     const row = rows([fixtureInvoice()])[0];
     expect([row?.[2], ...(row?.slice(7, 14) ?? [])]).toEqual(['', '', '', '', '', '', '8000', '8000']);

@@ -3,7 +3,7 @@ import { isIsoDate } from '../domain/dates';
 import { VAT_RATES, type Invoice } from '../domain/invoice';
 import { sortInvoices } from '../domain/invoiceSort';
 import { getStatus } from '../domain/invoiceStatus';
-import { computeTotals } from '../domain/invoiceTotals';
+import { invoiceTotals } from '../domain/invoiceTotals';
 import type { DateRange, Period } from '../domain/period';
 import { STATUS_LABEL } from './texts';
 
@@ -46,7 +46,7 @@ const HEADER: CsvCell[] = [
 /** One row per invoice, by number; the amounts are those of the invoice itself. */
 export function accountantCsv(invoices: readonly Invoice[], today: string): string {
   const rows = invoices.map((invoice) => {
-    const totals = computeTotals(invoice.items, invoice.supplier.vatPayer);
+    const totals = invoiceTotals(invoice);
     return { invoice, totals, total: totals.totalCents };
   });
   const lines = sortInvoices(rows, { key: 'number', direction: 'asc' }).map(({ invoice, totals }): CsvCell[] => {
