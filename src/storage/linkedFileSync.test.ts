@@ -259,6 +259,52 @@ describe('a form opened on the current data', () => {
     expect(numbersOf(other.data)).toEqual(['001', '002']);
   });
 
+  it('holds back the first load of a file just linked', async () => {
+    const browser = browserWith(emptyAppData());
+    const tab = await new FakeTab(browser).open();
+    const release = tab.sync.holdLoad();
+    await tab.link(new FakeFileHandle('data.json', text(withInvoices('001'))));
+    expect(tab.state).toEqual({ kind: 'waiting', name: 'data.json' });
+    expect(numbersOf(tab.data)).toEqual([]);
+    release();
+    await passTime(0);
+    expect(numbersOf(tab.data)).toEqual(['001']);
+  });
+
+  it.each(['the same tab', 'another tab'])(
+    'in %s refuses the version of the file until it is closed',
+    async (where) => {
+      const { browser, file, tab } = await conflict();
+      const other = await new FakeTab(browser, 'other').open();
+      const release = (where === 'another tab' ? other : tab).sync.holdLoad();
+      expect(await tab.sync.resolve('file')).toEqual({ result: 'held' });
+      expect(tab.state.kind).toBe('conflict');
+      expect(numbersOf(tab.data)).toEqual(['002', '001']);
+      expect(numbersIn(file.content)).toEqual(['001', '009']);
+      expect(tab.downloads).toEqual([]);
+      expect(browser.records.replaced).toBeNull();
+      release();
+      await passTime(0);
+      expect(await tab.sync.resolve('file')).toEqual({ result: 'applied', kept: true });
+      expect(numbersOf(tab.data)).toEqual(['001', '009']);
+    },
+  );
+
+  it('opened while the version of the file is being applied stops it', async () => {
+    const { browser, tab } = await conflict();
+    browser.records.onReplaced = () => tab.sync.holdLoad();
+    expect(await tab.sync.resolve('file')).toEqual({ result: 'held' });
+    expect(numbersOf(tab.data)).toEqual(['002', '001']);
+    expect(tab.downloads).toEqual([]);
+  });
+
+  it('does not hold back the version of the browser', async () => {
+    const { file, tab } = await conflict();
+    tab.sync.holdLoad();
+    expect(await tab.sync.resolve('browser')).toEqual({ result: 'applied', kept: true });
+    expect(numbersIn(file.content)).toEqual(['002', '001']);
+  });
+
   it('ends in a question with both versions when it was saved meanwhile', async () => {
     const { file, tab } = await linkedTab();
     const release = tab.sync.holdLoad();

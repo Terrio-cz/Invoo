@@ -1,5 +1,5 @@
 import { backupText } from './backupFile';
-import type { ReplacedCopy } from './linkedFileRecords';
+import type { LinkedFileRecord, ReplacedCopy } from './linkedFileRecords';
 import type { LinkState } from './linkedFileState';
 import { canonicalText, isBlank, withLaterBackupDate, type RemoteContent } from './syncDecision';
 import { advanceBase, withLinkedFile, type SyncDeps } from './syncSteps';
@@ -21,10 +21,18 @@ export type ChoiceOutcome =
   | { result: 'changed' }
   /** The other version could not be stored, so nothing was replaced. */
   | { result: 'notKept' }
+  /** A form is open on the data the file would replace, here or in another tab: nothing was replaced. */
+  | { result: 'held' }
   /** The state says why. */
   | { result: 'failed' };
 
-type Download = (text: string, source: VersionSource) => void;
+export interface Choice {
+  shown: OpenQuestion;
+  choice: VersionSource;
+  /** Whether a form opened on the current data holds loads back in this tab. */
+  held: () => boolean;
+  download: (text: string, source: VersionSource) => void;
+}
 
 /** The text of a version worth keeping; null when it holds nothing. */
 function losingText(remote: RemoteContent & { text: string }): string | null {
@@ -34,52 +42,59 @@ function losingText(remote: RemoteContent & { text: string }): string | null {
 
 /**
  * Replaces one version by the other after the user's choice; the caller holds the lock. The losing version is stored
- * and downloaded first, and both sides must still be what the user was shown.
+ * and downloaded first, and both sides must still be what the user was shown. Data under an open form is never
+ * replaced: saving the form would put its old copy over the chosen version.
  */
 export async function applyChoice<H>(
   deps: SyncDeps<H>,
-  shown: OpenQuestion,
-  choice: VersionSource,
-  download: Download,
+  { shown, choice, held, download }: Choice,
 ): Promise<{ link: LinkState; outcome: ChoiceOutcome }> {
   let outcome: ChoiceOutcome = { result: 'failed' };
-  const stop = (result: 'changed' | 'notKept'): LinkState => {
+  const stop = (result: 'changed' | 'notKept' | 'held'): LinkState => {
     outcome = { result };
     return shown;
   };
   const shownText = shown.kind === 'conflict' ? shown.fileText : shown.text;
 
-  const link = await withLinkedFile(deps, async (record) => {
+  async function apply(record: LinkedFileRecord<H>): Promise<LinkState> {
+    if (choice === 'file' && held()) return stop('held');
+    const paused: LinkState = { kind: 'paused', name: record.name };
     const remote = await deps.file.read(record.handle);
     const local = deps.local.read();
-    if (!local.stored) return { kind: 'paused', name: record.name };
+    if (!local.stored) return paused;
     if (!('text' in remote) || remote.text !== shownText) return stop('changed');
     if (shown.kind === 'conflict' && canonicalText(local.data) !== canonicalText(shown.local)) return stop('changed');
     if (choice === 'file' && remote.kind !== 'data') return stop('changed');
 
     const losing = choice === 'browser' ? losingText(remote) : isBlank(local.data) ? null : backupText(local.data);
+    const source = choice === 'browser' ? 'file' : 'browser';
     if (losing !== null) {
-      const source = choice === 'browser' ? 'file' : 'browser';
       try {
         await deps.records.writeReplaced({ text: losing, source, at: deps.now() });
       } catch {
         return stop('notKept');
       }
-      download(losing, source);
     }
 
+    // From here to the restore nothing waits, so what is checked is what gets replaced.
     const now = deps.local.read();
-    if (!now.stored) return { kind: 'paused', name: record.name };
+    if (!now.stored) return paused;
     if (now.data !== local.data) return stop('changed');
+    if (choice === 'file' && held()) return stop('held');
+    if (losing !== null) download(losing, source);
+    let agreed = local.data;
     if (choice === 'file' && remote.kind === 'data') {
-      if (!deps.local.restore(withLaterBackupDate(remote.data, local.data))) {
-        return { kind: 'paused', name: record.name };
-      }
+      if (!deps.local.restore(withLaterBackupDate(remote.data, local.data))) return paused;
+      agreed = remote.data;
     } else if ((await deps.file.replace(record.handle, backupText(local.data), remote.text)) === 'changed') {
       return stop('changed');
     }
     outcome = { result: 'applied', kept: losing !== null };
-    return advanceBase(deps, record, choice === 'file' && remote.kind === 'data' ? remote.data : local.data);
-  });
+    return advanceBase(deps, record, agreed);
+  }
+
+  const link = await withLinkedFile(deps, async (record) =>
+    choice === 'browser' ? apply(record) : ((await deps.holds.whileFree(() => apply(record))) ?? stop('held')),
+  );
   return { link, outcome };
 }

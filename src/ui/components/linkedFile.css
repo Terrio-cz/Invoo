@@ -30,3 +30,9 @@
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
+
+/* With this card the column is taller than the window: a sticky one would keep its last buttons, even a focused one,
+   below the edge until the end of the page. */
+.settings__side:has(> .linked-file) {
+  position: static;
+}

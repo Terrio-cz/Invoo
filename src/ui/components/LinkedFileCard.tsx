@@ -1,7 +1,9 @@
+import { useRef } from 'react';
 import type { FileAccessSupport } from '../../storage/fileSystemAccess';
 import type { LinkedFileSnapshot } from '../../storage/linkedFileState';
 import type { LinkedFileSync } from '../../storage/linkedFileSync';
 import { dayOf, isNoticed, linkText } from '../linkedFileText';
+import { useFocusAfterRemoval } from '../useFocusAfterRemoval';
 import { IconFile } from './Icons';
 import { LinkedFileActions } from './LinkedFileActions';
 import { useToast } from './Toast';
@@ -14,6 +16,8 @@ interface LinkedFileCardProps extends LinkedFileSnapshot {
 /** The linked file in Settings: linking, its state, and the version the last load or choice replaced. */
 export function LinkedFileCard({ support, sync, link, replaced }: LinkedFileCardProps) {
   const toast = useToast();
+  const title = useRef<HTMLHeadingElement>(null);
+  const onClick = useFocusAfterRemoval(() => title.current?.focus({ preventScroll: true }));
   const linked = 'name' in link && link.name !== null;
 
   const download = async () => {
@@ -25,8 +29,8 @@ export function LinkedFileCard({ support, sync, link, replaced }: LinkedFileCard
   };
 
   return (
-    <section className="card linked-file" aria-labelledby="linked-file-title">
-      <h2 className="card__title" id="linked-file-title">
+    <section className="card linked-file" aria-labelledby="linked-file-title" onClick={onClick}>
+      <h2 className="card__title" id="linked-file-title" ref={title} tabIndex={-1}>
         <IconFile />
         Připojený soubor
       </h2>

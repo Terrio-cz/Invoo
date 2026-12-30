@@ -165,3 +165,44 @@ test('an invoice open for editing in one tab holds back newer data in all tabs u
   await expect(page.getByText('Odběratel z druhého počítače').first()).toBeVisible();
   await expect(card(other)).toContainText('Naposledy uloženo');
 });
+
+test('the version of the file is refused while an invoice is open for editing', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await linkNewFile(page);
+  await changeElsewhere(page, (data) => {
+    data.supplier.party.name = 'Jiný název s.r.o.';
+  });
+  await createInvoice(page);
+  await page.goto('./#upravit-2026-09-001');
+  const notice = page.getByRole('region', { name: 'Připojený soubor' });
+  await notice.getByRole('button', { name: 'Načíst data ze souboru' }).click();
+  await expect(page.getByText('Nejdřív ulož nebo zavři rozepsanou úpravu, pak data ze souboru načtu.')).toBeVisible();
+  await expect(notice.getByRole('alert')).toContainText('se změnil jinde');
+  await expect(page.getByLabel('Název nebo jméno')).toHaveValue('Odběratel Test a.s.');
+});
+
+test('focus stays on the page when the button used from the keyboard disappears', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await navLink(page, 'Nastavení').click();
+  await card(page).getByRole('button', { name: 'Založit nový soubor' }).press('Enter');
+  await expect(card(page)).toContainText('Naposledy uloženo');
+  await expect(card(page).getByRole('heading')).toBeFocused();
+
+  await changeElsewhere(page, (data) => {
+    data.supplier.party.name = 'Jiný název s.r.o.';
+  });
+  await createInvoice(page);
+  const notice = page.getByRole('region', { name: 'Připojený soubor' });
+  await notice.getByRole('button', { name: 'Nechat data z prohlížeče' }).press('Enter');
+  await expect(notice).toBeHidden();
+  await expect(page.getByRole('main')).toBeFocused();
+});
+
+test('a focused button of the settings card is on the screen', async ({ page }) => {
+  await page.goto('./#nastaveni');
+  const button = card(page).getByRole('button', { name: 'Založit nový soubor' });
+  await button.focus();
+  await expect(button).toBeInViewport({ ratio: 1 });
+});

@@ -123,6 +123,8 @@ export function choiceText(outcome: ChoiceOutcome, choice: VersionSource): strin
     }
     case 'changed':
       return 'Data se mezitím změnila, nic jsem nepřepsal. Podívej se na ně znovu.';
+    case 'held':
+      return 'Nejdřív ulož nebo zavři rozepsanou úpravu, pak data ze souboru načtu.';
     case 'notKept':
       return 'Druhou verzi se nepodařilo uschovat, proto jsem nic nepřepsal. Stáhni si ji a zkus to znovu.';
     case 'failed':

@@ -21,7 +21,7 @@ export interface LinkedFileSyncDeps<H> extends SyncDeps<H> {
   /** The stored data could not be read, so this visit started without it. */
   recovered: boolean;
   download: (text: string, source: VersionSource) => void;
-  /** The data of the file replaced the data here without the user asking for it now. */
+  /** The data of the file replaced the data here without the user choosing it in a conflict. */
   onLoaded: (name: string) => void;
 }
 
@@ -38,7 +38,6 @@ export class LinkedFileSync<H extends { name: string }> {
   private rerun = false;
   private resolving = false;
   private rechecking = false;
-  private explicit = false;
   private holding = 0;
   private createdId: string | null = null;
   private recovered: boolean;
@@ -84,7 +83,7 @@ export class LinkedFileSync<H extends { name: string }> {
     return this.run();
   }
 
-  /** A form opened on the current data: an automatic load waits until the returned function is called. */
+  /** A form opened on the current data: a load, also one the user chooses, waits until the returned function is called. */
   holdLoad(): () => void {
     this.holding += 1;
     const free = this.deps.holds.hold();
@@ -112,19 +111,19 @@ export class LinkedFileSync<H extends { name: string }> {
     // Refused or not possible any more: the cycle finds out and the state offers to ask again.
     await this.deps.file.ask(picked).catch(() => undefined);
     const record = { id: this.deps.newId(), handle: picked, name: picked.name, base: null, savedAt: null };
-    await this.deps.lock(async () => {
+    const remembered = await this.deps.lock(async () => {
       try {
         await this.deps.records.writeLink(record);
       } catch {
         this.show({ kind: 'unavailable', linked: this.deps.marker.read() !== null });
-        return;
+        return false;
       }
       this.deps.marker.remove();
       this.createdId = kind === 'new' ? record.id : null;
-      this.explicit = true;
       this.show({ kind: 'starting', name: record.name });
+      return true;
     });
-    if (this.explicit) await this.run();
+    if (remembered) await this.run();
     return 'linked';
   }
 
@@ -146,11 +145,16 @@ export class LinkedFileSync<H extends { name: string }> {
     this.resolving = true;
     try {
       const outcome = await this.deps.lock(async () => {
-        const done = await applyChoice(this.deps, shown, choice, this.deps.download);
+        const done = await applyChoice(this.deps, {
+          shown,
+          choice,
+          held: () => this.holding > 0,
+          download: this.deps.download,
+        });
         await this.settle(done.link);
         return done.outcome;
       });
-      if (outcome.result !== 'applied') await this.run();
+      if (outcome.result !== 'applied' && outcome.result !== 'held') await this.run();
       return outcome;
     } finally {
       this.resolving = false;
@@ -210,11 +214,8 @@ export class LinkedFileSync<H extends { name: string }> {
   }
 
   private async cycle(): Promise<void> {
-    const explicit = this.explicit;
-    this.explicit = false;
     const { link, loaded, baseKnown } = await runCycle(this.deps, {
       createdId: this.createdId,
-      explicit,
       held: () => this.holding > 0,
       onSaving: (name) => this.show({ kind: 'saving', name }),
     });
@@ -226,7 +227,7 @@ export class LinkedFileSync<H extends { name: string }> {
     }
     this.rechecking = false;
     await this.settle(link);
-    if (loaded && !explicit && link.kind === 'saved') this.deps.onLoaded(link.name);
+    if (loaded && link.kind === 'saved') this.deps.onLoaded(link.name);
   }
 
   /** Shows the state a cycle or a choice ended in, with the version it may have left behind. */

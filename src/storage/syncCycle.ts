@@ -8,8 +8,6 @@ import { advanceBase, withLinkedFile, type SyncDeps } from './syncSteps';
 export interface CycleInput {
   /** The id of a link whose file the save picker has just made. */
   createdId: string | null;
-  /** The user asked for this one, so open forms do not hold it back. */
-  explicit: boolean;
   /** Whether a form opened on the current data holds loads back in this tab. */
   held: () => boolean;
   onSaving: (name: string) => void;
@@ -51,7 +49,7 @@ export async function runCycle<H>(deps: SyncDeps<H>, input: CycleInput): Promise
     const now = deps.local.read();
     if (!now.stored) return { kind: 'paused', name: record.name };
     if (now.data !== data) return 'again';
-    if (!input.explicit && input.held()) return { kind: 'waiting', name: record.name };
+    if (input.held()) return { kind: 'waiting', name: record.name };
     // A refused write leaves the base alone: the next start then loads the file again instead of saving old data.
     if (!deps.local.restore(withLaterBackupDate(file, data))) return { kind: 'paused', name: record.name };
     loaded = true;
@@ -72,10 +70,8 @@ export async function runCycle<H>(deps: SyncDeps<H>, input: CycleInput): Promise
         return decision.advance ? advanceBase(deps, record, data) : { kind: 'saved', name, savedAt: record.savedAt };
       case 'save':
         return save(record, data, decision);
-      case 'load': {
-        if (input.explicit) return load(record, data, decision.file);
+      case 'load':
         return (await deps.holds.whileFree(() => load(record, data, decision.file))) ?? { kind: 'waiting', name };
-      }
       case 'ask':
         return { kind: 'conflict', name, local: data, file: decision.file, fileText: decision.fileText };
       case 'problem':

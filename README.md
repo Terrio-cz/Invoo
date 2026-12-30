@@ -150,7 +150,7 @@ k souboru znovu; do té doby se ukládá jen do prohlížeče a Invoo nabídne *
   načtení. V nastavení je najdeš jako **Nahrazená verze dat**; drží se jen ta poslední, do dalšího nahrazení nebo
   odstranění.
 - Máš-li otevřenou úpravu faktury nebo neuložené změny v nastavení, novější data ze souboru počkají, dokud je nezavřeš.
-  Platí to i mezi záložkami.
+  Platí to i mezi záložkami a i pro volbu **Načíst data ze souboru**.
 - Prázdný, poškozený, příliš velký (nad 10 MB), chybějící nebo nedostupný soubor data v prohlížeči nezmění. Prázdný
   nebo poškozený soubor se přepíše, jen když to potvrdíš.
 
