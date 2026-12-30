@@ -1,0 +1,67 @@
+.payment-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.payment-stats__late {
+  display: flex;
+  flex-direction: column;
+}
+
+.payment-stats__late li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.payment-stats__name,
+.payment-stats th[scope='row'] {
+  overflow-wrap: anywhere;
+}
+
+/* The table scrolls inside the card, never the page. */
+.payment-stats__scroll {
+  overflow-x: auto;
+}
+
+.payment-stats table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.payment-stats caption {
+  padding-bottom: 6px;
+  text-align: left;
+  font-weight: 700;
+}
+
+.payment-stats th,
+.payment-stats td {
+  padding: 8px 6px;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.payment-stats th {
+  text-align: left;
+}
+
+.payment-stats thead th {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.payment-stats th[scope='row'] {
+  min-width: 8em;
+}
+
+.payment-stats__note {
+  color: var(--muted);
+  font-size: 13px;
+}

@@ -22,7 +22,8 @@ nemá server, nic, co vyplníš, neodchází z tvého zařízení, a nenačítá
   logo dodavatele (PNG, JPEG nebo WebP do 5 MB, zmenší se samo, zůstane jen v prohlížeči a v záloze) a patička
   „Vystaveno v Invoo“, kterou jde vypnout; každá uložená faktura si vzhled pamatuje, pozdější změna nastavení ji
   nezmění
-- přehled faktur se stavem platby (zaplaceno, čeká, po splatnosti), statistiky za rok, 12 měsíců a podle odběratelů
+- přehled faktur se stavem platby (zaplaceno, čeká, po splatnosti), statistiky za rok, 12 měsíců a podle odběratelů, a jak odběratelé platí
+  (průměrná doba do úhrady, podíl po splatnosti; datem úhrady je den, kdy fakturu označíš jako zaplacenou)
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
 - rozepsaná nová faktura přežije zavření stránky
 

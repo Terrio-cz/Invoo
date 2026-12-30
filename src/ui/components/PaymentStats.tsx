@@ -1,0 +1,93 @@
+import type { Invoice } from '../../domain/invoice';
+import { paymentStats } from '../../domain/paymentStats';
+import { CUSTOMERS, czechPlural, DAYS, type PluralForms } from '../czechPlural';
+
+const DECIMAL = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 });
+const PERCENT = new Intl.NumberFormat('cs-CZ', { style: 'percent', maximumFractionDigits: 1 });
+const TOP_LATE = 5;
+const UNPAID: PluralForms = ['nezaplacená faktura', 'nezaplacené faktury', 'nezaplacených faktur'];
+const UNDATED: PluralForms = [
+  'zaplacená faktura bez data úhrady nebo vystavení',
+  'zaplacené faktury bez data úhrady nebo vystavení',
+  'zaplacených faktur bez data úhrady nebo vystavení',
+];
+
+function formatDays(days: number): string {
+  const rounded = Math.round(days * 10) / 10;
+  return Number.isInteger(rounded) ? czechPlural(rounded, DAYS) : `${DECIMAL.format(rounded)} dne`;
+}
+
+/** How long customers take to pay, by the day each invoice was marked paid. */
+export function PaymentStats({ invoices }: { invoices: Invoice[] }) {
+  const stats = paymentStats(invoices);
+  const leftOut = [
+    stats.unpaidCount > 0 && czechPlural(stats.unpaidCount, UNPAID),
+    stats.undatedCount > 0 && czechPlural(stats.undatedCount, UNDATED),
+  ].filter(Boolean);
+  const moreLate = stats.latePayers.length - TOP_LATE;
+
+  return (
+    <div className="payment-stats">
+      <h3 className="stats-panel__subtitle">Jak odběratelé platí</h3>
+      {stats.averageDays === null ? (
+        <p>Zatím tu není zaplacená faktura s datem vystavení i úhrady, ze které by šlo počítat.</p>
+      ) : (
+        <>
+          <p>
+            Průměrná doba od vystavení do úhrady: <strong>{formatDays(stats.averageDays)}</strong>. Po splatnosti:{' '}
+            {stats.lateCount} z {stats.paidCount} {stats.paidCount === 1 ? 'zaplacené faktury' : 'zaplacených faktur'}.
+          </p>
+          {stats.latePayers.length === 0 ? (
+            <p>Všechno přišlo včas, paráda.</p>
+          ) : (
+            <>
+              <h4>Kdo platí pozdě</h4>
+              <ul className="payment-stats__late">
+                {stats.latePayers.slice(0, TOP_LATE).map((c) => (
+                  <li key={c.key}>
+                    <span className="payment-stats__name">{c.name || 'Bez názvu'}</span>
+                    <span>
+                      {c.lateCount} z {c.paidCount} po splatnosti, zpoždění v průměru{' '}
+                      {formatDays(c.averageDaysLate ?? 0)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {moreLate > 0 && <p>A ještě {czechPlural(moreLate, CUSTOMERS)} v tabulce níže.</p>}
+            </>
+          )}
+          {/* Focusable so that a keyboard can scroll the table on a narrow screen. */}
+          <div className="payment-stats__scroll" role="region" aria-labelledby="payment-stats-caption" tabIndex={0}>
+            <table>
+              <caption id="payment-stats-caption">Platby podle odběratelů</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Odběratel</th>
+                  <th scope="col">Zaplacené faktury</th>
+                  <th scope="col">Průměrná doba úhrady</th>
+                  <th scope="col">Po splatnosti</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.customers.map((c) => (
+                  <tr key={c.key}>
+                    <th scope="row">{c.name || 'Bez názvu'}</th>
+                    <td className="num">{c.paidCount}</td>
+                    <td className="num">{formatDays(c.averageDays)}</td>
+                    <td className="num">
+                      {PERCENT.format(c.lateCount / c.paidCount)} ({c.lateCount} z {c.paidCount})
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      <p className="payment-stats__note">
+        {leftOut.length > 0 && `Mimo výpočet: ${leftOut.join(', ')}. `}
+        Datem úhrady je den, kdy byla faktura označena jako zaplacená.
+      </p>
+    </div>
+  );
+}
