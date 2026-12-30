@@ -39,4 +39,16 @@ test('the accountant export downloads the chosen month, whatever the list is sea
     '"\t2026-09-001";2026-09-02;2026-09-02;2026-09-16;"Novák; syn ""A""";"\t00001121";;"3703,50";"777,74";' +
     '100;12;200;;"4793,24";;Čeká na platbu\r\n';
   expect(await readFile(await file.path())).toEqual(Buffer.from(expected, 'utf8'));
+
+  await page.getByLabel('Období').selectOption({ label: 'Vlastní' });
+  const from = page.getByLabel('Od', { exact: true });
+  const to = page.getByLabel('Do', { exact: true });
+  await expect(from).toHaveValue('2026-09-01');
+  await expect(to).toHaveValue('2026-09-30');
+  await from.fill('2026-10-01');
+  await expect(page.getByRole('alert')).toHaveText('Konec období je dřív než začátek.');
+  await expect(button).toBeDisabled();
+  await to.fill('');
+  await expect(page.getByRole('status').filter({ hasText: 'období' })).toHaveText('Vyplň začátek i konec období.');
+  await expect(button).toBeDisabled();
 });

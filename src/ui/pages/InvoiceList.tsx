@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { formatCzechDate } from '../../domain/dates';
 import type { Invoice } from '../../domain/invoice';
 import { invoiceSearchText, matchesSearch } from '../../domain/invoiceSearch';
 import { sortInvoices, type InvoiceSort } from '../../domain/invoiceSort';
@@ -18,7 +17,7 @@ import { useToast } from '../components/Toast';
 import { keepListView, returnToListView, type ListView } from '../invoiceListView';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
-import { dueLabel, sentLabel, withStoredNote } from '../texts';
+import { dueDateLabel, dueLabel, issuedLabel, sentLabel, withStoredNote } from '../texts';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
 
@@ -219,12 +218,12 @@ export function InvoiceList() {
                 </a>
                 <div className="invoice-row__customer">
                   <strong>{invoice.customer.name}</strong>
-                  <span>vystaveno {formatCzechDate(invoice.issueDate)}</span>
+                  <span>{issuedLabel(invoice)}</span>
                   {invoice.sentAt !== null ? <span>{sentLabel(invoice)}</span> : null}
                 </div>
                 <div className="invoice-row__due">
-                  <strong>{formatCzechDate(invoice.dueDate)}</strong>
-                  <span>{dueLabel(invoice, today)}</span>
+                  <strong>{dueDateLabel(invoice)}</strong>
+                  {invoice.dueDate || invoice.paid ? <span>{dueLabel(invoice, today)}</span> : null}
                 </div>
                 <strong className="invoice-row__total num">{formatCzk(total)}</strong>
                 <div className="invoice-row__status">

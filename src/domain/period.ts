@@ -14,7 +14,7 @@ export interface DateRange {
 }
 
 function monthsRange(year: number, firstMonth: number, months: number): DateRange {
-  const firstDay = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}-01`;
+  const firstDay = (y: number, m: number) => `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-01`;
   const next = firstMonth - 1 + months;
   return {
     from: firstDay(year, firstMonth),

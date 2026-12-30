@@ -8,6 +8,7 @@ describe('periodRange', () => {
     [{ kind: 'quarter', year: 2026, quarter: 1 }, '2026-01-01', '2026-03-31'],
     [{ kind: 'quarter', year: 2026, quarter: 4 }, '2026-10-01', '2026-12-31'],
     [{ kind: 'year', year: 2026 }, '2026-01-01', '2026-12-31'],
+    [{ kind: 'month', year: 202, month: 9 }, '0202-09-01', '0202-09-30'],
   ])('covers %o from its first to its last day', (period, from, to) => {
     expect(periodRange(period)).toEqual({ from, to });
   });

@@ -44,6 +44,10 @@ describe('accountantCsv', () => {
     expect(rows([fixtureInvoice({ paid: true, paidAt: null })])[0]?.slice(14)).toEqual(['', 'Zaplaceno']);
   });
 
+  it('gives an unpaid invoice no paid date, even with one stored', () => {
+    expect(rows([fixtureInvoice({ paid: false, paidAt: '2026-09-10' })])[0]?.[14]).toBe('');
+  });
+
   it('orders the rows by number, not by its text', () => {
     const numbers = rows([fixtureInvoice({ number: 'F-1000' }), fixtureInvoice({ number: 'F-999' })]);
     expect(numbers.map((row) => row[0])).toEqual(['F-999', 'F-1000']);
@@ -85,6 +89,7 @@ describe('accountantFileName', () => {
       'taxableSupplyDate',
       'invoo-faktury-2026-09-01-az-2026-09-15-podle-duzp.csv',
     ],
+    [{ kind: 'year', year: 202 }, 'issueDate', 'invoo-faktury-0202-podle-vystaveni.csv'],
   ])('names the file of %o by %s', (period, by, name) => {
     expect(accountantFileName(period, by)).toBe(name);
   });

@@ -68,7 +68,7 @@ export function accountantCsv(invoices: readonly Invoice[], today: string): stri
       ...rateCells,
       vatPayer ? '' : { cents: totals.totalCents },
       { cents: totals.totalCents },
-      { isoDate: invoice.paidAt ?? '' },
+      { isoDate: invoice.paid ? (invoice.paidAt ?? '') : '' },
       STATUS_LABEL[getStatus(invoice, today)],
     ];
   });
@@ -76,10 +76,11 @@ export function accountantCsv(invoices: readonly Invoice[], today: string): stri
 }
 
 function periodSlug(period: Period): string {
-  if (period.kind === 'month') return `${period.year}-${String(period.month).padStart(2, '0')}`;
-  if (period.kind === 'quarter') return `${period.year}-Q${period.quarter}`;
-  if (period.kind === 'year') return `${period.year}`;
-  return `${period.from}-az-${period.to}`;
+  if (period.kind === 'custom') return `${period.from}-az-${period.to}`;
+  const year = String(period.year).padStart(4, '0');
+  if (period.kind === 'month') return `${year}-${String(period.month).padStart(2, '0')}`;
+  if (period.kind === 'quarter') return `${year}-Q${period.quarter}`;
+  return year;
 }
 
 export function accountantFileName(period: Period, by: ExportDate): string {

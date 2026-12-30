@@ -13,6 +13,14 @@ describe('AccountantExport', () => {
     expect(render([])).toBe('');
   });
 
+  it('offers December of the previous year in January', () => {
+    const html = renderToStaticMarkup(
+      <AccountantExport invoices={[fixtureInvoice()]} vatPayer={false} today="2027-01-15" />,
+    );
+    expect(html).toContain('<option value="12" selected="">Prosinec</option>');
+    expect(html).toContain('<option value="2026" selected="">2026</option>');
+  });
+
   it('names the invoices left out for a missing date', () => {
     const html = render([
       fixtureInvoice({ number: '2025-01-002', issueDate: '' }),
