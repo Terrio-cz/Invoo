@@ -1,12 +1,15 @@
 # Invoo
 
 Faktury s QR platbou zdarma, bez registrace, na [invoo.cz](https://invoo.cz). Invoo běží celé ve tvém prohlížeči:
-nemá server, nic, co vyplníš, neodchází z tvého zařízení, a nenačítá nic z cizích serverů (ani písma).
+nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizích serverů. Jediný požadavek jinam je načtení
+údajů firmy z registru ARES, a to jen když si o něj řekneš (viz [Soukromí](#soukromí)).
 
 ## Co umí
 
 - údaje dodavatele vyplníš jednou v nastavení (IČO, DIČ, adresa, účet); každá uložená faktura si je uloží k sobě, takže
   pozdější změna nastavení vystavené faktury nezmění
+- název, adresu a DIČ odběratele i dodavatele doplní podle IČO z registru ARES (tlačítko **Načíst z ARES** nebo Enter
+  v poli IČO); údaje jde potom upravit
 - neplátce i plátce DPH: sazby 21 %, 12 % a 0 % u položek, na faktuře „Daňový doklad“, DUZP, DIČ obou stran a rozpis
   základu a DPH podle sazeb
 - částky se počítají přesně v haléřích, DPH se zaokrouhluje jednou za každou sazbu
@@ -25,6 +28,13 @@ nemá server, nic, co vyplníš, neodchází z tvého zařízení, a nenačítá
 - přehled faktur se stavem platby (zaplaceno, čeká, po splatnosti), statistiky za rok, 12 měsíců a podle odběratelů
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
 - rozepsaná nová faktura přežije zavření stránky
+
+## Soukromí
+
+Faktury, odběratelé, položky ani tvoje údaje z prohlížeče neodcházejí. Jediná výjimka je načtení údajů z ARES: po
+kliknutí na **Načíst z ARES** nebo po Enteru v poli IČO odejde na `https://ares.gov.cz` zadané IČO, a to jen když projde
+kontrolou číslic. Nic jiného se neposílá, ani cookies. Jako každý server vidí ARES IP adresu, ze které se ptáš. Bez
+kliknutí nebo Enteru se neposílá nic a všechny údaje jde vyplnit ručně.
 
 ## Data a záloha
 

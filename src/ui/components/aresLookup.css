@@ -1,0 +1,31 @@
+/* The button is as high as the IČO input beside it: both are 48px in app.css. */
+.ares-lookup .btn {
+  padding: 0 14px;
+}
+
+.ares-lookup .btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.ares-lookup__status {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* Always rendered, so that screen readers announce its changes; empty it takes no room. */
+.ares-lookup__status:empty {
+  margin-top: -6px;
+}
+
+.ares-lookup__status--failed {
+  color: var(--danger-ink);
+}
+
+@media print {
+  .ares-lookup {
+    display: none;
+  }
+}

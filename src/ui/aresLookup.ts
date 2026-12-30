@@ -1,0 +1,95 @@
+import type { AresCompany } from '../czech/aresCompany';
+import type { AresFailure, AresResult } from '../czech/aresClient';
+import { isValidIco } from '../czech/ico';
+import { formatCzechDate } from '../domain/dates';
+import type { Party } from '../domain/invoice';
+
+export interface AresLookupState {
+  status: 'idle' | 'loading' | 'done' | 'failed';
+  /** Czech, shown and announced; empty when idle. */
+  message: string;
+}
+
+export interface AresLookupStore {
+  subscribe: (listener: () => void) => () => void;
+  getSnapshot: () => AresLookupState;
+  /** Looks the IČO up and hands the details to `onFound`; does nothing while a lookup is running. */
+  start: (ico: string, onFound: (party: Party) => void) => void;
+  /** Drops a running lookup and its message. */
+  reset: () => void;
+}
+
+export type AresRequest = (ico: string, signal: AbortSignal) => Promise<AresResult>;
+
+export const ARES_NOTE = 'IČO se odešle do registru ARES (ares.gov.cz). Nic jiného se neposílá.';
+
+const IDLE: AresLookupState = { status: 'idle', message: '' };
+
+const FAILURES: Record<Exclude<AresFailure, 'cancelled'>, string> = {
+  invalidIco: 'IČO neprošlo kontrolou, do ARES se nic neposlalo.',
+  notFound: 'Tohle IČO v ARES není.',
+  offline: 'Jsi bez připojení. Údaje vyplň ručně, nebo to zkus později.',
+  timeout: 'ARES neodpověděl včas. Zkus to znovu.',
+  unavailable: 'ARES teď není dostupný. Zkus to později, nebo údaje vyplň ručně.',
+  invalidResponse: 'ARES vrátil údaje, které nejde použít. Vyplň je ručně.',
+};
+
+function doneMessage(company: AresCompany): string {
+  const parts = ['Údaje jsou doplněné z ARES, zkontroluj je.'];
+  if (!company.dic) parts.push('DIČ z ARES nepřišlo, případně ho doplň.');
+  if (!company.street && !company.city) parts.push('Adresa z ARES nepřišla, doplň ji.');
+  if (company.endedOn) parts.push(`Pozor, subjekt podle ARES zanikl ${formatCzechDate(company.endedOn)}.`);
+  return parts.join(' ');
+}
+
+export function createAresLookup(request: AresRequest): AresLookupStore {
+  const listeners = new Set<() => void>();
+  let state = IDLE;
+  let running: AbortController | null = null;
+
+  function setState(next: AresLookupState): void {
+    if (next === state) return;
+    state = next;
+    listeners.forEach((listener) => listener());
+  }
+
+  const fail = (message: string) => setState({ status: 'failed', message });
+
+  async function run(ico: string, onFound: (party: Party) => void): Promise<void> {
+    const own = new AbortController();
+    running = own;
+    setState({ status: 'loading', message: 'Hledám v ARES…' });
+    const result = await request(ico, own.signal);
+    // Reset meanwhile: what the user did since is newer than this answer, even if the request ignored the abort.
+    if (running !== own) return;
+    running = null;
+    if (result.kind === 'found') {
+      const { name, street, city, zip, ico: foundIco, dic } = result.company;
+      onFound({ name, street, city, zip, ico: foundIco, dic });
+      setState({ status: 'done', message: doneMessage(result.company) });
+    } else if (result.kind === 'cancelled') {
+      setState(IDLE);
+    } else {
+      fail(FAILURES[result.kind]);
+    }
+  }
+
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSnapshot: () => state,
+    start(ico, onFound) {
+      if (running) return;
+      if (!ico.trim()) fail('Zadej IČO.');
+      else if (!isValidIco(ico)) fail(FAILURES.invalidIco);
+      else void run(ico, onFound);
+    },
+    reset() {
+      running?.abort();
+      running = null;
+      setState(IDLE);
+    },
+  };
+}

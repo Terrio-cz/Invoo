@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { parseAresAddress } from './aresAddress';
+
+describe('parseAresAddress', () => {
+  it.each([
+    {
+      shape: 'a street with both numbers and a letter',
+      sidlo: {
+        kodStatu: 'CZ',
+        nazevUlice: 'Smyšlená',
+        cisloDomovni: 1234,
+        cisloOrientacni: 5,
+        cisloOrientacniPismeno: 'a',
+        nazevCastiObce: 'Zátiší',
+        nazevObce: 'Vymyšlenov',
+        psc: 76332,
+      },
+      expected: { street: 'Smyšlená 1234/5a', zip: '763 32', city: 'Vymyšlenov' },
+    },
+    {
+      shape: 'a Prague district',
+      sidlo: {
+        nazevUlice: 'Smyšlená',
+        cisloDomovni: 12,
+        nazevMestskehoObvodu: 'Praha 4',
+        nazevMestskeCastiObvodu: 'Praha 12',
+        nazevObce: 'Praha',
+        psc: 14300,
+      },
+      expected: { street: 'Smyšlená 12', zip: '143 00', city: 'Praha 4' },
+    },
+    {
+      shape: 'a town whose parts are not in the postal address',
+      sidlo: {
+        nazevUlice: 'Smyšlená',
+        cisloDomovni: 12,
+        nazevMestskeCastiObvodu: 'Vymyšlenov 3',
+        nazevObce: 'Vymyšlenov',
+        psc: 30100,
+      },
+      expected: { street: 'Smyšlená 12', zip: '301 00', city: 'Vymyšlenov' },
+    },
+    {
+      shape: 'a village without streets',
+      sidlo: { cisloDomovni: 10, typCisloDomovni: 1, nazevCastiObce: 'Lhotov', nazevObce: 'Lhotov', psc: 76332 },
+      expected: { street: 'č.p. 10', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'a village part without streets',
+      sidlo: { cisloDomovni: 10, typCisloDomovni: 1, nazevCastiObce: 'Dolní Díl', nazevObce: 'Lhotov', psc: 76332 },
+      expected: { street: 'Dolní Díl č.p. 10', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'a registration number in a street',
+      sidlo: { nazevUlice: 'Smyšlená', cisloDomovni: 12, typCisloDomovni: 2, nazevObce: 'Lhotov', psc: 76332 },
+      expected: { street: 'Smyšlená č.ev. 12', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'a registration number without a street',
+      sidlo: { cisloDomovni: 12, typCisloDomovni: 2, nazevCastiObce: 'Dolní Díl', nazevObce: 'Lhotov', psc: 76332 },
+      expected: { street: 'Dolní Díl č.ev. 12', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'a non-standard address',
+      sidlo: { nazevUlice: 'Smyšlená', cisloDoAdresy: '1/132a', nazevObce: 'Lhotov', pscTxt: '14200' },
+      expected: { street: 'Smyšlená 1/132a', zip: '142 00', city: 'Lhotov' },
+    },
+    {
+      shape: 'a foreign seat',
+      sidlo: {
+        kodStatu: 'DE',
+        nazevStatu: 'Německo',
+        nazevUlice: 'Musterweg',
+        cisloDoAdresy: '7',
+        nazevObce: 'Musterstadt',
+        pscTxt: '01234',
+      },
+      expected: { street: 'Musterweg 7', zip: '01234', city: 'Musterstadt, Německo' },
+    },
+    {
+      shape: 'a text only',
+      sidlo: { textovaAdresa: 'č.p. 118, 252 41 Lhotov' },
+      expected: { street: 'č.p. 118', zip: '252 41', city: 'Lhotov' },
+    },
+    {
+      shape: 'a text with a town part and the country',
+      sidlo: { textovaAdresa: 'Smyšlená 12/3, Zátiší, 11000 Praha 1, Česká republika' },
+      expected: { street: 'Smyšlená 12/3, Zátiší', zip: '110 00', city: 'Praha 1' },
+    },
+    {
+      shape: 'a text without a PSČ, kept whole',
+      sidlo: { textovaAdresa: 'Smyšlená 12, Lhotov' },
+      expected: { street: 'Smyšlená 12, Lhotov', zip: '', city: '' },
+    },
+    {
+      shape: 'a foreign text, whose postcode only looks like a PSČ, kept whole',
+      sidlo: { kodStatu: 'DE', textovaAdresa: 'Musterweg 7, 01234 Musterstadt, Německo' },
+      expected: { street: 'Musterweg 7, 01234 Musterstadt, Německo', zip: '', city: '' },
+    },
+  ])('reads $shape', ({ sidlo, expected }) => {
+    expect(parseAresAddress(sidlo)).toEqual(expected);
+  });
+});
