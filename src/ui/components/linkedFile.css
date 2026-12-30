@@ -1,0 +1,32 @@
+/* A file name may be long and without a space to break at. */
+.linked-file__text,
+.linked-file__versions li {
+  overflow-wrap: anywhere;
+}
+
+.banner__body.linked-file {
+  min-width: 0;
+}
+
+.linked-file__versions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linked-file__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.linked-file__replaced {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}

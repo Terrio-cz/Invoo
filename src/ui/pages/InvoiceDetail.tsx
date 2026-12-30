@@ -64,8 +64,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   };
 
   const remove = () => {
-    if (!window.confirm(`Smazat fakturu ${invoice.number}? Smaže se jen z tohoto prohlížeče a nejde to vrátit.`))
-      return;
+    if (!window.confirm(`Smazat fakturu ${invoice.number}? Nejde to vrátit.`)) return;
     const done = dispatch({ type: 'invoice/delete', id: invoice.id });
     toast(withStoredNote(`Faktura ${invoice.number} je smazaná.`, done));
     navigate({ name: 'faktury' });

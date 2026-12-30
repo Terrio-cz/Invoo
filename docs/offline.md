@@ -45,7 +45,8 @@ stažení všech souborů a otevřená stránka se sama nepřepne.
 ## Odstranění
 
 Nainstalovanou aplikaci odinstaluješ jako každou jinou. Mezipaměť a service worker smaže v DevTools záložka
-Application → Storage → Clear site data (tím se smažou i uložené faktury, nejdřív je exportuj).
+Application → Storage → Clear site data (tím se smažou i uložené faktury, nejdřív je exportuj). Invoo přitom zapomene
+i připojený soubor a nahrazenou verzi dat; soubor sám zůstane na disku a jde připojit znovu.
 
 ## Pro vývoj
 

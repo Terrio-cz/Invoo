@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { backupReminder } from '../../domain/backupReminder';
 import { formatCzechDate } from '../../domain/dates';
 import { backupFileName, downloadBackup } from '../../storage/backupFile';
+import { isFileSaved } from '../../storage/linkedFileState';
 import { readBackupSnooze, saveBackupSnooze } from '../backupSnooze';
 import { browserStorage } from '../browserStorage';
 import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
+import { useLinkedFile } from '../LinkedFileProvider';
 import { useStore } from '../StoreProvider';
 import '../styles/backupReminder.css';
 import { IconDownload, IconShield } from './Icons';
@@ -21,6 +23,7 @@ interface BackupReminderProps {
 /** A gentle nudge to download a backup. */
 export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
   const { data, dispatch, persistent, canWrite, legacyBlocking } = useStore();
+  const { link } = useLinkedFile();
   const toast = useToast();
   const { storage } = browserStorage();
   const [snoozedOn, setSnoozedOn] = useState(() => readBackupSnooze(storage));
@@ -34,6 +37,7 @@ export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
     persistent,
     canWrite,
     legacyBlocking,
+    fileSaved: isFileSaved(link),
   });
   if (hidden || reason === null) return null;
 
