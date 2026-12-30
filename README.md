@@ -13,6 +13,10 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
 - neplátce i plátce DPH: sazby 21 %, 12 % a 0 % u položek, na faktuře „Daňový doklad“, DUZP, DIČ obou stran a rozpis
   základu a DPH podle sazeb
 - částky se počítají přesně v haléřích, DPH se zaokrouhluje jednou za každou sazbu
+- sleva v procentech nebo v Kč u položky (z celého řádku, ne z ceny za kus) i z celé faktury; nejdřív se odečtou slevy
+  položek, sleva z faktury se počítá až ze součtu zlevněných řádků. U plátce DPH je sleva v Kč bez DPH a sleva
+  z faktury se rozdělí mezi sazby poměrně podle základů, na haléř přesně. Na faktuře je sleva vidět: u položek ve
+  sloupci, z celé faktury pod nimi. Slevu vyšší než částka, ze které se odečítá, Invoo neuloží
 - QR Platba (SPD 1.0): IBAN se dopočítá z čísla účtu a ověří (modulo 11 a 97); bez platného účtu QR nevznikne a
   faktura řekne proč
 - číslování `RRRR-MM-NNN` navazuje na předchozí faktury, variabilní symbol se doplní z čísla
@@ -76,20 +80,24 @@ Když máš uložené faktury a poslední záloha je starší než 30 dní (nebo
 v aplikaci připomene a nabídne stažení. **Připomenout později** připomínku ztiší na 7 dní; den kliknutí se ukládá pod
 vlastním klíčem `invoo.backupReminder.v1`, není součástí zálohy. Připomínka se netiskne.
 
-Záloha má verzi 4: každá faktura nese datum odeslání a datum připomenutí (`sentAt`, `remindedAt`: `RRRR-MM-DD`, nebo
+Záloha má verzi 5: faktura i její položka mohou nést slevu (`discount`), v setinách procenta
+`{"kind":"percent","basisPoints":1250}` (12,5 %), nebo v haléřích `{"kind":"amount","cents":5000}` (50 Kč); bez slevy
+údaj chybí. Zálohy a uložená data verzí 1 až 4 slevy nemají a načtou se dál se stejnými částkami.
+
+Od verze 4 každá faktura nese datum odeslání a datum připomenutí (`sentAt`, `remindedAt`: `RRRR-MM-DD`, nebo
 `null`, když odeslaná či připomenutá není; chybějící údaj znamená totéž). Zálohy a uložená data verzí 1, 2 a 3 se načtou
 dál, jejich faktury nejsou označené jako odeslané ani připomenuté. Zálohu z novější verze Invoo odmítne a řekne to.
-Vydané Invoo s verzí dat 3 zálohu verze 4 také odmítne a svoje data si nechá, novější verzi ale nepojmenuje: odpoví jen
-„Soubor není záloha Invoo.“
+Vydané Invoo s verzí dat 3 zálohu novější verze také odmítne a svoje data si nechá, novější verzi ale nepojmenuje:
+odpoví jen „Soubor není záloha Invoo.“
 
 Od verze 3 každá faktura i nastavení nesou svůj vzhled (šablona, barva, logo, patička) a loga jsou v záloze
 jednou, i když je používá víc faktur (nejvýš 20 log). Loga se v záloze kontrolují stejně přísně jako ostatní údaje:
 jen PNG, JPEG nebo WebP, nejvýš 50 000 znaků, žádné SVG ani odkazy jinam. Zálohy a uložená data verze 2 (a 1) se
 načtou dál a dostanou vzhled Invoo bez barvy a loga, s patičkou.
 
-Data verze 4 zůstávají pod klíčem `invoo.data.v3` (rozepsaná faktura `invoo.draft.v3`), klíč si jméno z verze 3 nechal.
-Data verze 3 se pod ním jen přečtou, jako verze 4 se zapíšou až s první změnou. Záložka s verzí Invoo, která zná jen
-data verze 3, pak pozná novější data, přestane ukládat a požádá o obnovení stránky, takže nová pole nesmaže.
+Data verzí 4 a 5 zůstávají pod klíčem `invoo.data.v3` (rozepsaná faktura `invoo.draft.v3`), klíč si jméno z verze 3
+nechal. Data verzí 3 a 4 se pod ním jen přečtou, jako verze 5 se zapíšou až s první změnou. Záložka s verzí Invoo, která zná
+jen data verze 3 nebo 4, pak pozná novější data, přestane ukládat a požádá o obnovení stránky, takže nová pole nesmaže.
 
 Dřívější data z klíče `invoo.data.v2` se jen přečtou; při první uložené změně se zapíšou pod nový klíč a teprve potom
 se starý klíč odstraní (nevejdou-li se obě kopie vedle sebe, uvolní starý klíč místo předem a při neúspěchu se vrátí
@@ -144,10 +152,10 @@ Hlavní cesty aplikací (vystavení a uložení, tisk na jednu A4, záloha a obn
 v `e2e/` nad produkčním sestavením. Poprvé stáhni prohlížeč (`pnpm exec playwright install chromium`), potom stačí
 `pnpm test:browser`.
 
-Formát uložených dat má číslo verze (`version`, teď 4). Každá změna, kterou by už vydaná verze Invoo neuměla přečíst,
+Formát uložených dat má číslo verze (`version`, teď 5). Každá změna, kterou by už vydaná verze Invoo neuměla přečíst,
 musí číslo zvýšit: vyšší verzi starší Invoo pozná a nechá být, kdežto data, která jen nedokáže přečíst, otevřená
 záložka ignoruje a při dalším uložení přepíše. Číslo zvyšuje i každý přidaný údaj, který by starší verze při svém dalším
-uložení zahodila (proto vznikla verze 4).
+uložení zahodila (proto vznikly verze 4 a 5).
 
 Push do `main` nasadí aplikaci na GitHub Pages (`.github/workflows/pages.yml`). `public/CNAME` nese doménu `invoo.cz`;
 vlastní doménu je potřeba nastavit i v Settings → Pages a v DNS.

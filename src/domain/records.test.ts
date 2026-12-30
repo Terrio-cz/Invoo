@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAppData, type AppData } from '../storage/appData';
 import { fixtureInvoice, fixtureItem as item, fixtureProfile } from '../test/invoiceFixture';
-import { computeTotals } from './invoiceTotals';
+import { invoiceTotals } from './invoiceTotals';
 import { createBlankInvoice } from './newInvoice';
 import { parseAppData } from '../storage/appDataSchema';
 import { LIMITS } from './limits';
@@ -111,7 +111,7 @@ describe('saveInvoice', () => {
     data = saveInvoice(data, issued, 'a');
     data = { ...data, supplier: fixtureProfile({ vatPayer: true }) };
     const saved = data.invoices[0]!;
-    expect(computeTotals(saved.items, saved.supplier.vatPayer).totalCents).toBe(10_000);
+    expect(invoiceTotals(saved).totalCents).toBe(10_000);
   });
 });
 

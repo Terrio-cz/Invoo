@@ -1,6 +1,6 @@
 import { customerKey } from './customerKey';
 import type { Invoice } from './invoice';
-import { computeTotals } from './invoiceTotals';
+import { invoiceTotals } from './invoiceTotals';
 
 export interface MonthTotal {
   month: string; // "2026-09"
@@ -47,7 +47,7 @@ export function invoiceStats(invoices: Invoice[], today: string): InvoiceStats {
     customers: [],
   };
   for (const invoice of invoices) {
-    const cents = computeTotals(invoice.items, invoice.supplier.vatPayer).totalCents;
+    const cents = invoiceTotals(invoice).totalCents;
     if (invoice.issueDate.startsWith(year)) {
       stats.yearCents += cents;
       stats.yearCount += 1;

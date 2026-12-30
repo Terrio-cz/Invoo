@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FIXTURE_LOGO, fixtureInvoice, fixtureItem, fixtureProfile } from '../test/invoiceFixture';
+import { FIXTURE_LOGO, fixtureDiscounted, fixtureInvoice, fixtureItem, fixtureProfile } from '../test/invoiceFixture';
+import { invoiceTotals } from '../domain/invoiceTotals';
 import { emptyAppData, type AppData } from './appData';
 import { parseAppData, parseDraft } from './appDataSchema';
 import { olderAppData } from '../test/olderAppData';
@@ -48,7 +49,7 @@ describe('parseAppData', () => {
   });
 
   it('says so when a backup is from a newer Invoo', () => {
-    expect(() => parseAppData(JSON.stringify({ ...emptyAppData(), version: 5 }))).toThrow(
+    expect(() => parseAppData(JSON.stringify({ ...emptyAppData(), version: 6 }))).toThrow(
       'Záloha je z novější verze Invoo. Načti novou verzi aplikace a zkus to znovu.',
     );
   });
@@ -107,9 +108,9 @@ describe('parseAppData', () => {
   it('never pollutes a prototype and drops unknown keys', () => {
     // Written as text: assigning __proto__ in code would set the prototype instead of adding a key.
     const text = JSON.stringify(validData())
-      .replace('"version":4', '"version":4,"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}')
+      .replace('"version":5', '"version":5,"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}')
       .replace('"id":"2026-09-001"', '"__proto__":{"polluted":true},"extra":1,"id":"2026-09-001"');
-    expect(text).toContain('"version":4,"__proto__":{"polluted":true}');
+    expect(text).toContain('"version":5,"__proto__":{"polluted":true}');
     expect(text).toContain('"extra":1');
     const data = parseAppData(text);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -176,7 +177,7 @@ describe('looks and logos (since version 3)', () => {
     const current = validData();
     const read = parseAppData(olderAppData(current));
     expect(read).toEqual(current);
-    expect(read.version).toBe(4);
+    expect(read.version).toBe(5);
     expect(read.invoices[0]!.appearance).toEqual({ template: 'invoo', accent: null, logoId: null, brandFooter: true });
     expect(read.supplier!.appearance).toEqual({ template: 'invoo', accent: null, logoId: null, brandFooter: true });
   });
@@ -267,7 +268,7 @@ describe('sent and reminded dates (since version 4)', () => {
     expect(v3).not.toContain('sentAt');
     const read = parseAppData(v3);
     expect(read).toEqual(data);
-    expect(read).toMatchObject({ version: 4, invoices: [{ paidAt: '2026-09-10', sentAt: null, remindedAt: null }] });
+    expect(read).toMatchObject({ version: 5, invoices: [{ paidAt: '2026-09-10', sentAt: null, remindedAt: null }] });
   });
 
   it('are read back from a v4 backup', () => {
@@ -307,5 +308,78 @@ describe('parseDraft before version 3', () => {
     expect(parseDraft(JSON.stringify(raw))).toEqual(fixtureInvoice());
     expect(parseDraft(JSON.stringify(draft))).toEqual(draft);
     expect(parseDraft(JSON.stringify({ ...draft, appearance: { ...draft.appearance, template: 'evil' } }))).toBeNull();
+  });
+});
+
+describe('discounts (since version 5)', () => {
+  const discountedData = (): AppData => ({ ...validData(), invoices: [fixtureDiscounted()] });
+
+  it('are read back from a v5 backup', () => {
+    const data = discountedData();
+    expect(parseAppData(backupText(data))).toEqual(data);
+  });
+
+  it('are not added to a v4 file, whose totals stay the same', () => {
+    const v4 = olderAppData(validData(), 4);
+    expect(v4).toContain('"version":4');
+    const [invoice] = parseAppData(v4).invoices;
+    expect(invoice).not.toHaveProperty('discount');
+    expect(invoice!.items[0]).not.toHaveProperty('discount');
+    expect(invoiceTotals(invoice!)).toEqual({ baseCents: 800_000, vatCents: 0, totalCents: 800_000, rates: [] });
+  });
+
+  it.each([2, 3, 4])('are dropped from a v%i file, which never had them', (version) => {
+    const text = JSON.stringify({ ...discountedData(), version });
+    const [invoice] = parseAppData(text).invoices;
+    expect(invoice).not.toHaveProperty('discount');
+    // 8 000,00 with 21 % and 300,50 with 12 % VAT: 9 680,00 + 336,56.
+    expect(invoiceTotals(invoice!).totalCents).toBe(1_001_656);
+  });
+
+  it('keep only their own keys', () => {
+    const text = backupText(discountedData()).replace(
+      '"discount":{"kind":"percent","basisPoints":1000}',
+      '"discount":{"__proto__":{"polluted":true},"cents":5,"kind":"percent","basisPoints":1000}',
+    );
+    expect(text).toContain('__proto__');
+    const { discount } = parseAppData(text).invoices[0]!;
+    expect(discount).toEqual({ kind: 'percent', basisPoints: 1_000 });
+    expect(Object.getPrototypeOf(discount)).toBe(Object.prototype);
+  });
+
+  const refused: [unknown, string][] = [
+    [null, 'sleva'],
+    [5, 'sleva'],
+    [{}, 'sleva, kind'],
+    [{ kind: 'x', cents: 5 }, 'sleva, kind'],
+    [{ kind: 'percent', basisPoints: 0 }, 'sleva, basisPoints'],
+    [{ kind: 'percent', basisPoints: 10_001 }, 'sleva, basisPoints'],
+    [{ kind: 'percent', basisPoints: 1.5 }, 'sleva, basisPoints'],
+    [{ kind: 'percent', basisPoints: '10' }, 'sleva, basisPoints'],
+    [{ kind: 'amount', cents: 0 }, 'sleva, cents'],
+    [{ kind: 'amount', cents: -1 }, 'sleva, cents'],
+    [{ kind: 'amount', cents: 1e300 }, 'sleva, cents'],
+    // The only line and so the sum is 8 000,00 Kč.
+    [{ kind: 'amount', cents: 800_001 }, 'sleva'],
+  ];
+
+  it.each(refused)('refuse %j on an item with a Czech message naming the field', (discount, field) => {
+    expect(() => parseAppData(withItemField('discount', discount))).toThrow(
+      `Záloha obsahuje neplatný údaj: faktura 1, položka 1, ${field}.`,
+    );
+  });
+
+  it.each(refused)('refuse %j on an invoice with a Czech message naming the field', (discount, field) => {
+    expect(() => parseAppData(withInvoiceField('discount', discount))).toThrow(
+      `Záloha obsahuje neplatný údaj: faktura 1, ${field}.`,
+    );
+  });
+
+  it('stay in a draft even while an amount is too high', () => {
+    const draft = fixtureInvoice({
+      items: [{ ...fixtureItem('Vývoj', '1', 100), discount: { kind: 'amount', cents: 101 } }],
+      discount: { kind: 'amount', cents: 5_000 },
+    });
+    expect(parseDraft(JSON.stringify(draft))).toEqual(draft);
   });
 });
