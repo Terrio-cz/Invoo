@@ -38,6 +38,10 @@ Smazáním dat prohlížeče zmizí, proto je v nastavení **Stáhnout zálohu**
 **Obnovit ze souboru** (i v jiném prohlížeči nebo počítači). Obnova soubor nejdřív zkontroluje (velikost do 10 MB,
 počty, typy a rozsahy všech údajů); neplatný soubor odmítne s českou hláškou a stávající data nechá být.
 
+Když máš uložené faktury a poslední záloha je starší než 30 dní (nebo žádnou nemáš a faktury jsou aspoň 3), Invoo to
+v aplikaci připomene a nabídne stažení. **Připomenout později** připomínku ztiší na 7 dní; den kliknutí se ukládá pod
+vlastním klíčem `invoo.backupReminder.v1`, není součástí zálohy. Připomínka se netiskne.
+
 Záloha má verzi 4: každá faktura nese datum odeslání a datum připomenutí (`sentAt`, `remindedAt`: `RRRR-MM-DD`, nebo
 `null`, když odeslaná či připomenutá není; chybějící údaj znamená totéž). Zálohy a uložená data verzí 1, 2 a 3 se načtou
 dál, jejich faktury nejsou označené jako odeslané ani připomenuté. Zálohu z novější verze Invoo odmítne a řekne to;
