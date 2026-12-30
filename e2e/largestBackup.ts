@@ -31,7 +31,10 @@ const party = { street: 'Vymyšlená 1', city: 'Praha', zip: '110 00' };
 const note = 'Děkujeme za spolupráci a těšíme se na další společné zakázky. '.repeat(10).slice(0, 600);
 
 /** A version 3 backup with what the print CSS promises to fit on one page: 15 items, a long note, a logo, a footer. */
-export function largestBackup(template: 'invoo' | 'klasik' | 'minimal') {
+export function largestBackup(
+  template: 'invoo' | 'klasik' | 'minimal',
+  { paidAt = null, customer }: { paidAt?: string | null; customer?: { name: string; street: string } } = {},
+) {
   const invoice = {
     id: '2026-09-001',
     number: '2026-09-001',
@@ -47,7 +50,7 @@ export function largestBackup(template: 'invoo' | 'klasik' | 'minimal') {
       bankAccount: '19-2000145399/0800',
     },
     appearance: { template, accent: null, logoId: 'logo-1', brandFooter: true },
-    customer: { ...party, name: 'Odběratel Test a.s.', ico: '90000005', dic: 'CZ90000005' },
+    customer: { ...party, name: 'Odběratel Test a.s.', ico: '90000005', dic: 'CZ90000005', ...customer },
     items: Array.from({ length: 15 }, (_, i) => ({
       id: `item-${i + 1}`,
       description: `Položka číslo ${i + 1}`,
@@ -59,8 +62,8 @@ export function largestBackup(template: 'invoo' | 'klasik' | 'minimal') {
     note,
     paymentMethod: 'Převodem',
     showQr: true,
-    paid: false,
-    paidAt: null,
+    paid: paidAt !== null,
+    paidAt,
     savedAt: '2026-09-02T08:00:00.000Z',
   };
   const data = {
