@@ -58,6 +58,8 @@ function doneMessage(company: AresCompany, showsDic: boolean): string {
   if (!company.dic && showsDic) parts.push('DIČ z ARES nepřišlo, případně ho doplň.');
   const address = addressNote(company);
   if (address) parts.push(address);
+  // Said even when the DIČ is hidden: it is filled in anyway and the form can show it later, without a new lookup.
+  if (company.vatRegistrationEnded) parts.push('Pozor, registrace k DPH podle ARES zanikla.');
   if (company.endedOn) parts.push(`Pozor, subjekt podle ARES zanikl ${formatCzechDate(company.endedOn)}.`);
   return parts.join(' ');
 }
