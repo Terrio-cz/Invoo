@@ -38,7 +38,7 @@ export function PaymentStats({ invoices }: { invoices: Invoice[] }) {
             {stats.lateCount} z {stats.paidCount} {stats.paidCount === 1 ? 'zaplacené faktury' : 'zaplacených faktur'}.
           </p>
           {stats.latePayers.length === 0 ? (
-            <p>Všechno přišlo včas, paráda.</p>
+            <p>Všechny započítané platby přišly včas.</p>
           ) : (
             <>
               <h4>Kdo platí pozdě</h4>
@@ -63,9 +63,15 @@ export function PaymentStats({ invoices }: { invoices: Invoice[] }) {
               <thead>
                 <tr>
                   <th scope="col">Odběratel</th>
-                  <th scope="col">Zaplacené faktury</th>
-                  <th scope="col">Průměrná doba úhrady</th>
-                  <th scope="col">Po splatnosti</th>
+                  <th scope="col" className="num">
+                    Zaplacené faktury
+                  </th>
+                  <th scope="col" className="num">
+                    Průměrná doba úhrady
+                  </th>
+                  <th scope="col" className="num">
+                    Po splatnosti
+                  </th>
                 </tr>
               </thead>
               <tbody>

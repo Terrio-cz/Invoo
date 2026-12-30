@@ -41,6 +41,12 @@ describe('PaymentStats', () => {
     expect(html).toContain('Mimo výpočet: 2 nezaplacené faktury, 1 zaplacená faktura bez data úhrady nebo vystavení.');
   });
 
+  it('claims only the measured payments were on time while an unpaid invoice is overdue', () => {
+    const html = render([paid('Acme', '2026-09-11'), fixtureInvoice({ dueDate: '2026-09-16' })]);
+    expect(html).toContain('Všechny započítané platby přišly včas.');
+    expect(html).not.toContain('Kdo platí pozdě');
+  });
+
   it('says how many late payers beyond the first five are only in the table', () => {
     const html = render(['A', 'B', 'C', 'D', 'E', 'F'].map((name) => paid(name, '2026-09-16')));
     expect(html.match(/po splatnosti, zpoždění/g)).toHaveLength(5);
