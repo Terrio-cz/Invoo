@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { formatCzechDate } from '../../domain/dates';
 import type { Invoice } from '../../domain/invoice';
 import { invoiceSearchText, matchesSearch } from '../../domain/invoiceSearch';
 import { sortInvoices, type InvoiceSort } from '../../domain/invoiceSort';
 import { getStatus, type InvoiceStatus } from '../../domain/invoiceStatus';
 import { invoiceTotals } from '../../domain/invoiceTotals';
 import { formatCzk, formatCzkRound } from '../../domain/money';
+import { savedProfile } from '../../domain/supplierProfile';
 import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
+import { AccountantExport } from '../components/AccountantExport';
 import { Eyes } from '../components/Eyes';
 import { IconCheck, IconCopy, IconEye, IconPencil, IconSearch, IconUndo } from '../components/Icons';
 import { StatsPanel } from '../components/StatsPanel';
@@ -16,7 +17,7 @@ import { useToast } from '../components/Toast';
 import { keepListView, returnToListView, type ListView } from '../invoiceListView';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
-import { dueLabel, sentLabel, withStoredNote } from '../texts';
+import { dueDateLabel, dueLabel, issuedLabel, sentLabel, withStoredNote } from '../texts';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
 
@@ -120,6 +121,8 @@ export function InvoiceList() {
         </div>
       </section>
 
+      <AccountantExport invoices={data.invoices} vatPayer={savedProfile(data)?.vatPayer ?? false} today={today} />
+
       <section className="list-main" aria-label="Seznam faktur">
         <div className="toolbar">
           <div className="filters" role="group" aria-label="Filtr podle stavu">
@@ -215,12 +218,12 @@ export function InvoiceList() {
                 </a>
                 <div className="invoice-row__customer">
                   <strong>{invoice.customer.name}</strong>
-                  <span>vystaveno {formatCzechDate(invoice.issueDate)}</span>
+                  <span>{issuedLabel(invoice)}</span>
                   {invoice.sentAt !== null ? <span>{sentLabel(invoice)}</span> : null}
                 </div>
                 <div className="invoice-row__due">
-                  <strong>{formatCzechDate(invoice.dueDate)}</strong>
-                  <span>{dueLabel(invoice, today)}</span>
+                  <strong>{dueDateLabel(invoice)}</strong>
+                  {invoice.dueDate || invoice.paid ? <span>{dueLabel(invoice, today)}</span> : null}
                 </div>
                 <strong className="invoice-row__total num">{formatCzk(total)}</strong>
                 <div className="invoice-row__status">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureInvoice } from '../test/invoiceFixture';
-import { dueLabel, notStored, sentLabel, withStoredNote } from './texts';
+import { dueDateLabel, dueLabel, issuedLabel, notStored, sentLabel, withStoredNote } from './texts';
 
 describe('dueLabel', () => {
   it('describes the due date in Czech', () => {
@@ -14,6 +14,16 @@ describe('dueLabel', () => {
   it('shows the payment date only when it is known', () => {
     expect(dueLabel(fixtureInvoice({ paid: true, paidAt: '2026-09-10' }), '2026-12-01')).toBe('zaplaceno 10. 09. 2026');
     expect(dueLabel(fixtureInvoice({ paid: true, paidAt: null }), '2026-12-01')).toBe('zaplaceno');
+  });
+});
+
+describe('list row dates', () => {
+  it('says that the issue date is missing instead of an unfinished sentence', () => {
+    expect(issuedLabel(fixtureInvoice({ issueDate: '' }))).toBe('bez data vystavení');
+  });
+
+  it('says that the due date is missing instead of leaving it blank', () => {
+    expect(dueDateLabel(fixtureInvoice({ dueDate: '' }))).toBe('bez data splatnosti');
   });
 });
 
