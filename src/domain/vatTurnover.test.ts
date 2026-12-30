@@ -3,7 +3,7 @@ import { fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
 import type { Invoice } from './invoice';
 import { vatTurnover } from './vatTurnover';
 
-const ICO = '27410587';
+const ICO = fixtureInvoice().supplier.party.ico;
 
 function invoice(cents: number, overrides: Partial<Invoice> = {}): Invoice {
   return fixtureInvoice({ items: [fixtureItem('Práce', '1', cents)], ...overrides });
@@ -52,7 +52,7 @@ describe('vatTurnover', () => {
     const invoices = [
       invoice(1, { supplier: supplierWith('12345679') }),
       invoice(20, { supplier: supplierWith('') }),
-      invoice(300, { supplier: supplierWith('274 10 587') }),
+      invoice(300, { supplier: supplierWith(`${ICO.slice(0, 3)} ${ICO.slice(3, 5)} ${ICO.slice(5)}`) }),
     ];
     expect(vatTurnover(invoices, ICO, '2026-12-30').current.cents).toBe(320);
   });
