@@ -57,7 +57,9 @@ export function Shell({ route, children }: ShellProps) {
         <div className="container footer__in">
           <Logo size={24} />
           <p>Faktury s QR platbou. Zdarma, bez registrace, s daty jen v tvém prohlížeči.</p>
-          <p className="footer__note">Invoo nemá server: nic, co vyplníš, neodchází z tohoto zařízení.</p>
+          <p className="footer__note">
+            Invoo nemá server a faktury nikam neposílá. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.
+          </p>
         </div>
       </footer>
 
