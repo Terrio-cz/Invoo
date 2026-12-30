@@ -66,6 +66,23 @@ describe('matchesSearch', () => {
     expect(matchesSearch(invoiceSearchText(two, 200), '7100')).toBe(false);
   });
 
+  it.each(['10 001', '2026 10 001', '2026-10-001'])('finds an October number typed as "%s"', (query) => {
+    const october = fixtureInvoice({ number: '2026-10-001' });
+    expect(matchesSearch(invoiceSearchText(october, 100), query)).toBe(true);
+  });
+
+  it.each(['12 500,-', '12500,-', '12500,–', '12500,--', '12500Kč', '12 500,- Kč'])(
+    'finds the amount written as a price "%s"',
+    (query) => {
+      expect(finds(query)).toBe(true);
+    },
+  );
+
+  it('finds an item text "Sleva 500,-" by "500,-"', () => {
+    const discount = fixtureInvoice({ items: [fixtureItem('Sleva 500,-', '1', 100)] });
+    expect(matchesSearch(invoiceSearchText(discount, 100), '500,-')).toBe(true);
+  });
+
   it.each(['', '   '])('matches everything for the blank query "%s"', (query) => {
     expect(finds(query)).toBe(true);
   });

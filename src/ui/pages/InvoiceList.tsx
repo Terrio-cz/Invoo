@@ -141,7 +141,7 @@ export function InvoiceList() {
             <IconSearch size={18} />
             <input
               type="search"
-              placeholder="Číslo, odběratel, položka, částka"
+              placeholder="Číslo, odběratel, částka…"
               maxLength={100}
               value={query}
               onChange={(event) => setQuery(event.target.value)}

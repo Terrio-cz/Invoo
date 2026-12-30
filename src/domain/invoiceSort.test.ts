@@ -35,15 +35,17 @@ describe('sortInvoices', () => {
   });
 
   it.each([
-    ['asc', ['early', 'late', 'none']],
-    ['desc', ['late', 'early', 'none']],
-  ] as const)('puts a missing due date last going %s', (direction, expected) => {
-    const due = [
-      row('none', '2026-01-01', '', 1),
-      row('late', '2026-01-01', '2026-02-01', 1),
-      row('early', '2026-01-01', '2026-01-15', 1),
+    ['issueDate', 'asc', ['early', 'late', 'none']],
+    ['issueDate', 'desc', ['late', 'early', 'none']],
+    ['dueDate', 'asc', ['early', 'late', 'none']],
+    ['dueDate', 'desc', ['late', 'early', 'none']],
+  ] as const)('puts a missing %s last going %s', (key, direction, expected) => {
+    const dated = [
+      row('none', '', '', 1),
+      row('late', '2026-02-01', '2026-02-01', 1),
+      row('early', '2026-01-15', '2026-01-15', 1),
     ];
-    expect(numbers(sortInvoices(due, { key: 'dueDate', direction }))).toEqual(expected);
+    expect(numbers(sortInvoices(dated, { key, direction }))).toEqual(expected);
   });
 
   it('leaves the given rows in their order', () => {

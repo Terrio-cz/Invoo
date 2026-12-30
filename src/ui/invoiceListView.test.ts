@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fixtureInvoice } from '../test/invoiceFixture';
+import { fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
 import { keepListView, returnToListView, type ListView } from './invoiceListView';
 
 const first = fixtureInvoice({ id: 'a' });
@@ -19,6 +19,22 @@ describe('returnToListView', () => {
       query: '',
       sort: { key: 'total', direction: 'asc' },
     });
+  });
+
+  it.each([
+    ['customer', { customer: { ...second.customer, name: 'Jiný Vzorek s.r.o.' } }],
+    ['issue date', { issueDate: '2026-10-01' }],
+  ])('clears the search and the filter when a known number has another %s', (_field, change) => {
+    expect(returnToListView([first, fixtureInvoice({ id: 'b', ...change })])).toEqual({
+      filter: 'all',
+      query: '',
+      sort: { key: 'total', direction: 'asc' },
+    });
+  });
+
+  it('keeps the view when the items of a known invoice were edited', () => {
+    const edited = fixtureInvoice({ id: 'b', items: [fixtureItem('Tisk', '2', 100)], note: 'Doplněno' });
+    expect(returnToListView([first, edited])).toEqual(view);
   });
 
   it('keeps the view when an invoice was deleted', () => {

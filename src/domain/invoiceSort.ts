@@ -7,7 +7,7 @@ export interface InvoiceSort {
   direction: 'asc' | 'desc';
 }
 
-/** Highest number first: the order invoices are stored in. */
+/** Highest number first. */
 export const DEFAULT_SORT: InvoiceSort = { key: 'number', direction: 'desc' };
 
 interface SortableRow {
@@ -26,13 +26,13 @@ const COMPARE: Record<InvoiceSortKey, (a: SortableRow, b: SortableRow) => number
 };
 
 /**
- * A sorted copy. Equal values keep their stored order in both directions; a missing due date goes last in both.
+ * A sorted copy. Equal values keep their stored order in both directions; a missing date goes last in both.
  */
 export function sortInvoices<T extends SortableRow>(rows: readonly T[], { key, direction }: InvoiceSort): T[] {
   const sign = direction === 'asc' ? 1 : -1;
   return [...rows].sort((a, b) => {
-    if (key === 'dueDate') {
-      const missing = Number(a.invoice.dueDate === '') - Number(b.invoice.dueDate === '');
+    if (key === 'issueDate' || key === 'dueDate') {
+      const missing = Number(a.invoice[key] === '') - Number(b.invoice[key] === '');
       if (missing !== 0) return missing;
     }
     return sign * COMPARE[key](a, b);
