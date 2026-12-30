@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { formatCzechDate } from '../../domain/dates';
 import { getStatus } from '../../domain/invoiceStatus';
 import { computeTotals } from '../../domain/invoiceTotals';
@@ -25,6 +26,8 @@ export function InvoiceDetail({ id }: { id: string }) {
   const { data, dispatch } = useStore();
   const toast = useToast();
   const duplicateOf = useDuplicateInvoice();
+  // Once used, the switch stays for this visit: switching it off must not remove the focused control.
+  const [remindedUsed, setRemindedUsed] = useState(false);
   const invoice = data.invoices.find((item) => item.id === id);
   useDocumentTitle(invoice ? `Faktura ${invoice.number}` : 'Faktura nenalezena');
 
@@ -54,6 +57,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   };
 
   const markReminded = (reminded: boolean) => {
+    setRemindedUsed(true);
     const done = dispatch({ type: 'invoice/setReminded', id: invoice.id, remindedAt: reminded ? todayIso() : null });
     const message = reminded ? 'je označená jako připomenutá.' : 'už není označená jako připomenutá.';
     toast(withStoredNote(`Faktura ${invoice.number} ${message}`, done));
@@ -104,7 +108,7 @@ export function InvoiceDetail({ id }: { id: string }) {
               onChange={markSent}
               hint={invoice.sentAt !== null ? formatCzechDate(invoice.sentAt) : 'Zapni, až fakturu pošleš.'}
             />
-            {status === 'overdue' || invoice.remindedAt !== null ? (
+            {status === 'overdue' || invoice.remindedAt !== null || remindedUsed ? (
               <Toggle
                 label="Připomenuto"
                 checked={invoice.remindedAt !== null}

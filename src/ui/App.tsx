@@ -20,7 +20,7 @@ function Page({ route }: { route: Route }) {
     case 'upravit':
       return <InvoiceEditor key={route.id} editId={route.id} />;
     case 'faktura':
-      return <InvoiceDetail id={route.id} />;
+      return <InvoiceDetail key={route.id} id={route.id} />;
     case 'nastaveni':
       return <Settings />;
   }
