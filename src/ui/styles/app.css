@@ -1712,17 +1712,21 @@ select.sort {
   --eye: 1em !important;
 }
 
+.paper__head,
 .paper__stamp {
-  position: absolute;
-  top: 10.5em;
-  right: 3.4em;
+  order: -1;
+}
+
+/* A row of its own in the flow, right under the header: a header or a name of any height never runs under it. */
+.paper__stamp {
+  align-self: flex-end;
+  margin: -0.6em 1em -0.6em 0;
   display: inline-flex;
   align-items: center;
   gap: 0.6em;
   padding: 0.5em 1.1em;
   border: 0.18em solid var(--ok-ink);
   border-radius: 99em;
-  background: rgb(255 255 255 / 0.85);
   color: var(--ok-ink);
   font-weight: 800;
   transform: rotate(-6deg);
@@ -2624,6 +2628,12 @@ select.sort {
 
   .paper__title {
     font-size: 2.6em;
+  }
+
+  .paper__stamp {
+    margin: 0 1em 0 0;
+    padding: 0.15em 1em;
+    transform: rotate(-3deg);
   }
 
   .paper__parties,
