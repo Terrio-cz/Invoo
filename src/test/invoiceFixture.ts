@@ -67,3 +67,21 @@ export function fixtureInvoice(overrides: Partial<Invoice> = {}): Invoice {
     ...overrides,
   };
 }
+
+/**
+ * A VAT payer's invoice with every kind of discount, worked by hand: 8 000,00 at 21 % less 15 % is 6 800,00;
+ * 300,50 at 12 % less 50,50 is 250,00; 10 % off both leaves 6 120,00 and 225,00, with VAT 1 285,20 and 27,00.
+ * To pay: 7 657,20.
+ */
+export function fixtureDiscounted(overrides: Partial<Invoice> = {}): Invoice {
+  const { supplier } = fixtureInvoice();
+  return fixtureInvoice({
+    supplier: { ...supplier, vatPayer: true, party: { ...supplier.party, dic: 'CZ00001121' } },
+    items: [
+      { ...fixtureItem('Vývoj', '10', 80_000, 21), discount: { kind: 'percent', basisPoints: 1_500 } },
+      { ...fixtureItem('Kniha', '2', 15_025, 12), discount: { kind: 'amount', cents: 5_050 } },
+    ],
+    discount: { kind: 'percent', basisPoints: 1_000 },
+    ...overrides,
+  });
+}

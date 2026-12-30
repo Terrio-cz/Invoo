@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isValidDic } from '../../czech/dic';
 import { isValidIco } from '../../czech/ico';
 import { addDays, diffDays, formatCzechDate } from '../../domain/dates';
+import type { Discount } from '../../domain/discount';
 import { defaultAppearance } from '../../domain/invoiceAppearance';
 import {
   VAT_RATES,
@@ -12,8 +13,14 @@ import {
   type VatRate,
 } from '../../domain/invoice';
 import { uniqueInvoiceId, variableSymbolFor } from '../../domain/invoiceNumber';
-import { computeTotals, itemTotalCents } from '../../domain/invoiceTotals';
-import { findInvoiceProblem, isCompleteSupplier, type InvoiceProblem } from '../../domain/invoiceValidation';
+import { invoiceTotals, itemTotalCents } from '../../domain/invoiceTotals';
+import {
+  findInvoiceProblem,
+  invoiceDiscountProblem,
+  isCompleteSupplier,
+  itemDiscountProblem,
+  type InvoiceProblem,
+} from '../../domain/invoiceValidation';
 import { parseItemPrice, parseItemQuantity } from '../../domain/itemInput';
 import { LIMITS } from '../../domain/limits';
 import { logoUrl } from '../../domain/logos';
@@ -25,6 +32,7 @@ import { newRowId, todayIso } from '../clock';
 import { AdSlot } from '../components/AdSlot';
 import { AresLookup } from '../components/AresLookup';
 import { DecimalInput } from '../components/DecimalInput';
+import { DiscountInput } from '../components/DiscountInput';
 import { Eyes } from '../components/Eyes';
 import { Field } from '../components/Field';
 import { IconDownload, IconPlus, IconTrash } from '../components/Icons';
@@ -43,6 +51,7 @@ import { useDocumentTitle } from '../useDocumentTitle';
 
 const TERMS = [7, 14, 30];
 const CATALOG_LIST = 'catalog-items';
+const PAYER_DISCOUNT_HINT = 'Sleva v Kč je bez DPH.';
 const norm = (text: string) => text.trim().toLowerCase();
 const DELETED_ELSEWHERE =
   'Tuhle fakturu mezitím smazala jiná záložka. Co máš ve formuláři, zůstává: když fakturu uložíš, vrátí se mezi uložené.';
@@ -127,6 +136,20 @@ function ItemRow({ item, index, vatPayer, removable, catalog, onChange, onRemove
           </select>
         </Field>
       ) : null}
+      <Field
+        label="Sleva"
+        htmlFor={`i-discount-${item.id}`}
+        className="item__discount"
+        hint={vatPayer ? PAYER_DISCOUNT_HINT : undefined}
+        error={itemDiscountProblem(item)}
+      >
+        <DiscountInput
+          id={`i-discount-${item.id}`}
+          value={item.discount}
+          kindLabel="Typ slevy"
+          onChange={(discount) => onChange({ discount })}
+        />
+      </Field>
       <div className="item__total">
         <span>Celkem</span>
         <strong>{formatCzk(itemTotalCents(item))}</strong>
@@ -162,6 +185,10 @@ function problemTarget(problem: InvoiceProblem, firstItemId: string): string {
       return `i-desc-${firstItemId}`;
     case 'item':
       return `i-desc-${problem.itemId ?? firstItemId}`;
+    case 'itemDiscount':
+      return `i-discount-${problem.itemId ?? firstItemId}`;
+    case 'discount':
+      return 'f-discount';
     case 'total':
       return 'items-sum';
     case 'number':
@@ -179,8 +206,16 @@ function problemTarget(problem: InvoiceProblem, firstItemId: string): string {
   }
 }
 
-function withoutLegacy(item: InvoiceItem, changes: Partial<InvoiceItem>): InvoiceItem {
-  const next = { ...item, ...changes };
+/** No discount is a missing key, never an undefined one. */
+function withDiscount<T extends { discount?: Discount }>(target: T, discount: Discount | undefined): T {
+  const next = { ...target };
+  if (discount) next.discount = discount;
+  else delete next.discount;
+  return next;
+}
+
+function changedItem(item: InvoiceItem, changes: Partial<InvoiceItem>): InvoiceItem {
+  const next = withDiscount({ ...item, ...changes }, 'discount' in changes ? changes.discount : item.discount);
   // An edited amount is computed exactly again; the migrated v1 rounding applies to the unchanged line only.
   if ('quantity' in changes || 'unitPriceCents' in changes) delete next.legacyLineCents;
   return next;
@@ -242,7 +277,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const catalog = [...data.items].sort(byDescription);
   const errorFor = (targetId: string) => (problem?.targetId === targetId ? problem.message : null);
   const vatPayer = invoice.supplier.vatPayer;
-  const totals = computeTotals(invoice.items, vatPayer);
+  const totals = invoiceTotals(invoice);
   const term = diffDays(invoice.issueDate, invoice.dueDate);
   const { customer } = invoice;
 
@@ -260,7 +295,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const patchItem = (id: string, changes: Partial<InvoiceItem>) =>
     setDraft((current) => ({
       ...current,
-      items: current.items.map((item) => (item.id === id ? withoutLegacy(item, changes) : item)),
+      items: current.items.map((item) => (item.id === id ? changedItem(item, changes) : item)),
     }));
 
   const changeNumber = (number: string) => {
@@ -303,7 +338,11 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
       return refuse({ message, targetId: message.startsWith('Faktura s číslem') ? 'f-number' : 'items-sum' });
     };
     const stored = saveProblem(data, toSave, isNew);
-    if (invalidNumber) return refuse({ message: 'Oprav zvýrazněné číslo u položky.', targetId: invalidNumber.id });
+    if (invalidNumber) {
+      const message =
+        invalidNumber.id === 'f-discount' ? 'Oprav slevu z celé faktury.' : 'Oprav zvýrazněné číslo u položky.';
+      return refuse({ message, targetId: invalidNumber.id });
+    }
     if (found) return refuse({ message: found.message, targetId: problemTarget(found, draft.items[0]?.id ?? '') });
     if (stored) return unstorable(stored);
     const done = dispatch({ type: 'invoice/save', invoice: toSave, now: new Date().toISOString(), create: isNew });
@@ -522,6 +561,20 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                 />
               ))}
             </ul>
+            <Field
+              label="Sleva z celé faktury (nepovinné)"
+              htmlFor="f-discount"
+              className="items__discount"
+              hint={vatPayer ? PAYER_DISCOUNT_HINT : undefined}
+              error={invoiceDiscountProblem(invoice)}
+            >
+              <DiscountInput
+                id="f-discount"
+                value={draft.discount}
+                kindLabel="Typ slevy z celé faktury"
+                onChange={(discount) => setDraft((current) => withDiscount(current, discount))}
+              />
+            </Field>
             <div className="items__foot">
               <button
                 type="button"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
+import { fixtureDiscounted, fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
 import type { Invoice } from './invoice';
 import { invoiceStats } from './invoiceStats';
 
@@ -62,5 +62,9 @@ describe('invoiceStats', () => {
     payer.supplier = { ...payer.supplier, vatPayer: true };
     payer.items = [fixtureItem('x', '1', 10_000, 21)];
     expect(invoiceStats([payer], '2026-10-30').yearCents).toBe(12_100);
+  });
+
+  it('counts an invoice after its discounts', () => {
+    expect(invoiceStats([fixtureDiscounted()], '2026-10-30').yearCents).toBe(765_720);
   });
 });

@@ -1,0 +1,74 @@
+.discount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 6px 8px;
+}
+
+.discount .discount__kind {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.discount .field__hint {
+  grid-column: 1 / -1;
+}
+
+.items .item__discount {
+  grid-row: 3;
+  grid-column: 1 / span 2;
+}
+
+.items__discount {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.items__discount .discount {
+  max-width: 360px;
+}
+
+@media (max-width: 520px) {
+  .items .item__discount {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+
+  .items__discount .discount {
+    max-width: none;
+  }
+}
+
+/* The invoice discount on the paper: the sum of the lines and what comes off it, on the edge of the amounts. */
+.paper .paper__discount {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.2em 2em;
+  justify-content: end;
+  break-inside: avoid;
+  font-variant-numeric: tabular-nums;
+}
+
+.paper .paper__discount > div {
+  display: contents;
+}
+
+.paper .paper__discount span {
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.paper .paper__discount strong {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.paper[data-template='klasik'] .paper__discount span {
+  color: #000;
+}
+
+@media print {
+  .paper .paper__discount {
+    row-gap: 0;
+    line-height: 1.3;
+  }
+}

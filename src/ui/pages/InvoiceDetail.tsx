@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { formatCzechDate } from '../../domain/dates';
 import { getStatus } from '../../domain/invoiceStatus';
-import { computeTotals } from '../../domain/invoiceTotals';
+import { invoiceTotals } from '../../domain/invoiceTotals';
 import { logoUrl } from '../../domain/logos';
 import { formatCzk } from '../../domain/money';
 import { todayIso } from '../clock';
@@ -35,7 +35,7 @@ export function InvoiceDetail({ id }: { id: string }) {
 
   const today = todayIso();
   const status = getStatus(invoice, today);
-  const total = computeTotals(invoice.items, invoice.supplier.vatPayer).totalCents;
+  const total = invoiceTotals(invoice).totalCents;
   const reminder = paymentReminder(invoice, today);
 
   // The marks take the day of the click, not of the last render: the page may have been open since yesterday.

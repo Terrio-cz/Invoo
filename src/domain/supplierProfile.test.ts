@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyAppData } from '../storage/appData';
 import { fixtureInvoice, fixtureItem, fixtureProfile } from '../test/invoiceFixture';
 import type { SupplierSnapshot } from './invoice';
-import { computeTotals } from './invoiceTotals';
+import { invoiceTotals } from './invoiceTotals';
 import { isCompleteSupplier } from './invoiceValidation';
 import { createBlankInvoice, duplicateInvoice, refreshDraft } from './newInvoice';
 import { saveInvoice } from './records';
@@ -83,8 +83,10 @@ describe('completeSupplierSnapshot', () => {
     expect(issued).toEqual(migrated());
 
     const items = [fixtureItem('Vývoj', '10', 80_000, 21)];
-    expect(computeTotals(items, completed.vatPayer)).toEqual(computeTotals(items, false));
-    expect(computeTotals(items, completed.vatPayer)).toMatchObject({ totalCents: 800_000, rates: [] });
+    expect(invoiceTotals({ items, supplier: completed })).toEqual(
+      invoiceTotals({ items, supplier: { vatPayer: false } }),
+    );
+    expect(invoiceTotals({ items, supplier: completed })).toMatchObject({ totalCents: 800_000, rates: [] });
   });
 
   it("fills the missing DIČ of a VAT payer's invoice and keeps its own account", () => {

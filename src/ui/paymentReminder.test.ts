@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../domain/invoice';
-import { fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
+import { fixtureDiscounted, fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
 import { paymentReminder } from './paymentReminder';
 
 const TODAY = '2026-09-20';
@@ -34,6 +34,10 @@ Ukázka s.r.o.`,
       items: [fixtureItem('Vývoj', '1', 100_000, 21)],
     });
     expect(body).toContain('\nČástka: 1 210,00 Kč\n');
+  });
+
+  it('asks for the amount after every discount', () => {
+    expect(paymentReminder(fixtureDiscounted(), TODAY)?.body).toContain('\nČástka: 7 657,20 Kč\n');
   });
 
   it.each<[string, Partial<Invoice>]>([

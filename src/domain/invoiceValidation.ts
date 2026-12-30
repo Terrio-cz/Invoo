@@ -1,6 +1,13 @@
 import { isIsoDate } from './dates';
 import type { Invoice, InvoiceItem, Party, SupplierSnapshot } from './invoice';
-import { computeTotals, filledItems, itemTotalCents } from './invoiceTotals';
+import {
+  filledItems,
+  invoiceTotals,
+  isFilledItem,
+  isInvoiceDiscountTooHigh,
+  isItemDiscountTooHigh,
+  lineBeforeDiscountCents,
+} from './invoiceTotals';
 import { LIMITS } from './limits';
 
 export type ProblemField =
@@ -9,6 +16,8 @@ export type ProblemField =
   | 'customer'
   | 'items'
   | 'item'
+  | 'itemDiscount'
+  | 'discount'
   | 'number'
   | 'variableSymbol'
   | 'issueDate'
@@ -20,7 +29,7 @@ export type ProblemField =
 export interface InvoiceProblem {
   message: string;
   field: ProblemField;
-  /** The row, for field 'item'. */
+  /** The row, for fields 'item' and 'itemDiscount'. */
   itemId?: string;
 }
 
@@ -39,8 +48,17 @@ function amountOutOfRange(item: InvoiceItem): boolean {
   return (
     !(quantity <= LIMITS.quantity) ||
     Math.abs(item.unitPriceCents) > LIMITS.unitPriceCents ||
-    Math.abs(itemTotalCents(item)) > LIMITS.lineCents
+    Math.abs(lineBeforeDiscountCents(item)) > LIMITS.lineCents
   );
+}
+
+/** Why the discount of this row cannot stand; an empty row is not on the invoice, so nothing is said about it. */
+export function itemDiscountProblem(item: InvoiceItem): string | null {
+  return isFilledItem(item) && isItemDiscountTooHigh(item) ? 'Sleva je vyšší než částka položky.' : null;
+}
+
+export function invoiceDiscountProblem(invoice: Invoice): string | null {
+  return isInvoiceDiscountTooHigh(invoice) ? 'Sleva je vyšší než součet položek.' : null;
 }
 
 /** The first reason the invoice cannot be saved, with the field to point at; null when it can. */
@@ -61,7 +79,13 @@ export function findInvoiceProblem(invoice: Invoice): InvoiceProblem | null {
   if (tooLong) return problem(`Text položky může mít nejvýš ${LIMITS.text} znaků.`, 'item', tooLong.id);
   const outOfRange = items.find(amountOutOfRange);
   if (outOfRange) return problem('Množství nebo cena položky je mimo povolený rozsah.', 'item', outOfRange.id);
-  if (computeTotals(items, invoice.supplier.vatPayer).totalCents <= 0) {
+  for (const item of items) {
+    const tooHigh = itemDiscountProblem(item);
+    if (tooHigh) return problem(tooHigh, 'itemDiscount', item.id);
+  }
+  const tooHigh = invoiceDiscountProblem(invoice);
+  if (tooHigh) return problem(tooHigh, 'discount');
+  if (invoiceTotals(invoice).totalCents <= 0) {
     return problem('Součet faktury musí být kladný.', 'total');
   }
   if (!invoice.number.trim()) return problem('Doplň číslo faktury.', 'number');

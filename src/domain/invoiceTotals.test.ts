@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureItem as item } from '../test/invoiceFixture';
+import { fixtureDiscounted, fixtureItem as item } from '../test/invoiceFixture';
+import type { Discount } from './discount';
 import { LIMITS } from './limits';
-import { computeTotals } from './invoiceTotals';
+import type { InvoiceItem } from './invoice';
+import { invoiceTotals } from './invoiceTotals';
 
-const vatOf = (baseCents: number, rate: 12 | 21) => computeTotals([item('x', '1', baseCents, rate)], true).vatCents;
+const nonPayer = (items: InvoiceItem[]) => ({ items, supplier: { vatPayer: false } });
+const payer = (items: InvoiceItem[]) => ({ items, supplier: { vatPayer: true } });
+const vatOf = (baseCents: number, rate: 12 | 21) => invoiceTotals(payer([item('x', '1', baseCents, rate)])).vatCents;
 
-describe('computeTotals', () => {
+describe('invoiceTotals', () => {
   it('sums the lines for a non-payer, without VAT or rates', () => {
-    const totals = computeTotals([item('a', '2', 15_000, 21), item('b', '1.5', 33_333, 12)], false);
+    const totals = invoiceTotals(nonPayer([item('a', '2', 15_000, 21), item('b', '1.5', 33_333, 12)]));
     expect(totals).toEqual({ baseCents: 80_000, vatCents: 0, totalCents: 80_000, rates: [] });
   });
 
@@ -20,16 +24,15 @@ describe('computeTotals', () => {
   });
 
   it('computes VAT on the rate base, not per line', () => {
-    const twoHalves = computeTotals([item('a', '1', 50, 21), item('b', '1', 50, 21)], true);
+    const twoHalves = invoiceTotals(payer([item('a', '1', 50, 21), item('b', '1', 50, 21)]));
     expect(twoHalves.vatCents).toBe(21); // per line it would be 11 + 11
-    const hundredCents = computeTotals([item('a', '100', 1, 21)], true);
+    const hundredCents = invoiceTotals(payer([item('a', '100', 1, 21)]));
     expect(hundredCents.vatCents).toBe(21);
   });
 
   it('lists every used rate, highest first, with its base and VAT', () => {
-    const totals = computeTotals(
-      [item('zero', '1', 1_000, 0), item('high', '1', 10_000, 21), item('low', '1', 3_333, 12)],
-      true,
+    const totals = invoiceTotals(
+      payer([item('zero', '1', 1_000, 0), item('high', '1', 10_000, 21), item('low', '1', 3_333, 12)]),
     );
     expect(totals.rates).toEqual([
       { rate: 21, baseCents: 10_000, vatCents: 2_100 },
@@ -45,20 +48,151 @@ describe('computeTotals', () => {
     const lines = Array.from({ length: LIMITS.itemsPerInvoice }, (_, i) =>
       item(`l${i}`, '10', LIMITS.lineCents / 10, 21),
     );
-    const totals = computeTotals(lines, true);
+    const totals = invoiceTotals(payer(lines));
     expect(totals.baseCents).toBe(200 * LIMITS.lineCents);
     expect(totals.vatCents).toBe(42 * LIMITS.lineCents);
     expect(Number.isSafeInteger(totals.totalCents)).toBe(true);
   });
 
   it('ignores an empty trailing row', () => {
-    const totals = computeTotals([item('a', '1', 100, 21), item('', '1', 0, 21)], true);
+    const totals = invoiceTotals(payer([item('a', '1', 100, 21), item('', '1', 0, 21)]));
     expect(totals.rates).toHaveLength(1);
     expect(totals.totalCents).toBe(121);
   });
 
   it('uses the migrated line total when it is set', () => {
     const migrated = { ...item('old', '1.005', 100), legacyLineCents: 100 };
-    expect(computeTotals([migrated], false).totalCents).toBe(100);
+    expect(invoiceTotals(nonPayer([migrated])).totalCents).toBe(100);
+  });
+});
+
+const percent = (basisPoints: number): Discount => ({ kind: 'percent', basisPoints });
+const amount = (cents: number): Discount => ({ kind: 'amount', cents });
+
+describe('invoiceTotals with an invoice discount', () => {
+  it.each<{
+    defect: string;
+    bases: [number, number, number?];
+    discount: Discount;
+    after: number[];
+    vat: number[];
+    total: number;
+  }>([
+    {
+      defect: 'one haléř is lost in the split',
+      bases: [100, 100, 100],
+      discount: amount(100),
+      after: [66, 67, 67],
+      vat: [14, 8, 0],
+      total: 222,
+    },
+    {
+      defect: 'one of two missing haléře is lost',
+      bases: [100, 100, 100],
+      discount: amount(200),
+      after: [33, 33, 34],
+      vat: [7, 4, 0],
+      total: 111,
+    },
+    {
+      defect: 'the smaller remainder gets the haléř',
+      bases: [100, 200],
+      discount: amount(100),
+      after: [67, 133],
+      vat: [14, 16],
+      total: 230,
+    },
+    {
+      defect: 'VAT is computed before the discount',
+      bases: [10_000, 3_333, 1_000],
+      discount: percent(1_000),
+      after: [9_000, 3_000, 900],
+      vat: [1_890, 360, 0],
+      total: 15_150,
+    },
+    {
+      defect: 'the discount is rounded per rate',
+      bases: [5, 5],
+      discount: percent(1_000),
+      after: [4, 5],
+      vat: [1, 1],
+      total: 11,
+    },
+    {
+      defect: 'a percentage skips a negative base',
+      bases: [10_000, -2_000],
+      discount: percent(1_000),
+      after: [9_000, -1_800],
+      vat: [1_890, -216],
+      total: 8_874,
+    },
+    {
+      defect: 'an amount skips a negative base',
+      bases: [10_000, -2_000],
+      discount: amount(800),
+      after: [9_000, -1_800],
+      vat: [1_890, -216],
+      total: 8_874,
+    },
+    {
+      defect: 'bases that cancel out keep their VAT',
+      bases: [10_000, -10_000],
+      discount: percent(1_000),
+      after: [9_000, -9_000],
+      vat: [1_890, -1_080],
+      total: 810,
+    },
+    {
+      defect: 'a negative share is rounded towards zero',
+      bases: [10, -7],
+      discount: percent(1_000),
+      after: [9, -6],
+      vat: [2, -1],
+      total: 4,
+    },
+  ])('splits it exactly between the VAT rates ($defect)', ({ bases, discount, after, vat, total }) => {
+    const [high, low, zero] = bases;
+    const items = [item('high', '1', high, 21), item('low', '1', low, 12)];
+    const all = zero === undefined ? items : [...items, item('zero', '1', zero, 0)];
+    const totals = invoiceTotals({ ...payer(all), discount });
+    expect(totals.rates.map((rate) => rate.baseCents)).toEqual(after);
+    expect(totals.rates.map((rate) => rate.vatCents)).toEqual(vat);
+    expect(totals.totalCents).toBe(total);
+  });
+
+  it('stays exact for 200 lines at the line limit', () => {
+    const lines = Array.from({ length: 200 }, (_, i) => item(`l${i}`, '10', 100_000_000_000, 21));
+    const totals = invoiceTotals({ ...payer(lines), discount: percent(3_333) });
+    expect(totals.baseCents).toBe(133_340_000_000_000);
+    expect(totals.totalCents).toBe(161_341_400_000_000);
+  });
+
+  it('takes an item discount and then the invoice discount off a non-payer invoice without rates', () => {
+    const items = [{ ...item('a', '10', 80_000), discount: percent(1_500) }, item('b', '1.5', 33_333)];
+    expect(invoiceTotals({ ...nonPayer(items), discount: amount(50_000) })).toEqual({
+      baseCents: 680_000,
+      vatCents: 0,
+      totalCents: 680_000,
+      rates: [],
+      discount: { beforeCents: 730_000, cents: 50_000 },
+    });
+  });
+
+  it('takes an item discount off the migrated line total', () => {
+    const migrated = { ...item('old', '1.005', 100), legacyLineCents: 100, discount: percent(1_000) };
+    expect(invoiceTotals(nonPayer([migrated])).totalCents).toBe(90);
+  });
+
+  it('gives the worked example its hand-computed recap', () => {
+    expect(invoiceTotals(fixtureDiscounted())).toEqual({
+      baseCents: 634_500,
+      vatCents: 131_220,
+      totalCents: 765_720,
+      rates: [
+        { rate: 21, baseCents: 612_000, vatCents: 128_520 },
+        { rate: 12, baseCents: 22_500, vatCents: 2_700 },
+      ],
+      discount: { beforeCents: 705_000, cents: 70_500 },
+    });
   });
 });

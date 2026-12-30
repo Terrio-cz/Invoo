@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildSpayd } from '../czech/spayd';
-import { fixtureInvoice, fixtureItem as item } from '../test/invoiceFixture';
-import { computeTotals } from './invoiceTotals';
+import { fixtureDiscounted, fixtureInvoice, fixtureItem as item } from '../test/invoiceFixture';
+import { invoiceTotals } from './invoiceTotals';
 import { paymentFor, paymentResult } from './invoicePayment';
 
 const payer = (items = [item('high', '1', 10_000, 21), item('low', '1', 3_333, 12), item('zero', '1', 1_000, 0)]) =>
@@ -14,7 +14,11 @@ describe('paymentFor', () => {
     expect(request && buildSpayd(request)).toBe(
       'SPD*1.0*ACC:CZ6508000000192000145399*AM:168.33*CC:CZK*DT:20260916*X-VS:202609001*MSG:Faktura 2026-09-001',
     );
-    expect(request?.amountCents).toBe(computeTotals(invoice.items, true).totalCents);
+    expect(request?.amountCents).toBe(invoiceTotals(invoice).totalCents);
+  });
+
+  it('asks for the amount after every discount', () => {
+    expect(paymentFor(fixtureDiscounted())?.amountCents).toBe(765_720);
   });
 
   it('gives no QR for an invalid account, with the reason', () => {
