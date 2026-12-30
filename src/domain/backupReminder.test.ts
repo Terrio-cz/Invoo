@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { backupReminder } from './backupReminder';
+
+const base = { invoiceCount: 5, lastBackupAt: null, snoozedOn: null, today: '2026-03-31' };
+
+describe('backupReminder', () => {
+  it.each([
+    [0, null],
+    [2, null],
+    [3, 'never'],
+  ])('with %i invoices and no backup yet answers %s', (invoiceCount, expected) => {
+    expect(backupReminder({ ...base, invoiceCount })).toBe(expected);
+  });
+
+  // The span crosses the March DST change and a month end.
+  it.each([
+    ['30 days old', 1, '2026-03-01', null],
+    ['31 days old', 1, '2026-02-28', 'old'],
+    ['31 days old with no invoices', 0, '2026-02-28', null],
+  ])('for a backup %s answers by its age', (_case, invoiceCount, lastBackupAt, expected) => {
+    expect(backupReminder({ ...base, invoiceCount, lastBackupAt })).toBe(expected);
+  });
+
+  it.each([
+    ['on the same day', '2026-03-31', null],
+    ['6 days ago', '2026-03-25', null],
+    ['7 days ago', '2026-03-24', 'never'],
+    ['dated in the future', '2026-04-15', 'never'],
+  ])('after a snooze %s answers by the snooze age', (_case, snoozedOn, expected) => {
+    expect(backupReminder({ ...base, snoozedOn })).toBe(expected);
+  });
+});

@@ -1,0 +1,29 @@
+import { diffDays } from './dates';
+
+export const BACKUP_MAX_AGE_DAYS = 30;
+export const INVOICES_WITHOUT_BACKUP = 3;
+export const SNOOZE_DAYS = 7;
+
+export interface BackupReminderInput {
+  invoiceCount: number;
+  lastBackupAt: string | null;
+  snoozedOn: string | null;
+  today: string;
+}
+
+/** Why to remind the user of a backup, or null when there is no reason to; all dates are ISO. */
+export function backupReminder({
+  invoiceCount,
+  lastBackupAt,
+  snoozedOn,
+  today,
+}: BackupReminderInput): 'never' | 'old' | null {
+  if (invoiceCount === 0) return null;
+  if (snoozedOn !== null) {
+    const snoozedFor = diffDays(snoozedOn, today);
+    // A snooze date in the future (the clock moved back) must not mute the reminder for good.
+    if (snoozedFor >= 0 && snoozedFor < SNOOZE_DAYS) return null;
+  }
+  if (lastBackupAt === null) return invoiceCount >= INVOICES_WITHOUT_BACKUP ? 'never' : null;
+  return diffDays(lastBackupAt, today) > BACKUP_MAX_AGE_DAYS ? 'old' : null;
+}
