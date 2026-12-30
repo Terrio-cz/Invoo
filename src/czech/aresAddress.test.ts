@@ -78,6 +78,31 @@ describe('parseAresAddress', () => {
       expected: { street: 'Musterweg 7', zip: '01234', city: 'Musterstadt, Německo' },
     },
     {
+      shape: 'a foreign seat without a street',
+      sidlo: { kodStatu: 'DE', nazevStatu: 'Německo', cisloDoAdresy: '7', nazevObce: 'Musterdorf', pscTxt: '01234' },
+      expected: { street: '7', zip: '01234', city: 'Musterdorf, Německo' },
+    },
+    {
+      shape: 'a town and PSČ alone',
+      sidlo: { nazevObce: 'Lhotov', psc: 76332 },
+      expected: { street: '', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'a town alone, repeated in the text',
+      sidlo: { nazevObce: 'Lhotov', textovaAdresa: 'Lhotov' },
+      expected: { street: '', zip: '', city: 'Lhotov' },
+    },
+    {
+      shape: 'a street without a number, when the text says less',
+      sidlo: { nazevUlice: 'Smyšlená', nazevObce: 'Lhotov', psc: 76332, textovaAdresa: '76332 Lhotov' },
+      expected: { street: 'Smyšlená', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'the number from the text when only the text has it',
+      sidlo: { nazevUlice: 'Smyšlená', nazevObce: 'Lhotov', psc: 76332, textovaAdresa: 'Smyšlená 12, 76332 Lhotov' },
+      expected: { street: 'Smyšlená 12', zip: '763 32', city: 'Lhotov' },
+    },
+    {
       shape: 'a text only',
       sidlo: { textovaAdresa: 'č.p. 118, 252 41 Lhotov' },
       expected: { street: 'č.p. 118', zip: '252 41', city: 'Lhotov' },

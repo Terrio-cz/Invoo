@@ -7,7 +7,7 @@ import { findInvoiceProblem, invoiceProblem, isCompleteSupplier } from './invoic
 
 const payerSupplier = () => {
   const supplier = fixtureInvoice().supplier;
-  return { ...supplier, vatPayer: true, party: { ...supplier.party, dic: 'CZ27410587' } };
+  return { ...supplier, vatPayer: true, party: { ...supplier.party, dic: 'CZ00001121' } };
 };
 
 describe('invoiceProblem', () => {

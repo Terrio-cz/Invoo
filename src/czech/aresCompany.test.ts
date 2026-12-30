@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseAresCompany } from './aresCompany';
 
-const ICO = '27410587';
+const ICO = '00001121';
 
 const response = (changes: Record<string, unknown> = {}) => ({
   ico: ICO,
   obchodniJmeno: 'Smyšlená pekárna s.r.o.',
-  dic: 'CZ27410587',
+  dic: 'CZ00001121',
   sidlo: { kodStatu: 'CZ', nazevUlice: 'Mlýnská', cisloDomovni: 12, nazevObce: 'Vymyšlenov', psc: 76332 },
   ...changes,
 });
@@ -18,15 +18,15 @@ describe('parseAresCompany', () => {
       street: 'Mlýnská 12',
       zip: '763 32',
       city: 'Vymyšlenov',
-      ico: '27410587',
-      dic: 'CZ27410587',
+      ico: '00001121',
+      dic: 'CZ00001121',
       endedOn: '2025-03-31',
     });
   });
 
   it.each([
-    { source: 'the group DIČ of a VAT group member', changes: { dicSkDph: 'CZ699000001' }, dic: 'CZ699000001' },
-    { source: 'its own DIČ when the group field holds none', changes: { dicSkDph: 'N/A' }, dic: 'CZ27410587' },
+    { source: 'the group DIČ of a VAT group member', changes: { dicSkDph: 'CZ699999999' }, dic: 'CZ699999999' },
+    { source: 'its own DIČ when the group field holds none', changes: { dicSkDph: 'N/A' }, dic: 'CZ00001121' },
     { source: 'no DIČ for a company that is not registered', changes: { dic: undefined }, dic: '' },
   ])('takes $source', ({ changes, dic }) => {
     expect(parseAresCompany(response(changes), ICO)).toMatchObject({ dic });
@@ -39,7 +39,7 @@ describe('parseAresCompany', () => {
   it.each([
     { problem: 'null', json: null },
     { problem: 'an array', json: [response()] },
-    { problem: 'another company', json: response({ ico: '00001121' }) },
+    { problem: 'another company', json: response({ ico: '00000400' }) },
     { problem: 'no name', json: response({ obchodniJmeno: undefined }) },
     { problem: 'a blank name', json: response({ obchodniJmeno: ' \u200b ' }) },
     { problem: 'a numeric name', json: response({ obchodniJmeno: 42 }) },

@@ -1,21 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchAresCompany, type AresDeps } from './aresClient';
 
-const ICO = '27410587';
-const URL_FOR_ICO = 'https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/27410587';
-const COMPANY_JSON = '{"ico":"27410587","obchodniJmeno":"Smyšlená pekárna s.r.o."}';
+const ICO = '00001121';
+const URL_FOR_ICO = 'https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/00001121';
+const COMPANY_JSON = '{"ico":"00001121","obchodniJmeno":"Smyšlená pekárna s.r.o."}';
 
 /** The network: records the requested URLs and answers as `answer` says. */
 function network(answer: (init: RequestInit) => Promise<Response>, online = true) {
   const urls: string[] = [];
+  const inits: RequestInit[] = [];
   const deps: AresDeps = {
     fetch: (url, init) => {
       urls.push(url);
+      inits.push(init);
       return answer(init);
     },
     isOnline: () => online,
   };
-  return { urls, deps };
+  return { urls, inits, deps };
 }
 
 const respond = (status: number, body: BodyInit) => network(() => Promise.resolve(new Response(body, { status })));
@@ -41,7 +43,7 @@ afterEach(() => {
 });
 
 describe('fetchAresCompany', () => {
-  it.each(['', '27410588', '2741058', '../27410587', '27410587/../00001121', '27410587?x=1', '２７４１０５８７'])(
+  it.each(['', '00001122', '0000112', '../00001121', '00001121/../00000400', '00001121?x=1', '００００１１２１'])(
     'sends nothing for the invalid IČO "%s"',
     async (ico) => {
       const { deps, urls } = respond(200, COMPANY_JSON);
@@ -52,11 +54,26 @@ describe('fetchAresCompany', () => {
 
   it('requests one URL with the bare digits of a spaced IČO', async () => {
     const { deps, urls } = respond(200, COMPANY_JSON);
-    expect(await lookup(' 274 105 87 ', deps)).toMatchObject({
+    expect(await lookup(' 000 011 21 ', deps)).toMatchObject({
       kind: 'found',
-      company: { name: 'Smyšlená pekárna s.r.o.', ico: '27410587' },
+      company: { name: 'Smyšlená pekárna s.r.o.', ico: '00001121' },
     });
     expect(urls).toEqual([URL_FOR_ICO]);
+  });
+
+  it('sends no cookies, referrer or extra header, and bypasses the HTTP cache', async () => {
+    const { deps, inits } = respond(200, COMPANY_JSON);
+    await lookup(ICO, deps);
+    expect(inits).toEqual([
+      {
+        headers: { Accept: 'application/json' },
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: expect.any(AbortSignal) as AbortSignal,
+      },
+    ]);
   });
 
   it.each([

@@ -33,6 +33,7 @@ import { NotFound } from '../components/NotFound';
 import { TemplatePicker } from '../components/TemplatePicker';
 import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
+import { onEnter } from '../onEnter';
 import { printInvoice } from '../printInvoice';
 import { navigate, toHash } from '../router';
 import { useStore } from '../StoreProvider';
@@ -251,7 +252,11 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     ares.reset();
     setDraft((current) => ({ ...current, customer: { ...current.customer, ...changes } }));
   };
-  const fillCustomer = (party: Party) => setDraft((current) => ({ ...current, customer: party }));
+  const lookUpCustomer = () =>
+    ares.start(customer.ico, {
+      showsDic: true,
+      fill: (party) => setDraft((current) => ({ ...current, customer: party })),
+    });
   const patchItem = (id: string, changes: Partial<InvoiceItem>) =>
     setDraft((current) => ({
       ...current,
@@ -304,6 +309,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     const done = dispatch({ type: 'invoice/save', invoice: toSave, now: new Date().toISOString(), create: isNew });
     // Nothing was saved, so the form stays.
     if (done.result === 'rejected') return unstorable(done.reason);
+    // An answer during the print dialog would change the form and so store the saved invoice as a draft again.
+    ares.reset();
     if (isNew) saveDraft(null);
     return { invoice: toSave, stored: done.result === 'stored' };
   };
@@ -330,6 +337,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   };
 
   const discard = () => {
+    ares.reset();
     if (isNew) saveDraft(null);
     // An invoice deleted in another tab has no detail to go back to.
     navigate(existing ? { name: 'faktura', id: invoice.id } : { name: 'faktury' });
@@ -435,10 +443,10 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                   maxLength={LIMITS.text}
                   value={customer.ico}
                   onChange={(event) => patchCustomer({ ico: event.target.value })}
-                  onKeyDown={(event) => ares.startOnEnter(event, fillCustomer)}
+                  onKeyDown={(event) => onEnter(event, lookUpCustomer)}
                 />
               </Field>
-              <AresLookup id="c-ares" state={ares.state} onStart={() => ares.start(customer.ico, fillCustomer)} />
+              <AresLookup id="c-ares" state={ares.state} onStart={lookUpCustomer} />
               <Field label="Název nebo jméno" htmlFor="c-name" className="span-2" error={errorFor('c-name')}>
                 <input
                   id="c-name"

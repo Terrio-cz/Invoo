@@ -10,11 +10,18 @@ export interface AresLookupState {
   message: string;
 }
 
+/** The form a lookup fills in. */
+export interface AresForm {
+  /** False when the form hides the DIČ field, so the message does not ask for it. */
+  showsDic: boolean;
+  fill: (party: Party) => void;
+}
+
 export interface AresLookupStore {
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => AresLookupState;
-  /** Looks the IČO up and hands the details to `onFound`; does nothing while a lookup is running. */
-  start: (ico: string, onFound: (party: Party) => void) => void;
+  /** Looks the IČO up and fills in the form; does nothing while a lookup is running. */
+  start: (ico: string, form: AresForm) => void;
   /** Drops a running lookup and its message. */
   reset: () => void;
 }
@@ -34,10 +41,21 @@ const FAILURES: Record<Exclude<AresFailure, 'cancelled'>, string> = {
   invalidResponse: 'ARES vrátil údaje, které nejde použít. Vyplň je ručně.',
 };
 
-function doneMessage(company: AresCompany): string {
+function missingAddress(company: AresCompany): string | null {
+  const missing: string[] = [];
+  if (!company.street) missing.push('ulice');
+  if (!company.zip) missing.push('PSČ');
+  if (!company.city) missing.push('město');
+  if (missing.length === 0) return null;
+  if (missing.length === 3) return 'Adresa z ARES nepřišla, doplň ji.';
+  return `V adrese z ARES chybí ${missing.join(' a ')}, doplň ji.`;
+}
+
+function doneMessage(company: AresCompany, showsDic: boolean): string {
   const parts = ['Údaje jsou doplněné z ARES, zkontroluj je.'];
-  if (!company.dic) parts.push('DIČ z ARES nepřišlo, případně ho doplň.');
-  if (!company.street && !company.city) parts.push('Adresa z ARES nepřišla, doplň ji.');
+  if (!company.dic && showsDic) parts.push('DIČ z ARES nepřišlo, případně ho doplň.');
+  const address = missingAddress(company);
+  if (address) parts.push(address);
   if (company.endedOn) parts.push(`Pozor, subjekt podle ARES zanikl ${formatCzechDate(company.endedOn)}.`);
   return parts.join(' ');
 }
@@ -55,7 +73,7 @@ export function createAresLookup(request: AresRequest): AresLookupStore {
 
   const fail = (message: string) => setState({ status: 'failed', message });
 
-  async function run(ico: string, onFound: (party: Party) => void): Promise<void> {
+  async function run(ico: string, form: AresForm): Promise<void> {
     const own = new AbortController();
     running = own;
     setState({ status: 'loading', message: 'Hledám v ARES…' });
@@ -65,8 +83,8 @@ export function createAresLookup(request: AresRequest): AresLookupStore {
     running = null;
     if (result.kind === 'found') {
       const { name, street, city, zip, ico: foundIco, dic } = result.company;
-      onFound({ name, street, city, zip, ico: foundIco, dic });
-      setState({ status: 'done', message: doneMessage(result.company) });
+      form.fill({ name, street, city, zip, ico: foundIco, dic });
+      setState({ status: 'done', message: doneMessage(result.company, form.showsDic) });
     } else if (result.kind === 'cancelled') {
       setState(IDLE);
     } else {
@@ -80,11 +98,11 @@ export function createAresLookup(request: AresRequest): AresLookupStore {
       return () => listeners.delete(listener);
     },
     getSnapshot: () => state,
-    start(ico, onFound) {
+    start(ico, form) {
       if (running) return;
       if (!ico.trim()) fail('Zadej IČO.');
       else if (!isValidIco(ico)) fail(FAILURES.invalidIco);
-      else void run(ico, onFound);
+      else void run(ico, form);
     },
     reset() {
       running?.abort();

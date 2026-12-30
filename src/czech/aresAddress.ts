@@ -18,12 +18,16 @@ function houseNumber(sidlo: JsonRecord): string {
   return orientation ? `${house}/${orientation}${aresText(sidlo, 'cisloOrientacniPismeno')}` : house;
 }
 
-function streetLine(sidlo: JsonRecord, number: string, town: string): string {
-  const registration = aresNumber(sidlo, 'typCisloDomovni') === REGISTRATION_NUMBER;
+function streetLine(sidlo: JsonRecord, town: string, foreign: boolean): string {
   const street = aresText(sidlo, 'nazevUlice');
-  if (street) return `${street} ${registration ? 'č.ev. ' : ''}${number}`;
+  const number = houseNumber(sidlo);
+  if (!number) return street;
+  const registration = aresNumber(sidlo, 'typCisloDomovni') === REGISTRATION_NUMBER;
+  // č.p. and č.ev. exist only in Czech addresses; in a street, č.p. is left out.
+  const prefix = foreign ? '' : registration ? 'č.ev. ' : 'č.p. ';
+  if (street) return `${street} ${registration ? prefix : ''}${number}`;
   const part = aresText(sidlo, 'nazevCastiObce');
-  const numbered = `${registration ? 'č.ev.' : 'č.p.'} ${number}`;
+  const numbered = `${prefix}${number}`;
   return part && part !== town ? `${part} ${numbered}` : numbered;
 }
 
@@ -37,19 +41,24 @@ function parseTextAddress(text: string, foreign: boolean): AresAddress {
   return { street: match[1] ?? '', ...splitZipCity(match[2] ?? '') };
 }
 
+const filledParts = (address: AresAddress) => Object.values(address).filter((part) => part !== '').length;
+
 /** The registered address in invoice form; throws when a field it uses has an unexpected type. */
 export function parseAresAddress(sidlo: JsonRecord): AresAddress {
   const country = aresText(sidlo, 'kodStatu');
   const foreign = country !== '' && country !== 'CZ';
   const town = aresText(sidlo, 'nazevObce');
-  const number = houseNumber(sidlo);
-  if (!town || !number) return parseTextAddress(aresText(sidlo, 'textovaAdresa'), foreign);
-
   const zip = aresNumber(sidlo, 'psc') || aresText(sidlo, 'pscTxt');
   const city = aresText(sidlo, 'nazevMestskehoObvodu') || town;
-  return {
-    street: streetLine(sidlo, number, town),
+  const address: AresAddress = {
+    street: streetLine(sidlo, town, foreign),
     zip: foreign ? zip : spacedZip(zip),
-    city: foreign ? `${city}, ${aresText(sidlo, 'nazevStatu') || country}` : city,
+    city: foreign && city ? `${city}, ${aresText(sidlo, 'nazevStatu') || country}` : city,
   };
+  if (town && houseNumber(sidlo)) return address;
+  // Incomplete: the text may say more. One that could not be split would only put the town in the street field.
+  const fromText = parseTextAddress(aresText(sidlo, 'textovaAdresa'), foreign);
+  const known = filledParts(address);
+  const textIsBetter = fromText.city ? filledParts(fromText) >= known : known === 0;
+  return textIsBetter ? fromText : address;
 }

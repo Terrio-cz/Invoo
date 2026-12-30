@@ -4,14 +4,14 @@ import type { AresCompany } from '../czech/aresCompany';
 import type { Party } from '../domain/invoice';
 import { createAresLookup } from './aresLookup';
 
-const ICO = '27410587';
+const ICO = '00001121';
 const PARTY: Party = {
   name: 'Smyšlená pekárna s.r.o.',
   street: 'Mlýnská 12',
   zip: '763 32',
   city: 'Vymyšlenov',
   ico: ICO,
-  dic: 'CZ27410587',
+  dic: 'CZ00001121',
 };
 
 const found = (changes: Partial<AresCompany> = {}): AresResult => ({
@@ -28,7 +28,7 @@ function build() {
     store,
     filled,
     requests: () => answers.length,
-    start: (ico = ICO) => store.start(ico, (party) => filled.push(party)),
+    start: (ico = ICO, showsDic = true) => store.start(ico, { showsDic, fill: (party) => filled.push(party) }),
     answer: async (index: number, result: AresResult) => {
       answers[index]?.(result);
       await Promise.resolve();
@@ -82,6 +82,8 @@ describe('createAresLookup', () => {
   it.each([
     { missing: 'DIČ', changes: { dic: '' }, note: 'DIČ z ARES nepřišlo, případně ho doplň.' },
     { missing: 'address', changes: { street: '', zip: '', city: '' }, note: 'Adresa z ARES nepřišla, doplň ji.' },
+    { missing: 'street', changes: { street: '' }, note: 'V adrese z ARES chybí ulice, doplň ji.' },
+    { missing: 'PSČ or town', changes: { zip: '', city: '' }, note: 'V adrese z ARES chybí PSČ a město, doplň ji.' },
     {
       missing: 'existing company',
       changes: { endedOn: '2025-03-31' },
@@ -94,9 +96,16 @@ describe('createAresLookup', () => {
     expect(store.getSnapshot().message).toBe(`Údaje jsou doplněné z ARES, zkontroluj je. ${note}`);
   });
 
+  it('does not ask for a DIČ that the form does not show', async () => {
+    const { store, start, answer } = build();
+    start(ICO, false);
+    await answer(0, found({ dic: '' }));
+    expect(store.getSnapshot().message).toBe('Údaje jsou doplněné z ARES, zkontroluj je.');
+  });
+
   it.each([
     { ico: ' ', message: 'Zadej IČO.' },
-    { ico: '27410588', message: 'IČO neprošlo kontrolou, do ARES se nic neposlalo.' },
+    { ico: '00001122', message: 'IČO neprošlo kontrolou, do ARES se nic neposlalo.' },
   ])('refuses the IČO "$ico" without a request', ({ ico, message }) => {
     const { store, start, requests } = build();
     start(ico);

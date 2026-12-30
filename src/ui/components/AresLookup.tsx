@@ -1,4 +1,5 @@
 import { ARES_NOTE, type AresLookupState } from '../aresLookup';
+import { onEnter } from '../onEnter';
 import './aresLookup.css';
 
 interface AresLookupProps {
@@ -22,6 +23,7 @@ export function AresLookup({ id, state, onStart }: AresLookupProps) {
         aria-describedby={noteId}
         aria-disabled={loading || undefined}
         onClick={onStart}
+        onKeyDown={(event) => onEnter(event, onStart)}
       >
         {loading ? 'Načítám…' : 'Načíst z ARES'}
       </button>

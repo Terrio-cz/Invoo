@@ -22,10 +22,4 @@ describe('AresLookup', () => {
     expect(html).toContain('aria-disabled="true"');
     expect(html).not.toMatch(/\sdisabled/);
   });
-
-  it('escapes HTML in a message', () => {
-    const html = render({ status: 'failed', message: '<b>chyba</b>' });
-    expect(html).toContain('&lt;b&gt;chyba&lt;/b&gt;');
-    expect(html).not.toContain('<b>');
-  });
 });

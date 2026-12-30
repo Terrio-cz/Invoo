@@ -24,6 +24,7 @@ import { TemplatePicker } from '../components/TemplatePicker';
 import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
 import { LOGO_ERRORS, readLogoFile } from '../logoFile';
+import { onEnter } from '../onEnter';
 import { previewInvoice } from '../previewInvoice';
 import { navigate } from '../router';
 import { useStore } from '../StoreProvider';
@@ -84,7 +85,8 @@ export function Settings() {
     ares.reset();
     setForm((current) => ({ ...current, party: { ...current.party, ...changes } }));
   };
-  const fillParty = (party: Party) => patch({ party });
+  const lookUpSupplier = () =>
+    ares.start(form.party.ico, { showsDic: form.vatPayer, fill: (party) => patch({ party }) });
   const patchAppearance = (changes: Partial<InvoiceAppearance>) =>
     setForm((current) => ({ ...current, appearance: { ...current.appearance, ...changes } }));
   const current = data.supplier ?? saved;
@@ -207,10 +209,10 @@ export function Settings() {
                   maxLength={LIMITS.text}
                   value={form.party.ico}
                   onChange={(event) => patchParty({ ico: event.target.value })}
-                  onKeyDown={(event) => ares.startOnEnter(event, fillParty)}
+                  onKeyDown={(event) => onEnter(event, lookUpSupplier)}
                 />
               </Field>
-              <AresLookup id="s-ares" state={ares.state} onStart={() => ares.start(form.party.ico, fillParty)} />
+              <AresLookup id="s-ares" state={ares.state} onStart={lookUpSupplier} />
               <Field label="Jméno nebo název firmy" htmlFor="s-name" className="span-2">
                 <input
                   id="s-name"
