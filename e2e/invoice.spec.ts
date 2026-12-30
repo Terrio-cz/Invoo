@@ -1,4 +1,4 @@
-import { fillInvoiceDiscount, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { fillInvoiceDiscount, fillNewInvoice, mixedItems, saveInvoice, saveSupplier } from './forms';
 import { expect, test } from './test';
 
 test('an invoice created and saved survives a reload', async ({ page }) => {
@@ -60,6 +60,57 @@ test('item and invoice discounts give the same total in the form, the detail and
   await expect(paper).toContainText('7 657,20 Kč');
   await page.getByRole('link', { name: 'Všechny faktury' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: '2026-09-001' })).toContainText('7 657,20 Kč');
+});
+
+test('a reverse charge invoice needs the DIČ of its customer and keeps one total in form, detail and list', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await saveSupplier(page, { dic: 'CZ90000005' });
+  const dic = page.getByLabel(/^DIČ/);
+  const hint = page.getByRole('status').filter({ hasText: 'daň odvede zákazník' });
+  await fillNewInvoice(page, mixedItems);
+  await fillInvoiceDiscount(page, { number: '10', kind: '%' });
+  const treatment = page.getByLabel('DPH', { exact: true }).nth(3);
+  await treatment.selectOption('0');
+  await expect(page.getByLabel('DIČ (nepovinné)')).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  await treatment.selectOption('reverseCharge');
+  await expect(hint).toContainText('ověř s účetní');
+  await expect(page.getByLabel('DIČ', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Celkem k úhradě/).first()).toContainText('9 367,20 Kč');
+  await saveInvoice(page);
+  await expect(dic).toBeFocused();
+  await expect(dic).toHaveAttribute('aria-invalid', 'true');
+  await expect(dic).toHaveAccessibleDescription(/^Doplň české DIČ odběratele/);
+
+  await dic.fill('CZ90000005');
+  await saveInvoice(page);
+  await expect(page.getByRole('link', { name: 'Upravit' })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Faktura 2026-09-001' })).toContainText('9 367,20 Kč');
+  await page.getByRole('link', { name: 'Všechny faktury' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: '2026-09-001' })).toContainText('9 367,20 Kč');
+});
+
+test('a reverse charge draft of a supplier who becomes a non-payer saves without it and opens after a reload', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await saveSupplier(page, { dic: 'CZ90000005' });
+  await fillNewInvoice(page, [{ description: 'Montáž', quantity: '4', price: '500', vatRate: 'reverseCharge' }]);
+  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Nastavení' }).click();
+  await page.getByRole('button', { name: 'Neplátce DPH', exact: true }).click();
+  await page.getByRole('button', { name: 'Uložit údaje' }).click();
+  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Nová faktura' }).click();
+  await expect(page.getByLabel('Popis', { exact: true })).toHaveValue('Montáž');
+  await expect(page.getByLabel('DPH', { exact: true })).toHaveCount(0);
+  await saveInvoice(page);
+
+  const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+  await expect(page.getByRole('link', { name: 'Upravit' })).toBeVisible();
+  await page.reload();
+  await expect(paper).toContainText('2 000,00 Kč');
+  await expect(paper).not.toContainText('PDP');
 });
 
 test('a discount above the item is refused at its field', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAppData, type AppData } from '../storage/appData';
-import { fixtureInvoice, fixtureItem as item, fixtureProfile } from '../test/invoiceFixture';
+import { fixtureInvoice, fixtureItem as item, fixtureProfile, fixtureReverseCharge } from '../test/invoiceFixture';
 import { invoiceTotals } from './invoiceTotals';
 import { createBlankInvoice } from './newInvoice';
 import { parseAppData } from '../storage/appDataSchema';
@@ -113,6 +113,23 @@ describe('saveInvoice', () => {
     data = { ...data, supplier: fixtureProfile({ vatPayer: true }) };
     const saved = data.invoices[0]!;
     expect(invoiceTotals(saved).totalCents).toBe(10_000);
+  });
+});
+
+describe('saveInvoice with a reverse charge item', () => {
+  it('stores it for a VAT payer as marked, and remembers it so', () => {
+    const data = saveInvoice(emptyAppData(), fixtureReverseCharge(), 'a');
+    expect(data.invoices[0]?.items.map((i) => i.vatRate)).toEqual([21, 12, 0, 'reverseCharge']);
+    expect(data.items.find((i) => i.description === 'Montáž')?.vatRate).toBe('reverseCharge');
+  });
+
+  it('stores it for a non-payer as 0 % with the same total, and remembers it so', () => {
+    const { supplier } = fixtureReverseCharge();
+    const nonPayer = fixtureReverseCharge({ supplier: { ...supplier, vatPayer: false } });
+    const data = saveInvoice(emptyAppData(), nonPayer, 'a');
+    expect(data.invoices[0]?.items.map((i) => i.vatRate)).toEqual([21, 12, 0, 0]);
+    expect(data.items.find((i) => i.description === 'Montáž')?.vatRate).toBe(0);
+    expect(invoiceTotals(data.invoices[0]!).totalCents).toBe(805_500);
   });
 });
 

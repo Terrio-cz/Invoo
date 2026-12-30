@@ -1,6 +1,6 @@
 import { isIsoDate } from '../domain/dates';
 import type { Discount } from '../domain/discount';
-import type { CatalogItem, Invoice, InvoiceItem, Party, SupplierSnapshot, VatRate } from '../domain/invoice';
+import type { CatalogItem, Invoice, InvoiceItem, Party, SupplierSnapshot, VatTreatment } from '../domain/invoice';
 import { defaultAppearance, isAccent, isTemplateId, type InvoiceAppearance } from '../domain/invoiceAppearance';
 import { isInvoiceDiscountTooHigh, isItemDiscountTooHigh, lineBeforeDiscountCents } from '../domain/invoiceTotals';
 import { FILE_TOO_LARGE, LIMITS } from '../domain/limits';
@@ -27,8 +27,10 @@ const ID = /^[A-Za-z0-9-]{1,64}$/;
 const NOT_INVOO = 'Soubor není záloha Invoo.';
 const NEWER_INVOO = 'Záloha je z novější verze Invoo. Načti novou verzi aplikace a zkus to znovu.';
 
+type DataVersion = 2 | 3 | 4 | 5 | 6;
+
 /** The version of the data an invoice is read from (1 is migrated first), or the stored draft, which names none. */
-type InvoiceSource = 2 | 3 | 4 | 5 | 'draft';
+type InvoiceSource = DataVersion | 'draft';
 
 /** The look of an invoice or profile: required (since v3), always the default (v2), the default when missing (draft). */
 type AppearanceMode = 'required' | 'default' | 'optional';
@@ -59,8 +61,12 @@ function readMarkDate(record: JsonRecord, key: string, path: string): string | n
   return date === '' ? invalidData(`${path}, ${key}`) : date;
 }
 
-function readVatRate(record: JsonRecord, path: string): VatRate {
+// No older Invoo writes the reverse charge, so in its data the value is damage, not a mark.
+const hasReverseCharge = (source: InvoiceSource) => source === 6 || source === 'draft';
+
+function readVatRate(record: JsonRecord, path: string, source: InvoiceSource): VatTreatment {
   const value = own(record, 'vatRate');
+  if (value === 'reverseCharge' && hasReverseCharge(source)) return value;
   return value === 0 || value === 12 || value === 21 ? value : invalidData(`${path}, vatRate`);
 }
 
@@ -148,7 +154,7 @@ function readDiscount(record: JsonRecord, path: string): Discount | undefined {
 }
 
 // Before version 5 a `discount` key meant nothing; reading it there would change the total of an issued invoice.
-const hasDiscounts = (source: InvoiceSource) => source === 5 || source === 'draft';
+const hasDiscounts = (source: InvoiceSource) => source === 5 || source === 6 || source === 'draft';
 
 function readItem(value: unknown, path: string, source: InvoiceSource): InvoiceItem {
   const r = asRecord(value, path);
@@ -158,7 +164,7 @@ function readItem(value: unknown, path: string, source: InvoiceSource): InvoiceI
     quantity: readQuantity(r, path),
     unit: readString(r, 'unit', path, LIMITS.text),
     unitPriceCents: readInteger(r, 'unitPriceCents', path, LIMITS.unitPriceCents),
-    vatRate: readVatRate(r, path),
+    vatRate: readVatRate(r, path, source),
   };
   if (own(r, 'legacyLineCents') !== undefined) {
     item.legacyLineCents = readInteger(r, 'legacyLineCents', path, LIMITS.lineCents);
@@ -171,8 +177,15 @@ function readItem(value: unknown, path: string, source: InvoiceSource): InvoiceI
   return item;
 }
 
+/** A non-payer cannot use the reverse charge, and saveInvoice never stores it for one. */
+function rejectNonPayerReverseCharge({ supplier, items }: Invoice, path: string): void {
+  const marked = items.findIndex((item) => item.vatRate === 'reverseCharge');
+  if (!supplier.vatPayer && marked >= 0) invalidData(`${path}, položka ${marked + 1}, vatRate`);
+}
+
 // A draft may hold a line over the limit or a discount above its base while it is typed; the editor refuses to save
-// it, the draft still loads.
+// it, the draft still loads. Likewise a reverse charge item after the supplier became a non-payer: saving turns it
+// into 0 %.
 function readInvoice(value: unknown, path: string, source: InvoiceSource): Invoice {
   const r = asRecord(value, path);
   const items = readArray(r, 'items', path, LIMITS.itemsPerInvoice, `${path} má příliš mnoho položek.`);
@@ -198,17 +211,19 @@ function readInvoice(value: unknown, path: string, source: InvoiceSource): Invoi
   };
   const discount = hasDiscounts(source) ? readDiscount(r, path) : undefined;
   if (discount) invoice.discount = discount;
-  if (source !== 'draft' && isInvoiceDiscountTooHigh(invoice)) return invalidData(`${path}, sleva`);
+  if (source === 'draft') return invoice;
+  if (isInvoiceDiscountTooHigh(invoice)) return invalidData(`${path}, sleva`);
+  rejectNonPayerReverseCharge(invoice, path);
   return invoice;
 }
 
-function readCatalogItem(value: unknown, path: string): CatalogItem {
+function readCatalogItem(value: unknown, path: string, version: DataVersion): CatalogItem {
   const r = asRecord(value, path);
   return {
     description: readString(r, 'description', path, LIMITS.text),
     unit: readString(r, 'unit', path, LIMITS.text),
     unitPriceCents: readInteger(r, 'unitPriceCents', path, LIMITS.unitPriceCents),
-    vatRate: readVatRate(r, path),
+    vatRate: readVatRate(r, path, version),
   };
 }
 
@@ -239,10 +254,10 @@ function rejectUnknownLogos(data: AppData): void {
 }
 
 /**
- * A version 5, 4 or 3 object (or a version 2 one, which gets the default look and no logos) rebuilt field by field as
- * version 5: unknown keys are dropped, nothing of the input is kept by reference, and logos nothing uses are left out.
+ * A version 3 to 6 object (or a version 2 one, which gets the default look and no logos) rebuilt field by field as
+ * version 6: unknown keys are dropped, nothing of the input is kept by reference, and logos nothing uses are left out.
  */
-function readAppData(value: unknown, version: 2 | 3 | 4 | 5): AppData {
+function readAppData(value: unknown, version: DataVersion): AppData {
   const r = asRecord(value, 'záloha');
   const supplier = own(r, 'supplier');
   const invoices = readArray(r, 'invoices', 'záloha', LIMITS.invoices, 'Záloha má příliš mnoho faktur.');
@@ -254,7 +269,7 @@ function readAppData(value: unknown, version: 2 | 3 | 4 | 5): AppData {
     supplier: supplier === null ? null : readProfile(supplier, appearanceMode(version)),
     invoices: invoices.map((v, i) => readInvoice(v, `faktura ${i + 1}`, version)),
     customers: customers.map((v, i) => readParty(v, `odběratel ${i + 1}`)),
-    items: items.map((v, i) => readCatalogItem(v, `uložená položka ${i + 1}`)),
+    items: items.map((v, i) => readCatalogItem(v, `uložená položka ${i + 1}`, version)),
     logos: logos.map((v, i) => readLogo(v, `logo ${i + 1}`)),
     lastBackupAt: readNullableDate(r, 'lastBackupAt', 'záloha'),
   };
@@ -274,16 +289,18 @@ function parseJson(text: string): unknown {
 }
 
 /**
- * Reads stored data or a backup file as version 5: version 5 as is, version 4 without discounts, version 3 also with
- * no invoice sent or reminded, version 2 also with the default look (Invoo, no accent, no logo, footer on), version 1
- * migrated (and then checked as version 5). Throws a Czech message for anything else, its own one for a newer version;
+ * Reads stored data or a backup file as version 6: version 6 as is, version 5 without the reverse charge, version 4
+ * also without discounts, version 3 also with no invoice sent or reminded, version 2 also with the default look (Invoo,
+ * no accent, no logo, footer on), version 1 migrated (and then checked as version 6). Throws a Czech message for anything else, its own one for a newer version;
  * the caller keeps its current data.
  */
 export function parseAppData(text: string): AppData {
   const value = parseJson(text);
   if (!isRecord(value)) throw new Error(NOT_INVOO);
   const version = own(value, 'version');
-  if (version === 5 || version === 4 || version === 3 || version === 2) return readAppData(value, version);
+  if (version === 6 || version === 5 || version === 4 || version === 3 || version === 2) {
+    return readAppData(value, version);
+  }
   if (version === 1) return readAppData(migrateV1(parseAppDataV1(value)), CURRENT_VERSION);
   if (typeof version === 'number' && version > CURRENT_VERSION) throw new Error(NEWER_INVOO);
   throw new Error(NOT_INVOO);

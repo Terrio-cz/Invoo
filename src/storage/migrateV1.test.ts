@@ -137,7 +137,7 @@ describe('migrateV1', () => {
       dataV1([invoiceV1('2026-09-001', [{ quantity: '1', unit: 'ks', description: 'A', unitPrice: '1' }])]),
     );
     const data = parseAppData(file);
-    expect(data.version).toBe(5);
+    expect(data.version).toBe(6);
     expect(data.invoices[0]).toMatchObject({ sentAt: null, remindedAt: null });
     expect(data.invoices[0]?.number).toBe('2026-09-001');
     expect(data.logos).toEqual([]);

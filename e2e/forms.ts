@@ -11,9 +11,26 @@ interface ItemInput {
   description: string;
   quantity: string;
   price: string;
-  vatRate?: '21' | '12' | '0';
+  vatRate?: '21' | '12' | '0' | 'reverseCharge';
   discount?: DiscountInput;
 }
+
+/**
+ * One item of every VAT treatment. With 10 % off the invoice the bases are 6 120,00 / 225,00 / 90,00 and 1 620,00
+ * under the reverse charge, VAT is 1 285,20 and 27,00, and 9 367,20 is to pay.
+ */
+export const mixedItems: ItemInput[] = [
+  { description: 'Vývoj', quantity: '10', price: '800', vatRate: '21', discount: { number: '15', kind: '%' } },
+  { description: 'Kniha', quantity: '2', price: '150,25', vatRate: '12', discount: { number: '50,50', kind: 'Kč' } },
+  { description: 'Kurz', quantity: '1', price: '100', vatRate: '0' },
+  {
+    description: 'Montáž',
+    quantity: '4',
+    price: '500',
+    vatRate: 'reverseCharge',
+    discount: { number: '10', kind: '%' },
+  },
+];
 
 function navLink(page: Page, name: string) {
   return page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name });
@@ -38,12 +55,13 @@ export async function saveSupplier(page: Page, { dic }: { dic?: string } = {}): 
 }
 
 /** Opens a new invoice and fills the customer and the items; saving is left to the test. */
-export async function fillNewInvoice(page: Page, items: ItemInput[]): Promise<void> {
+export async function fillNewInvoice(page: Page, items: ItemInput[], { dic }: { dic?: string } = {}): Promise<void> {
   await navLink(page, 'Nová faktura').click();
   await page.getByLabel('Název nebo jméno').fill('Odběratel Test a.s.');
   await page.getByLabel('Ulice a číslo').fill('Testovací 5');
   await page.getByLabel('PSČ', { exact: true }).fill('602 00');
   await page.getByLabel('Město').fill('Brno');
+  if (dic) await page.getByLabel(/^DIČ/).fill(dic);
   for (const [index, item] of items.entries()) {
     if (index > 0) await page.getByRole('button', { name: 'Přidat položku' }).click();
     await page.getByLabel('Popis', { exact: true }).nth(index).fill(item.description);

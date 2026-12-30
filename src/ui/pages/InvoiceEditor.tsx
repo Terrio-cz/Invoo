@@ -4,14 +4,7 @@ import { isValidIco } from '../../czech/ico';
 import { addDays, diffDays, formatCzechDate } from '../../domain/dates';
 import type { Discount } from '../../domain/discount';
 import { defaultAppearance } from '../../domain/invoiceAppearance';
-import {
-  VAT_RATES,
-  type CatalogItem,
-  type Invoice,
-  type InvoiceItem,
-  type Party,
-  type VatRate,
-} from '../../domain/invoice';
+import { VAT_TREATMENTS, type CatalogItem, type Invoice, type InvoiceItem, type Party } from '../../domain/invoice';
 import { uniqueInvoiceId, variableSymbolFor } from '../../domain/invoiceNumber';
 import { invoiceTotals, itemTotalCents } from '../../domain/invoiceTotals';
 import {
@@ -28,6 +21,7 @@ import { centsToInput, formatCzk, formatQuantity } from '../../domain/money';
 import { createBlankInvoice, newItem, refreshDraft } from '../../domain/newInvoice';
 import { byDescription, byName, saveProblem } from '../../domain/records';
 import { completeSupplierSnapshot, savedProfile, snapshotOf } from '../../domain/supplierProfile';
+import { parseVatTreatment, usesReverseCharge, vatLabel } from '../../domain/vatTreatment';
 import { newRowId, todayIso } from '../clock';
 import { AdSlot } from '../components/AdSlot';
 import { AresLookup } from '../components/AresLookup';
@@ -52,6 +46,10 @@ import { useDocumentTitle } from '../useDocumentTitle';
 const TERMS = [7, 14, 30];
 const CATALOG_LIST = 'catalog-items';
 const PAYER_DISCOUNT_HINT = 'Sleva v Kč je bez DPH.';
+const REVERSE_CHARGE_HINT =
+  'Přenesená daňová povinnost (PDP): fakturuješ bez DPH a daň odvede zákazník. Platí jen mezi plátci DPH v Česku ' +
+  'a jen pro plnění podle § 92b až 92f zákona o DPH, třeba stavební a montážní práce. Jestli sem tvoje plnění patří, ' +
+  'ověř s účetní.';
 const norm = (text: string) => text.trim().toLowerCase();
 const DELETED_ELSEWHERE =
   'Tuhle fakturu mezitím smazala jiná záložka. Co máš ve formuláři, zůstává: když fakturu uložíš, vrátí se mezi uložené.';
@@ -76,6 +74,11 @@ function ItemRow({ item, index, vatPayer, removable, catalog, onChange, onRemove
         ? { description, unit: picked.unit, unitPriceCents: picked.unitPriceCents, vatRate: picked.vatRate }
         : { description },
     );
+  };
+
+  const changeVat = (value: string) => {
+    const vatRate = parseVatTreatment(value);
+    if (vatRate !== null) onChange({ vatRate });
   };
 
   return (
@@ -126,11 +129,12 @@ function ItemRow({ item, index, vatPayer, removable, catalog, onChange, onRemove
             id={`i-vat-${item.id}`}
             className="input"
             value={item.vatRate}
-            onChange={(event) => onChange({ vatRate: Number(event.target.value) as VatRate })}
+            onChange={(event) => changeVat(event.target.value)}
           >
-            {VAT_RATES.map((rate) => (
-              <option key={rate} value={rate}>
-                {rate} %
+            {VAT_TREATMENTS.map((treatment) => (
+              <option key={treatment} value={treatment}>
+                {vatLabel(treatment)}
+                {treatment === 'reverseCharge' ? ' (daň odvede zákazník)' : ''}
               </option>
             ))}
           </select>
@@ -181,6 +185,8 @@ function problemTarget(problem: InvoiceProblem, firstItemId: string): string {
     case 'customerName':
     case 'customer':
       return 'c-name';
+    case 'customerDic':
+      return 'c-dic';
     case 'items':
       return `i-desc-${firstItemId}`;
     case 'item':
@@ -277,6 +283,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const catalog = [...data.items].sort(byDescription);
   const errorFor = (targetId: string) => (problem?.targetId === targetId ? problem.message : null);
   const vatPayer = invoice.supplier.vatPayer;
+  const reverseCharge = usesReverseCharge(invoice);
   const totals = invoiceTotals(invoice);
   const term = diffDays(invoice.issueDate, invoice.dueDate);
   const { customer } = invoice;
@@ -524,8 +531,9 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                 />
               </Field>
               <Field
-                label="DIČ (nepovinné)"
+                label={reverseCharge ? 'DIČ' : 'DIČ (nepovinné)'}
                 htmlFor="c-dic"
+                error={errorFor('c-dic')}
                 hint={customer.dic && !isValidDic(customer.dic) ? 'České DIČ má tvar CZ a 8 až 10 číslic.' : undefined}
               >
                 <input
@@ -561,6 +569,11 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                 />
               ))}
             </ul>
+            {vatPayer ? (
+              <p className="field__hint" role="status">
+                {reverseCharge ? REVERSE_CHARGE_HINT : null}
+              </p>
+            ) : null}
             <Field
               label="Sleva z celé faktury (nepovinné)"
               htmlFor="f-discount"

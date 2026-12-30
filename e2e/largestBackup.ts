@@ -32,7 +32,8 @@ const note = 'Děkujeme za spolupráci a těšíme se na další společné zak�
 
 /**
  * A version 3 backup with what the print CSS promises to fit on one page: 15 items, a long note, a logo, a footer.
- * With `discounts` a version 5 one, with 10 % off every item and 5 % off the invoice.
+ * With `discounts` a version 5 one, with 10 % off every item and 5 % off the invoice; with `reverseCharge` a
+ * version 6 one, whose items take turns in the three rates and the reverse charge.
  */
 export function largestBackup(
   template: 'invoo' | 'klasik' | 'minimal',
@@ -40,8 +41,15 @@ export function largestBackup(
     paidAt = null,
     customer,
     discounts = false,
-  }: { paidAt?: string | null; customer?: { name: string; street: string }; discounts?: boolean } = {},
+    reverseCharge = false,
+  }: {
+    paidAt?: string | null;
+    customer?: { name: string; street: string };
+    discounts?: boolean;
+    reverseCharge?: boolean;
+  } = {},
 ) {
+  const treatments = reverseCharge ? [21, 12, 0, 'reverseCharge'] : [21, 12, 0];
   const invoice = {
     id: '2026-09-001',
     number: '2026-09-001',
@@ -64,7 +72,7 @@ export function largestBackup(
       quantity: '2',
       unit: 'ks',
       unitPriceCents: 100_000,
-      vatRate: [21, 12, 0][i % 3],
+      vatRate: treatments[i % treatments.length],
       ...(discounts ? { discount: { kind: 'percent', basisPoints: 1_000 } } : {}),
     })),
     ...(discounts ? { discount: { kind: 'percent', basisPoints: 500 } } : {}),
@@ -76,7 +84,7 @@ export function largestBackup(
     savedAt: '2026-09-02T08:00:00.000Z',
   };
   const data = {
-    version: discounts ? 5 : 3,
+    version: reverseCharge ? 6 : discounts ? 5 : 3,
     supplier: null,
     invoices: [invoice],
     customers: [],

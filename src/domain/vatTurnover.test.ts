@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
+import { fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
 import type { Invoice } from './invoice';
 import { vatTurnover } from './vatTurnover';
 
@@ -32,6 +32,10 @@ describe('vatTurnover', () => {
       items: [fixtureItem('Práce', '1', 10_000_000, 21)],
     });
     expect(vatTurnover([paid], ICO, '2026-12-30').current.cents).toBe(10_000_000);
+  });
+
+  it('counts the reverse charge base', () => {
+    expect(vatTurnover([fixtureReverseCharge()], ICO, '2026-12-30').current.cents).toBe(805_500);
   });
 
   it('counts an invoice after its discount', () => {

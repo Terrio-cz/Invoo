@@ -1,5 +1,5 @@
 import { discountCents, isDiscountTooHigh, splitDiscount } from './discount';
-import { VAT_RATES, type Invoice, type InvoiceItem, type SupplierSnapshot, type VatRate } from './invoice';
+import { VAT_TREATMENTS, type Invoice, type InvoiceItem, type SupplierSnapshot, type VatRate } from './invoice';
 import { lineTotalCents, roundHalfAway } from './money';
 
 export interface RateTotal {
@@ -14,8 +14,10 @@ export interface Totals {
   baseCents: number;
   vatCents: number;
   totalCents: number;
-  /** Per-rate breakdown, VAT payers only, highest rate first. */
+  /** Per-rate breakdown, VAT payers only, highest rate first; the reverse charge is not a rate and is not here. */
   rates: RateTotal[];
+  /** Only when a VAT payer's item is under the reverse charge: its base after every discount, part of baseCents. */
+  reverseChargeCents?: number;
   /** Only with an invoice discount: the sum of the lines and what the discount takes off it. */
   discount?: { beforeCents: number; cents: number };
 }
@@ -46,7 +48,7 @@ const sumLines = (items: InvoiceItem[]) => items.reduce((sum, item) => sum + ite
 export type TotalsSource = Pick<Invoice, 'items' | 'discount'> & { supplier: Pick<SupplierSnapshot, 'vatPayer'> };
 
 /**
- * The invoice discount is split between the VAT rates; VAT is computed once per rate from the rate's discounted base
+ * The invoice discount is split between the VAT rates and the reverse charge base; VAT is computed once per rate from the rate's discounted base
  * (not per line) and rounded half away from zero.
  */
 export function invoiceTotals({ items, discount, supplier }: TotalsSource): Totals {
@@ -56,16 +58,22 @@ export function invoiceTotals({ items, discount, supplier }: TotalsSource): Tota
   const baseCents = beforeCents - cents;
   const discounted = discount ? { discount: { beforeCents, cents } } : {};
   if (!supplier.vatPayer) return { baseCents, vatCents: 0, totalCents: baseCents, rates: [], ...discounted };
-  const used = VAT_RATES.filter((rate) => lines.some((item) => item.vatRate === rate));
-  const bases = used.map((rate) => sumLines(lines.filter((item) => item.vatRate === rate)));
+  const used = VAT_TREATMENTS.filter((treatment) => lines.some((item) => item.vatRate === treatment));
+  const bases = used.map((treatment) => sumLines(lines.filter((item) => item.vatRate === treatment)));
   const shares = discount ? splitDiscount(bases, discount) : [];
-  const rates = used.map((rate, i) => {
-    const rateBase = (bases[i] ?? 0) - (shares[i] ?? 0);
-    const vatCents = Number(roundHalfAway(BigInt(rateBase) * BigInt(rate), 100n));
-    return { rate, baseCents: rateBase, vatCents };
+  const rates: RateTotal[] = [];
+  const reverseCharge: Pick<Totals, 'reverseChargeCents'> = {};
+  used.forEach((treatment, i) => {
+    const groupBase = (bases[i] ?? 0) - (shares[i] ?? 0);
+    if (treatment === 'reverseCharge') {
+      reverseCharge.reverseChargeCents = groupBase;
+      return;
+    }
+    const vatCents = Number(roundHalfAway(BigInt(groupBase) * BigInt(treatment), 100n));
+    rates.push({ rate: treatment, baseCents: groupBase, vatCents });
   });
   const vatCents = rates.reduce((sum, r) => sum + r.vatCents, 0);
-  return { baseCents, vatCents, totalCents: baseCents + vatCents, rates, ...discounted };
+  return { baseCents, vatCents, totalCents: baseCents + vatCents, rates, ...reverseCharge, ...discounted };
 }
 
 export function isItemDiscountTooHigh(item: InvoiceItem): boolean {

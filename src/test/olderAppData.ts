@@ -16,12 +16,13 @@ interface Raw {
 }
 
 /**
- * The text an older Invoo stores for this data: version 4 has no discounts, version 3 no sent and reminded dates
+ * The text an older Invoo stores for this data: version 5 has no reverse charge, version 4 no discounts either, version 3 no sent and reminded dates
  * either, version 2 no looks and logos either.
  */
-export function olderAppData(data: AppData, version: 2 | 3 | 4 = 2): string {
+export function olderAppData(data: AppData, version: 2 | 3 | 4 | 5 = 2): string {
   const raw = JSON.parse(JSON.stringify(data)) as Raw;
   raw.version = version;
+  if (version === 5) return JSON.stringify(raw);
   for (const invoice of raw.invoices) {
     delete invoice.discount;
     for (const item of invoice.items) delete item.discount;

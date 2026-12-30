@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAppData } from '../storage/appData';
 import { parseAppData } from '../storage/appDataSchema';
-import { fixtureInvoice, fixtureItem as item } from '../test/invoiceFixture';
+import { fixtureInvoice, fixtureItem as item, fixtureReverseCharge } from '../test/invoiceFixture';
 import type { Discount } from './discount';
+import type { Invoice } from './invoice';
 import { invoiceTotals } from './invoiceTotals';
 import { findInvoiceProblem, invoiceProblem, isCompleteSupplier } from './invoiceValidation';
 
@@ -55,6 +56,32 @@ describe('supplier on the invoice', () => {
     expect(isCompleteSupplier(payerWithoutDic.supplier)).toBe(false);
     expect(invoiceProblem(payerWithoutDic)).toBe('Doplň své údaje v nastavení.');
     expect(isCompleteSupplier(payerSupplier())).toBe(true);
+  });
+});
+
+describe("the customer's DIČ under the reverse charge", () => {
+  const withDic = (dic: string, changes: Partial<Invoice> = {}) => {
+    const invoice = fixtureReverseCharge(changes);
+    return { ...invoice, customer: { ...invoice.customer, dic } };
+  };
+
+  it.each(['', 'DE123456789', 'CZ123'])('is refused as %j', (dic) => {
+    expect(findInvoiceProblem(withDic(dic))).toEqual({
+      message: 'Doplň české DIČ odběratele (CZ a 8 až 10 číslic). Bez něj nejde použít přenesená daňová povinnost.',
+      field: 'customerDic',
+    });
+  });
+
+  it.each(['CZ90000005', 'cz 90000005'])('is accepted as %j', (dic) => {
+    expect(invoiceProblem(withDic(dic))).toBeNull();
+  });
+
+  it.each<[string, Partial<Invoice>]>([
+    ['no item is marked', { items: [item('Vývoj', '1', 10_000, 21)] }],
+    ['only an empty row is marked', { items: [item('Vývoj', '1', 10_000, 21), item('', '1', 0, 'reverseCharge')] }],
+    ['the supplier is a non-payer', { supplier: fixtureInvoice().supplier }],
+  ])('may be missing when %s', (_case, changes) => {
+    expect(invoiceProblem(withDic('', changes))).toBeNull();
   });
 });
 

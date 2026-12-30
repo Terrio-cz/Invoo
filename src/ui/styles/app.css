@@ -299,6 +299,11 @@ textarea {
   color: var(--text-2);
 }
 
+/* An empty live region takes no room between its neighbours: it gives back the gap of the card. */
+.card > .field__hint:empty {
+  margin-top: -18px;
+}
+
 .field__hint {
   font-size: 13px;
   line-height: 1.4;

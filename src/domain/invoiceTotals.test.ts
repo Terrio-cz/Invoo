@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureDiscounted, fixtureItem as item } from '../test/invoiceFixture';
+import { fixtureDiscounted, fixtureItem as item, fixtureReverseCharge } from '../test/invoiceFixture';
 import type { Discount } from './discount';
 import { LIMITS } from './limits';
 import type { InvoiceItem } from './invoice';
@@ -194,5 +194,106 @@ describe('invoiceTotals with an invoice discount', () => {
       ],
       discount: { beforeCents: 705_000, cents: 70_500 },
     });
+  });
+});
+
+describe('invoiceTotals with the reverse charge', () => {
+  it.each<{
+    defect: string;
+    bases: Partial<Record<21 | 12 | 0 | 'reverseCharge', number>>;
+    discount?: Discount;
+    rates: [rate: number, baseCents: number, vatCents: number][];
+    reverseCharge: number;
+    total: number;
+  }>([
+    {
+      defect: 'the reverse charge wins a tie over a rate',
+      bases: { 21: 100, 12: 100, 0: 100, reverseCharge: 100 },
+      discount: amount(103),
+      rates: [
+        [21, 74, 16],
+        [12, 74, 9],
+        [0, 74, 0],
+      ],
+      reverseCharge: 75,
+      total: 322,
+    },
+    {
+      defect: 'the reverse charge is left out of the split',
+      bases: { 21: 10_000, 12: 3_333, 0: 1_000, reverseCharge: 555 },
+      discount: percent(1_000),
+      rates: [
+        [21, 9_000, 1_890],
+        [12, 3_000, 360],
+        [0, 900, 0],
+      ],
+      reverseCharge: 499,
+      total: 15_649,
+    },
+    {
+      defect: 'a negative reverse charge base is skipped',
+      bases: { 21: 10_000, reverseCharge: -2_000 },
+      discount: amount(800),
+      rates: [[21, 9_000, 1_890]],
+      reverseCharge: -1_800,
+      total: 9_090,
+    },
+    {
+      defect: 'the reverse charge alone shows as a rate',
+      bases: { reverseCharge: 800_000 },
+      rates: [],
+      reverseCharge: 800_000,
+      total: 800_000,
+    },
+  ])('adds its base without VAT, apart from the rates ($defect)', ({ bases, discount, ...expected }) => {
+    const items = ([21, 12, 0, 'reverseCharge'] as const).flatMap((treatment) => {
+      const cents = bases[treatment];
+      return cents === undefined ? [] : [item(`t${treatment}`, '1', cents, treatment)];
+    });
+    const totals = invoiceTotals({ ...payer(items), ...(discount ? { discount } : {}) });
+    expect(totals.rates.map((r) => [r.rate, r.baseCents, r.vatCents])).toEqual(expected.rates);
+    expect(totals.reverseChargeCents).toBe(expected.reverseCharge);
+    expect(totals.totalCents).toBe(expected.total);
+  });
+
+  it('splits a percentage off a mixed discounted invoice as worked by hand', () => {
+    expect(invoiceTotals(fixtureReverseCharge())).toEqual({
+      baseCents: 805_500,
+      vatCents: 131_220,
+      totalCents: 936_720,
+      rates: [
+        { rate: 21, baseCents: 612_000, vatCents: 128_520 },
+        { rate: 12, baseCents: 22_500, vatCents: 2_700 },
+        { rate: 0, baseCents: 9_000, vatCents: 0 },
+      ],
+      reverseChargeCents: 162_000,
+      discount: { beforeCents: 895_000, cents: 89_500 },
+    });
+  });
+
+  it('splits an amount off a mixed discounted invoice to the haléř', () => {
+    expect(invoiceTotals(fixtureReverseCharge({ discount: amount(100_000) }))).toEqual({
+      baseCents: 795_000,
+      vatCents: 129_510,
+      totalCents: 924_510,
+      rates: [
+        { rate: 21, baseCents: 604_022, vatCents: 126_845 },
+        { rate: 12, baseCents: 22_207, vatCents: 2_665 },
+        { rate: 0, baseCents: 8_883, vatCents: 0 },
+      ],
+      reverseChargeCents: 159_888,
+      discount: { beforeCents: 895_000, cents: 100_000 },
+    });
+  });
+
+  it('means nothing on the invoice of a non-payer', () => {
+    const { supplier } = fixtureReverseCharge();
+    const totals = invoiceTotals(fixtureReverseCharge({ supplier: { ...supplier, vatPayer: false } }));
+    expect(totals).toMatchObject({ baseCents: 805_500, vatCents: 0, totalCents: 805_500, rates: [] });
+    expect(totals).not.toHaveProperty('reverseChargeCents');
+  });
+
+  it('leaves no key in the totals of an invoice without it', () => {
+    expect(invoiceTotals(fixtureDiscounted())).not.toHaveProperty('reverseChargeCents');
   });
 });

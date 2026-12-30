@@ -6,6 +6,12 @@ export type VatRate = 0 | 12 | 21;
 /** Listed highest first, as the invoice prints them. */
 export const VAT_RATES: readonly VatRate[] = [21, 12, 0];
 
+/** A VAT rate, or the domestic reverse charge ("PDP"), which has none: the customer declares the tax. */
+export type VatTreatment = VatRate | 'reverseCharge';
+
+/** In the order the invoice prints them. */
+export const VAT_TREATMENTS: readonly VatTreatment[] = [...VAT_RATES, 'reverseCharge'];
+
 export interface Party {
   name: string;
   street: string;
@@ -33,7 +39,7 @@ export interface InvoiceItem {
   unit: string;
   /** Without VAT for a VAT payer. */
   unitPriceCents: number;
-  vatRate: VatRate;
+  vatRate: VatTreatment;
   /** Set by the v1 migration only, where the old float arithmetic gave a different line total. */
   legacyLineCents?: number;
   /** Off the whole line, not the unit price; an amount is without VAT for a VAT payer. */
@@ -74,7 +80,7 @@ export interface CatalogItem {
   description: string;
   unit: string;
   unitPriceCents: number;
-  vatRate: VatRate;
+  vatRate: VatTreatment;
 }
 
 export function emptyParty(): Party {

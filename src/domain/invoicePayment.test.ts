@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildSpayd } from '../czech/spayd';
-import { fixtureDiscounted, fixtureInvoice, fixtureItem as item } from '../test/invoiceFixture';
+import { fixtureDiscounted, fixtureInvoice, fixtureItem as item, fixtureReverseCharge } from '../test/invoiceFixture';
 import { invoiceTotals } from './invoiceTotals';
 import { paymentFor, paymentResult } from './invoicePayment';
 
@@ -19,6 +19,11 @@ describe('paymentFor', () => {
 
   it('asks for the amount after every discount', () => {
     expect(paymentFor(fixtureDiscounted())?.amountCents).toBe(765_720);
+  });
+
+  it('asks for the reverse charge base without VAT', () => {
+    const request = paymentFor(fixtureReverseCharge());
+    expect(request && buildSpayd(request)).toContain('*AM:9367.20*');
   });
 
   it('gives no QR for an invalid account, with the reason', () => {
