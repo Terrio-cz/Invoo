@@ -1,4 +1,5 @@
-// Shared by the editor and the backup validator. With these bounds every sum of haléře stays below 2^53.
+// Shared by the editor and the backup validator. With these bounds the sums of one invoice stay below 2^53 haléře;
+// a sum over many invoices has no such guarantee.
 export const LIMITS = {
   // Above what a browser lets localStorage hold, so every backup of data Invoo could store also restores.
   fileBytes: 10 * 1024 * 1024,

@@ -1,8 +1,11 @@
 import type { Invoice } from '../../domain/invoice';
 import { invoiceStats } from '../../domain/invoiceStats';
 import { formatCzkRound } from '../../domain/money';
+import { savedProfile } from '../../domain/supplierProfile';
 import { czechPlural, INVOICES } from '../czechPlural';
+import { useStore } from '../StoreProvider';
 import { PaymentStats } from './PaymentStats';
+import { VatTurnover } from './VatTurnover';
 
 const MONTH = new Intl.DateTimeFormat('cs-CZ', { month: 'short' });
 const TOP_CUSTOMERS = 5;
@@ -14,6 +17,7 @@ function monthLabel(month: string): string {
 
 /** Year total, the last 12 months and the best customers, each invoice counted with its own VAT status. */
 export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: string }) {
+  const { data } = useStore();
   if (invoices.length === 0) return null;
   const stats = invoiceStats(invoices, today);
   const highest = Math.max(1, ...stats.months.map((m) => m.cents));
@@ -39,6 +43,7 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
           </li>
         ))}
       </ol>
+      <VatTurnover invoices={invoices} profile={savedProfile(data)} today={today} />
       <h3 className="stats-panel__subtitle">Největší odběratelé</h3>
       <ul className="stats-panel__customers">
         {stats.customers.slice(0, TOP_CUSTOMERS).map((c) => (

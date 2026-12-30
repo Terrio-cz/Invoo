@@ -1,0 +1,11 @@
+.vat-turnover {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.vat-turnover__note {
+  color: var(--muted);
+  font-size: 13px;
+}
