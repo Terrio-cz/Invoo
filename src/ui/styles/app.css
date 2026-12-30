@@ -1476,7 +1476,6 @@ select.sort {
 }
 
 .paper {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2.4em;

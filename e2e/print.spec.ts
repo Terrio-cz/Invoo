@@ -111,6 +111,7 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
     await page.emulateMedia({ media: 'print' });
     // The printable width of A4 with the margins of the print CSS (186 mm), so the lines wrap as on paper.
     await page.setViewportSize({ width: 703, height: 1047 });
+    await expect(paper.getByText(/^Zaplaceno 10\./)).toBeVisible();
     expect(await textsUnderStamp(paper)).toEqual([]);
     await expectOneA4Page(page);
   });
