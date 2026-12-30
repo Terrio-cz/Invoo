@@ -9,7 +9,7 @@ import { isValidDic } from './dic';
 export interface AresCompany extends Party {
   /** ISO date on which the company ceased to exist, null while it exists. */
   endedOn: string | null;
-  /** True when ARES gave the address as one text that could not be split, so `street` holds all of it. */
+  /** True when `street` is free text from ARES that could not be split and may hold the town too. */
   addressUnsplit: boolean;
 }
 

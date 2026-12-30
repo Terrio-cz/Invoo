@@ -151,7 +151,12 @@ describe('parseAresAddress', () => {
     {
       shape: 'the address supplement when neither a street nor a number is known',
       sidlo: { nazevUlice: '---', doplnekAdresy: 'areál Smyšlený mlýn', nazevObce: 'Lhotov', psc: 76332 },
-      expected: { street: 'areál Smyšlený mlýn', zip: '763 32', city: 'Lhotov' },
+      expected: { street: 'areál Smyšlený mlýn', zip: '763 32', city: 'Lhotov', unsplit: true },
+    },
+    {
+      shape: 'a whole address in the supplement, with dashes in place of the town',
+      sidlo: { nazevObce: '---', doplnekAdresy: 'Smyšlená 12, Lhotov' },
+      expected: { street: 'Smyšlená 12, Lhotov', zip: '', city: '', unsplit: true },
     },
     {
       shape: 'a street without a number, not replaced by the address supplement',
@@ -194,7 +199,7 @@ describe('parseAresAddress', () => {
       expected: { street: '', zip: '', city: 'Praha 4' },
     },
   ])('reads $shape', ({ sidlo, expected }) => {
-    // Only a text that could not be split is flagged.
+    // Only free text that could not be split is flagged.
     expect(parseAresAddress(sidlo)).toEqual({ unsplit: false, ...expected });
   });
 });

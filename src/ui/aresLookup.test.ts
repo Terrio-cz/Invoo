@@ -87,7 +87,7 @@ describe('createAresLookup', () => {
     {
       missing: 'split of the address',
       changes: { street: 'Lhotov, Mlýnská 12', city: '', addressUnsplit: true },
-      note: 'Adresu z ARES nešlo rozdělit, je celá v poli Ulice a číslo. Uprav ji.',
+      note: 'Adresu z ARES nešlo rozdělit, zkontroluj pole Ulice a číslo.',
     },
     {
       missing: 'existing company',

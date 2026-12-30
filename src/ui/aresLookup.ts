@@ -42,8 +42,8 @@ const FAILURES: Record<Exclude<AresFailure, 'cancelled'>, string> = {
 };
 
 function addressNote(company: AresCompany): string | null {
-  // Said in place of the missing parts: the town is then not missing, it is in the street field.
-  if (company.addressUnsplit) return 'Adresu z ARES nešlo rozdělit, je celá v poli Ulice a číslo. Uprav ji.';
+  // Said in place of the missing parts: the town may be in the street field, and adding it again would double it.
+  if (company.addressUnsplit) return 'Adresu z ARES nešlo rozdělit, zkontroluj pole Ulice a číslo.';
   const missing: string[] = [];
   if (!company.street) missing.push('ulice');
   if (!company.zip) missing.push('PSČ');

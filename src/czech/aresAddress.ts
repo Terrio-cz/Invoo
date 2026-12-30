@@ -6,7 +6,7 @@ export interface AresAddress {
   street: string;
   zip: string;
   city: string;
-  /** True when the text address could not be split, so `street` holds all of it. */
+  /** True when `street` is free text that was not split (the address supplement or the text address) and may hold the town too. */
   unsplit: boolean;
 }
 
@@ -28,7 +28,7 @@ function buildingNumber(sidlo: JsonRecord): string {
 function streetLine(sidlo: JsonRecord, town: string, foreign: boolean): string {
   const street = aresAddressText(sidlo, 'nazevUlice');
   const number = buildingNumber(sidlo);
-  if (!number) return street || aresAddressText(sidlo, 'doplnekAdresy');
+  if (!number) return street;
   const orientationAlone = !aresNumber(sidlo, 'cisloDomovni') && !aresAddressText(sidlo, 'cisloDoAdresy');
   const registration = aresNumber(sidlo, 'typCisloDomovni') === REGISTRATION_NUMBER;
   // č.p. and č.ev. exist only in Czech addresses and an orientation number alone is neither; in a street, č.p. is left out.
@@ -64,11 +64,14 @@ export function parseAresAddress(sidlo: JsonRecord): AresAddress {
   const town = aresAddressText(sidlo, 'nazevObce');
   const zip = aresNumber(sidlo, 'psc') || aresAddressText(sidlo, 'pscTxt');
   const city = aresAddressText(sidlo, 'nazevMestskehoObvodu') || town;
+  const street = streetLine(sidlo, town, foreign);
+  // Free text, used only when neither a street nor a number is known.
+  const supplement = street ? '' : aresAddressText(sidlo, 'doplnekAdresy');
   const address: AresAddress = {
-    street: streetLine(sidlo, town, foreign),
+    street: street || supplement,
     zip: foreign ? zip : spacedZip(zip),
     city: foreign && city ? `${city}, ${aresAddressText(sidlo, 'nazevStatu') || country}` : city,
-    unsplit: false,
+    unsplit: supplement !== '',
   };
   if (town && buildingNumber(sidlo)) return address;
   // Incomplete: the text may say more.
