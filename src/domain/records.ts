@@ -63,23 +63,26 @@ function upsertCatalog(catalog: CatalogItem[], items: InvoiceItem[]): CatalogIte
 
 /**
  * Saves the invoice by id (newest number first), without empty rows, and remembers its customer and items: with
- * `create` as a new invoice, unpaid; otherwise in place of the one with its id, whose paid state stays as it was.
- * An edit of an invoice that is no longer among the saved ones (another tab deleted it meanwhile) puts it back,
- * paid as the edit holds it. Throws the Czech saveProblem when the invoice cannot be stored.
+ * `create` as a new invoice, unpaid, not sent and not reminded; otherwise in place of the one with its id, whose
+ * paid, sent and reminded state stays as it was. An edit of an invoice that is no longer among the saved ones
+ * (another tab deleted it meanwhile) puts it back with the state the edit holds. Throws the Czech saveProblem when
+ * the invoice cannot be stored.
  */
 export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice, now: string, create = false): T {
   const problem = saveProblem(data, invoice, create);
   if (problem) throw new Error(problem);
   const previous = data.invoices.find((i) => i.id === invoice.id);
   const copy = structuredClone(invoice);
-  const payment = create ? { paid: false, paidAt: null } : (previous ?? copy);
+  const state = create ? { paid: false, paidAt: null, sentAt: null, remindedAt: null } : (previous ?? copy);
   const saved: Invoice = {
     ...copy,
     number: copy.number.trim(),
     items: filledItems(copy.items),
     savedAt: now,
-    paid: payment.paid,
-    paidAt: payment.paidAt,
+    paid: state.paid,
+    paidAt: state.paidAt,
+    sentAt: state.sentAt,
+    remindedAt: state.remindedAt,
   };
   const invoices = [...data.invoices.filter((i) => i.id !== invoice.id), saved].sort((a, b) =>
     b.number.localeCompare(a.number),
@@ -102,6 +105,16 @@ export function setPaid<T extends InvoiceRecords>(data: T, id: string, paidAt: s
     ...data,
     invoices: data.invoices.map((i) => (i.id === id ? { ...i, paid: paidAt !== null, paidAt } : i)),
   };
+}
+
+/** The day the invoice was sent; null marks it not sent. */
+export function setSent<T extends InvoiceRecords>(data: T, id: string, sentAt: string | null): T {
+  return { ...data, invoices: data.invoices.map((i) => (i.id === id ? { ...i, sentAt } : i)) };
+}
+
+/** The day the customer was reminded; null marks the invoice not reminded. */
+export function setReminded<T extends InvoiceRecords>(data: T, id: string, remindedAt: string | null): T {
+  return { ...data, invoices: data.invoices.map((i) => (i.id === id ? { ...i, remindedAt } : i)) };
 }
 
 export function deleteCustomer<T extends InvoiceRecords>(data: T, customer: Party): T {

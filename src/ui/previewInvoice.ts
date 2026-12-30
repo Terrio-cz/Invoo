@@ -41,6 +41,8 @@ export function previewInvoice(profile: SupplierProfile, today: string): Invoice
     showQr: true,
     paid: false,
     paidAt: null,
+    sentAt: null,
+    remindedAt: null,
     savedAt: '',
   };
 }

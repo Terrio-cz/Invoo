@@ -33,7 +33,7 @@ const v1Invoice = {
   variableSymbol: '202609001',
   bankAccount: '19-2000145399/0800',
   paymentMethod: 'Převodem',
-  supplier: { name: 'Ukázka s.r.o.', street: '', city: '', ico: '27410587', dic: '' },
+  supplier: { name: 'Ukázka s.r.o.', street: '', city: '', ico: '00001121', dic: '' },
   vatPayer: false,
   registryNote: '',
   customer: { name: 'Odběratel Test a.s.', street: '', city: '', ico: '', dic: '' },
@@ -48,17 +48,19 @@ const v1Data = JSON.stringify({
 const CORRUPT = '{"version":2,"invoices":"broken"';
 
 const withInvoice: AppData = { ...emptyAppData(), invoices: [fixtureInvoice()] };
-const V3 = JSON.stringify(withInvoice);
+const CURRENT = JSON.stringify(withInvoice);
 /** What an Invoo from before version 3 stores for the same data. */
 const V2 = olderAppData(withInvoice);
 /** What that Invoo stores after one more change. */
 const V2_SINCE = olderAppData({ ...withInvoice, lastBackupAt: '2026-09-30' });
-const NEWER = JSON.stringify({ ...withInvoice, version: 4, somethingNew: [1] });
+const NEWER = JSON.stringify({ ...withInvoice, version: 5, somethingNew: [1] });
 
-/** The draft as an Invoo from before version 3 stores it: without a look. */
+/** The draft as an Invoo from before version 3 stores it: without a look and the later dates. */
 function olderDraft(number: string): string {
   const raw = JSON.parse(JSON.stringify(fixtureInvoice({ number }))) as Record<string, unknown>;
   delete raw.appearance;
+  delete raw.sentAt;
+  delete raw.remindedAt;
   return JSON.stringify(raw);
 }
 
@@ -83,7 +85,7 @@ const KEY_PAIRS = [
 ] as const;
 
 describe('the storage keys', () => {
-  it('keeps version 3 under its own keys, apart from the ones an older Invoo writes', () => {
+  it('keeps versions 3 and 4 under their own keys, apart from the ones an Invoo from before version 3 writes', () => {
     expect(DATA_KEY).toBe('invoo.data.v3');
     expect(BROKEN_DATA_KEY).toBe('invoo.data.v3.broken');
     expect(DRAFT_KEY).toBe('invoo.draft.v3');
@@ -116,7 +118,7 @@ describe('loadAppData', () => {
     storage.setItem(LEGACY_DATA_KEY, v1Data);
     const loaded = loadAppData(storage);
     expect(loaded.data.invoices.map((i) => i.number)).toEqual(['2026-09-001']);
-    expect(loaded.data.version).toBe(3);
+    expect(loaded.data.version).toBe(4);
     expect(loaded.storedText).toBe(JSON.stringify(loaded.data));
     expect(snapshot(storage)).toEqual({ [LEGACY_DATA_KEY]: v1Data, [DATA_KEY]: JSON.stringify(loaded.data) });
   });
@@ -126,7 +128,7 @@ describe('loadAppData', () => {
     storage.setItem(LEGACY_DATA_KEY, v1Data);
     storage.setItem(PREVIOUS_DATA_KEY, olderAppData(emptyAppData()));
     expect(loadAppData(storage).data.invoices).toEqual([]);
-    storage.setItem(DATA_KEY, V3);
+    storage.setItem(DATA_KEY, CURRENT);
     expect(loadAppData(storage).data).toEqual(withInvoice);
   });
 
@@ -148,13 +150,13 @@ describe('loadAppData', () => {
 
   it('loads the data key and notes text an older Invoo saved next to it, touching neither', () => {
     const storage = new MemoryStorage();
-    storage.setItem(DATA_KEY, V3);
-    expect(loadAppData(storage)).toMatchObject({ storedText: V3, previousText: null, olderAside: false });
+    storage.setItem(DATA_KEY, CURRENT);
+    expect(loadAppData(storage)).toMatchObject({ storedText: CURRENT, previousText: null, olderAside: false });
     storage.setItem(PREVIOUS_DATA_KEY, V2_SINCE);
     const loaded = loadAppData(storage);
     expect(loaded.data).toEqual(withInvoice);
-    expect(loaded).toMatchObject({ recovered: false, storedText: V3, previousText: null, olderAside: true });
-    expect(snapshot(storage)).toEqual({ [DATA_KEY]: V3, [PREVIOUS_DATA_KEY]: V2_SINCE });
+    expect(loaded).toMatchObject({ recovered: false, storedText: CURRENT, previousText: null, olderAside: true });
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: CURRENT, [PREVIOUS_DATA_KEY]: V2_SINCE });
   });
 
   it('keeps corrupt data of the data key aside and offers it for download', () => {
@@ -276,7 +278,7 @@ describe('loadAppData', () => {
 });
 
 describe('writeDataText', () => {
-  it('saves and loads version 3 with a logo unchanged', () => {
+  it('saves and loads data with a logo unchanged', () => {
     const storage = new MemoryStorage();
     const look = { template: 'klasik' as const, accent: '#1d4ed8', logoId: 'logo-1', brandFooter: false };
     const data = {
@@ -288,58 +290,58 @@ describe('writeDataText', () => {
     expect(loadAppData(storage).data).toEqual(data);
   });
 
-  it('moves the data on its first write: version 3 is stored, then the text it was read from is removed', () => {
+  it('moves the data on its first write: it is stored, then the text it was read from is removed', () => {
     const storage = new MemoryStorage();
     storage.setItem(PREVIOUS_DATA_KEY, V2);
-    expect(writeDataText(storage, V3, V2)).toBe(true);
-    expect(snapshot(storage)).toEqual({ [DATA_KEY]: V3 });
+    expect(writeDataText(storage, CURRENT, V2)).toBe(true);
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: CURRENT });
   });
 
   it('leaves the previous key alone when the data key cannot be written', () => {
     const storage = new MemoryStorage();
     storage.setItem(PREVIOUS_DATA_KEY, V2);
     storage.failingKeys.add(DATA_KEY);
-    expect(writeDataText(storage, V3, V2)).toBe(false);
+    expect(writeDataText(storage, CURRENT, V2)).toBe(false);
     expect(snapshot(storage)).toEqual({ [PREVIOUS_DATA_KEY]: V2 });
   });
 
   it('keeps what an older Invoo saved since the data was read: only the text it was read from is removed', () => {
     const storage = new MemoryStorage();
     storage.setItem(PREVIOUS_DATA_KEY, V2_SINCE);
-    expect(writeDataText(storage, V3, V2)).toBe(true);
-    expect(snapshot(storage)).toEqual({ [DATA_KEY]: V3, [PREVIOUS_DATA_KEY]: V2_SINCE });
+    expect(writeDataText(storage, CURRENT, V2)).toBe(true);
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: CURRENT, [PREVIOUS_DATA_KEY]: V2_SINCE });
 
     // Refused, such a text does not make room either: this tab never read it.
     const full = new QuotaStorage(PREVIOUS_DATA_KEY.length + V2_SINCE.length + 10);
     full.setItem(PREVIOUS_DATA_KEY, V2_SINCE);
-    expect(writeDataText(full, V3, V2)).toBe(false);
+    expect(writeDataText(full, CURRENT, V2)).toBe(false);
     expect(snapshot(full)).toEqual({ [PREVIOUS_DATA_KEY]: V2_SINCE });
   });
 
   it('never touches the previous key once the data key holds data', () => {
     const storage = new MemoryStorage();
-    storage.setItem(DATA_KEY, V3);
+    storage.setItem(DATA_KEY, CURRENT);
     storage.setItem(PREVIOUS_DATA_KEY, V2);
     const next = JSON.stringify({ ...withInvoice, lastBackupAt: '2026-09-30' });
     expect(writeDataText(storage, next, V2)).toBe(true);
     expect(snapshot(storage)).toEqual({ [DATA_KEY]: next, [PREVIOUS_DATA_KEY]: V2 });
     storage.failingKeys.add(DATA_KEY);
-    expect(writeDataText(storage, V3, V2)).toBe(false);
+    expect(writeDataText(storage, CURRENT, V2)).toBe(false);
     expect(snapshot(storage)).toEqual({ [DATA_KEY]: next, [PREVIOUS_DATA_KEY]: V2 });
   });
 
   it('makes room by removing the previous text when both do not fit', () => {
-    const storage = new QuotaStorage(DATA_KEY.length + V3.length + 10);
+    const storage = new QuotaStorage(DATA_KEY.length + CURRENT.length + 10);
     storage.setItem(PREVIOUS_DATA_KEY, V2);
-    expect(writeDataText(storage, V3, V2)).toBe(true);
-    expect(snapshot(storage)).toEqual({ [DATA_KEY]: V3 });
+    expect(writeDataText(storage, CURRENT, V2)).toBe(true);
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: CURRENT });
   });
 
   it('puts the previous text back, byte for byte, when the data does not fit even then', () => {
-    expect(V3.length).toBeGreaterThan(V2.length);
+    expect(CURRENT.length).toBeGreaterThan(V2.length);
     const storage = new QuotaStorage(PREVIOUS_DATA_KEY.length + V2.length);
     storage.setItem(PREVIOUS_DATA_KEY, V2);
-    expect(writeDataText(storage, V3, V2)).toBe(false);
+    expect(writeDataText(storage, CURRENT, V2)).toBe(false);
     expect(snapshot(storage)).toEqual({ [PREVIOUS_DATA_KEY]: V2 });
     expect(loadAppData(storage)).toMatchObject({ recovered: false, previousText: V2 });
   });
@@ -354,15 +356,15 @@ describe('writeDataText', () => {
     const storage = new OlderTabSaving();
     storage.setItem(PREVIOUS_DATA_KEY, V2);
     storage.failingKeys.add(DATA_KEY);
-    expect(writeDataText(storage, V3, V2)).toBe(false);
+    expect(writeDataText(storage, CURRENT, V2)).toBe(false);
     expect(snapshot(storage)).toEqual({ [PREVIOUS_DATA_KEY]: V2_SINCE });
   });
 
   it('reports a refused write', () => {
     const storage = new MemoryStorage();
-    expect(writeDataText(storage, V3, null)).toBe(true);
+    expect(writeDataText(storage, CURRENT, null)).toBe(true);
     storage.failWrites = true;
-    expect(writeDataText(storage, V3, null)).toBe(false);
+    expect(writeDataText(storage, CURRENT, null)).toBe(false);
     expect(saveDraft(storage, fixtureInvoice())).toBe(false);
   });
 });
@@ -372,17 +374,17 @@ describe('the text an older Invoo saved aside', () => {
     const storage = new MemoryStorage();
     expect(readPreviousText(storage)).toBeNull();
     expect(readDataText(storage)).toBeNull();
-    storage.setItem(DATA_KEY, V3);
+    storage.setItem(DATA_KEY, CURRENT);
     storage.setItem(PREVIOUS_DATA_KEY, V2);
     expect(readPreviousText(storage)).toBe(V2);
-    expect(readDataText(storage)).toBe(V3);
+    expect(readDataText(storage)).toBe(CURRENT);
 
     storage.setItem(PREVIOUS_DATA_KEY, V2_SINCE);
     expect(removePreviousData(storage, V2)).toBe(false);
-    expect(snapshot(storage)).toEqual({ [DATA_KEY]: V3, [PREVIOUS_DATA_KEY]: V2_SINCE });
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: CURRENT, [PREVIOUS_DATA_KEY]: V2_SINCE });
 
     expect(removePreviousData(storage, V2_SINCE)).toBe(true);
-    expect(snapshot(storage)).toEqual({ [DATA_KEY]: V3 });
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: CURRENT });
     expect(removePreviousData(storage, V2_SINCE)).toBe(true);
   });
 
@@ -413,7 +415,7 @@ describe('the draft', () => {
 
   it('is neither lost nor changed by what an older Invoo does with its own draft key', () => {
     for (const moved of [false, true]) {
-      const storage = holding(moved ? { [DATA_KEY]: V3 } : { [PREVIOUS_DATA_KEY]: V2 });
+      const storage = holding(moved ? { [DATA_KEY]: CURRENT } : { [PREVIOUS_DATA_KEY]: V2 });
       const look = { template: 'klasik' as const, accent: null, logoId: null, brandFooter: false };
       const draft = fixtureInvoice({ appearance: look });
       saveDraft(storage, draft);
@@ -453,18 +455,18 @@ describe('the draft', () => {
   it('moves with the data: the draft of before stays the new invoice after the first stored write', () => {
     const before = olderDraft('2026-09-005');
     const storage = holding({ [PREVIOUS_DATA_KEY]: V2, [PREVIOUS_DRAFT_KEY]: before });
-    expect(writeDataText(storage, V3, V2)).toBe(true);
-    expect(snapshot(storage)).toEqual({ [DATA_KEY]: V3, [DRAFT_KEY]: before, [PREVIOUS_DRAFT_KEY]: before });
+    expect(writeDataText(storage, CURRENT, V2)).toBe(true);
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: CURRENT, [DRAFT_KEY]: before, [PREVIOUS_DRAFT_KEY]: before });
     expect(loadDraft(storage)).toEqual(fixtureInvoice({ number: '2026-09-005' }));
 
     // Also when the previous text had to make room first, and never over a draft of this version.
-    const tight = new QuotaStorage(DATA_KEY.length + V3.length + 2 * (DRAFT_KEY.length + before.length) + 10);
+    const tight = new QuotaStorage(DATA_KEY.length + CURRENT.length + 2 * (DRAFT_KEY.length + before.length) + 10);
     holding({ [PREVIOUS_DATA_KEY]: V2, [PREVIOUS_DRAFT_KEY]: before }, tight);
-    expect(writeDataText(tight, V3, V2)).toBe(true);
+    expect(writeDataText(tight, CURRENT, V2)).toBe(true);
     expect(tight.getItem(DRAFT_KEY)).toBe(before);
     const own = holding({ [PREVIOUS_DATA_KEY]: V2, [PREVIOUS_DRAFT_KEY]: before });
     saveDraft(own, fixtureInvoice({ number: '2026-09-007' }));
-    expect(writeDataText(own, V3, V2)).toBe(true);
+    expect(writeDataText(own, CURRENT, V2)).toBe(true);
     expect(loadDraft(own)?.number).toBe('2026-09-007');
   });
 
@@ -472,10 +474,10 @@ describe('the draft', () => {
     const before = olderDraft('2026-09-005');
     const oneDraft = DRAFT_KEY.length + before.length;
     // The previous data make room first, then the data fit next to one copy of the draft, never two.
-    const tight = new QuotaStorage(DATA_KEY.length + V3.length + oneDraft + 10);
+    const tight = new QuotaStorage(DATA_KEY.length + CURRENT.length + oneDraft + 10);
     holding({ [PREVIOUS_DATA_KEY]: V2, [PREVIOUS_DRAFT_KEY]: before }, tight);
-    expect(writeDataText(tight, V3, V2)).toBe(true);
-    expect(snapshot(tight)).toEqual({ [DATA_KEY]: V3, [DRAFT_KEY]: before });
+    expect(writeDataText(tight, CURRENT, V2)).toBe(true);
+    expect(snapshot(tight)).toEqual({ [DATA_KEY]: CURRENT, [DRAFT_KEY]: before });
     expect(loadDraft(tight)).toEqual(fixtureInvoice({ number: '2026-09-005' }));
 
     // The same on a start that stores the first data itself, with nothing to make room.
@@ -491,8 +493,8 @@ describe('the draft', () => {
     const before = olderDraft('2026-09-005');
     const storage = holding({ [PREVIOUS_DATA_KEY]: V2, [PREVIOUS_DRAFT_KEY]: before });
     storage.failingKeys.add(DRAFT_KEY);
-    expect(writeDataText(storage, V3, V2)).toBe(true);
-    expect(snapshot(storage)).toEqual({ [DATA_KEY]: V3, [PREVIOUS_DRAFT_KEY]: before });
+    expect(writeDataText(storage, CURRENT, V2)).toBe(true);
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: CURRENT, [PREVIOUS_DRAFT_KEY]: before });
   });
 
   it('is not put back over a draft an older Invoo stored while the previous draft key was empty', () => {
@@ -506,22 +508,22 @@ describe('the draft', () => {
     }
     const storage = holding({ [PREVIOUS_DATA_KEY]: V2, [PREVIOUS_DRAFT_KEY]: before }, new OlderTabDrafting());
     storage.failingKeys.add(DRAFT_KEY);
-    expect(writeDataText(storage, V3, V2)).toBe(true);
-    expect(snapshot(storage)).toEqual({ [DATA_KEY]: V3, [PREVIOUS_DRAFT_KEY]: since });
+    expect(writeDataText(storage, CURRENT, V2)).toBe(true);
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: CURRENT, [PREVIOUS_DRAFT_KEY]: since });
   });
 
   it('is not carried when the data could not be stored: the previous draft is still read', () => {
     const before = olderDraft('2026-09-005');
     const storage = holding({ [PREVIOUS_DATA_KEY]: V2, [PREVIOUS_DRAFT_KEY]: before });
     storage.failingKeys.add(DATA_KEY);
-    expect(writeDataText(storage, V3, V2)).toBe(false);
+    expect(writeDataText(storage, CURRENT, V2)).toBe(false);
     expect(snapshot(storage)).toEqual({ [PREVIOUS_DATA_KEY]: V2, [PREVIOUS_DRAFT_KEY]: before });
     expect(loadDraft(storage)?.number).toBe('2026-09-005');
   });
 
   it('ignores what an older Invoo opened after the move leaves under the previous draft key', () => {
     // That Invoo finds its data key empty, migrates the Invokit data again and its last invoice as a draft.
-    const storage = holding({ [DATA_KEY]: V3, [LEGACY_DATA_KEY]: v1Data });
+    const storage = holding({ [DATA_KEY]: CURRENT, [LEGACY_DATA_KEY]: v1Data });
     storage.setItem(PREVIOUS_DATA_KEY, olderAppData(emptyAppData()));
     storage.setItem(PREVIOUS_DRAFT_KEY, olderDraft('2026-09-001'));
     expect(loadDraft(storage)).toBeNull();
@@ -560,19 +562,20 @@ describe('openStorage', () => {
 
 describe('readStoredChange', () => {
   it('tells readable data (older versions migrated), a newer schema and unreadable text apart', () => {
-    expect(readStoredChange(V3)).toEqual({ kind: 'data', data: withInvoice });
+    expect(readStoredChange(CURRENT)).toEqual({ kind: 'data', data: withInvoice });
     // An older Invoo's data comes migrated: the default look, no logos.
     expect(readStoredChange(V2)).toEqual({ kind: 'data', data: withInvoice });
     const fromV1 = readStoredChange(v1Data);
     expect(fromV1.kind === 'data' && fromV1.data.invoices.map((i) => i.number)).toEqual(['2026-09-001']);
     expect(readStoredChange(NEWER)).toEqual({ kind: 'newer' });
-    expect(readStoredChange('{"version":4}')).toEqual({ kind: 'newer' });
-    expect(readStoredChange('{"version":3.5}')).toEqual({ kind: 'newer' });
-    expect(readStoredChange('{"version":"4"}')).toEqual({ kind: 'unreadable' });
+    expect(readStoredChange('{"version":5}')).toEqual({ kind: 'newer' });
+    expect(readStoredChange('{"version":4.5}')).toEqual({ kind: 'newer' });
+    expect(readStoredChange('{"version":"5"}')).toEqual({ kind: 'unreadable' });
     expect(readStoredChange('{"version":2}')).toEqual({ kind: 'unreadable' });
     expect(readStoredChange('{"version":2,"invoices":"broken"}')).toEqual({ kind: 'unreadable' });
     expect(readStoredChange(CORRUPT)).toEqual({ kind: 'unreadable' });
     expect(readStoredChange('{"version":3,"invoices":"broken"}')).toEqual({ kind: 'unreadable' });
+    expect(readStoredChange('{"version":4,"invoices":"broken"}')).toEqual({ kind: 'unreadable' });
     expect(readStoredChange('{"version":0}')).toEqual({ kind: 'unreadable' });
     expect(readStoredChange('null')).toEqual({ kind: 'unreadable' });
   });

@@ -58,8 +58,8 @@ describe('completeSupplierSnapshot', () => {
         street: 'Vymyšlená 1',
         city: 'Praha',
         zip: '110 00',
-        ico: '27410587',
-        dic: 'CZ27410587',
+        ico: '00001121',
+        dic: 'CZ00001121',
       },
       vatPayer: true,
       email: 'nova@ukazka.example',
@@ -73,7 +73,7 @@ describe('completeSupplierSnapshot', () => {
     const issued = migrated();
     const completed = completeSupplierSnapshot(issued, payerProfile());
     expect(completed).toEqual({
-      party: { name: 'Ukázka s.r.o.', street: 'Vymyšlená 1', city: 'Praha', zip: '110 00', ico: '27410587', dic: '' },
+      party: { name: 'Ukázka s.r.o.', street: 'Vymyšlená 1', city: 'Praha', zip: '110 00', ico: '00001121', dic: '' },
       vatPayer: false,
       email: 'stara@ukazka.example',
       registryNote: 'Fyzická osoba zapsaná v živnostenském rejstříku (smyšlený záznam).',
@@ -94,7 +94,7 @@ describe('completeSupplierSnapshot', () => {
     };
     expect(isCompleteSupplier(issued)).toBe(false);
     const completed = completeSupplierSnapshot(issued, payerProfile());
-    expect(completed.party).toEqual({ ...issued.party, dic: 'CZ27410587' });
+    expect(completed.party).toEqual({ ...issued.party, dic: 'CZ00001121' });
     expect(completed).toMatchObject({
       vatPayer: true,
       bankAccount: 'IBAN CZ65 nevím',
@@ -119,7 +119,7 @@ describe('completeSupplierSnapshot', () => {
       street: 'Stará 9',
       city: 'Brno',
       zip: '',
-      ico: '27410587',
+      ico: '00001121',
       dic: '',
     });
   });
@@ -149,10 +149,17 @@ describe('new invoices', () => {
   });
 
   it('duplicate with a new number, the same term and no migrated rounding', () => {
-    const source = fixtureInvoice({ dueDate: '2026-09-09', paid: true, paidAt: '2026-09-05' });
+    const source = fixtureInvoice({
+      dueDate: '2026-09-09',
+      paid: true,
+      paidAt: '2026-09-05',
+      sentAt: '2026-09-03',
+      remindedAt: '2026-09-10',
+    });
     source.items = [{ ...source.items[0]!, legacyLineCents: 1 }];
     const copy = duplicateInvoice(source, { invoices: [source], supplier: null }, '2026-09-20', newId);
     expect(copy).toMatchObject({ number: '2026-09-002', dueDate: '2026-09-27', paid: false, paidAt: null });
+    expect(copy).toMatchObject({ sentAt: null, remindedAt: null });
     expect(copy.id).not.toBe(source.id);
     expect(copy.items[0]?.legacyLineCents).toBeUndefined();
     expect(copy.items[0]?.id).not.toBe(source.items[0]?.id);

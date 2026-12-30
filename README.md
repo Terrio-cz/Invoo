@@ -25,6 +25,11 @@ nemá server, nic, co vyplníš, neodchází z tvého zařízení, a nenačítá
 - přehled faktur se stavem platby (zaplaceno, čeká, po splatnosti), statistiky za rok, 12 měsíců a podle odběratelů,
   a jak odběratelé platí (průměrná doba do úhrady, podíl po splatnosti; datem úhrady je den, kdy fakturu označíš jako
   zaplacenou)
+- u faktury si přepínačem poznamenáš, kdy odešla (datum je v detailu i v seznamu) a kdy byla připomenutá; obojí jde
+  vrátit
+- k faktuře po splatnosti nabídne slušný text připomínky s číslem, částkou, splatností, účtem a variabilním symbolem:
+  zkopíruješ ho, nebo ho otevřeš jako předvyplněný e-mail. Invoo samo nic neposílá; text předá tvému poštovnímu
+  programu (může to být i webová pošta) až po kliknutí na odkaz, adresu doplníš a e-mail odešleš tam
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
 - rozepsaná nová faktura přežije zavření stránky
 
@@ -39,18 +44,28 @@ Když máš uložené faktury a poslední záloha je starší než 30 dní (nebo
 v aplikaci připomene a nabídne stažení. **Připomenout později** připomínku ztiší na 7 dní; den kliknutí se ukládá pod
 vlastním klíčem `invoo.backupReminder.v1`, není součástí zálohy. Připomínka se netiskne.
 
-Záloha má verzi 3: každá faktura i nastavení nesou svůj vzhled (šablona, barva, logo, patička) a loga jsou v záloze
+Záloha má verzi 4: každá faktura nese datum odeslání a datum připomenutí (`sentAt`, `remindedAt`: `RRRR-MM-DD`, nebo
+`null`, když odeslaná či připomenutá není; chybějící údaj znamená totéž). Zálohy a uložená data verzí 1, 2 a 3 se načtou
+dál, jejich faktury nejsou označené jako odeslané ani připomenuté. Zálohu z novější verze Invoo odmítne a řekne to.
+Vydané Invoo s verzí dat 3 zálohu verze 4 také odmítne a svoje data si nechá, novější verzi ale nepojmenuje: odpoví jen
+„Soubor není záloha Invoo.“
+
+Od verze 3 každá faktura i nastavení nesou svůj vzhled (šablona, barva, logo, patička) a loga jsou v záloze
 jednou, i když je používá víc faktur (nejvýš 20 log). Loga se v záloze kontrolují stejně přísně jako ostatní údaje:
 jen PNG, JPEG nebo WebP, nejvýš 50 000 znaků, žádné SVG ani odkazy jinam. Zálohy a uložená data verze 2 (a 1) se
 načtou dál a dostanou vzhled Invoo bez barvy a loga, s patičkou.
 
-Data verze 3 mají vlastní klíč `invoo.data.v3` (rozepsaná faktura `invoo.draft.v3`). Dřívější data z klíče
-`invoo.data.v2` se jen přečtou; při první uložené změně se zapíšou pod nový klíč a teprve potom se starý klíč
-odstraní (nevejdou-li se obě kopie vedle sebe, uvolní starý klíč místo předem a při neúspěchu se vrátí beze změny).
+Data verze 4 zůstávají pod klíčem `invoo.data.v3` (rozepsaná faktura `invoo.draft.v3`), klíč si jméno z verze 3 nechal.
+Data verze 3 se pod ním jen přečtou, jako verze 4 se zapíšou až s první změnou. Záložka s verzí Invoo, která zná jen
+data verze 3, pak pozná novější data, přestane ukládat a požádá o obnovení stránky, takže nová pole nesmaže.
+
+Dřívější data z klíče `invoo.data.v2` se jen přečtou; při první uložené změně se zapíšou pod nový klíč a teprve potom
+se starý klíč odstraní (nevejdou-li se obě kopie vedle sebe, uvolní starý klíč místo předem a při neúspěchu se vrátí
+beze změny).
 Rozepsaná faktura z dřívější verze se při tom přenese s daty (zkopíruje se; když se dvě kopie do úložiště nevejdou,
 přesune se). Pod starý klíč už Invoo nic nového nezapisuje.
 
-Starší verze Invoo otevřená v jiné záložce novým datům neublíží: verzi 3 nepřečte a ukládá dál jen pod svůj starý
+Ani Invoo z doby před verzí 3 otevřené v jiné záložce novým datům neublíží: nepřečte je a ukládá dál jen pod svůj starý
 klíč. Dokud tady nic neuložíš, její změny se přebírají. Potom už její data zůstávají stranou a Invoo na ně upozorní:
 nabídne je ke stažení (`invoo-starsi-zalozka-RRRR-MM-DD.json`, jde obnovit jako záloha, obnova ale nahradí současná
 data) a po stažení k odstranění z prohlížeče. Nic se neslučuje ani nepřepisuje. Stejně se zachová tahle verze, až
@@ -73,8 +88,9 @@ Mezi záložkami stejné verze se změny přebírají samy; před každým ulož
 uložila jiná, aby to nepřepsala. Nová faktura, jejíž číslo si mezitím vzala faktura uložená v jiné záložce, se
 neuloží přes ni: formulář zůstane otevřený, rozepsaná faktura zůstane (i po obnovení stránky) a Invoo řekne, že číslo
 už existuje. Smaže-li jiná záložka fakturu, kterou máš právě otevřenou k úpravě, formulář zůstane i s tím, co jsi
-napsal, a Invoo na to upozorní; uložením se faktura vrátí mezi uložené, se stavem zaplacení, jaký měla při otevření,
-ale bez loga, pokud se s ní z prohlížeče odstranilo i logo, které už nepoužívala žádná jiná faktura ani nastavení.
+napsal, a Invoo na to upozorní; uložením se faktura vrátí mezi uložené, se stavem zaplacení, odeslání a
+připomenutí, jaký měla při otevření, ale bez loga, pokud se s ní z prohlížeče odstranilo i logo, které už nepoužívala
+žádná jiná faktura ani nastavení.
 
 Přechod z Invokitu (dřívější název aplikace): data ze starého klíče `invokit.data.v1` i zálohy verze 1 se při prvním
 spuštění nebo při obnově automaticky převedou na aktuální verzi se stejnými částkami; starý klíč zůstává v prohlížeči
@@ -96,9 +112,10 @@ Hlavní cesty aplikací (vystavení a uložení, tisk na jednu A4, záloha a obn
 v `e2e/` nad produkčním sestavením. Poprvé stáhni prohlížeč (`pnpm exec playwright install chromium`), potom stačí
 `pnpm test:browser`.
 
-Formát uložených dat má číslo verze (`version`, teď 3). Každá změna, kterou by už vydaná verze Invoo neuměla přečíst,
+Formát uložených dat má číslo verze (`version`, teď 4). Každá změna, kterou by už vydaná verze Invoo neuměla přečíst,
 musí číslo zvýšit: vyšší verzi starší Invoo pozná a nechá být, kdežto data, která jen nedokáže přečíst, otevřená
-záložka ignoruje a při dalším uložení přepíše.
+záložka ignoruje a při dalším uložení přepíše. Číslo zvyšuje i každý přidaný údaj, který by starší verze při svém dalším
+uložení zahodila (proto vznikla verze 4).
 
 Push do `main` nasadí aplikaci na GitHub Pages (`.github/workflows/pages.yml`). `public/CNAME` nese doménu `invoo.cz`;
 vlastní doménu je potřeba nastavit i v Settings → Pages a v DNS.

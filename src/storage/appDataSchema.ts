@@ -7,7 +7,7 @@ import { isLogoDataUrl } from '../domain/logoImage';
 import { LOGO_ID, pruneLogos, type StoredLogo } from '../domain/logos';
 import { parseQuantity } from '../domain/money';
 import type { SupplierProfile } from '../domain/supplierProfile';
-import type { AppData } from './appData';
+import { CURRENT_VERSION, type AppData } from './appData';
 import { parseAppDataV1 } from './appDataV1';
 import { migrateV1 } from './migrateV1';
 import {
@@ -24,8 +24,9 @@ import {
 
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 const NOT_INVOO = 'Soubor není záloha Invoo.';
+const NEWER_INVOO = 'Záloha je z novější verze Invoo. Načti novou verzi aplikace a zkus to znovu.';
 
-/** The look of an invoice or profile: required (v3), always the default (v2), the default when missing (draft). */
+/** The look of an invoice or profile: required (v3 and v4), always the default (v2), the default when missing (draft). */
 type AppearanceMode = 'required' | 'default' | 'optional';
 
 function matching(record: JsonRecord, key: string, path: string, pattern: RegExp): string {
@@ -40,6 +41,13 @@ function readDate(record: JsonRecord, key: string, path: string): string {
 
 function readNullableDate(record: JsonRecord, key: string, path: string): string | null {
   return own(record, key) === null ? null : readDate(record, key, path);
+}
+
+/** The day of a user's mark: missing (before version 4) or null when not marked, else a real date, never ''. */
+function readMarkDate(record: JsonRecord, key: string, path: string): string | null {
+  if (own(record, key) === undefined) return null;
+  const date = readNullableDate(record, key, path);
+  return date === '' ? invalidData(`${path}, ${key}`) : date;
 }
 
 function readVatRate(record: JsonRecord, path: string): VatRate {
@@ -148,6 +156,8 @@ function readInvoice(value: unknown, path: string, mode: AppearanceMode): Invoic
     showQr: readBoolean(r, 'showQr', path),
     paid: readBoolean(r, 'paid', path),
     paidAt: readNullableDate(r, 'paidAt', path),
+    sentAt: readMarkDate(r, 'sentAt', path),
+    remindedAt: readMarkDate(r, 'remindedAt', path),
     savedAt: readString(r, 'savedAt', path, LIMITS.text),
   };
 }
@@ -189,19 +199,19 @@ function rejectUnknownLogos(data: AppData): void {
 }
 
 /**
- * A version 3 object (or a version 2 one, which gets the default look and no logos) rebuilt field by field: unknown
- * keys are dropped, nothing of the input is kept by reference, and logos nothing uses are left out.
+ * A version 4 or 3 object (or a version 2 one, which gets the default look and no logos) rebuilt field by field as
+ * version 4: unknown keys are dropped, nothing of the input is kept by reference, and logos nothing uses are left out.
  */
-function readAppData(value: unknown, version: 2 | 3): AppData {
-  const mode: AppearanceMode = version === 3 ? 'required' : 'default';
+function readAppData(value: unknown, version: 2 | 3 | 4): AppData {
+  const mode: AppearanceMode = version === 2 ? 'default' : 'required';
   const r = asRecord(value, 'záloha');
   const supplier = own(r, 'supplier');
   const invoices = readArray(r, 'invoices', 'záloha', LIMITS.invoices, 'Záloha má příliš mnoho faktur.');
   const customers = readArray(r, 'customers', 'záloha', LIMITS.customers, 'Záloha má příliš mnoho odběratelů.');
   const items = readArray(r, 'items', 'záloha', LIMITS.catalog, 'Záloha má příliš mnoho uložených položek.');
-  const logos = version === 3 ? readArray(r, 'logos', 'záloha', LIMITS.logos, 'Záloha má příliš mnoho log.') : [];
+  const logos = version === 2 ? [] : readArray(r, 'logos', 'záloha', LIMITS.logos, 'Záloha má příliš mnoho log.');
   const data: AppData = {
-    version: 3,
+    version: CURRENT_VERSION,
     supplier: supplier === null ? null : readProfile(supplier, mode),
     invoices: invoices.map((v, i) => readInvoice(v, `faktura ${i + 1}`, mode)),
     customers: customers.map((v, i) => readParty(v, `odběratel ${i + 1}`)),
@@ -225,16 +235,18 @@ function parseJson(text: string): unknown {
 }
 
 /**
- * Reads stored data or a backup file as version 3: version 3 as is, version 2 with the default look (Invoo, no
- * accent, no logo, footer on), version 1 migrated (and then checked as version 3). Throws a Czech message for
- * anything else; the caller keeps its current data.
+ * Reads stored data or a backup file as version 4: version 4 as is, version 3 with no invoice sent or reminded,
+ * version 2 also with the default look (Invoo, no accent, no logo, footer on), version 1 migrated (and then checked
+ * as version 4). Throws a Czech message for anything else, its own one for a newer version; the caller keeps its
+ * current data.
  */
 export function parseAppData(text: string): AppData {
   const value = parseJson(text);
   if (!isRecord(value)) throw new Error(NOT_INVOO);
   const version = own(value, 'version');
-  if (version === 3 || version === 2) return readAppData(value, version);
-  if (version === 1) return readAppData(migrateV1(parseAppDataV1(value)), 3);
+  if (version === 4 || version === 3 || version === 2) return readAppData(value, version);
+  if (version === 1) return readAppData(migrateV1(parseAppDataV1(value)), CURRENT_VERSION);
+  if (typeof version === 'number' && version > CURRENT_VERSION) throw new Error(NEWER_INVOO);
   throw new Error(NOT_INVOO);
 }
 

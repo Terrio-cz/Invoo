@@ -1,13 +1,15 @@
 import type { Invoice } from '../domain/invoice';
-import { emptyAppData, type AppData } from './appData';
+import { CURRENT_VERSION, emptyAppData, type AppData } from './appData';
 import { parseAppData, parseDraft } from './appDataSchema';
 import { isRecord, own } from './untrustedJson';
 import { readInvoiceV1 } from './appDataV1';
 import { migrateDraftV1 } from './migrateV1';
 
 // Everything stays in this browser; the JSON backup is the way to move it or keep it safe.
-// Schema version 3 has its own keys: an Invoo from before it, still open in another tab, cannot read version 3 and
-// keeps saving under the previous keys, where it can no longer overwrite anything of this version.
+// Schema versions 3 and 4 share these keys, apart from the previous ones: an Invoo from before version 3, still open
+// in another tab, cannot read them and keeps saving under the previous keys, where it can no longer overwrite
+// anything of this version. Version 4 needs no keys of its own: an Invoo of version 3 recognises a higher version
+// under its key, stops writing and asks for a reload.
 export const DATA_KEY = 'invoo.data.v3';
 export const BROKEN_DATA_KEY = 'invoo.data.v3.broken';
 export const DRAFT_KEY = 'invoo.draft.v3';
@@ -23,11 +25,6 @@ export const PREVIOUS_DRAFT_KEY = 'invoo.draft.v2';
 // Written by the app before the rename; read to migrate, removed only on the user's request after a backup.
 export const LEGACY_DATA_KEY = 'invokit.data.v1';
 export const LEGACY_DRAFT_KEY = 'invokit.draft.v1';
-
-// A change of the stored shape that an Invoo already released would refuse to read has to raise this number: a
-// higher version is recognised and left alone, while text that is merely unreadable is ignored by an open tab and
-// replaced by its next save.
-const CURRENT_VERSION: AppData['version'] = 3;
 
 export interface LoadedAppData {
   data: AppData;
