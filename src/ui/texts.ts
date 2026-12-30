@@ -20,6 +20,11 @@ export function dueLabel(invoice: Invoice, today: string): string {
   return `${czechPlural(-days, DAYS)} po splatnosti`;
 }
 
+/** "odesláno 10. 09. 2026"; null while the invoice is not marked as sent. */
+export function sentLabel(invoice: Invoice): string | null {
+  return invoice.sentAt === null ? null : `odesláno ${formatCzechDate(invoice.sentAt)}`;
+}
+
 /**
  * Said instead of "saved" after a change that did not reach the browser storage (saving off, write refused,
  * storage blocked): "Neuloženo: faktura 2026-09-001 zůstane jen do zavření stránky."

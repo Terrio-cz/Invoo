@@ -13,7 +13,7 @@ import { StatusChip } from '../components/StatusChip';
 import { useToast } from '../components/Toast';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
-import { dueLabel, withStoredNote } from '../texts';
+import { dueLabel, sentLabel, withStoredNote } from '../texts';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
 
@@ -179,6 +179,7 @@ export function InvoiceList() {
                 <div className="invoice-row__customer">
                   <strong>{invoice.customer.name}</strong>
                   <span>vystaveno {formatCzechDate(invoice.issueDate)}</span>
+                  {invoice.sentAt !== null ? <span>{sentLabel(invoice)}</span> : null}
                 </div>
                 <div className="invoice-row__due">
                   <strong>{formatCzechDate(invoice.dueDate)}</strong>

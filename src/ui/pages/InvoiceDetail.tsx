@@ -1,3 +1,4 @@
+import { formatCzechDate } from '../../domain/dates';
 import { getStatus } from '../../domain/invoiceStatus';
 import { computeTotals } from '../../domain/invoiceTotals';
 import { logoUrl } from '../../domain/logos';
@@ -8,8 +9,11 @@ import { Eyes } from '../components/Eyes';
 import { IconArrowLeft, IconCheck, IconCopy, IconDownload, IconPencil, IconTrash, IconUndo } from '../components/Icons';
 import { InvoicePaper } from '../components/InvoicePaper';
 import { NotFound } from '../components/NotFound';
+import { ReminderCard } from '../components/ReminderCard';
 import { StatusChip } from '../components/StatusChip';
 import { useToast } from '../components/Toast';
+import { Toggle } from '../components/Toggle';
+import { paymentReminder } from '../paymentReminder';
 import { navigate, toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { dueLabel, withStoredNote } from '../texts';
@@ -29,6 +33,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   const today = todayIso();
   const status = getStatus(invoice, today);
   const total = computeTotals(invoice.items, invoice.supplier.vatPayer).totalCents;
+  const reminder = paymentReminder(invoice, today);
 
   const togglePaid = () => {
     if (invoice.paid) {
@@ -39,6 +44,19 @@ export function InvoiceDetail({ id }: { id: string }) {
       const tone = done.result === 'stored' ? 'happy' : 'watch';
       toast(withStoredNote(`Faktura ${invoice.number} je zaplacená. Dobrá práce.`, done), tone);
     }
+  };
+
+  // The day of the click, not of the last render: the page may have been open since yesterday.
+  const markSent = (sent: boolean) => {
+    const done = dispatch({ type: 'invoice/setSent', id: invoice.id, sentAt: sent ? todayIso() : null });
+    const message = sent ? 'je označená jako odeslaná.' : 'už není označená jako odeslaná.';
+    toast(withStoredNote(`Faktura ${invoice.number} ${message}`, done));
+  };
+
+  const markReminded = (reminded: boolean) => {
+    const done = dispatch({ type: 'invoice/setReminded', id: invoice.id, remindedAt: reminded ? todayIso() : null });
+    const message = reminded ? 'je označená jako připomenutá.' : 'už není označená jako připomenutá.';
+    toast(withStoredNote(`Faktura ${invoice.number} ${message}`, done));
   };
 
   const remove = () => {
@@ -80,6 +98,22 @@ export function InvoiceDetail({ id }: { id: string }) {
               {invoice.paid ? <IconUndo size={18} /> : <IconCheck size={18} />}
               {invoice.paid ? 'Vrátit mezi nezaplacené' : 'Označit jako zaplacenou'}
             </button>
+            <Toggle
+              label="Odesláno"
+              checked={invoice.sentAt !== null}
+              onChange={markSent}
+              hint={invoice.sentAt !== null ? formatCzechDate(invoice.sentAt) : 'Zapni, až fakturu pošleš.'}
+            />
+            {status === 'overdue' || invoice.remindedAt !== null ? (
+              <Toggle
+                label="Připomenuto"
+                checked={invoice.remindedAt !== null}
+                onChange={markReminded}
+                hint={
+                  invoice.remindedAt !== null ? formatCzechDate(invoice.remindedAt) : 'Zapni, až připomínku pošleš.'
+                }
+              />
+            ) : null}
             <div className="detail__actions">
               <button
                 type="button"
@@ -105,6 +139,13 @@ export function InvoiceDetail({ id }: { id: string }) {
             </div>
             <p className="field__hint">Stáhnout PDF otevře tisk, kde zvolíš Uložit jako PDF.</p>
           </section>
+
+          {reminder ? (
+            <ReminderCard
+              reminder={reminder}
+              incomplete={invoice.supplier.bankAccount.trim() === '' || invoice.variableSymbol === ''}
+            />
+          ) : null}
 
           <AdSlot />
         </aside>
