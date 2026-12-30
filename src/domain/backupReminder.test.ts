@@ -17,7 +17,9 @@ describe('backupReminder', () => {
     ['30 days old', 1, '2026-03-01', null],
     ['31 days old', 1, '2026-02-28', 'old'],
     ['31 days old with no invoices', 0, '2026-02-28', null],
-  ])('for a backup %s answers by its age', (_case, invoiceCount, lastBackupAt, expected) => {
+    ['dated 1 day ahead', 1, '2026-04-01', null],
+    ['dated 2 days ahead', 1, '2026-04-02', 'old'],
+  ])('for a backup %s answers by its date', (_case, invoiceCount, lastBackupAt, expected) => {
     expect(backupReminder({ ...base, invoiceCount, lastBackupAt })).toBe(expected);
   });
 

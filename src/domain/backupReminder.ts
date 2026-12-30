@@ -25,5 +25,7 @@ export function backupReminder({
     if (snoozedFor >= 0 && snoozedFor < SNOOZE_DAYS) return null;
   }
   if (lastBackupAt === null) return invoiceCount >= INVOICES_WITHOUT_BACKUP ? 'never' : null;
-  return diffDays(lastBackupAt, today) > BACKUP_MAX_AGE_DAYS ? 'old' : null;
+  const age = diffDays(lastBackupAt, today);
+  // One day ahead is time-zone travel; further ahead is a wrong date, which would mute the reminder for good.
+  return age > BACKUP_MAX_AGE_DAYS || age < -1 ? 'old' : null;
 }
