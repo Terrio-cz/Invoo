@@ -10,6 +10,16 @@ export const STATUS_LABEL: Record<InvoiceStatus, string> = {
   overdue: 'Po splatnosti',
 };
 
+/** "vystaveno 02. 09. 2026", or that the date is missing. */
+export function issuedLabel(invoice: Invoice): string {
+  return invoice.issueDate ? `vystaveno ${formatCzechDate(invoice.issueDate)}` : 'bez data vystavení';
+}
+
+/** The due date of a list row, or that it is missing. */
+export function dueDateLabel(invoice: Invoice): string {
+  return invoice.dueDate ? formatCzechDate(invoice.dueDate) : 'bez data splatnosti';
+}
+
 /** "splatná za 3 dny", "2 dny po splatnosti", "zaplaceno 10. 09. 2026" (the date only when it is known). */
 export function dueLabel(invoice: Invoice, today: string): string {
   if (invoice.paid) return invoice.paidAt ? `zaplaceno ${formatCzechDate(invoice.paidAt)}` : 'zaplaceno';

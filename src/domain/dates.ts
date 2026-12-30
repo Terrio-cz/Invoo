@@ -7,7 +7,7 @@ export function formatCzechDate(isoDate: string): string {
 }
 
 export function toIsoDate(date: Date): string {
-  const y = date.getFullYear();
+  const y = String(date.getFullYear()).padStart(4, '0');
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
