@@ -1,3 +1,4 @@
+import { customerKey } from './customerKey';
 import type { Invoice } from './invoice';
 import { computeTotals } from './invoiceTotals';
 
@@ -7,6 +8,7 @@ export interface MonthTotal {
 }
 
 export interface CustomerTotal {
+  key: string;
   name: string;
   cents: number;
   count: number;
@@ -57,8 +59,8 @@ export function invoiceStats(invoices: Invoice[], today: string): InvoiceStats {
     }
     const month = months.find((m) => m.month === invoice.issueDate.slice(0, 7));
     if (month) month.cents += cents;
-    const key = invoice.customer.ico.trim() || invoice.customer.name.trim().toLowerCase();
-    const entry = byCustomer.get(key) ?? { name: invoice.customer.name, cents: 0, count: 0 };
+    const key = customerKey(invoice.customer);
+    const entry = byCustomer.get(key) ?? { key, name: invoice.customer.name, cents: 0, count: 0 };
     entry.cents += cents;
     entry.count += 1;
     byCustomer.set(key, entry);
