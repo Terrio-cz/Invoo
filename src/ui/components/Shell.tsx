@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { toHash, type Route } from '../router';
+import { BackupReminder } from './BackupReminder';
 import { IconList, IconPlus, IconSettings, IconShield } from './Icons';
 import { Logo } from './Logo';
 import { StorageNotice } from './StorageNotice';
@@ -12,6 +13,7 @@ interface ShellProps {
 /** The app frame: header, content, footer and the bottom bar on mobile. */
 export function Shell({ route, children }: ShellProps) {
   const inApp = route.name !== 'uvod';
+  const main = useRef<HTMLElement>(null);
   const current = (...names: Route['name'][]) => (names.includes(route.name) ? 'page' : undefined);
 
   return (
@@ -45,8 +47,11 @@ export function Shell({ route, children }: ShellProps) {
       </header>
 
       <StorageNotice />
+      <BackupReminder hidden={!inApp} onClose={() => main.current?.focus({ preventScroll: true })} />
 
-      <main className="main">{children}</main>
+      <main className="main" ref={main} tabIndex={-1}>
+        {children}
+      </main>
 
       <footer className="footer">
         <div className="container footer__in">
