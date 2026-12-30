@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { defineConfig, devices } from '@playwright/test';
 
@@ -18,6 +19,18 @@ function freePort(): Promise<number> {
 // workers load this file again and must see the same value.
 process.env.E2E_PORT ??= String(await freePort());
 const port = process.env.E2E_PORT;
+// Each run builds into its own directory: a shared dist/ can be rebuilt by someone else while the suite reads it.
+const outDir = `node_modules/.cache/e2e-dist-${port}`;
+// Only the runner removes it, on exit, when the server is already stopped or was never started.
+if (process.env.TEST_WORKER_INDEX === undefined) {
+  process.once('exit', () => {
+    try {
+      rmSync(new URL(outDir, import.meta.url), { recursive: true, force: true, maxRetries: 3 });
+    } catch {
+      // A leftover build in the cache must not fail the run.
+    }
+  });
+}
 const baseURL = `http://127.0.0.1:${port}/`;
 const ci = Boolean(process.env.CI);
 
@@ -26,6 +39,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: ci,
   retries: 0,
+  // The machine runs other builds at the same time; the default worker count and timeout are too tight under that load.
+  workers: ci ? 2 : 4,
+  timeout: 90_000,
+  expect: { timeout: 10_000 },
   reporter: ci ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL,
@@ -36,9 +53,11 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   // The production build: the service worker does not exist under `vite dev`.
   webServer: {
-    command: `pnpm build && pnpm exec vite preview --host 127.0.0.1 --port ${port} --strictPort`,
-    url: baseURL,
-    reuseExistingServer: false,
+    command:
+      `pnpm build --outDir ${outDir} && ` +
+      `pnpm exec vite preview --outDir ${outDir} --host 127.0.0.1 --port ${port} --strictPort`,
+    // Ready only when our own Vite says so: a URL check would accept a foreign server that took the port meanwhile.
+    wait: { stdout: new RegExp(`Local:\\s+http://127\\.0\\.0\\.1:${port}/`) },
     timeout: 120_000,
   },
 });
