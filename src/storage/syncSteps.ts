@@ -1,0 +1,90 @@
+import type { AppData } from './appData';
+import { backupText } from './backupFile';
+import type { FileProblem } from './linkedFile';
+import { LinkedFileRecordsError, type LinkedFileRecord, type LinkedFileRecords } from './linkedFileRecords';
+import type { LinkState } from './linkedFileState';
+import type { LoadHolds } from './loadHolds';
+import type { RemoteContent } from './syncDecision';
+import type { SyncMarker } from './syncMarker';
+
+/** The data of this browser, always as its storage holds it at the moment of the call. */
+export interface LocalData {
+  read(): {
+    data: AppData;
+    /** False while the browser storage does not hold the data: then the file is neither written nor loaded. */
+    stored: boolean;
+  };
+  /** Replaces the data; false when the browser refused to store it. */
+  restore(data: AppData): boolean;
+}
+
+/** Access to the linked file. */
+export interface FileAccess<H> {
+  permission(handle: H): Promise<PermissionState>;
+  read(handle: H): Promise<RemoteContent>;
+  replace(handle: H, text: string, expected: string): Promise<'written' | 'changed'>;
+  problem(error: unknown): FileProblem;
+}
+
+export interface SyncDeps<H> {
+  local: LocalData;
+  file: FileAccess<H>;
+  records: LinkedFileRecords<H>;
+  marker: SyncMarker;
+  holds: LoadHolds;
+  /** Now, ISO date and time. */
+  now: () => string;
+  newId: () => string;
+}
+
+/**
+ * Runs `step` on the linked file when there is one, the browser storage holds the data and the permission is granted.
+ * Anything else, and anything the step throws, comes back as the state to show.
+ */
+export async function withLinkedFile<H>(
+  deps: SyncDeps<H>,
+  step: (record: LinkedFileRecord<H>) => Promise<LinkState>,
+): Promise<LinkState> {
+  let record: LinkedFileRecord<H> | null;
+  try {
+    record = await deps.records.readLink();
+  } catch {
+    return { kind: 'unavailable', linked: deps.marker.read() !== null };
+  }
+  if (record === null) return { kind: 'off' };
+  const { name, handle } = record;
+  if (!deps.local.read().stored) return { kind: 'paused', name };
+  try {
+    const permission = await deps.file.permission(handle);
+    return permission === 'granted' ? await step(record) : { kind: 'permission', name, permission };
+  } catch (error) {
+    if (error instanceof LinkedFileRecordsError) return { kind: 'unavailable', linked: true };
+    return failure(deps, record, error);
+  }
+}
+
+async function failure<H>(deps: SyncDeps<H>, record: LinkedFileRecord<H>, error: unknown): Promise<LinkState> {
+  const { name, handle } = record;
+  const problem = deps.file.problem(error);
+  if (problem === 'missing') return { kind: 'problem', name, problem, text: null };
+  if (problem === 'permission') {
+    const permission = await deps.file.permission(handle).catch(() => 'prompt' as const);
+    if (permission !== 'granted') return { kind: 'permission', name, permission };
+  }
+  return { kind: 'problem', name, problem: 'write', text: null };
+}
+
+/**
+ * Records that file and browser both hold `data`. The marker goes last: when only one of the two writes is done, the
+ * ids differ and the base is not trusted.
+ */
+export async function advanceBase<H>(
+  deps: SyncDeps<H>,
+  record: LinkedFileRecord<H>,
+  data: AppData,
+): Promise<LinkState> {
+  const next = { ...record, id: deps.newId(), base: backupText(data), savedAt: deps.now() };
+  await deps.records.writeLink(next);
+  deps.marker.write(next.id);
+  return { kind: 'saved', name: next.name, savedAt: next.savedAt };
+}
