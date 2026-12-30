@@ -30,8 +30,11 @@ function logoDataUrl(): string {
 const party = { street: 'Vymyšlená 1', city: 'Praha', zip: '110 00' };
 const note = 'Děkujeme za spolupráci a těšíme se na další společné zakázky. '.repeat(10).slice(0, 600);
 
-/** A version 3 backup with what the print CSS promises to fit on one page: 15 items, a long note, a logo, a footer. */
-export function largestBackup(template: 'invoo' | 'klasik' | 'minimal') {
+/**
+ * A version 3 backup with what the print CSS promises to fit on one page: 15 items, a long note, a logo, a footer.
+ * With `discounts` a version 5 one, with 10 % off every item and 5 % off the invoice.
+ */
+export function largestBackup(template: 'invoo' | 'klasik' | 'minimal', { discounts = false } = {}) {
   const invoice = {
     id: '2026-09-001',
     number: '2026-09-001',
@@ -55,7 +58,9 @@ export function largestBackup(template: 'invoo' | 'klasik' | 'minimal') {
       unit: 'ks',
       unitPriceCents: 100_000,
       vatRate: [21, 12, 0][i % 3],
+      ...(discounts ? { discount: { kind: 'percent', basisPoints: 1_000 } } : {}),
     })),
+    ...(discounts ? { discount: { kind: 'percent', basisPoints: 500 } } : {}),
     note,
     paymentMethod: 'Převodem',
     showQr: true,
@@ -64,7 +69,7 @@ export function largestBackup(template: 'invoo' | 'klasik' | 'minimal') {
     savedAt: '2026-09-02T08:00:00.000Z',
   };
   const data = {
-    version: 3,
+    version: discounts ? 5 : 3,
     supplier: null,
     invoices: [invoice],
     customers: [],
