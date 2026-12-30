@@ -12,6 +12,8 @@ interface DiscountInputProps {
   value: Discount | undefined;
   /** Gets undefined for an empty or zero discount. */
   onChange: (discount: Discount | undefined) => void;
+  /** The accessible name of the % / Kč select, which has no visible label. */
+  kindLabel: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
 }
@@ -25,7 +27,7 @@ const KINDS = {
   amount: {
     parse: parseDiscountAmount,
     format: centsToInput,
-    invalidHint: 'Zadej slevu v Kč bez minusu, nejvýš 2 desetinná místa.',
+    invalidHint: 'Zadej slevu od 0 do 10 000 000 000 Kč, nejvýš 2 desetinná místa.',
   },
 } as const;
 
@@ -42,7 +44,7 @@ function toDiscount(kind: Kind, value: number): Discount | undefined {
 
 /** A discount in % or Kč. Switching the kind keeps the number as typed when it is valid there, else clears it. */
 export function DiscountInput(props: DiscountInputProps) {
-  const { id, value, onChange } = props;
+  const { id, value, onChange, kindLabel } = props;
   // The kind chosen while there is no discount to carry it.
   const [emptyKind, setEmptyKind] = useState<Kind>(value?.kind ?? 'percent');
   const boxRef = useRef<HTMLDivElement>(null);
@@ -76,7 +78,7 @@ export function DiscountInput(props: DiscountInputProps) {
       />
       <select
         className="input discount__kind"
-        aria-label="Typ slevy"
+        aria-label={kindLabel}
         value={kind}
         onChange={(event) => switchKind(event.target.value === 'amount' ? 'amount' : 'percent')}
       >

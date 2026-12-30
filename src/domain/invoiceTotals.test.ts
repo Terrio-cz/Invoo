@@ -87,7 +87,7 @@ describe('invoiceTotals with an invoice discount', () => {
       total: 222,
     },
     {
-      defect: 'only one of two missing haléře is given out',
+      defect: 'one of two missing haléře is lost',
       bases: [100, 100, 100],
       discount: amount(200),
       after: [33, 33, 34],
@@ -95,7 +95,7 @@ describe('invoiceTotals with an invoice discount', () => {
       total: 111,
     },
     {
-      defect: 'the missing haléř goes to the first rate, not to the largest remainder',
+      defect: 'the smaller remainder gets the haléř',
       bases: [100, 200],
       discount: amount(100),
       after: [67, 133],
@@ -111,7 +111,7 @@ describe('invoiceTotals with an invoice discount', () => {
       total: 15_150,
     },
     {
-      defect: 'the discount is rounded per rate and takes 2 instead of 1',
+      defect: 'the discount is rounded per rate',
       bases: [5, 5],
       discount: percent(1_000),
       after: [4, 5],
@@ -119,7 +119,7 @@ describe('invoiceTotals with an invoice discount', () => {
       total: 11,
     },
     {
-      defect: 'a percentage does not lower a negative base',
+      defect: 'a percentage skips a negative base',
       bases: [10_000, -2_000],
       discount: percent(1_000),
       after: [9_000, -1_800],
@@ -127,7 +127,7 @@ describe('invoiceTotals with an invoice discount', () => {
       total: 8_874,
     },
     {
-      defect: 'an amount does not lower a negative base',
+      defect: 'an amount skips a negative base',
       bases: [10_000, -2_000],
       discount: amount(800),
       after: [9_000, -1_800],
@@ -135,7 +135,7 @@ describe('invoiceTotals with an invoice discount', () => {
       total: 8_874,
     },
     {
-      defect: 'bases that cancel out divide by zero or keep their VAT',
+      defect: 'bases that cancel out keep their VAT',
       bases: [10_000, -10_000],
       discount: percent(1_000),
       after: [9_000, -9_000],
@@ -143,7 +143,7 @@ describe('invoiceTotals with an invoice discount', () => {
       total: 810,
     },
     {
-      defect: 'the share of a negative base is rounded towards zero and the shares miss the discount',
+      defect: 'a negative share is rounded towards zero',
       bases: [10, -7],
       discount: percent(1_000),
       after: [9, -6],

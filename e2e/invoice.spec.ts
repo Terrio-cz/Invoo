@@ -87,7 +87,7 @@ test('150 typed as a percentage is refused and becomes 150 Kč when the kind is 
   await expect(discount).toHaveAccessibleDescription('Zadej slevu od 0 do 100 %, nejvýš 2 desetinná místa.');
   await expect(discount).toBeFocused();
 
-  const kind = page.getByLabel('Typ slevy').first();
+  const kind = page.getByLabel('Typ slevy', { exact: true });
   await kind.selectOption('Kč');
   await expect(discount).toHaveValue('150');
   const sum = page.getByText(/^Celkem k úhradě/).first();

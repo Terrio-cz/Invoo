@@ -146,6 +146,7 @@ function ItemRow({ item, index, vatPayer, removable, catalog, onChange, onRemove
         <DiscountInput
           id={`i-discount-${item.id}`}
           value={item.discount}
+          kindLabel="Typ slevy"
           onChange={(discount) => onChange({ discount })}
         />
       </Field>
@@ -570,6 +571,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
               <DiscountInput
                 id="f-discount"
                 value={draft.discount}
+                kindLabel="Typ slevy z celé faktury"
                 onChange={(discount) => setDraft((current) => withDiscount(current, discount))}
               />
             </Field>

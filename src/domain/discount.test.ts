@@ -5,19 +5,19 @@ const percent = (basisPoints: number): Discount => ({ kind: 'percent', basisPoin
 const amount = (cents: number): Discount => ({ kind: 'amount', cents });
 
 describe('discountCents', () => {
-  it.each<[number, string, Discount, number]>([
-    [5, '10 %', percent(1_000), 4],
-    [15, '10 %', percent(1_000), 13],
-    [-5, '10 %', percent(1_000), -4],
-    [333, '10 %', percent(1_000), 300],
-    [1_000, '12,5 %', percent(1_250), 875],
-    [5_000, '0,01 %', percent(1), 4_999],
-    [1, '50 %', percent(5_000), 0],
-    [333, '100 %', percent(10_000), 0],
-    [100, '1 Kč', amount(100), 0],
-    [100, '1,01 Kč', amount(101), 0],
-    [-100, '0,50 Kč', amount(50), -100],
-  ])('off %i haléřů less %s rounds half away from zero and leaves the rest', (base, _label, discount, net) => {
+  it.each<[number, string, number, Discount]>([
+    [5, '10 %', 4, percent(1_000)],
+    [15, '10 %', 13, percent(1_000)],
+    [-5, '10 %', -4, percent(1_000)],
+    [333, '10 %', 300, percent(1_000)],
+    [1_000, '12,5 %', 875, percent(1_250)],
+    [5_000, '0,01 %', 4_999, percent(1)],
+    [1, '50 %', 0, percent(5_000)],
+    [333, '100 %', 0, percent(10_000)],
+    [100, '1 Kč', 0, amount(100)],
+    [100, '1,01 Kč', 0, amount(101)],
+    [-100, '0,50 Kč', -100, amount(50)],
+  ])('leaves of %i haléřů less %s, rounded half away from zero, %i', (base, _label, net, discount) => {
     expect(base - discountCents(base, discount)).toBe(net);
   });
 });

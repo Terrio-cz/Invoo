@@ -6,7 +6,7 @@ describe('discount inputs', () => {
     ['12,5', 1_250],
     ['100', 10_000],
     ['', 0],
-  ])('read "%s" %% as %i basis points', (text, basisPoints) => {
+  ])('read "%s" as a percentage of %i basis points', (text, basisPoints) => {
     expect(parseDiscountPercent(text)).toBe(basisPoints);
   });
 

@@ -54,15 +54,15 @@ export async function fillNewInvoice(page: Page, items: ItemInput[]): Promise<vo
       await page.getByLabel('DPH', { exact: true }).nth(index).selectOption(item.vatRate);
     }
     if (item.discount) {
-      await page.getByLabel('Typ slevy').nth(index).selectOption(item.discount.kind);
+      await page.getByLabel('Typ slevy', { exact: true }).nth(index).selectOption(item.discount.kind);
       await page.getByLabel('Sleva', { exact: true }).nth(index).fill(item.discount.number);
     }
   }
 }
 
-/** Fills the discount of the whole invoice; its kind follows the ones of the items. */
+/** Fills the discount of the whole invoice. */
 export async function fillInvoiceDiscount(page: Page, { number, kind }: DiscountInput): Promise<void> {
-  await page.getByLabel('Typ slevy').last().selectOption(kind);
+  await page.getByLabel('Typ slevy z celé faktury', { exact: true }).selectOption(kind);
   await page.getByLabel('Sleva z celé faktury').fill(number);
 }
 
