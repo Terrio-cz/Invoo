@@ -1,6 +1,14 @@
 import type { Invoice, Party } from '../domain/invoice';
 import { pruneLogos, saveSupplierLogo } from '../domain/logos';
-import { deleteCatalogItem, deleteCustomer, deleteInvoice, saveInvoice, setPaid } from '../domain/records';
+import {
+  deleteCatalogItem,
+  deleteCustomer,
+  deleteInvoice,
+  saveInvoice,
+  setPaid,
+  setReminded,
+  setSent,
+} from '../domain/records';
 import type { SupplierProfile } from '../domain/supplierProfile';
 import type { AppData } from './appData';
 
@@ -9,6 +17,8 @@ export type AppAction =
   | { type: 'invoice/save'; invoice: Invoice; now: string; create: boolean }
   | { type: 'invoice/delete'; id: string }
   | { type: 'invoice/setPaid'; id: string; paidAt: string | null }
+  | { type: 'invoice/setSent'; id: string; sentAt: string | null }
+  | { type: 'invoice/setReminded'; id: string; remindedAt: string | null }
   /** `logo` is the data URL of the profile's logo, null for none; the profile's own logoId is replaced. */
   | { type: 'supplier/save'; supplier: SupplierProfile; logo: string | null }
   | { type: 'customer/delete'; customer: Party }
@@ -46,6 +56,10 @@ function change(data: AppData, action: AppAction): AppData {
       return pruneLogos(deleteInvoice(known(data, action.id), action.id));
     case 'invoice/setPaid':
       return setPaid(known(data, action.id), action.id, action.paidAt);
+    case 'invoice/setSent':
+      return setSent(known(data, action.id), action.id, action.sentAt);
+    case 'invoice/setReminded':
+      return setReminded(known(data, action.id), action.id, action.remindedAt);
     case 'supplier/save':
       return saveSupplierLogo(data, action.supplier, action.logo);
     case 'customer/delete':

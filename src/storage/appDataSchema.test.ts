@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FIXTURE_LOGO, fixtureInvoice, fixtureItem, fixtureProfile } from '../test/invoiceFixture';
 import { emptyAppData, type AppData } from './appData';
 import { parseAppData, parseDraft } from './appDataSchema';
+import { olderAppData } from '../test/olderAppData';
 import { backupText } from './backupFile';
 
 const NOT_INVOO = 'Soubor není záloha Invoo.';
@@ -31,7 +32,7 @@ function withItemField(key: string, value: unknown): string {
 }
 
 describe('parseAppData', () => {
-  it('round-trips a valid v3 export', () => {
+  it('round-trips a valid export', () => {
     const data = validData();
     expect(parseAppData(JSON.stringify(data, null, 2))).toEqual(data);
     expect(parseAppData(JSON.stringify(emptyAppData()))).toEqual(emptyAppData());
@@ -43,8 +44,13 @@ describe('parseAppData', () => {
     expect(() => parseAppData('[]')).toThrow(NOT_INVOO);
     expect(() => parseAppData('null')).toThrow(NOT_INVOO);
     expect(() => parseAppData('"text"')).toThrow(NOT_INVOO);
-    expect(() => parseAppData(JSON.stringify({ ...emptyAppData(), version: 4 }))).toThrow(NOT_INVOO);
     expect(() => parseAppData(JSON.stringify({ ...emptyAppData(), version: '2' }))).toThrow(NOT_INVOO);
+  });
+
+  it('says so when a backup is from a newer Invoo', () => {
+    expect(() => parseAppData(JSON.stringify({ ...emptyAppData(), version: 5 }))).toThrow(
+      'Záloha je z novější verze Invoo. Načti novou verzi aplikace a zkus to znovu.',
+    );
   });
 
   it('rejects a file over 10 MB before parsing it', () => {
@@ -101,8 +107,9 @@ describe('parseAppData', () => {
   it('never pollutes a prototype and drops unknown keys', () => {
     // Written as text: assigning __proto__ in code would set the prototype instead of adding a key.
     const text = JSON.stringify(validData())
-      .replace('"version":3', '"version":3,"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}')
+      .replace('"version":4', '"version":4,"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}')
       .replace('"id":"2026-09-001"', '"__proto__":{"polluted":true},"extra":1,"id":"2026-09-001"');
+    expect(text).toContain('"version":4,"__proto__":{"polluted":true}');
     expect(text).toContain('"extra":1');
     const data = parseAppData(text);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -146,7 +153,7 @@ describe('parseDraft with an amount still being typed', () => {
 
 type Raw = Record<string, unknown> & { supplier: Record<string, unknown>; invoices: Record<string, unknown>[] };
 
-/** Valid v3 data whose profile and one invoice print a stored logo. */
+/** Valid data whose profile and one invoice print a stored logo. */
 function dataWithLogo(): AppData {
   const data = validData();
   data.logos = [{ id: 'logo-1', dataUrl: FIXTURE_LOGO }];
@@ -164,17 +171,12 @@ function changed(change: (raw: Raw) => void): string {
 
 const invoiceLook = (raw: Raw) => raw.invoices[0]!.appearance as Record<string, unknown>;
 
-describe('schema version 3', () => {
+describe('looks and logos (since version 3)', () => {
   it('reads a v2 file with every field as it was, the default look and no logos', () => {
-    const v3 = validData();
-    const raw = JSON.parse(JSON.stringify(v3)) as Raw;
-    raw.version = 2;
-    delete raw.logos;
-    delete raw.supplier.appearance;
-    for (const invoice of raw.invoices) delete invoice.appearance;
-    const read = parseAppData(JSON.stringify(raw));
-    expect(read).toEqual(v3);
-    expect(read.version).toBe(3);
+    const current = validData();
+    const read = parseAppData(olderAppData(current));
+    expect(read).toEqual(current);
+    expect(read.version).toBe(4);
     expect(read.invoices[0]!.appearance).toEqual({ template: 'invoo', accent: null, logoId: null, brandFooter: true });
     expect(read.supplier!.appearance).toEqual({ template: 'invoo', accent: null, logoId: null, brandFooter: true });
   });
@@ -187,7 +189,7 @@ describe('schema version 3', () => {
     expect(parseAppData(text).invoices[0]!.appearance).toEqual(validData().invoices[0]!.appearance);
   });
 
-  it('round-trips a v3 backup with a logo', () => {
+  it('round-trips a backup with a logo', () => {
     const data = dataWithLogo();
     expect(parseAppData(backupText(data))).toEqual(data);
   });
@@ -253,6 +255,45 @@ describe('schema version 3', () => {
       (raw.supplier.appearance as Record<string, unknown>).logoId = 'logo-2';
     });
     expect(parseAppData(text).logos).toEqual([{ id: 'logo-2', dataUrl: FIXTURE_LOGO }]);
+  });
+});
+
+describe('sent and reminded dates (since version 4)', () => {
+  it('are null in a v3 file with a logo and a paid invoice, whose other data stays the same', () => {
+    const data = dataWithLogo();
+    data.invoices[0] = { ...data.invoices[0]!, paid: true, paidAt: '2026-09-10' };
+    const v3 = olderAppData(data, 3);
+    expect(v3).toContain('"version":3');
+    expect(v3).not.toContain('sentAt');
+    const read = parseAppData(v3);
+    expect(read).toEqual(data);
+    expect(read).toMatchObject({ version: 4, invoices: [{ paidAt: '2026-09-10', sentAt: null, remindedAt: null }] });
+  });
+
+  it('are read back from a v4 backup', () => {
+    const data = validData();
+    data.invoices[0] = { ...data.invoices[0]!, sentAt: '2026-09-03', remindedAt: '2026-09-20' };
+    expect(parseAppData(backupText(data)).invoices[0]).toMatchObject({
+      sentAt: '2026-09-03',
+      remindedAt: '2026-09-20',
+    });
+  });
+
+  it('may be missing in a v4 file: not sent, not reminded', () => {
+    const text = changed((raw) => {
+      delete raw.invoices[0]!.sentAt;
+      delete raw.invoices[0]!.remindedAt;
+    });
+    expect(parseAppData(text).invoices[0]).toMatchObject({ sentAt: null, remindedAt: null });
+  });
+
+  it.each(['', '2026-02-30', 5, {}])('refuse %j with a Czech message naming the field', (value) => {
+    expect(() => parseAppData(withInvoiceField('sentAt', value))).toThrow(
+      'Záloha obsahuje neplatný údaj: faktura 1, sentAt.',
+    );
+    expect(() => parseAppData(withInvoiceField('remindedAt', value))).toThrow(
+      'Záloha obsahuje neplatný údaj: faktura 1, remindedAt.',
+    );
   });
 });
 

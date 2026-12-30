@@ -13,7 +13,7 @@ import { StatusChip } from '../components/StatusChip';
 import { useToast } from '../components/Toast';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
-import { dueLabel, withStoredNote } from '../texts';
+import { dueLabel, sentLabel, withStoredNote } from '../texts';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
 
@@ -68,7 +68,8 @@ export function InvoiceList() {
       const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: null });
       toast(withStoredNote(`Faktura ${invoice.number} je zpátky mezi nezaplacenými.`, done));
     } else {
-      const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: today });
+      // The day of the click, not of the last render: the page may have been open since yesterday.
+      const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: todayIso() });
       const tone = done.result === 'stored' ? 'happy' : 'watch';
       toast(withStoredNote(`Faktura ${invoice.number} je zaplacená. Dobrá práce.`, done), tone);
     }
@@ -179,6 +180,7 @@ export function InvoiceList() {
                 <div className="invoice-row__customer">
                   <strong>{invoice.customer.name}</strong>
                   <span>vystaveno {formatCzechDate(invoice.issueDate)}</span>
+                  {invoice.sentAt !== null ? <span>{sentLabel(invoice)}</span> : null}
                 </div>
                 <div className="invoice-row__due">
                   <strong>{formatCzechDate(invoice.dueDate)}</strong>
