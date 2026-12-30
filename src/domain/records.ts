@@ -1,4 +1,5 @@
 import type { CatalogItem, Invoice, InvoiceItem, Party } from './invoice';
+import { markDateProblem, type InvoiceMark } from './invoiceMark';
 import { filledItems } from './invoiceTotals';
 import { LIMITS } from './limits';
 
@@ -115,6 +116,29 @@ export function setSent<T extends InvoiceRecords>(data: T, id: string, sentAt: s
 /** The day the customer was reminded; null marks the invoice not reminded. */
 export function setReminded<T extends InvoiceRecords>(data: T, id: string, remindedAt: string | null): T {
   return { ...data, invoices: data.invoices.map((i) => (i.id === id ? { ...i, remindedAt } : i)) };
+}
+
+/** Said when a date is corrected for a mark the invoice no longer has: another tab removed it meanwhile. */
+export const MARK_GONE = 'Označení mezitím zrušila jiná záložka, datum se nezměnilo.';
+
+/**
+ * Changes the day of a mark the invoice already has, never adds the mark. A paid invoice without a payment date (older
+ * data) is marked. Throws the Czech reason when the day cannot be used or the mark is gone.
+ */
+export function correctMarkDate<T extends InvoiceRecords>(
+  data: T,
+  id: string,
+  mark: InvoiceMark,
+  date: string,
+  today: string,
+): T {
+  const problem = markDateProblem(date, today);
+  if (problem) throw new Error(problem);
+  const invoice = data.invoices.find((i) => i.id === id);
+  const marked = { sent: invoice?.sentAt !== null, reminded: invoice?.remindedAt !== null, paid: invoice?.paid };
+  if (!invoice || !marked[mark]) throw new Error(MARK_GONE);
+  const field = ({ sent: 'sentAt', reminded: 'remindedAt', paid: 'paidAt' } as const)[mark];
+  return { ...data, invoices: data.invoices.map((i) => (i === invoice ? { ...i, [field]: date } : i)) };
 }
 
 export function deleteCustomer<T extends InvoiceRecords>(data: T, customer: Party): T {

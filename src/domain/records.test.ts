@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAppData, type AppData } from '../storage/appData';
 import { fixtureInvoice, fixtureItem as item, fixtureProfile } from '../test/invoiceFixture';
-import { computeTotals } from './invoiceTotals';
+import { invoiceTotals } from './invoiceTotals';
 import { createBlankInvoice } from './newInvoice';
 import { parseAppData } from '../storage/appDataSchema';
 import { LIMITS } from './limits';
 import {
+  correctMarkDate,
   deleteCatalogItem,
   deleteCustomer,
   deleteInvoice,
@@ -111,7 +112,7 @@ describe('saveInvoice', () => {
     data = saveInvoice(data, issued, 'a');
     data = { ...data, supplier: fixtureProfile({ vatPayer: true }) };
     const saved = data.invoices[0]!;
-    expect(computeTotals(saved.items, saved.supplier.vatPayer).totalCents).toBe(10_000);
+    expect(invoiceTotals(saved).totalCents).toBe(10_000);
   });
 });
 
@@ -150,6 +151,33 @@ describe('setSent', () => {
     };
     const data = setSent({ ...emptyAppData(), invoices: [marked] }, '2026-09-001', null);
     expect(data.invoices).toEqual([{ ...marked, sentAt: null }]);
+  });
+});
+
+describe('correctMarkDate', () => {
+  const marked = {
+    ...invoice('2026-09-001'),
+    paid: true,
+    paidAt: '2026-09-25',
+    sentAt: '2026-09-03',
+    remindedAt: '2026-09-20',
+    savedAt: 'a',
+  };
+
+  it.each([
+    ['sent', { sentAt: '2026-09-04' }],
+    ['reminded', { remindedAt: '2026-09-04' }],
+    ['paid', { paidAt: '2026-09-04' }],
+  ] as const)('changes the %s date and nothing else', (mark, changed) => {
+    const data = { ...emptyAppData(), invoices: [marked] };
+    const result = correctMarkDate(data, '2026-09-001', mark, '2026-09-04', '2026-09-30');
+    expect(result.invoices).toEqual([{ ...marked, ...changed }]);
+  });
+
+  it.each([null, ''])('gives a paid invoice with the payment date %j one', (paidAt) => {
+    const data = { ...emptyAppData(), invoices: [{ ...marked, paidAt }] };
+    const result = correctMarkDate(data, '2026-09-001', 'paid', '2026-09-04', '2026-09-30');
+    expect(result.invoices).toEqual([{ ...marked, paidAt: '2026-09-04' }]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { czechAccountToIban, isValidIban } from '../czech/czechIban';
 import type { PaymentRequest } from '../czech/spayd';
 import type { Invoice } from './invoice';
-import { computeTotals } from './invoiceTotals';
+import { invoiceTotals } from './invoiceTotals';
 
 // SPD AM holds at most 10 characters: "9999999.99".
 const MAX_QR_CENTS = 999_999_999;
@@ -13,7 +13,7 @@ export function paymentResult(invoice: Invoice): PaymentResult {
   if (!invoice.showQr) return { request: null, problem: null };
   const iban = czechAccountToIban(invoice.supplier.bankAccount);
   if (!iban || !isValidIban(iban)) return { request: null, problem: 'Pro QR platbu doplň platné číslo účtu.' };
-  const amountCents = computeTotals(invoice.items, invoice.supplier.vatPayer).totalCents;
+  const amountCents = invoiceTotals(invoice).totalCents;
   if (amountCents <= 0) return { request: null, problem: 'QR platba se ukáže, až bude částka k úhradě kladná.' };
   if (amountCents > MAX_QR_CENTS) return { request: null, problem: 'Částka je pro QR platbu příliš vysoká.' };
   return {

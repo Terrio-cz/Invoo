@@ -1,6 +1,8 @@
 import type { Invoice, Party } from '../domain/invoice';
+import type { InvoiceMark } from '../domain/invoiceMark';
 import { pruneLogos, saveSupplierLogo } from '../domain/logos';
 import {
+  correctMarkDate,
   deleteCatalogItem,
   deleteCustomer,
   deleteInvoice,
@@ -19,6 +21,8 @@ export type AppAction =
   | { type: 'invoice/setPaid'; id: string; paidAt: string | null }
   | { type: 'invoice/setSent'; id: string; sentAt: string | null }
   | { type: 'invoice/setReminded'; id: string; remindedAt: string | null }
+  /** `today` bounds the date: a mark cannot be in the future. */
+  | { type: 'invoice/correctMarkDate'; id: string; mark: InvoiceMark; date: string; today: string }
   /** `logo` is the data URL of the profile's logo, null for none; the profile's own logoId is replaced. */
   | { type: 'supplier/save'; supplier: SupplierProfile; logo: string | null }
   | { type: 'customer/delete'; customer: Party }
@@ -60,6 +64,8 @@ function change(data: AppData, action: AppAction): AppData {
       return setSent(known(data, action.id), action.id, action.sentAt);
     case 'invoice/setReminded':
       return setReminded(known(data, action.id), action.id, action.remindedAt);
+    case 'invoice/correctMarkDate':
+      return correctMarkDate(known(data, action.id), action.id, action.mark, action.date, action.today);
     case 'supplier/save':
       return saveSupplierLogo(data, action.supplier, action.logo);
     case 'customer/delete':

@@ -1,13 +1,15 @@
 import { czechAccountToIban, formatIban } from '../../czech/czechIban';
 import { buildSpayd } from '../../czech/spayd';
 import { formatCzechDate } from '../../domain/dates';
+import { formatDiscount } from '../../domain/discountInput';
 import type { Invoice } from '../../domain/invoice';
 import { paymentResult } from '../../domain/invoicePayment';
-import { computeTotals, filledItems, itemTotalCents } from '../../domain/invoiceTotals';
+import { filledItems, invoiceTotals, itemTotalCents } from '../../domain/invoiceTotals';
 import { formatCzk, formatQuantity } from '../../domain/money';
 import { paperAppearance } from '../paperAppearance';
 import { Eyes } from './Eyes';
 import { QrCode } from './QrCode';
+import './discount.css';
 
 /** A hint for a missing value: on screen only, a printed invoice never carries it. */
 function Placeholder({ text }: { text: string }) {
@@ -31,10 +33,11 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
   // The Invoo eyes belong to the Invoo template only.
   const eyes = look.template === 'invoo';
   const payer = supplier.vatPayer;
-  const totals = computeTotals(invoice.items, payer);
+  const totals = invoiceTotals(invoice);
   const payment = paymentResult(invoice);
   const iban = czechAccountToIban(supplier.bankAccount);
   const items = filledItems(invoice.items);
+  const hasItemDiscount = items.some((item) => item.discount);
   const hasCustomer = customer.name.trim() !== '';
   const zipCity = (zip: string, city: string) => `${zip} ${city}`.trim();
 
@@ -116,6 +119,7 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
               <th className="num">Množství</th>
               <th className="num">{payer ? 'Cena bez DPH' : 'Cena za j.'}</th>
               {payer ? <th className="num">DPH</th> : null}
+              {hasItemDiscount ? <th className="num">Sleva</th> : null}
               <th className="num">{payer ? 'Základ' : 'Celkem'}</th>
             </tr>
           </thead>
@@ -133,6 +137,9 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
                   </td>
                   <td className="num">{formatCzk(item.unitPriceCents)}</td>
                   {payer ? <td className="num">{item.vatRate} %</td> : null}
+                  {hasItemDiscount ? (
+                    <td className="num">{item.discount ? formatDiscount(item.discount) : null}</td>
+                  ) : null}
                   <td className="num">{formatCzk(itemTotalCents(item))}</td>
                 </tr>
               ))
@@ -143,6 +150,21 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
         {/* Totals, payment and footer stay together when a long invoice continues on another page. */}
         <div className="paper__end">
           <section className="paper__totals">
+            {invoice.discount && totals.discount ? (
+              <div className="paper__discount">
+                <div>
+                  <span>{payer ? 'Součet položek bez DPH' : 'Součet položek'}</span>
+                  <strong>{formatCzk(totals.discount.beforeCents)}</strong>
+                </div>
+                <div>
+                  <span>
+                    {invoice.discount.kind === 'percent' ? `Sleva ${formatDiscount(invoice.discount)}` : 'Sleva'}
+                  </span>
+                  {/* 0 - x, not -x: a zero discount would print as "-0,00". */}
+                  <strong>{formatCzk(0 - totals.discount.cents)}</strong>
+                </div>
+              </div>
+            ) : null}
             {payer ? (
               <table className="paper__vat">
                 <thead>

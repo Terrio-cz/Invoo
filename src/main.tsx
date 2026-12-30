@@ -6,6 +6,7 @@ import './ui/styles/tokens.css';
 import './ui/styles/app.css';
 import './ui/components/paymentStats.css';
 import './ui/components/vatTurnover.css';
+import './ui/components/markDate.css';
 import { App } from './ui/App';
 import './pwa/updatePrompt.css';
 import { UpdatePrompt } from './pwa/UpdatePrompt';

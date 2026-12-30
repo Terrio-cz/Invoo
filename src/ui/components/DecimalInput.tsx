@@ -11,6 +11,8 @@ interface DecimalInputProps<T> {
   /** Czech message shown while the text does not parse. */
   invalidHint: string;
   'aria-describedby'?: string;
+  /** The number parses but does not fit the form, as Field says for its control. */
+  'aria-invalid'?: boolean;
 }
 
 /**
@@ -38,7 +40,7 @@ export function DecimalInput<T>(props: DecimalInputProps<T>) {
         inputMode="decimal"
         autoComplete="off"
         value={text}
-        aria-invalid={invalid}
+        aria-invalid={invalid || props['aria-invalid'] === true}
         data-invalid-number={invalid ? '' : undefined}
         aria-describedby={describedBy || undefined}
         onChange={(event) => {

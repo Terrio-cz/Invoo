@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultAppearance } from '../domain/invoiceAppearance';
-import { computeTotals } from '../domain/invoiceTotals';
+import { invoiceTotals } from '../domain/invoiceTotals';
 import { parseAppData } from './appDataSchema';
 import type { AppDataV1, InvoiceItemV1, PartyV1, SavedInvoiceV1 } from './appDataV1';
 import { migrateDraftV1, migrateV1 } from './migrateV1';
@@ -60,7 +60,7 @@ describe('migrateV1', () => {
     );
     const migrated = migrateV1(dataV1(invoices));
     migrated.invoices.forEach((invoice, n) => {
-      expect(computeTotals(invoice.items, invoice.supplier.vatPayer).totalCents).toBe(v1Total(invoices[n]!.items));
+      expect(invoiceTotals(invoice).totalCents).toBe(v1Total(invoices[n]!.items));
       expect(invoice.items.every((item) => item.vatRate === 0)).toBe(true);
     });
   });
@@ -129,7 +129,7 @@ describe('migrateV1', () => {
     const draft = invoiceV1('2026-09-001', [{ quantity: '2', unit: 'ks', description: 'Kus', unitPrice: '50' }]);
     const migrated = migrateDraftV1(draft, new Set(['2026-09-001']));
     expect(migrated).toMatchObject({ id: '2026-09-001-2', paid: false, savedAt: '' });
-    expect(computeTotals(migrated.items, false).totalCents).toBe(10_000);
+    expect(invoiceTotals(migrated).totalCents).toBe(10_000);
   });
 
   it('turns a v1 backup file into valid current data with the default look, no logos and nothing sent', () => {
@@ -137,13 +137,13 @@ describe('migrateV1', () => {
       dataV1([invoiceV1('2026-09-001', [{ quantity: '1', unit: 'ks', description: 'A', unitPrice: '1' }])]),
     );
     const data = parseAppData(file);
-    expect(data.version).toBe(4);
+    expect(data.version).toBe(5);
     expect(data.invoices[0]).toMatchObject({ sentAt: null, remindedAt: null });
     expect(data.invoices[0]?.number).toBe('2026-09-001');
     expect(data.logos).toEqual([]);
     expect(data.invoices[0]?.appearance).toEqual(defaultAppearance());
     expect(data.supplier?.appearance).toEqual(defaultAppearance());
-    expect(computeTotals(data.invoices[0]!.items, false).totalCents).toBe(100);
+    expect(invoiceTotals(data.invoices[0]!).totalCents).toBe(100);
   });
 });
 
