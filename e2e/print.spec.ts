@@ -115,3 +115,23 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
     await expectOneA4Page(page);
   });
 }
+
+test('printing Nastavení gives one A4 page with the look preview instead of the form', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+
+  const form = [
+    page.getByRole('heading', { level: 1 }),
+    page.getByLabel('Jméno nebo název firmy'),
+    page.getByRole('button', { name: 'Stáhnout zálohu (JSON)' }),
+    // A control of the card that holds the preview.
+    page.getByText('Patička Vystaveno v Invoo', { exact: true }),
+  ];
+  // Seen on screen first: a locator that matches nothing would pass toBeHidden in print.
+  for (const element of form) await expect(element).toBeVisible();
+
+  await page.emulateMedia({ media: 'print' });
+  for (const element of form) await expect(element).toBeHidden();
+  await expect(page.getByRole('figure', { name: 'Náhled vzhledu faktury' }).getByRole('article')).toBeVisible();
+  await expectOneA4Page(page);
+});

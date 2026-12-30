@@ -2542,7 +2542,7 @@ select.sort {
 }
 
 /* =========================================================================
-   Tisk: na papír jde jen faktura, nic dalšího.
+   Tisk: na papír jde jen faktura (v Nastavení náhled jejího vzhledu), nic dalšího.
    ========================================================================= */
 @media print {
   /* The page margin comes from here (or the print dialog); the paper itself adds none and has no fixed size. */
@@ -2676,6 +2676,27 @@ select.sort {
   /* A printed page is as narrow as a phone: drop the room the mobile layout keeps for the tab bar. */
   .shell--app .main {
     padding: 0;
+  }
+
+  /* Nastavení prints only the look preview; the form and the backup cards are of no use on paper. */
+  .settings__side,
+  .settings__form > :not(:has(.appearance__preview)),
+  .settings__form > .card > :not(.appearance__preview) {
+    display: none !important;
+  }
+
+  .settings {
+    display: block;
+  }
+
+  .settings__form > .card {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .appearance__preview {
+    max-width: none;
   }
 
   /* QR Platba asks for at least 25 mm on paper. */
