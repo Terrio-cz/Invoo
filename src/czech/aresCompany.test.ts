@@ -21,6 +21,17 @@ describe('parseAresCompany', () => {
       ico: '00001121',
       dic: 'CZ00001121',
       endedOn: '2025-03-31',
+      addressUnsplit: false,
+    });
+  });
+
+  it('flags an address that ARES gave as one text in an order that cannot be split', () => {
+    const sidlo = { textovaAdresa: 'Lhotov, Mlýnská 12, PSČ 76332' };
+    expect(parseAresCompany(response({ sidlo }), ICO)).toMatchObject({
+      street: 'Lhotov, Mlýnská 12',
+      zip: '763 32',
+      city: '',
+      addressUnsplit: true,
     });
   });
 

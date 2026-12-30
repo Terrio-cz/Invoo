@@ -115,14 +115,86 @@ describe('parseAresAddress', () => {
     {
       shape: 'a text without a PSČ, kept whole',
       sidlo: { textovaAdresa: 'Smyšlená 12, Lhotov' },
-      expected: { street: 'Smyšlená 12, Lhotov', zip: '', city: '' },
+      expected: { street: 'Smyšlená 12, Lhotov', zip: '', city: '', unsplit: true },
     },
     {
       shape: 'a foreign text, whose postcode only looks like a PSČ, kept whole',
       sidlo: { kodStatu: 'DE', textovaAdresa: 'Musterweg 7, 01234 Musterstadt, Německo' },
-      expected: { street: 'Musterweg 7, 01234 Musterstadt, Německo', zip: '', city: '' },
+      expected: { street: 'Musterweg 7, 01234 Musterstadt, Německo', zip: '', city: '', unsplit: true },
+    },
+    {
+      shape: 'an orientation number alone in a street',
+      sidlo: {
+        nazevUlice: 'Smyšlená',
+        cisloOrientacni: 5,
+        cisloOrientacniPismeno: 'a',
+        nazevObce: 'Lhotov',
+        psc: 76332,
+      },
+      expected: { street: 'Smyšlená 5a', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'an orientation number alone without a street, which is no č.p.',
+      sidlo: { cisloOrientacni: 5, nazevCastiObce: 'Dolní Díl', nazevObce: 'Lhotov', psc: 76332 },
+      expected: { street: 'Dolní Díl 5', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'dashes in place of a street as no street',
+      sidlo: { nazevUlice: '---', cisloDomovni: 10, typCisloDomovni: 1, nazevObce: 'Lhotov', psc: 76332 },
+      expected: { street: 'č.p. 10', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'dashes in place of a text as no text',
+      sidlo: { nazevObce: 'Lhotov', psc: 76332, textovaAdresa: '---' },
+      expected: { street: '', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'the address supplement when neither a street nor a number is known',
+      sidlo: { nazevUlice: '---', doplnekAdresy: 'areál Smyšlený mlýn', nazevObce: 'Lhotov', psc: 76332 },
+      expected: { street: 'areál Smyšlený mlýn', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'a street without a number, not replaced by the address supplement',
+      sidlo: { nazevUlice: 'Smyšlená', doplnekAdresy: 'budova B', nazevObce: 'Lhotov', psc: 76332 },
+      expected: { street: 'Smyšlená', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'a text in an order that cannot be split, less its PSČ',
+      sidlo: { textovaAdresa: 'Lhotov, Smyšlená 12, PSČ 76332' },
+      expected: { street: 'Lhotov, Smyšlená 12', zip: '763 32', city: '', unsplit: true },
+    },
+    {
+      shape: 'a text in an order that cannot be split, less its PSČ with a space',
+      sidlo: { textovaAdresa: 'Lhotov, Smyšlená 12, PSČ 763 32' },
+      expected: { street: 'Lhotov, Smyšlená 12', zip: '763 32', city: '', unsplit: true },
+    },
+    {
+      shape: 'a street that only a text that cannot be split has, beside the known town and PSČ',
+      sidlo: { nazevObce: 'Lhotov', psc: 76332, textovaAdresa: 'Lhotov, Smyšlená 12' },
+      expected: { street: 'Lhotov, Smyšlená 12', zip: '763 32', city: 'Lhotov', unsplit: true },
+    },
+    {
+      shape: 'a known street, not replaced by a text that cannot be split',
+      sidlo: { nazevUlice: 'Smyšlená', nazevObce: 'Lhotov', psc: 76332, textovaAdresa: 'Lhotov, Smyšlená' },
+      expected: { street: 'Smyšlená', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'the PSČ of a text that otherwise only repeats the town',
+      sidlo: { nazevObce: 'Lhotov', textovaAdresa: 'Lhotov, PSČ 76332' },
+      expected: { street: '', zip: '763 32', city: 'Lhotov' },
+    },
+    {
+      shape: 'a Prague district alone, repeated in the text',
+      sidlo: { nazevMestskehoObvodu: 'Praha 4', nazevObce: 'Praha', textovaAdresa: 'Praha 4' },
+      expected: { street: '', zip: '', city: 'Praha 4' },
+    },
+    {
+      shape: 'a Prague district alone, when the text names only Praha',
+      sidlo: { nazevMestskehoObvodu: 'Praha 4', nazevObce: 'Praha', textovaAdresa: 'Praha' },
+      expected: { street: '', zip: '', city: 'Praha 4' },
     },
   ])('reads $shape', ({ sidlo, expected }) => {
-    expect(parseAresAddress(sidlo)).toEqual(expected);
+    // Only a text that could not be split is flagged.
+    expect(parseAresAddress(sidlo)).toEqual({ unsplit: false, ...expected });
   });
 });

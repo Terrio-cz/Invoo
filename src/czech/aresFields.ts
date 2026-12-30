@@ -22,3 +22,9 @@ export function aresNumber(record: JsonRecord, key: string): string {
   }
   return String(value);
 }
+
+/** `aresText` of an address field, where ARES writes a value of dashes ("---") for one it does not know. */
+export function aresAddressText(record: JsonRecord, key: string): string {
+  const text = aresText(record, key);
+  return /^[-–— ]+$/.test(text) ? '' : text;
+}

@@ -16,7 +16,7 @@ const PARTY: Party = {
 
 const found = (changes: Partial<AresCompany> = {}): AresResult => ({
   kind: 'found',
-  company: { ...PARTY, endedOn: null, ...changes },
+  company: { ...PARTY, endedOn: null, addressUnsplit: false, ...changes },
 });
 
 /** A lookup whose requests the test answers itself; the fake ignores the abort. */
@@ -84,6 +84,11 @@ describe('createAresLookup', () => {
     { missing: 'address', changes: { street: '', zip: '', city: '' }, note: 'Adresa z ARES nepřišla, doplň ji.' },
     { missing: 'street', changes: { street: '' }, note: 'V adrese z ARES chybí ulice, doplň ji.' },
     { missing: 'PSČ or town', changes: { zip: '', city: '' }, note: 'V adrese z ARES chybí PSČ a město, doplň ji.' },
+    {
+      missing: 'split of the address',
+      changes: { street: 'Lhotov, Mlýnská 12', city: '', addressUnsplit: true },
+      note: 'Adresu z ARES nešlo rozdělit, je celá v poli Ulice a číslo. Uprav ji.',
+    },
     {
       missing: 'existing company',
       changes: { endedOn: '2025-03-31' },

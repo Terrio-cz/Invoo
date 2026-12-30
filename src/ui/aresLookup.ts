@@ -41,7 +41,9 @@ const FAILURES: Record<Exclude<AresFailure, 'cancelled'>, string> = {
   invalidResponse: 'ARES vrátil údaje, které nejde použít. Vyplň je ručně.',
 };
 
-function missingAddress(company: AresCompany): string | null {
+function addressNote(company: AresCompany): string | null {
+  // Said in place of the missing parts: the town is then not missing, it is in the street field.
+  if (company.addressUnsplit) return 'Adresu z ARES nešlo rozdělit, je celá v poli Ulice a číslo. Uprav ji.';
   const missing: string[] = [];
   if (!company.street) missing.push('ulice');
   if (!company.zip) missing.push('PSČ');
@@ -54,7 +56,7 @@ function missingAddress(company: AresCompany): string | null {
 function doneMessage(company: AresCompany, showsDic: boolean): string {
   const parts = ['Údaje jsou doplněné z ARES, zkontroluj je.'];
   if (!company.dic && showsDic) parts.push('DIČ z ARES nepřišlo, případně ho doplň.');
-  const address = missingAddress(company);
+  const address = addressNote(company);
   if (address) parts.push(address);
   if (company.endedOn) parts.push(`Pozor, subjekt podle ARES zanikl ${formatCzechDate(company.endedOn)}.`);
   return parts.join(' ');
