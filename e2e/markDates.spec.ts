@@ -84,3 +84,29 @@ test('a form whose mark another tab removed says why it closed and keeps the foc
   await expect(other.getByRole('heading', { name: /^Faktura 2026-/, level: 1 })).toBeFocused();
   await expect(other.getByRole('button', { name: 'Označit jako zaplacenou' })).toBeVisible();
 });
+
+test('switching another mark keeps the open form and its typed date', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [{ description: 'Údržba webu', quantity: '1', price: '100' }]);
+  await saveInvoice(page);
+  await page.getByRole('button', { name: 'Označit jako zaplacenou' }).click();
+  await page.getByRole('button', { name: 'Změnit datum úhrady' }).click();
+  await page.getByLabel('Datum úhrady', { exact: true }).fill('2026-08-28');
+
+  await page.getByRole('complementary').getByText('Odesláno', { exact: true }).click();
+
+  await expect(page.getByRole('switch', { name: /Odesláno/ })).toBeChecked();
+  await expect(page.getByLabel('Datum úhrady', { exact: true })).toHaveValue('2026-08-28');
+});
+
+test('a mark removed in another tab does not pull the focus from another control', async ({ context, page }) => {
+  const other = await openInTwoTabs(context, page);
+  const download = other.getByRole('button', { name: 'Stáhnout PDF' });
+  await download.focus();
+
+  await page.getByRole('button', { name: 'Vrátit mezi nezaplacené' }).click();
+
+  await expect(other.getByText('Označení mezitím zrušila jiná záložka, datum se nezměnilo.')).toBeVisible();
+  await expect(download).toBeFocused();
+});

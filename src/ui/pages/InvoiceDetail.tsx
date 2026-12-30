@@ -47,7 +47,8 @@ export function InvoiceDetail({ id }: { id: string }) {
   useEffect(() => {
     if (lostForms === 0) return;
     toast(MARK_GONE);
-    heading.current?.focus();
+    // Only when the focus fell with the form, not from wherever else the user has it.
+    if (document.activeElement === document.body) heading.current?.focus();
   }, [lostForms, toast]);
 
   if (!invoice) return <NotFound />;
@@ -59,7 +60,7 @@ export function InvoiceDetail({ id }: { id: string }) {
 
   // The marks take the day of the click, not of the last render: the page may have been open since yesterday.
   const togglePaid = () => {
-    setEditing(null);
+    setEditing((open) => (open === 'paid' ? null : open));
     if (invoice.paid) {
       const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: null });
       toast(withStoredNote(`Faktura ${invoice.number} je zpátky mezi nezaplacenými.`, done));
@@ -71,14 +72,14 @@ export function InvoiceDetail({ id }: { id: string }) {
   };
 
   const markSent = (sent: boolean) => {
-    setEditing(null);
+    setEditing((open) => (open === 'sent' ? null : open));
     const done = dispatch({ type: 'invoice/setSent', id: invoice.id, sentAt: sent ? todayIso() : null });
     const message = sent ? 'je označená jako odeslaná.' : 'už není označená jako odeslaná.';
     toast(withStoredNote(`Faktura ${invoice.number} ${message}`, done));
   };
 
   const markReminded = (reminded: boolean) => {
-    setEditing(null);
+    setEditing((open) => (open === 'reminded' ? null : open));
     setRemindedUsed(true);
     const done = dispatch({ type: 'invoice/setReminded', id: invoice.id, remindedAt: reminded ? todayIso() : null });
     const message = reminded ? 'je označená jako připomenutá.' : 'už není označená jako připomenutá.';
