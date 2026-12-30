@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatCzechDate } from '../../domain/dates';
 import type { Invoice } from '../../domain/invoice';
+import { invoiceSearchText, matchesSearch } from '../../domain/invoiceSearch';
+import { sortInvoices, type InvoiceSort } from '../../domain/invoiceSort';
 import { getStatus, type InvoiceStatus } from '../../domain/invoiceStatus';
 import { computeTotals } from '../../domain/invoiceTotals';
 import { formatCzk, formatCzkRound } from '../../domain/money';
@@ -11,38 +13,52 @@ import { IconCheck, IconCopy, IconEye, IconPencil, IconSearch, IconUndo } from '
 import { StatsPanel } from '../components/StatsPanel';
 import { StatusChip } from '../components/StatusChip';
 import { useToast } from '../components/Toast';
+import { keepListView, returnToListView, type ListView } from '../invoiceListView';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { dueLabel, sentLabel, withStoredNote } from '../texts';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
 
-type Filter = 'all' | InvoiceStatus;
-
-const FILTERS: { id: Filter; label: string }[] = [
+const FILTERS: { id: ListView['filter']; label: string }[] = [
   { id: 'all', label: 'Všechny' },
   { id: 'pending', label: 'Čekají na platbu' },
   { id: 'overdue', label: 'Po splatnosti' },
   { id: 'paid', label: 'Zaplacené' },
 ];
 
+const SORTS: (InvoiceSort & { label: string })[] = [
+  { key: 'number', direction: 'desc', label: 'Číslo od nejvyššího' },
+  { key: 'number', direction: 'asc', label: 'Číslo od nejnižšího' },
+  { key: 'issueDate', direction: 'desc', label: 'Vystavení od nejnovějšího' },
+  { key: 'issueDate', direction: 'asc', label: 'Vystavení od nejstaršího' },
+  { key: 'dueDate', direction: 'asc', label: 'Splatnost od nejdřívější' },
+  { key: 'dueDate', direction: 'desc', label: 'Splatnost od nejpozdější' },
+  { key: 'total', direction: 'desc', label: 'Částka od nejvyšší' },
+  { key: 'total', direction: 'asc', label: 'Částka od nejnižší' },
+];
+
+const sortValue = ({ key, direction }: InvoiceSort) => `${key}-${direction}`;
+
 export function InvoiceList() {
   const { data, dispatch } = useStore();
   const toast = useToast();
   const duplicate = useDuplicateInvoice();
-  const [filter, setFilter] = useState<Filter>('all');
-  const [query, setQuery] = useState('');
+  const [initial] = useState(() => returnToListView(data.invoices));
+  const [filter, setFilter] = useState(initial.filter);
+  const [query, setQuery] = useState(initial.query);
+  const [sort, setSort] = useState(initial.sort);
+  useEffect(() => keepListView({ filter, query, sort }, data.invoices), [filter, query, sort, data.invoices]);
   const today = todayIso();
   useDocumentTitle('Faktury');
 
   const rows = useMemo(
     () =>
-      data.invoices.map((invoice) => ({
-        invoice,
-        status: getStatus(invoice, today),
+      data.invoices.map((invoice) => {
         // Each invoice with its own supplier snapshot: a later VAT registration never changes an issued total.
-        total: computeTotals(invoice.items, invoice.supplier.vatPayer).totalCents,
-      })),
+        const total = computeTotals(invoice.items, invoice.supplier.vatPayer).totalCents;
+        return { invoice, total, status: getStatus(invoice, today), searchText: invoiceSearchText(invoice, total) };
+      }),
     [data.invoices, today],
   );
 
@@ -54,14 +70,11 @@ export function InvoiceList() {
     return { all: sum(), pending: sum('pending'), overdue: sum('overdue'), paid: sum('paid') };
   }, [rows]);
 
-  const needle = query.trim().toLowerCase();
-  const visible = rows.filter(
-    (row) =>
-      (filter === 'all' || row.status === filter) &&
-      (needle === '' ||
-        row.invoice.number.toLowerCase().includes(needle) ||
-        row.invoice.customer.name.toLowerCase().includes(needle)),
+  const sorted = useMemo(() => sortInvoices(rows, sort), [rows, sort]);
+  const visible = sorted.filter(
+    (row) => (filter === 'all' || row.status === filter) && matchesSearch(row.searchText, query),
   );
+  const narrowed = filter !== 'all' || query.trim() !== '';
 
   const togglePaid = (invoice: Invoice) => {
     if (invoice.paid) {
@@ -124,17 +137,40 @@ export function InvoiceList() {
             ))}
           </div>
           <label className="search">
-            <span className="visually-hidden">Hledat podle čísla nebo odběratele</span>
+            <span className="visually-hidden">Hledat podle čísla, odběratele, IČO, položky nebo částky</span>
             <IconSearch size={18} />
             <input
               type="search"
-              placeholder="Hledat číslo nebo odběratele"
+              placeholder="Číslo, odběratel, položka, částka"
               maxLength={100}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
+          <label className="visually-hidden" htmlFor="invoice-sort">
+            Řadit faktury
+          </label>
+          <select
+            id="invoice-sort"
+            className="sort"
+            value={sortValue(sort)}
+            onChange={(event) => {
+              const chosen = SORTS.find((option) => sortValue(option) === event.target.value);
+              if (chosen) setSort({ key: chosen.key, direction: chosen.direction });
+            }}
+          >
+            {SORTS.map((option) => (
+              <option key={sortValue(option)} value={sortValue(option)}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </div>
+
+        {/* Always in the page: a live region that appears together with its text is not announced. */}
+        <p className="visually-hidden" role="status">
+          {narrowed ? `Nalezeno: ${czechPlural(visible.length, INVOICES)}` : ''}
+        </p>
 
         {visible.length === 0 ? (
           <div className="empty">

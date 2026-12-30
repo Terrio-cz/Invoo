@@ -25,6 +25,8 @@ nemá server, nic, co vyplníš, neodchází z tvého zařízení, a nenačítá
 - přehled faktur se stavem platby (zaplaceno, čeká, po splatnosti), statistiky za rok, 12 měsíců a podle odběratelů,
   a jak odběratelé platí (průměrná doba do úhrady, podíl po splatnosti; datem úhrady je den, kdy fakturu označíš jako
   zaplacenou)
+- hledání v seznamu faktur podle čísla, odběratele, IČO, textu položky nebo částky (i bez diakritiky) a řazení podle
+  čísla, data vystavení, splatnosti nebo částky; hledání a řazení vydrží do zavření nebo obnovení stránky
 - u faktury si přepínačem poznamenáš, kdy odešla (datum je v detailu i v seznamu) a kdy byla připomenutá; obojí jde
   vrátit
 - k faktuře po splatnosti nabídne slušný text připomínky s číslem, částkou, splatností, účtem a variabilním symbolem:
