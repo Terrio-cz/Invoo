@@ -1,3 +1,4 @@
+import type { Discount } from './discount';
 import type { InvoiceAppearance } from './invoiceAppearance';
 
 export type VatRate = 0 | 12 | 21;
@@ -35,6 +36,8 @@ export interface InvoiceItem {
   vatRate: VatRate;
   /** Set by the v1 migration only, where the old float arithmetic gave a different line total. */
   legacyLineCents?: number;
+  /** Off the whole line, not the unit price; an amount is without VAT for a VAT payer. */
+  discount?: Discount;
 }
 
 export interface Invoice {
@@ -52,6 +55,8 @@ export interface Invoice {
   appearance: InvoiceAppearance;
   customer: Party;
   items: InvoiceItem[];
+  /** Off the sum of the lines after their own discounts; an amount is without VAT for a VAT payer. */
+  discount?: Discount;
   note: string;
   paymentMethod: string;
   showQr: boolean;

@@ -16,7 +16,7 @@ const PARTY: Party = {
 
 const found = (changes: Partial<AresCompany> = {}): AresResult => ({
   kind: 'found',
-  company: { ...PARTY, endedOn: null, addressUnsplit: false, ...changes },
+  company: { ...PARTY, endedOn: null, addressUnsplit: false, vatRegistrationEnded: false, ...changes },
 });
 
 /** A lookup whose requests the test answers itself; the fake ignores the abort. */
@@ -94,6 +94,11 @@ describe('createAresLookup', () => {
       changes: { endedOn: '2025-03-31' },
       note: 'Pozor, subjekt podle ARES zanikl 31. 03. 2025.',
     },
+    {
+      missing: 'current VAT registration',
+      changes: { vatRegistrationEnded: true },
+      note: 'Pozor, registrace k DPH podle ARES zanikla.',
+    },
   ])('tells the user when there is no $missing', async ({ changes, note }) => {
     const { store, start, answer } = build();
     start();
@@ -106,6 +111,15 @@ describe('createAresLookup', () => {
     start(ICO, false);
     await answer(0, found({ dic: '' }));
     expect(store.getSnapshot().message).toBe('Údaje jsou doplněné z ARES, zkontroluj je.');
+  });
+
+  it('warns about an ended VAT registration even when the form does not show the DIČ', async () => {
+    const { store, start, answer } = build();
+    start(ICO, false);
+    await answer(0, found({ vatRegistrationEnded: true }));
+    expect(store.getSnapshot().message).toBe(
+      'Údaje jsou doplněné z ARES, zkontroluj je. Pozor, registrace k DPH podle ARES zanikla.',
+    );
   });
 
   it.each([

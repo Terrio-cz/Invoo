@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
+import { fixtureDiscounted, fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
 import { defaultAppearance, type InvoiceAppearance } from './invoiceAppearance';
 import { createBlankInvoice, duplicateInvoice } from './newInvoice';
 
@@ -36,5 +36,25 @@ describe('duplicateInvoice', () => {
     );
     expect(copy.appearance).toEqual({ template: 'klasik', accent: '#1d4ed8', logoId: 'logo-3', brandFooter: false });
     expect(source.appearance.template).toBe('klasik');
+  });
+
+  it('copies the item and invoice discounts, detached from the source', () => {
+    const source = fixtureDiscounted();
+    const copy = duplicateInvoice(source, { invoices: [source], supplier: null }, '2026-10-01', newId);
+    expect(copy.discount).toEqual({ kind: 'percent', basisPoints: 1_000 });
+    expect(copy.items.map((item) => item.discount)).toEqual([
+      { kind: 'percent', basisPoints: 1_500 },
+      { kind: 'amount', cents: 5_050 },
+    ]);
+    Object.assign(copy.discount!, { basisPoints: 1 });
+    Object.assign(copy.items[1]!.discount!, { cents: 1 });
+    expect(source).toEqual(fixtureDiscounted());
+  });
+
+  it('gives a copy of an invoice without discounts no discount key', () => {
+    const source = fixtureInvoice();
+    const copy = duplicateInvoice(source, { invoices: [source], supplier: null }, '2026-10-01', newId);
+    expect(copy).not.toHaveProperty('discount');
+    expect(copy.items[0]).not.toHaveProperty('discount');
   });
 });
