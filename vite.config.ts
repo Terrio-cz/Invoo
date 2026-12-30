@@ -8,5 +8,9 @@ export default defineConfig({
   plugins: [react(), serviceWorkerPlugin()],
   build: { target: 'es2022' },
   // The browser specs in e2e/ belong to Playwright (pnpm test:browser).
-  test: { include: ['src/**/*.test.{ts,tsx}', 'tools/**/*.test.ts'] },
+  test: {
+    include: ['src/**/*.test.{ts,tsx}', 'tools/**/*.test.ts'],
+    // CPU-heavy tests take several seconds while other builds load the machine; the limit only has to catch a hang.
+    testTimeout: 30_000,
+  },
 });
