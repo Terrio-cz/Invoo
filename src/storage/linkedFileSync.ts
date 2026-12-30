@@ -18,8 +18,8 @@ export interface LinkedFileSyncDeps<H> extends SyncDeps<H> {
   };
   /** Runs one task at a time across all tabs. */
   lock: <T>(task: () => Promise<T>) => Promise<T>;
-  /** The stored data could not be read, so this visit started without it. */
-  recovered: boolean;
+  /** The stored data was gone or could not be read, so this visit started without it. */
+  dataLost: boolean;
   download: (text: string, source: VersionSource) => void;
   /** The data of the file replaced the data here without the user choosing it in a conflict. */
   onLoaded: (name: string) => void;
@@ -40,11 +40,11 @@ export class LinkedFileSync<H extends { name: string }> {
   private rechecking = false;
   private holding = 0;
   private createdId: string | null = null;
-  private recovered: boolean;
+  private dataLost: boolean;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly deps: LinkedFileSyncDeps<H>) {
-    this.recovered = deps.recovered;
+    this.dataLost = deps.dataLost;
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -58,8 +58,8 @@ export class LinkedFileSync<H extends { name: string }> {
   start(): () => void {
     this.active = true;
     // What is here now does not descend from the base, also after a reload: only a new agreement brings a new marker.
-    if (this.recovered) this.deps.marker.remove();
-    this.recovered = false;
+    if (this.dataLost) this.deps.marker.remove();
+    this.dataLost = false;
     void this.run();
     return () => {
       this.active = false;
@@ -110,7 +110,14 @@ export class LinkedFileSync<H extends { name: string }> {
     const picked = handle;
     // Refused or not possible any more: the cycle finds out and the state offers to ask again.
     await this.deps.file.ask(picked).catch(() => undefined);
-    const record = { id: this.deps.newId(), handle: picked, name: picked.name, base: null, savedAt: null };
+    const record = {
+      id: this.deps.newId(),
+      handle: picked,
+      name: picked.name,
+      base: null,
+      savedAt: null,
+      pending: false,
+    };
     const remembered = await this.deps.lock(async () => {
       try {
         await this.deps.records.writeLink(record);
@@ -219,8 +226,9 @@ export class LinkedFileSync<H extends { name: string }> {
       held: () => this.holding > 0,
       onSaving: (name) => this.show({ kind: 'saving', name }),
     });
-    // The base may be unknown only because what another tab has just stored is not visible here yet.
-    if (link.kind === 'conflict' && !baseKnown && !this.rechecking && this.snapshot.link.kind !== 'conflict') {
+    // The storage and the records may differ only because what another tab has just stored is not visible here yet.
+    const doubtful = link.kind === 'forgotten' || (link.kind === 'conflict' && !baseKnown);
+    if (doubtful && !this.rechecking && this.snapshot.link.kind !== link.kind) {
       this.rechecking = true;
       this.schedule(RECHECK_MS);
       return;

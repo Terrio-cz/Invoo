@@ -1,9 +1,11 @@
+import { memo } from 'react';
+import type { AppData } from '../../storage/appData';
 import { backupText, downloadText } from '../../storage/backupFile';
 import type { LinkState } from '../../storage/linkedFileState';
 import type { LinkedFileSync, LinkKind } from '../../storage/linkedFileSync';
 import type { VersionSource } from '../../storage/syncChoice';
 import { todayIso } from '../clock';
-import { choiceText, versionFileName, versionSummary } from '../linkedFileText';
+import { choiceText, versionDifference, versionFileName, versionSummary } from '../linkedFileText';
 import { useToast } from './Toast';
 import './linkedFile.css';
 
@@ -14,7 +16,24 @@ interface LinkedFileActionsProps {
   plain: string;
 }
 
-/** The buttons that lead out of a state of the linked file, and both versions of a conflict. */
+/** Both versions of a conflict and what they differ in. */
+const ConflictVersions = memo(function ConflictVersions({ local, file }: { local: AppData; file: AppData }) {
+  return (
+    <ul className="linked-file__versions">
+      <li>
+        <strong>V prohlížeči:</strong> {versionSummary(local)}
+      </li>
+      <li>
+        <strong>V souboru:</strong> {versionSummary(file)}
+      </li>
+      <li>
+        <strong>Liší se:</strong> {versionDifference(local, file)}
+      </li>
+    </ul>
+  );
+});
+
+/** The buttons that lead out of a state of the linked file. */
 export function LinkedFileActions({ link, sync, plain }: LinkedFileActionsProps) {
   const toast = useToast();
   const secondary = `btn ${plain} btn--sm`;
@@ -45,6 +64,7 @@ export function LinkedFileActions({ link, sync, plain }: LinkedFileActionsProps)
 
   switch (link.kind) {
     case 'off':
+    case 'forgotten':
       return (
         <div className="linked-file__actions">
           <button type="button" className="btn btn--primary btn--sm" onClick={() => void connect('existing')}>
@@ -67,14 +87,7 @@ export function LinkedFileActions({ link, sync, plain }: LinkedFileActionsProps)
       const download = (source: VersionSource, text: string) => downloadText(text, versionFileName(source, todayIso()));
       return (
         <>
-          <ul className="linked-file__versions">
-            <li>
-              <strong>V prohlížeči:</strong> {versionSummary(link.local)}
-            </li>
-            <li>
-              <strong>V souboru:</strong> {versionSummary(link.file)}
-            </li>
-          </ul>
+          <ConflictVersions local={link.local} file={link.file} />
           <div className="linked-file__actions">
             <button type="button" className="btn btn--primary btn--sm" onClick={() => void choose('browser')}>
               Nechat data z prohlížeče

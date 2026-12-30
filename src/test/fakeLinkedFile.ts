@@ -1,7 +1,14 @@
 import { vi } from 'vitest';
 import type { AppData } from '../storage/appData';
 import { loadAppData } from '../storage/appDataStorage';
-import { changeAppStore, openAppStore, outcomeOf, syncAppStore, type AppStoreAction } from '../storage/appStore';
+import {
+  changeAppStore,
+  openAppStore,
+  outcomeOf,
+  storedState,
+  syncAppStore,
+  type AppStoreAction,
+} from '../storage/appStore';
 import { askFilePermission, filePermission } from '../storage/fileSystemAccess';
 import { fileProblem, readLinkedFile, replaceLinkedFile } from '../storage/linkedFile';
 import {
@@ -31,6 +38,8 @@ export class FakeFileHandle {
   duringWrite: (() => void) | null = null;
   /** How long writing takes, ms. */
   writeTime = 0;
+  /** Reading never ends, as when the program of a cloud service cannot download the file. */
+  stuck = false;
   textReads = 0;
 
   constructor(
@@ -52,6 +61,7 @@ export class FakeFileHandle {
   }
 
   getFile() {
+    if (this.stuck) return new Promise<never>(() => undefined);
     if (this.permission !== 'granted') return Promise.reject(new DOMException('', 'NotAllowedError'));
     if (this.failRead) return Promise.reject(this.failRead);
     const { content } = this;
@@ -166,7 +176,7 @@ export class FakeTab {
       local: {
         read: () => {
           this.store = syncAppStore(this.storage, this.store);
-          return { data: this.store.data, stored: this.store.canWrite && !this.store.lastWriteFailed };
+          return { data: this.store.data, state: storedState(this.storage, this.store) };
         },
         restore: (data) => this.dispatch({ type: 'backup/restore', data }) === 'stored',
       },
@@ -184,7 +194,7 @@ export class FakeTab {
       lock: browser.lock,
       now: () => new Date().toISOString(),
       newId: () => `${name}-${Date.now()}-${(this.ids += 1)}`,
-      recovered: loaded.recovered,
+      dataLost: loaded.recovered || loaded.nothingStored,
       download: (text, source) => this.downloads.push({ text, source }),
       onLoaded: (from) => this.loadedFrom.push(from),
     });

@@ -31,14 +31,25 @@ describe('LinkedFileCard', () => {
       local: withInvoice('2026-09-001'),
       file: withInvoice('2026-09-002'),
       fileText: '',
+      missing: [],
     });
-    expect(html).toContain('1 faktura, 0 odběratelů, poslední faktura 2026-09-001 z 02. 09. 2026');
-    expect(html).toContain('1 faktura, 0 odběratelů, poslední faktura 2026-09-002 z 02. 09. 2026');
+    expect(html).toContain('bez údajů dodavatele, poslední faktura 2026-09-001 z 02. 09. 2026');
+    expect(html).toContain('bez údajů dodavatele, poslední faktura 2026-09-002 z 02. 09. 2026');
     expect([...html.matchAll(/<button[^>]*>([^<]*)/g)].map((match) => match[1])).toEqual([
       'Nechat data z prohlížeče',
       'Načíst data ze souboru',
       'Stáhnout verzi z prohlížeče',
       'Stáhnout verzi ze souboru',
+      'Odpojit soubor',
+    ]);
+  });
+
+  it('for a forgotten file offers to link it again or to let it go', () => {
+    const html = cardOf({ kind: 'forgotten' });
+    expect(html).toContain('Prohlížeč zapomněl připojený soubor. Připoj ho znovu.');
+    expect([...html.matchAll(/<button[^>]*>([^<]*)/g)].map((match) => match[1])).toEqual([
+      'Připojit existující soubor',
+      'Založit nový soubor',
       'Odpojit soubor',
     ]);
   });

@@ -11,27 +11,41 @@ export function fileProblem(error: unknown): FileProblem {
   return name === 'NotAllowedError' || name === 'SecurityError' ? 'permission' : 'failed';
 }
 
+// A synchronizing program may keep a read waiting for a download that never comes, and every tab with it.
+export const READ_LIMIT_MS = 30_000;
+
+/** The text of the file, or null for one over the size limit. Only for reads: a write is never left running. */
+async function readText(handle: FileSystemFileHandle): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('The file read did not finish.')), READ_LIMIT_MS);
+  });
+  const read = async () => {
+    const file = await handle.getFile();
+    return file.size > LIMITS.fileBytes ? null : file.text();
+  };
+  try {
+    return await Promise.race([read(), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Reads the file as untrusted input. Throws only when the permission is gone, which is no property of the file. */
 export async function readLinkedFile(handle: FileSystemFileHandle): Promise<RemoteContent> {
-  let text: string;
+  let text: string | null;
   try {
-    const file = await handle.getFile();
-    if (file.size > LIMITS.fileBytes) return { kind: 'tooLarge' };
-    text = await file.text();
+    text = await readText(handle);
   } catch (error) {
     const problem = fileProblem(error);
     if (problem === 'permission') throw error;
     return { kind: problem === 'missing' ? 'missing' : 'unreadable' };
   }
+  if (text === null) return { kind: 'tooLarge' };
   if (text.trim() === '') return { kind: 'empty', text };
   const change = readStoredChange(text);
   if (change.kind === 'data') return { kind: 'data', data: change.data, text };
   return change.kind === 'newer' ? { kind: 'newer' } : { kind: 'invalid', text };
-}
-
-async function stillHolds(handle: FileSystemFileHandle, expected: string): Promise<boolean> {
-  const file = await handle.getFile();
-  return file.size <= LIMITS.fileBytes && (await file.text()) === expected;
 }
 
 /**
@@ -47,7 +61,7 @@ export async function replaceLinkedFile(
   let unchanged: boolean;
   try {
     await writable.write(text);
-    unchanged = await stillHolds(handle, expected);
+    unchanged = (await readText(handle)) === expected;
     if (unchanged) await writable.close();
   } catch (error) {
     await discard(writable);

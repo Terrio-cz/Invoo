@@ -8,6 +8,11 @@ export interface LinkedFileRecord<H> {
   base: string | null;
   /** When that was, ISO date and time. */
   savedAt: string | null;
+  /**
+   * One side was found without any data and the user has not chosen yet. It is remembered, because after the next
+   * change that side no longer looks empty, and saving or loading it would answer for the user.
+   */
+  pending: boolean;
 }
 
 /** The version the last load or conflict choice replaced. */

@@ -132,7 +132,9 @@ test('an untouched settings form follows newer data, one with changes keeps them
     data.supplier.party.name = 'Druhá změna s.r.o.';
   });
   await returnToTab(page);
-  await expect(card(page)).toContainText('jsou novější data. Načtu je, jakmile zavřeš rozepsanou úpravu.');
+  await expect(card(page)).toContainText(
+    'jsou novější data. Načtu je, jakmile zavřeš rozepsanou úpravu, tady nebo v jiné záložce.',
+  );
   await expect(name).toHaveValue('Rozepsaný název s.r.o.');
 
   await page.getByRole('button', { name: 'Uložit údaje' }).click();
@@ -177,7 +179,9 @@ test('the version of the file is refused while an invoice is open for editing', 
   await page.goto('./#upravit-2026-09-001');
   const notice = page.getByRole('region', { name: 'Připojený soubor' });
   await notice.getByRole('button', { name: 'Načíst data ze souboru' }).click();
-  await expect(page.getByText('Nejdřív ulož nebo zavři rozepsanou úpravu, pak data ze souboru načtu.')).toBeVisible();
+  await expect(
+    page.getByText('Nejdřív ulož nebo zavři rozepsanou úpravu, tady nebo v jiné záložce, pak data ze souboru načtu.'),
+  ).toBeVisible();
   await expect(notice.getByRole('alert')).toContainText('se změnil jinde');
   await expect(page.getByLabel('Název nebo jméno')).toHaveValue('Odběratel Test a.s.');
 });
@@ -205,4 +209,42 @@ test('a focused button of the settings card is on the screen', async ({ page }) 
   const button = card(page).getByRole('button', { name: 'Založit nový soubor' });
   await button.focus();
   await expect(button).toBeInViewport({ ratio: 1 });
+});
+
+test('an open date form on the invoice detail makes newer data wait until it is closed', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await linkNewFile(page);
+  await createInvoice(page);
+  await page.getByRole('button', { name: 'Označit jako zaplacenou' }).click();
+  await expect.poll(() => readLinked(page)).toContain('"paidAt":"2026-09-02"');
+  await page.getByRole('button', { name: 'Změnit datum úhrady' }).click();
+  await changeElsewhere(page, (data) => {
+    data.invoices[0]!.customer.name = 'Odběratel z druhého počítače';
+  });
+  await returnToTab(page);
+  const notice = page.getByRole('region', { name: 'Připojený soubor' });
+  await expect(notice).toContainText('jsou novější data');
+  await page.getByRole('button', { name: 'Zrušit' }).click();
+  await expect(page.getByRole('article')).toContainText('Odběratel z druhého počítače');
+  await expect(notice).toBeHidden();
+});
+
+test('data removed from the browser while the page is open does not reach the file', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await linkNewFile(page);
+  await createInvoice(page);
+  await expect.poll(() => readLinked(page)).toContain('"number":"2026-09-001"');
+  const before = await readLinked(page);
+
+  await page.evaluate(() => localStorage.removeItem('invoo.data.v3'));
+  await returnToTab(page);
+  const notice = page.getByRole('region', { name: 'Připojený soubor' });
+  await expect(notice.getByRole('alert')).toContainText('Data z úložiště prohlížeče zmizela');
+  await page.getByRole('button', { name: 'Označit jako zaplacenou' }).click();
+  await expect(notice.getByRole('listitem').filter({ hasText: 'Liší se:' })).toContainText(
+    'změněné faktury 2026-09-001',
+  );
+  expect(await readLinked(page)).toBe(before);
 });

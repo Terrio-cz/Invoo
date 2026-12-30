@@ -4,7 +4,8 @@ import type { FileAccessSupport } from '../storage/fileSystemAccess';
 import type { LinkState } from '../storage/linkedFileState';
 import type { ChoiceOutcome, VersionSource } from '../storage/syncChoice';
 import { isBlank } from '../storage/syncDecision';
-import { CUSTOMERS, czechPlural, INVOICES } from './czechPlural';
+import { versionDiff } from '../storage/versionDiff';
+import { CUSTOMERS, czechPlural, INVOICES, ITEMS } from './czechPlural';
 
 const OFF =
   'Připoj si soubor a Invoo do něj bude data samo ukládat. Když ho dáš do složky, kterou synchronizuje OneDrive, ' +
@@ -31,10 +32,24 @@ function timeOf(isoTime: string): string {
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
+const NAMED = 3;
+
+/** "001, 002, 003 a další 2" */
+function someNumbers(numbers: string[]): string {
+  const named = numbers.slice(0, NAMED).join(', ');
+  return numbers.length > NAMED ? `${named} a další ${numbers.length - NAMED}` : named;
+}
+
 function conflictText(link: LinkState & { kind: 'conflict' }): string {
   const { name } = link;
   if (isBlank(link.file)) return `V souboru ${name} nejsou žádná data, tady ano. Vyber, co platí.`;
   if (isBlank(link.local)) return `Tady v prohlížeči nejsou žádná data, v souboru ${name} ano. Vyber, co platí.`;
+  if (link.missing.length > 0) {
+    return (
+      `V souboru ${name} chybí faktury, které tady máš (${someNumbers(link.missing)}). Smazal jsi je jinde, nebo ` +
+      'soubor někdo přepsal? Vyber, co platí.'
+    );
+  }
   return `Soubor ${name} se změnil jinde a tady máš taky změny. Vyber, co platí. Druhou verzi ti předtím stáhnu.`;
 }
 
@@ -63,7 +78,8 @@ function problemText({ name, problem }: LinkState & { kind: 'problem' }): string
 /** The states said on every page: the file does not get the data, or waits with newer ones. */
 export function isNoticed(link: LinkState): boolean {
   if (link.kind === 'unavailable') return link.linked;
-  return ['permission', 'conflict', 'problem', 'waiting'].includes(link.kind);
+  if (link.kind === 'paused') return link.gone;
+  return ['permission', 'conflict', 'problem', 'waiting', 'forgotten'].includes(link.kind);
 }
 
 /** What is going on with the linked file; `support` matters while none is linked. */
@@ -80,8 +96,14 @@ export function linkText(link: LinkState, support: FileAccessSupport): string {
         ? `Připojený soubor: ${link.name}.`
         : `Připojený soubor: ${link.name}. Naposledy uloženo ${dayOf(link.savedAt)} v ${timeOf(link.savedAt)}.`;
     case 'waiting':
-      return `V souboru ${link.name} jsou novější data. Načtu je, jakmile zavřeš rozepsanou úpravu.`;
+      return `V souboru ${link.name} jsou novější data. Načtu je, jakmile zavřeš rozepsanou úpravu, tady nebo v jiné záložce.`;
     case 'paused':
+      if (link.gone) {
+        return (
+          'Data z úložiště prohlížeče zmizela, proto teď do souboru neukládám. Co tu vidíš, se do prohlížeče vrátí ' +
+          's první uloženou změnou; po obnovení stránky se načtou data ze souboru.'
+        );
+      }
       return 'Do souboru teď neukládám: nejdřív vyřeš upozornění na ukládání v prohlížeči.';
     case 'permission':
       return link.permission === 'denied'
@@ -92,6 +114,8 @@ export function linkText(link: LinkState, support: FileAccessSupport): string {
       return conflictText(link);
     case 'problem':
       return problemText(link);
+    case 'forgotten':
+      return 'Prohlížeč zapomněl připojený soubor. Připoj ho znovu.';
     case 'unavailable':
       return link.linked
         ? 'Prohlížeč teď nepustil Invoo k údajům o připojeném souboru. Zatím ukládám jen sem do prohlížeče.'
@@ -99,14 +123,35 @@ export function linkText(link: LinkState, support: FileAccessSupport): string {
   }
 }
 
-/** "3 faktury, 2 odběratelé, poslední faktura 2026-09-003 z 02. 09. 2026" */
+/** "3 faktury, 2 odběratelé, 5 položek, dodavatel Ukázka s.r.o., poslední faktura 2026-09-003 z 02. 09. 2026" */
 export function versionSummary(data: AppData): string {
-  const counts = `${czechPlural(data.invoices.length, INVOICES)}, ${czechPlural(data.customers.length, CUSTOMERS)}`;
+  const parts = [
+    czechPlural(data.invoices.length, INVOICES),
+    czechPlural(data.customers.length, CUSTOMERS),
+    czechPlural(data.items.length, ITEMS),
+    data.supplier === null ? 'bez údajů dodavatele' : `dodavatel ${data.supplier.party.name || 'bez názvu'}`,
+  ];
   const last = data.invoices.reduce<AppData['invoices'][number] | null>(
     (best, invoice) => (!best || invoice.issueDate > best.issueDate ? invoice : best),
     null,
   );
-  return last ? `${counts}, poslední faktura ${last.number} z ${formatCzechDate(last.issueDate)}` : counts;
+  if (last) parts.push(`poslední faktura ${last.number} z ${formatCzechDate(last.issueDate)}`);
+  return parts.join(', ');
+}
+
+/** What the two versions of a conflict differ in: "změněné faktury 001; údaje dodavatele". */
+export function versionDifference(local: AppData, file: AppData): string {
+  const diff = versionDiff(local, file);
+  const parts = [
+    diff.onlyLocal.length > 0 && `faktury jen v prohlížeči ${someNumbers(diff.onlyLocal)}`,
+    diff.onlyFile.length > 0 && `faktury jen v souboru ${someNumbers(diff.onlyFile)}`,
+    diff.changedInvoices.length > 0 && `změněné faktury ${someNumbers(diff.changedInvoices)}`,
+    diff.supplier && 'údaje dodavatele',
+    diff.customers && 'uložení odběratelé',
+    diff.items && 'uložené položky',
+    diff.logos && 'loga',
+  ].filter((part) => part !== false);
+  return parts.length > 0 ? parts.join('; ') : 'pořadí faktur';
 }
 
 /** The file a version of the data is offered as. */
@@ -119,12 +164,12 @@ export function choiceText(outcome: ChoiceOutcome, choice: VersionSource): strin
   switch (outcome.result) {
     case 'applied': {
       const done = choice === 'browser' ? 'Platí data z prohlížeče.' : 'Platí data ze souboru.';
-      return outcome.kept ? `${done} Druhou verzi jsem ti stáhl a najdeš ji i v nastavení.` : done;
+      return outcome.kept ? `${done} Druhá verze se stahuje a najdeš ji i v nastavení.` : done;
     }
     case 'changed':
       return 'Data se mezitím změnila, nic jsem nepřepsal. Podívej se na ně znovu.';
     case 'held':
-      return 'Nejdřív ulož nebo zavři rozepsanou úpravu, pak data ze souboru načtu.';
+      return 'Nejdřív ulož nebo zavři rozepsanou úpravu, tady nebo v jiné záložce, pak data ze souboru načtu.';
     case 'notKept':
       return 'Druhou verzi se nepodařilo uschovat, proto jsem nic nepřepsal. Stáhni si ji a zkus to znovu.';
     case 'failed':

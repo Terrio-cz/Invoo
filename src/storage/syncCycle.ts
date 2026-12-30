@@ -3,7 +3,7 @@ import { backupText } from './backupFile';
 import type { LinkedFileRecord } from './linkedFileRecords';
 import type { LinkState } from './linkedFileState';
 import { decideSync, isBlank, withLaterBackupDate, type SyncDecision } from './syncDecision';
-import { advanceBase, withLinkedFile, type SyncDeps } from './syncSteps';
+import { advanceBase, pausedState, withLinkedFile, type SyncDeps } from './syncSteps';
 
 export interface CycleInput {
   /** The id of a link whose file the save picker has just made. */
@@ -47,11 +47,11 @@ export async function runCycle<H>(deps: SyncDeps<H>, input: CycleInput): Promise
     }
     // From here to the restore nothing waits, so what is checked is what gets replaced.
     const now = deps.local.read();
-    if (!now.stored) return { kind: 'paused', name: record.name };
+    if (now.state !== 'stored') return pausedState(deps, record.name, now.state);
     if (now.data !== data) return 'again';
     if (input.held()) return { kind: 'waiting', name: record.name };
     // A refused write leaves the base alone: the next start then loads the file again instead of saving old data.
-    if (!deps.local.restore(withLaterBackupDate(file, data))) return { kind: 'paused', name: record.name };
+    if (!deps.local.restore(withLaterBackupDate(file, data))) return pausedState(deps, record.name, 'unsaved');
     loaded = true;
     return advanceBase(deps, record, file);
   }
@@ -59,12 +59,12 @@ export async function runCycle<H>(deps: SyncDeps<H>, input: CycleInput): Promise
   async function attempt(record: LinkedFileRecord<H>): Promise<StepResult> {
     const { name } = record;
     const remote = await deps.file.read(record.handle);
-    const { data, stored } = deps.local.read();
-    if (!stored) return { kind: 'paused', name };
+    const { data, state } = deps.local.read();
+    if (state !== 'stored') return pausedState(deps, name, state);
     const base = deps.marker.read() === record.id ? record.base : null;
     baseKnown = base !== null;
     const created = record.base === null && record.id === input.createdId;
-    const decision = decideSync({ base, local: data, remote, created });
+    const decision = decideSync({ base, local: data, remote, created, pending: record.pending });
     switch (decision.action) {
       case 'settle':
         return decision.advance ? advanceBase(deps, record, data) : { kind: 'saved', name, savedAt: record.savedAt };
@@ -72,8 +72,11 @@ export async function runCycle<H>(deps: SyncDeps<H>, input: CycleInput): Promise
         return save(record, data, decision);
       case 'load':
         return (await deps.holds.whileFree(() => load(record, data, decision.file))) ?? { kind: 'waiting', name };
-      case 'ask':
-        return { kind: 'conflict', name, local: data, file: decision.file, fileText: decision.fileText };
+      case 'ask': {
+        if (decision.remember && !record.pending) await deps.records.writeLink({ ...record, pending: true });
+        const { file, fileText, missing } = decision;
+        return { kind: 'conflict', name, local: data, file, fileText, missing };
+      }
       case 'problem':
         return { kind: 'problem', name, problem: decision.problem, text: decision.text };
     }

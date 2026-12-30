@@ -109,7 +109,7 @@ describe('a linked file', () => {
 
   it('leaves the version it replaced to be downloaded', async () => {
     const { browser, file, tab } = await linkedTab();
-    file.content = text(withInvoices('002'));
+    file.content = text(withInvoices('001', '002'));
     await tab.sync.retry();
     expect(tab.sync.getState().replaced?.source).toBe('browser');
     expect(numbersIn(browser.records.replaced?.text ?? null)).toEqual(['001']);
@@ -213,12 +213,151 @@ describe('browser data that lost its history', () => {
     file.content = text(withInvoices('001', '002'));
     browser.storage.failingKeys.add(DATA_KEY);
     await tab.sync.retry();
-    expect(tab.state).toEqual({ kind: 'paused', name: 'data.json' });
+    expect(tab.state).toEqual({ kind: 'paused', name: 'data.json', gone: false });
     tab.close();
     browser.storage.failingKeys.clear();
     const next = await nextVisit(browser);
     expect(numbersOf(next.data)).toEqual(['001', '002']);
     expect(numbersIn(file.content)).toEqual(['001', '002']);
+  });
+});
+
+describe('browser data removed while the page is open', () => {
+  it.each([
+    ['with the whole storage', (storage: MemoryStorage) => storage.clear()],
+    ['alone', (storage: MemoryStorage) => storage.removeItem(DATA_KEY)],
+  ])('%s never lets a later edit or reload overwrite the file', async (_case, lose) => {
+    const { browser, file, tab } = await linkedTab();
+    const untouched = file.content;
+    lose(browser.storage);
+    await tab.sync.retry();
+    expect(tab.state).toEqual({ kind: 'paused', name: 'data.json', gone: true });
+    tab.change(saveInvoice('002'));
+    await passTime(3_000);
+    expect(tab.state.kind).toBe('conflict');
+    tab.close();
+    const next = await nextVisit(browser);
+    next.change(saveInvoice('003'));
+    await passTime(3_000);
+    expect(next.state.kind).toBe('conflict');
+    expect(file.content).toBe(untouched);
+  });
+
+  it('leads to a question also when an invoice is added after a reload, before the file may be read', async () => {
+    const { browser, file, tab } = await linkedTab();
+    const untouched = file.content;
+    tab.close();
+    browser.storage.removeItem(DATA_KEY);
+    file.permission = 'prompt';
+    const next = await nextVisit(browser);
+    next.change(saveInvoice('002'));
+    await passTime(1_500);
+    await next.sync.allow();
+    await passTime(1_000);
+    expect(next.state.kind).toBe('conflict');
+    expect(file.content).toBe(untouched);
+  });
+
+  it('while the file is being written leaves no marker behind', async () => {
+    const { browser, file, tab } = await linkedTab();
+    file.duringWrite = () => browser.storage.removeItem(DATA_KEY);
+    tab.change(saveInvoice('002'));
+    await passTime(1_500);
+    expect(tab.state).toMatchObject({ kind: 'paused', gone: true });
+    expect(browser.storage.getItem(SYNC_MARKER_KEY)).toBeNull();
+  });
+});
+
+describe('a question about a side without any data', () => {
+  it('is not answered by an edit or a reload when it is this side', async () => {
+    const { browser, file, tab } = await linkedTab();
+    tab.change({ type: 'backup/restore', data: emptyAppData() });
+    await passTime(1_500);
+    expect(tab.state.kind).toBe('conflict');
+    tab.change(saveInvoice('002'));
+    await passTime(1_500);
+    tab.close();
+    const next = await nextVisit(browser);
+    next.change(saveInvoice('003'));
+    await passTime(1_500);
+    expect(next.state.kind).toBe('conflict');
+    expect(numbersIn(file.content)).toEqual(['001']);
+  });
+
+  it('is not answered by a new invoice in the file', async () => {
+    const { file, tab } = await linkedTab();
+    file.content = text(emptyAppData());
+    await tab.sync.retry();
+    file.content = text(withInvoices('001', '009'));
+    await tab.sync.retry();
+    expect(tab.state.kind).toBe('conflict');
+    expect(numbersOf(tab.data)).toEqual(['001']);
+  });
+
+  it('is closed by the choice, and the file follows the data again', async () => {
+    const { file, tab } = await linkedTab();
+    file.content = text(emptyAppData());
+    await tab.sync.retry();
+    await tab.sync.resolve('browser');
+    tab.change(saveInvoice('002'));
+    await passTime(1_500);
+    expect(tab.state.kind).toBe('saved');
+    expect(numbersIn(file.content)).toEqual(['002', '001']);
+  });
+});
+
+describe('a file overwritten by another computer', () => {
+  it('that made a new one over it does not take the invoices away here', async () => {
+    const here = await new FakeTab(browserWith(withInvoices('001', '002', '003')), 'here').open();
+    const file = new FakeFileHandle('invoo-data.json');
+    await here.link(file, 'new');
+    // The save picker of the other browser empties the file.
+    file.content = '';
+    const there = await new FakeTab(browserWith(emptyAppData()), 'there').open();
+    await there.link(file, 'new');
+    await here.sync.retry();
+    there.change(saveInvoice('101'));
+    await passTime(1_500);
+    await here.sync.retry();
+    there.change(saveInvoice('102'));
+    await passTime(1_500);
+    await here.sync.retry();
+    expect(numbersIn(file.content)).toEqual(['102', '101']);
+    expect(here.state.kind).toBe('conflict');
+    expect(numbersOf(here.data)).toEqual(['001', '002', '003']);
+  });
+
+  it('is asked about by the numbers it lacks', async () => {
+    const { file, tab } = await linkedTab();
+    file.content = text(withInvoices('101'));
+    await tab.sync.retry();
+    expect(tab.state).toMatchObject({ kind: 'conflict', missing: ['001'] });
+    expect(numbersOf(tab.data)).toEqual(['001']);
+  });
+});
+
+describe('a link the browser forgot', () => {
+  it('is reported, and can be let go', async () => {
+    const { browser, tab } = await linkedTab();
+    tab.close();
+    browser.records.link = null;
+    const next = await nextVisit(browser);
+    expect(next.state).toEqual({ kind: 'forgotten' });
+    await next.sync.unlink();
+    await next.sync.retry();
+    expect(next.state).toEqual({ kind: 'off' });
+  });
+});
+
+describe('a file read that never ends', () => {
+  it('is given up, reported, and the file can be unlinked', async () => {
+    const { file, tab } = await linkedTab();
+    file.stuck = true;
+    void tab.sync.retry();
+    await passTime(30_000);
+    expect(tab.state).toMatchObject({ kind: 'problem', problem: 'unreadable' });
+    await tab.sync.unlink();
+    expect(tab.state).toEqual({ kind: 'off' });
   });
 });
 
@@ -337,7 +476,7 @@ describe('two tabs', () => {
     const { browser, file, tab } = await linkedTab();
     const saved = text(withInvoices('001', '002'));
     file.content = saved;
-    const link = { id: 'other', handle: file.asHandle(), name: file.name, base: saved, savedAt: NOW };
+    const link = { id: 'other', handle: file.asHandle(), name: file.name, base: saved, savedAt: NOW, pending: false };
     await browser.records.writeLink(link);
     await tab.sync.retry();
     expect(tab.state.kind).toBe('saved');
@@ -442,7 +581,7 @@ describe('a browser storage that does not hold the data', () => {
     const next = await nextVisit(browser);
     next.change(saveInvoice('002'));
     await passTime(1_500);
-    expect(next.state).toEqual({ kind: 'paused', name: 'data.json' });
+    expect(next.state).toEqual({ kind: 'paused', name: 'data.json', gone: false });
     expect(numbersIn(file.content)).toEqual(['001']);
   });
 });

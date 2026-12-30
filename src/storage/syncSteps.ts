@@ -11,8 +11,8 @@ import type { SyncMarker } from './syncMarker';
 export interface LocalData {
   read(): {
     data: AppData;
-    /** False while the browser storage does not hold the data: then the file is neither written nor loaded. */
-    stored: boolean;
+    /** See storedState: unless `stored`, the file is neither written nor loaded. */
+    state: 'stored' | 'gone' | 'unsaved';
   };
   /** Replaces the data; false when the browser refused to store it. */
   restore(data: AppData): boolean;
@@ -51,9 +51,10 @@ export async function withLinkedFile<H>(
   } catch {
     return { kind: 'unavailable', linked: deps.marker.read() !== null };
   }
-  if (record === null) return { kind: 'off' };
+  if (record === null) return { kind: deps.marker.read() === null ? 'off' : 'forgotten' };
   const { name, handle } = record;
-  if (!deps.local.read().stored) return { kind: 'paused', name };
+  const { state } = deps.local.read();
+  if (state !== 'stored') return pausedState(deps, name, state);
   try {
     const permission = await deps.file.permission(handle);
     return permission === 'granted' ? await step(record) : { kind: 'permission', name, permission };
@@ -61,6 +62,12 @@ export async function withLinkedFile<H>(
     if (error instanceof LinkedFileRecordsError) return { kind: 'unavailable', linked: true };
     return failure(deps, record, error);
   }
+}
+
+/** The marker says what the stored data descends from, so it goes with that data. */
+export function pausedState<H>(deps: SyncDeps<H>, name: string, state: 'gone' | 'unsaved'): LinkState {
+  if (state === 'gone') deps.marker.remove();
+  return { kind: 'paused', name, gone: state === 'gone' };
 }
 
 async function failure<H>(deps: SyncDeps<H>, record: LinkedFileRecord<H>, error: unknown): Promise<LinkState> {
@@ -76,15 +83,17 @@ async function failure<H>(deps: SyncDeps<H>, record: LinkedFileRecord<H>, error:
 
 /**
  * Records that file and browser both hold `data`. The marker goes last: when only one of the two writes is done, the
- * ids differ and the base is not trusted.
+ * ids differ and the base is not trusted. No marker is written beside data that is no longer stored.
  */
 export async function advanceBase<H>(
   deps: SyncDeps<H>,
   record: LinkedFileRecord<H>,
   data: AppData,
 ): Promise<LinkState> {
-  const next = { ...record, id: deps.newId(), base: backupText(data), savedAt: deps.now() };
+  const next = { ...record, id: deps.newId(), base: backupText(data), savedAt: deps.now(), pending: false };
   await deps.records.writeLink(next);
+  const { state } = deps.local.read();
+  if (state !== 'stored') return pausedState(deps, next.name, state);
   deps.marker.write(next.id);
   return { kind: 'saved', name: next.name, savedAt: next.savedAt };
 }

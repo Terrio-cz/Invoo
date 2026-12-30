@@ -18,7 +18,7 @@ export function LinkedFileCard({ support, sync, link, replaced }: LinkedFileCard
   const toast = useToast();
   const title = useRef<HTMLHeadingElement>(null);
   const onClick = useFocusAfterRemoval(() => title.current?.focus({ preventScroll: true }));
-  const linked = 'name' in link && link.name !== null;
+  const linked = link.kind === 'forgotten' || ('name' in link && link.name !== null);
 
   const download = async () => {
     if (!(await sync?.downloadReplaced())) toast('Nahrazená verze už v prohlížeči není.');
@@ -39,7 +39,7 @@ export function LinkedFileCard({ support, sync, link, replaced }: LinkedFileCard
         {linkText(link, support)}
       </p>
       {sync ? <LinkedFileActions link={link} sync={sync} plain="btn--outline" /> : null}
-      {link.kind === 'off' && sync ? (
+      {(link.kind === 'off' || link.kind === 'forgotten') && sync ? (
         <p className="field__hint">
           Soubor, který už máš, připoj přes Připojit existující soubor. Při zakládání nového by se přepsal.
         </p>

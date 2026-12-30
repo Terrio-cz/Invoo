@@ -42,6 +42,8 @@ export interface LoadedAppData {
   previousText: string | null;
   /** Text lies under the previous key next to the data key: an older Invoo saved it after the data moved on. */
   olderAside: boolean;
+  /** Neither the data key nor the previous one held anything: a first visit, or the data is gone. */
+  nothingStored: boolean;
   /** The data key holds a schema newer than this Invoo knows: it is left as it is. */
   newer: boolean;
 }
@@ -155,6 +157,7 @@ function loaded(data: AppData, special: Partial<LoadedAppData>): LoadedAppData {
     storedText: null,
     previousText: null,
     olderAside: false,
+    nothingStored: false,
     newer: false,
     ...special,
   };
@@ -215,13 +218,17 @@ export function loadAppData(storage: Storage): LoadedAppData {
       data = parseAppData(legacy);
     } catch {
       // The old key is never written, so the new data may be stored next to it.
-      return unreadable(storage, legacy, null, {});
+      return unreadable(storage, legacy, null, { nothingStored: true });
     }
   }
   migrateLegacyDraft(storage, data);
   const text = JSON.stringify(data);
   const saved = writeDataText(storage, text, null);
-  return loaded(data, { legacyBlocking: legacy !== null && !saved, storedText: saved ? text : null });
+  return loaded(data, {
+    legacyBlocking: legacy !== null && !saved,
+    storedText: saved ? text : null,
+    nothingStored: true,
+  });
 }
 
 /** The text under the data key as it is now; null when there is none or it cannot be read. */

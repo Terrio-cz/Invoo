@@ -2,7 +2,7 @@ import { backupText } from './backupFile';
 import type { LinkedFileRecord, ReplacedCopy } from './linkedFileRecords';
 import type { LinkState } from './linkedFileState';
 import { canonicalText, isBlank, withLaterBackupDate, type RemoteContent } from './syncDecision';
-import { advanceBase, withLinkedFile, type SyncDeps } from './syncSteps';
+import { advanceBase, pausedState, withLinkedFile, type SyncDeps } from './syncSteps';
 
 export type VersionSource = ReplacedCopy['source'];
 
@@ -58,10 +58,9 @@ export async function applyChoice<H>(
 
   async function apply(record: LinkedFileRecord<H>): Promise<LinkState> {
     if (choice === 'file' && held()) return stop('held');
-    const paused: LinkState = { kind: 'paused', name: record.name };
     const remote = await deps.file.read(record.handle);
     const local = deps.local.read();
-    if (!local.stored) return paused;
+    if (local.state !== 'stored') return pausedState(deps, record.name, local.state);
     if (!('text' in remote) || remote.text !== shownText) return stop('changed');
     if (shown.kind === 'conflict' && canonicalText(local.data) !== canonicalText(shown.local)) return stop('changed');
     if (choice === 'file' && remote.kind !== 'data') return stop('changed');
@@ -78,13 +77,15 @@ export async function applyChoice<H>(
 
     // From here to the restore nothing waits, so what is checked is what gets replaced.
     const now = deps.local.read();
-    if (!now.stored) return paused;
+    if (now.state !== 'stored') return pausedState(deps, record.name, now.state);
     if (now.data !== local.data) return stop('changed');
     if (choice === 'file' && held()) return stop('held');
     if (losing !== null) download(losing, source);
     let agreed = local.data;
     if (choice === 'file' && remote.kind === 'data') {
-      if (!deps.local.restore(withLaterBackupDate(remote.data, local.data))) return paused;
+      if (!deps.local.restore(withLaterBackupDate(remote.data, local.data))) {
+        return pausedState(deps, record.name, 'unsaved');
+      }
       agreed = remote.data;
     } else if ((await deps.file.replace(record.handle, backupText(local.data), remote.text)) === 'changed') {
       return stop('changed');

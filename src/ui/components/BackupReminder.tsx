@@ -45,7 +45,7 @@ export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
     const day = todayIso();
     downloadBackup({ ...data, lastBackupAt: day }, day);
     dispatch({ type: 'backup/exported', at: day });
-    toast(`Záloha se stáhla jako ${backupFileName(day)}.`, 'happy');
+    toast(`Záloha se stahuje jako ${backupFileName(day)}.`, 'happy');
     onClose();
   };
 

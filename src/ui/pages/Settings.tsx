@@ -153,7 +153,7 @@ export function Settings() {
     const today = todayIso();
     downloadBackup({ ...data, lastBackupAt: today }, today);
     dispatch({ type: 'backup/exported', at: today });
-    toast(`Záloha se stáhla jako ${backupFileName(today)}.`, 'happy');
+    toast(`Záloha se stahuje jako ${backupFileName(today)}.`, 'happy');
   };
 
   const clearFile = () => {

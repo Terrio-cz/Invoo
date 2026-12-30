@@ -151,17 +151,23 @@ k souboru znovu; do té doby se ukládá jen do prohlížeče a Invoo nabídne *
 
 **Když se data rozejdou:**
 
-- Změnil se jen soubor: Invoo ho načte. Změnil se jen prohlížeč: uloží se do souboru.
+- Změnil se jen soubor: Invoo ho načte. Když v něm ale chybí faktura, kterou máš tady, nejdřív se zeptá: mohl jsi ji
+  smazat jinde, nebo soubor někdo přepsal. Změnil se jen prohlížeč: uloží se do souboru.
 - Změnilo se obojí, na jedné straně data zmizela, nebo není jasné, z čeho data v prohlížeči vznikla (třeba po jejich
-  smazání nebo obnovení): Invoo nic nepřepíše a zeptá se, která verze platí. Obě ukáže i nabídne ke stažení. Verze se
-  neslučují. Výjimkou je prohlížeč úplně bez dat a bez známé historie: ten data ze souboru rovnou načte.
-- Druhou verzi Invoo před nahrazením stáhne a uchová i v prohlížeči. Stejně uchová data, která nahradilo automatické
-  načtení. V nastavení je najdeš jako **Nahrazená verze dat**; drží se jen ta poslední, do dalšího nahrazení nebo
-  odstranění.
-- Máš-li otevřenou úpravu faktury nebo neuložené změny v nastavení, novější data ze souboru počkají, dokud je nezavřeš.
-  Platí to i mezi záložkami a i pro volbu **Načíst data ze souboru**.
+  smazání nebo obnovení): Invoo nic nepřepíše a zeptá se, která verze platí. U obou ukáže, co v nich je a čím se liší, a
+  nabídne je ke stažení. Verze se neslučují a otázka počká na tvoji volbu, další úprava ani obnovení stránky ji
+  nezodpoví. Výjimkou je prohlížeč úplně bez dat a bez známé historie: ten data ze souboru rovnou načte.
+- Druhou verzi Invoo před nahrazením pošle ke stažení a uchová i v prohlížeči. Stejně uchová data, která nahradilo
+  automatické načtení. V nastavení je najdeš jako **Nahrazená verze dat**; drží se jen ta poslední, do dalšího
+  nahrazení nebo odstranění.
+- Máš-li otevřenou úpravu faktury, opravu data v jejím detailu nebo neuložené změny v nastavení, novější data ze souboru
+  počkají, dokud je nezavřeš. Platí to i mezi záložkami a i pro volbu **Načíst data ze souboru**.
 - Prázdný, poškozený, příliš velký (nad 10 MB), chybějící nebo nedostupný soubor data v prohlížeči nezmění. Prázdný
   nebo poškozený soubor se přepíše, jen když to potvrdíš.
+- Zmizí-li data z úložiště prohlížeče při otevřené stránce, do souboru se nic neuloží. Další změna je do prohlížeče
+  vrátí a Invoo se zeptá, která verze platí; po obnovení stránky se načtou ze souboru.
+- Soubor, který se do 30 vteřin nepodaří přečíst (třeba když ho cloud nestáhne), Invoo ohlásí a zkusí to znovu.
+- Ztratí-li prohlížeč záznam o připojeném souboru, Invoo to řekne a nabídne ho připojit znovu.
 
 Dokud je soubor uložený, Invoo nepřipomíná zálohu. **Odpojit soubor** jen zapomene propojení: soubor i data
 v prohlížeči zůstanou.

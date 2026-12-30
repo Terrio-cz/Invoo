@@ -8,6 +8,7 @@ import {
   pickNewFile,
   type FileAccessSupport,
 } from '../storage/fileSystemAccess';
+import { storedState } from '../storage/appStore';
 import { fileProblem, readLinkedFile, replaceLinkedFile } from '../storage/linkedFile';
 import { indexedDbRecords } from '../storage/linkedFileRecords';
 import type { LinkedFileSnapshot } from '../storage/linkedFileState';
@@ -47,12 +48,8 @@ export function LinkedFileProvider({ children }: { children: ReactNode }) {
       local: {
         read: () => {
           const store = latest();
-          // Migrated Invokit data that did not fit is only in memory until something is stored under the data key.
-          const onlyInMemory = loaded.legacyBlocking && store.storedText === null;
-          return {
-            data: store.data,
-            stored: persistent && store.canWrite && !store.newer && !store.lastWriteFailed && !onlyInMemory,
-          };
+          const state = persistent ? storedState(browserStorage().storage, store) : 'unsaved';
+          return { data: store.data, state };
         },
         restore: (file) => dispatch({ type: 'backup/restore', data: file }).result === 'stored',
       },
@@ -70,7 +67,7 @@ export function LinkedFileProvider({ children }: { children: ReactNode }) {
       lock: async (task) => navigator.locks.request(LOCK, task),
       now: () => new Date().toISOString(),
       newId: () => crypto.randomUUID(),
-      recovered: loaded.recovered,
+      dataLost: loaded.recovered || loaded.nothingStored,
       download: (text, source) => downloadText(text, versionFileName(source, todayIso())),
       onLoaded: (name) => toast(`Načetl jsem novější data ze souboru ${name}.`, 'happy'),
     });

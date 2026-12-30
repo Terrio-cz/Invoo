@@ -13,7 +13,12 @@ export type SyncDecision =
   /** File and browser hold the same data; `advance`: the base does not say so yet. */
   | { action: 'settle'; advance: boolean }
   | { action: 'save'; expected: string }
-  | { action: 'load' | 'ask'; file: AppData; fileText: string }
+  | { action: 'load'; file: AppData }
+  /**
+   * `missing`: numbers of the invoices whose absence in the file is the only reason to ask. `remember`: the question
+   * is about a side without any data and has to outlive its next change.
+   */
+  | { action: 'ask'; file: AppData; fileText: string; missing: string[]; remember: boolean }
   | { action: 'problem'; problem: RemoteProblem; text: string | null };
 
 export interface SyncInput {
@@ -23,6 +28,8 @@ export interface SyncInput {
   remote: RemoteContent;
   /** The file was made by the save picker for this link, so being empty is expected. */
   created: boolean;
+  /** An earlier question about a side without any data has not been answered. */
+  pending: boolean;
 }
 
 /**
@@ -52,27 +59,38 @@ export function isBlank(data: AppData): boolean {
   return data.supplier === null && data.invoices.length === 0 && data.customers.length === 0 && data.items.length === 0;
 }
 
+/** Numbers of the invoices the file lacks: deleted elsewhere, or the file was overwritten by one without them. */
+function missingInvoices(local: AppData, file: AppData): string[] {
+  const ids = new Set(file.invoices.map((invoice) => invoice.id));
+  return local.invoices.filter((invoice) => !ids.has(invoice.id)).map((invoice) => invoice.number);
+}
+
 /** What to do with the linked file. It saves or loads only when one side alone has changed since the base. */
-export function decideSync({ base, local, remote, created }: SyncInput): SyncDecision {
+export function decideSync({ base, local, remote, created, pending }: SyncInput): SyncDecision {
   if (remote.kind === 'empty' && created) return { action: 'save', expected: remote.text };
   if (remote.kind !== 'data') {
     return { action: 'problem', problem: remote.kind, text: 'text' in remote ? remote.text : null };
   }
   const { data: file, text: fileText } = remote;
   const save = { action: 'save', expected: fileText } as const;
-  const load = { action: 'load', file, fileText } as const;
-  const ask = { action: 'ask', file, fileText } as const;
+  const load = { action: 'load', file } as const;
+  const ask = { action: 'ask' as const, file, fileText, missing: [], remember: false };
 
   const before = readBase(base);
   const here = canonicalText(local);
   const there = canonicalText(file);
-  if (there === here) return { action: 'settle', advance: before !== here };
+  if (there === here) return { action: 'settle', advance: pending || before !== here };
+  if (pending) return { ...ask, remember: true };
   if (before === null) {
     if (isBlank(local)) return load;
     return isBlank(file) ? save : ask;
   }
-  if (here === before) return isBlank(file) ? ask : load;
-  if (there === before) return isBlank(local) ? ask : save;
+  if (here === before) {
+    if (isBlank(file)) return { ...ask, remember: true };
+    const missing = missingInvoices(local, file);
+    return missing.length > 0 ? { ...ask, missing } : load;
+  }
+  if (there === before) return isBlank(local) ? { ...ask, remember: true } : save;
   return ask;
 }
 

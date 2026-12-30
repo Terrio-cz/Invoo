@@ -17,6 +17,7 @@ import { ReminderCard } from '../components/ReminderCard';
 import { StatusChip } from '../components/StatusChip';
 import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
+import { useLoadHold } from '../LinkedFileProvider';
 import { paymentReminder } from '../paymentReminder';
 import { navigate, toHash } from '../router';
 import { useStore } from '../StoreProvider';
@@ -33,6 +34,8 @@ export function InvoiceDetail({ id }: { id: string }) {
   const [remindedUsed, setRemindedUsed] = useState(false);
   const invoice = data.invoices.find((item) => item.id === id);
   const [editing, setEditing] = useState<InvoiceMark | null>(null);
+  // The open date form was filled from the current data, so newer data from the linked file waits for it.
+  useLoadHold(editing !== null);
   const [lostForms, setLostForms] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   useDocumentTitle(invoice ? `Faktura ${invoice.number}` : 'Faktura nenalezena');

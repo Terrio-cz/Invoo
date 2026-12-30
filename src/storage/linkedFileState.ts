@@ -11,13 +11,18 @@ export type LinkState =
   | { kind: 'saved'; name: string; savedAt: string | null }
   /** The file is newer, and a form opened on the current data has to be closed first. */
   | { kind: 'waiting'; name: string }
-  /** The browser storage does not hold the data, so the file must not follow it. */
-  | { kind: 'paused'; name: string }
+  /** The browser storage does not hold the data, so the file must not follow it; `gone`: it was removed there. */
+  | { kind: 'paused'; name: string; gone: boolean }
   | { kind: 'permission'; name: string; permission: 'prompt' | 'denied' }
-  /** Both versions as they are shown; a choice applies only while they still are what file and browser hold. */
-  | { kind: 'conflict'; name: string; local: AppData; file: AppData; fileText: string }
+  /**
+   * Both versions as they are shown; a choice applies only while they still are what file and browser hold.
+   * `missing`: numbers of the invoices whose absence in the file is the only reason to ask.
+   */
+  | { kind: 'conflict'; name: string; local: AppData; file: AppData; fileText: string; missing: string[] }
   /** `text` is the content of an empty or invalid file, which the user may let be overwritten. */
   | { kind: 'problem'; name: string; problem: RemoteProblem | 'write'; text: string | null }
+  /** The browser storage says a file is linked, but the browser no longer has its record. */
+  | { kind: 'forgotten' }
   /** The browser refuses the storage that remembers the file; `linked`: one was linked before. */
   | { kind: 'unavailable'; linked: boolean };
 

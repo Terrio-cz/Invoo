@@ -16,7 +16,7 @@ export function LinkedFileNotice({ onClose }: LinkedFileNoticeProps) {
   const { kind } = link;
 
   if (!sync || !isNoticed(link)) return null;
-  const urgent = kind === 'conflict' || kind === 'problem' || kind === 'unavailable';
+  const urgent = kind !== 'permission' && kind !== 'waiting';
   return (
     <section className="container banner" aria-label="Připojený soubor" onClick={onClick}>
       <IconAlert size={18} />

@@ -123,6 +123,20 @@ export function syncAppStore(storage: Storage, store: AppStore): AppStore {
   return { ...takeOver(store, change.data), previousText: previous, olderTab: 'followed' };
 }
 
+/**
+ * Whether the browser storage holds the data of this store at this moment. `gone`: it did, and the key has been
+ * removed since. `unsaved`: it does not, for a reason the store knows (saving off, write refused) or because the text
+ * there is not readable.
+ */
+export function storedState(storage: Storage, store: AppStore): 'stored' | 'gone' | 'unsaved' {
+  if (!store.canWrite || store.lastWriteFailed) return 'unsaved';
+  const text = readDataText(storage);
+  if (text !== null) return text === store.storedText ? 'stored' : 'unsaved';
+  if (store.storedText !== null) return 'gone';
+  if (store.previousText === null) return 'unsaved';
+  return readPreviousText(storage) === store.previousText ? 'stored' : 'gone';
+}
+
 function write(storage: Storage, store: AppStore): AppStoreChange {
   if (!store.canWrite) return { store, written: 'off', problem: null };
   const text = JSON.stringify(store.data);
