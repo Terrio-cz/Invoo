@@ -48,6 +48,8 @@ class Google {
   /** What `prompt` each sign-in asked for. */
   readonly signIns: (string | null)[] = [];
   reachable = true;
+  /** How long the sign-in page takes to answer, ms. */
+  delay = 0;
 
   constructor(readonly drive: FakeDrive) {}
 
@@ -63,10 +65,10 @@ class Google {
           ? answer
           : { access_token: this.drive.issue(answer.account), expires_in: '3599', scope: DRIVE_SCOPE };
       const back = `${asked.get('redirect_uri')}#${new URLSearchParams({ state: asked.get('state') ?? '', ...given })}`;
-      await route.fulfill({
-        contentType: 'text/html',
-        body: `<script>location.replace(${JSON.stringify(back)})</script>`,
-      });
+      await new Promise((resolve) => setTimeout(resolve, this.delay));
+      const body = `<script>location.replace(${JSON.stringify(back)})</script>`;
+      // The browser may have given the sign-in up meanwhile.
+      await route.fulfill({ contentType: 'text/html', body }).catch(() => undefined);
     });
     await context.route('https://www.googleapis.com/**', async (route) => {
       const request = route.request();
@@ -150,6 +152,7 @@ test.describe('with Google Drive', () => {
     expect(numbersOn(google.drive)).toEqual([['001', '002', '003']]);
     expect(page.url()).toBe(`${appUrl}#faktury`);
     await expect(page.getByRole('region', { name: 'Připomenutí zálohy' })).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('invoo.drive.offer.v1'))).toBe('closed');
 
     await anHourLater(context, page);
     await expect.poll(() => google.signIns).toEqual(['consent select_account', 'none']);
@@ -191,6 +194,83 @@ test.describe('with Google Drive', () => {
     expect(google.signIns).toHaveLength(1);
   });
 
+  test('a sign-in page that answers late takes no typed text away', async ({ context }) => {
+    const google = new Google(new FakeDrive());
+    await google.serve(context);
+    const page = await openWith(context, ['001', '002', '003']);
+    await connect(page);
+    google.delay = 15_000;
+    const left = page.waitForRequest(
+      (request) => request.isNavigationRequest() && request.url().includes('/o/oauth2/'),
+    );
+    // The reload ends only once the app is shown.
+    await anHourLater(context, page);
+    await left;
+    const started = Date.now();
+    await expect(invoiceLink(page, '002')).toBeVisible({ timeout: 13_000 });
+    await expect(notice(page).getByRole('button')).toHaveText(['Přihlásit se znovu']);
+    await page.goto(`${appUrl}#upravit-002`);
+    const note = page.getByLabel('Text pod součtem');
+    await note.fill('Rozepsaná poznámka');
+    await page.waitForTimeout(Math.max(0, 17_000 - (Date.now() - started)));
+    await expect(note).toHaveValue('Rozepsaná poznámka');
+    expect(page.url()).toBe(`${appUrl}#upravit-002`);
+    expect(google.signIns).toEqual(['consent select_account', 'none']);
+  });
+
+  test('coming back to a new invoice being written does not leave for Google', async ({ context }) => {
+    const google = new Google(new FakeDrive());
+    await google.serve(context);
+    const page = await openWith(context, ['001', '002', '003']);
+    await connect(page);
+    await page.goto(`${appUrl}#nova-faktura`);
+    const checks: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().startsWith('https://accounts.google.com/')) checks.push(request.url());
+    });
+    await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
+    const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await comeBack();
+    // Longer than the check of Google may take.
+    await page.waitForTimeout(3_000);
+    expect(checks).toEqual([]);
+    expect(page.url()).toBe(`${appUrl}#nova-faktura`);
+
+    await page.goto(`${appUrl}#faktury`);
+    await expect.poll(() => google.signIns).toEqual(['consent select_account', 'none']);
+  });
+
+  test('invoices deleted on Google Drive are saved there again after a click', async ({ context }) => {
+    const google = new Google(new FakeDrive());
+    await google.serve(context);
+    const page = await openWith(context, ['001', '002', '003']);
+    await connect(page);
+    for (const file of google.drive.files) file.trashed = true;
+    await page.reload();
+    await expect(notice(page)).toContainText('Faktury na Google Disku někdo smazal. Tady je pořád máš.');
+    await notice(page).getByRole('button', { name: 'Uložit je tam znovu' }).click();
+    await expect(notice(page)).toHaveCount(0);
+    // The deleted file stays as it is, and a new one gets the invoices.
+    const all = ['001', '002', '003'];
+    await expect.poll(() => numbersOn(google.drive)).toEqual([all, all]);
+  });
+
+  test('another account is used only after the user says so', async ({ context }) => {
+    const google = new Google(new FakeDrive());
+    await google.serve(context);
+    const page = await openWith(context, ['001', '002', '003']);
+    await connect(page);
+    google.answer = { account: 'petr' };
+    await anHourLater(context, page);
+    await expect(notice(page)).toContainText(
+      'Tohle je jiný účet Google (petr@example.test). Faktury máš v účtu jana@example.test.',
+    );
+    expect(google.drive.files.map((file) => file.owner)).toEqual(['jana']);
+    await notice(page).getByRole('button', { name: 'Použít tenhle účet' }).click();
+    await expect(notice(page)).toHaveCount(0);
+    expect(google.drive.files.map((file) => file.owner)).toEqual(['jana', 'petr']);
+  });
+
   test('another computer asks which invoices to keep, and keeps the others too', async ({ context, browser }) => {
     const google = new Google(new FakeDrive());
     await google.serve(context);
@@ -202,7 +282,10 @@ test.describe('with Google Drive', () => {
     const page = await openWith(second, ['007', '008', '009']);
     await connectButton(page).click();
     await expect(notice(page).getByRole('alert')).toContainText('Na Google Disku jsou jiné faktury než tady.');
-    await expect(notice(page)).toContainText('jen tady: 007, 008, 009; jen na Disku: 001, 002');
+    const choices = notice(page).getByRole('listitem');
+    await expect(choices).toHaveCount(2);
+    await expect(choices.first()).toContainText('Zmizí 3 faktury: 007, 008, 009.');
+    await expect(choices.last()).toContainText('Zmizí 4 faktury: 001, 002, 003 a další 1.');
     const download = page.waitForEvent('download');
     await notice(page).getByRole('button', { name: 'Nechat tyhle Faktury z Google Disku' }).click();
     expect((await download).suggestedFilename()).toBe('invoo-faktury-z-tohohle-zarizeni-2026-09-02.json');
