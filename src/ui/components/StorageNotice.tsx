@@ -38,7 +38,9 @@ export function StorageNotice() {
 
   // The first write replaces the unreadable data, so it waits for the download and the user's consent.
   const resumeSaving = () => {
-    const agreed = window.confirm('Zapnout ukládání? Původní data se v prohlížeči přepíšou, zůstanou jen v souboru.');
+    const agreed = window.confirm(
+      'Zapnout ukládání? Původní data se v prohlížeči přepíšou. Nejdřív zkontroluj, že se soubor s nimi opravdu stáhl.',
+    );
     if (!agreed) return;
     if (dispatch({ type: 'saving/resume' }).result === 'stored')
       toast('Ukládání je zapnuté, data jsou uložená.', 'happy');
@@ -56,7 +58,12 @@ export function StorageNotice() {
   // Only the text that was downloaded is removed: what the older tab saved after the download stays.
   const removeOlder = () => {
     if (olderTaken === null) return;
-    if (!window.confirm('Odstranit data starší záložky z tohoto prohlížeče? Zůstanou jen ve staženém souboru.')) return;
+    if (
+      !window.confirm(
+        'Odstranit data starší záložky z tohoto prohlížeče? Nejdřív zkontroluj, že se soubor s nimi opravdu stáhl.',
+      )
+    )
+      return;
     if (dropOlder(olderTaken)) {
       toast('Data starší záložky jsou z prohlížeče pryč.', 'happy');
     } else {
@@ -66,11 +73,15 @@ export function StorageNotice() {
   };
 
   const removeOld = () => {
-    if (!window.confirm('Odstranit stará data Invokitu z tohoto prohlížeče? Záloha, kterou sis stáhl, je obsahuje.')) {
+    if (
+      !window.confirm(
+        'Odstranit stará data Invokitu z tohoto prohlížeče? Nejdřív zkontroluj, že se záloha opravdu stáhla.',
+      )
+    ) {
       return;
     }
     if (removeLegacy()) toast('Stará data Invokitu jsou pryč a nová data jsou uložená.', 'happy');
-    else toast('Data se ani teď nepodařilo uložit. Záloha je ve stažených souborech.');
+    else toast('Data se ani teď nepodařilo uložit. Zkontroluj, že máš staženou zálohu.');
   };
 
   return (

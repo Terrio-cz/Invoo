@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Shell } from './components/Shell';
 import { ToastProvider } from './components/Toast';
+import { LinkedFileProvider } from './LinkedFileProvider';
 import { InvoiceDetail } from './pages/InvoiceDetail';
 import { InvoiceEditor } from './pages/InvoiceEditor';
 import { InvoiceList } from './pages/InvoiceList';
@@ -46,7 +47,9 @@ export function App() {
   return (
     <ToastProvider>
       <StoreProvider>
-        <Routed />
+        <LinkedFileProvider>
+          <Routed />
+        </LinkedFileProvider>
       </StoreProvider>
     </ToastProvider>
   );

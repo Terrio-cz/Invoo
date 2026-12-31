@@ -34,7 +34,8 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   (hodně bílého místa); výchozí se vybírá v nastavení s náhledem (z nastavení se tiskne jen tento náhled),
   u každé faktury jde v editoru změnit
 - volitelná barva zvýraznění (barví jen plochy, text na nich zůstává čitelný; Klasik se tiskne černobíle), volitelné
-  logo dodavatele (PNG, JPEG nebo WebP do 5 MB, zmenší se samo, zůstane jen v prohlížeči a v záloze) a patička
+  logo dodavatele (PNG, JPEG nebo WebP do 5 MB, zmenší se samo, zůstane jen v prohlížeči, v záloze a v připojeném
+  souboru) a patička
   „Vystaveno v Invoo“, kterou jde vypnout; každá uložená faktura si vzhled pamatuje, pozdější změna nastavení ji
   nezmění
 - přehled faktur se stavem platby (zaplaceno, čeká, po splatnosti), statistiky za rok, 12 měsíců a podle odběratelů,
@@ -58,6 +59,9 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   otevření zvol UTF-8, oddělovač středník a nezaškrtávej „Pole v uvozovkách jako text“. Export nenahrazuje zálohu
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
 - rozepsaná nová faktura přežije zavření stránky
+- data se můžou sama ukládat do souboru, který si připojíš, a při dalším otevření se z něj načíst; ve složce
+  synchronizované s cloudem tak máš stejná data na víc počítačích (Chrome a Edge na počítači, viz
+  [Připojený soubor](#připojený-soubor))
 - neplátci DPH ukáže obrat za kalendářní rok proti limitu 2 000 000 Kč, upozorní od 80 % (1 600 000 Kč), po překročení
   limitu i nad 2 536 500 Kč, kdy se plátcem stává hned následující den (§ 4a, § 6 a lhůta pro přihlášku podle § 94
   odst. 1 zákona č. 235/2004 Sb.); překročený limit z loňska zůstane zobrazený i v novém roce; počítá jen faktury
@@ -75,6 +79,9 @@ vždy až na tvoje kliknutí nebo Enter:
   odešleš ho ty.
 
 Bez toho se neposílá nic a všechny údaje jde vyplnit ručně.
+
+Ani připojený soubor Invoo nikam neposílá, jen ho zapíše na disk. Když ho dáš do složky synchronizované s cloudem
+(OneDrive, Google Drive, Dropbox), nahraje ho tam program té služby a platí její podmínky.
 
 ## Data a záloha
 
@@ -148,6 +155,74 @@ připomenutí, jaký měla při otevření, ale bez loga, pokud se s ní z prohl
 Přechod z Invokitu (dřívější název aplikace): data ze starého klíče `invokit.data.v1` i zálohy verze 1 se při prvním
 spuštění nebo při obnově automaticky převedou na aktuální verzi se stejnými částkami; starý klíč zůstává v prohlížeči
 beze změny.
+
+### Připojený soubor
+
+V nastavení jde připojit soubor, do kterého Invoo samo ukládá všechna data ve stejném formátu jako zálohu. Prohlížeč
+zůstává hlavním úložištěm: změna se nejdřív uloží do něj a asi za vteřinu a půl do souboru. Při otevření stránky a při
+návratu na její kartu se Invoo do souboru podívá a novější data z něj načte.
+
+**Podporované prohlížeče:** Chrome, Edge a další prohlížeče postavené na Chromiu na počítači. Firefox a Safari zapisovat
+přímo do vybraného souboru neumí: Invoo to v nastavení napíše a zůstává ruční záloha. Stránka musí běžet na zabezpečené
+adrese (https) a ne vložená v jiné stránce.
+
+**Připojení:** na prvním počítači **Založit nový soubor**, na dalších **Připojit existující soubor**. Existující soubor
+nevybírej při zakládání nového, prohlížeč by ho vyprázdnil. Prohlížeč se může po čase nebo po restartu zeptat na přístup
+k souboru znovu; do té doby se ukládá jen do prohlížeče a Invoo nabídne **Povolit přístup**.
+
+**Když se data rozejdou:**
+
+- Změnil se jen prohlížeč: uloží se do souboru. Změnil se jen soubor: Invoo ho načte, když navazuje na data, která máš
+  tady, tedy když ho uložil počítač, který tvoji poslední verzi už měl. Tak se na druhý počítač dostane i smazání
+  faktury, bez otázky.
+- Synchronizovaná složka nechá ten soubor, který přišel poslední, i když ho uložil počítač, který tvoje poslední změny
+  ještě neměl, nebo když cloud vrátil starší verzi. Takový soubor Invoo nenačte a zeptá se, která verze platí. Stejně
+  se zeptá na obyčejnou zálohu, kterou někdo položí na místo připojeného souboru.
+- Změnilo se obojí, na jedné straně data zmizela, nebo není jasné, z čeho data v prohlížeči vznikla (třeba po jejich
+  smazání nebo obnovení): Invoo nic nepřepíše a zeptá se, která verze platí. U obou ukáže, co v nich je a čím se liší, a
+  nabídne je ke stažení. Verze se neslučují a otázka počká na tvoji volbu, další úprava ani obnovení stránky ji
+  nezodpoví. Výjimkou je prohlížeč úplně bez dat a bez známé historie: ten data ze souboru rovnou načte.
+- Druhou verzi Invoo před nahrazením pošle ke stažení a uchová i v prohlížeči. Stejně uchová data, která nahradilo
+  automatické načtení. V nastavení je najdeš jako **Nahrazená verze dat**; drží se jen ta poslední, do dalšího
+  nahrazení nebo odstranění.
+- Máš-li otevřenou úpravu faktury, opravu data v jejím detailu nebo neuložené změny v nastavení, novější data ze souboru
+  počkají, dokud je nezavřeš. Platí to i mezi záložkami a i pro volbu **Načíst data ze souboru**.
+- Prázdný, poškozený, příliš velký (nad 10 MB), chybějící nebo nedostupný soubor data v prohlížeči nezmění. Prázdný
+  nebo poškozený soubor se přepíše, jen když to potvrdíš.
+- Zmizí-li data z úložiště prohlížeče při otevřené stránce, do souboru se nic neuloží. Další změna je do prohlížeče
+  vrátí a Invoo se zeptá, která verze platí; po obnovení stránky se načtou ze souboru.
+- Soubor, který se do 30 vteřin nepodaří přečíst (třeba když ho cloud nestáhne), Invoo ohlásí a zkusí to znovu.
+- Ztratí-li prohlížeč záznam o připojeném souboru, Invoo to řekne a nabídne ho připojit znovu.
+
+Dokud je soubor uložený, Invoo nepřipomíná zálohu. **Odpojit soubor** jen zapomene propojení: soubor i data
+v prohlížeči zůstanou.
+
+Aby Invoo poznalo, který soubor navazuje na který, zapisuje do něj navíc klíč `sync`: ke každému prohlížeči, který do
+souboru zapsal, náhodný technický identifikátor a počet jeho zápisů. Soubor, který Invoo převezme bez tohoto klíče
+(třeba zálohu), si místo toho označí krátkým otiskem spočítaným z jeho dat. O tobě ani o zařízení v klíči nic není.
+Soubor jde dál obnovit jako každou zálohu, při obnově se klíč přeskočí. Záloha stažená z Invoo ho neobsahuje;
+**Stáhnout verzi ze souboru** a uchovaná nahrazená verze ze souboru jsou ale přesný obsah souboru, tedy i s klíčem
+`sync`.
+
+Propojení, identifikátor tohohle prohlížeče, poslední společná verze dat a nahrazená verze jsou v IndexedDB (databáze
+`invoo`), značka, ke které verzi patří data v prohlížeči, v `localStorage` pod klíčem `invoo.linkedFile.v1`. Ani jedno
+není součástí zálohy.
+
+Co je dobré vědět:
+
+- Když uložíš na dvou počítačích dřív, než cloud soubor přenese, Invoo se zeptá na tom, ke kterému dorazí soubor toho
+  druhého. Synchronizační služba si k tomu může vytvořit vlastní kopii souboru s konfliktem; tu Invoo nevidí, jde ale
+  obnovit jako záloha.
+- Po volbě v otázce Invoo soubor zapíše znovu, i když platí data ze souboru: ostatní počítače tak vybranou verzi
+  převezmou bez další otázky. Nepodaří-li se ten zápis, volba platí dál a další počítač se může zeptat ještě jednou;
+  stejně se zeptá na změnu, kterou jiný počítač uložil dřív, než k němu vybraná verze dorazila.
+- Zkopíruješ-li celý profil prohlížeče na jiný počítač nebo ho obnovíš ze starší kopie, mají dva prohlížeče stejný
+  identifikátor. Invoo to pozná, jakmile jeden z nich dostane soubor s vyšším počtem zápisů, než sám udělal: zeptá se
+  a dál zapisuje pod novým identifikátorem. Když ale takový prohlížeč uloží změnu dřív, než ten soubor uvidí, může se
+  jeho verze na jiném počítači načíst bez otázky místo novější.
+- Zavřeš-li stránku dřív, než se zápis do souboru dokončí, zůstane v souboru předchozí obsah. Změna je v prohlížeči a do
+  souboru se uloží při dalším otevření.
+- Rozepsaná nová faktura se do souboru neukládá, stejně jako do zálohy.
 
 ## Vývoj
 

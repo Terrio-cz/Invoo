@@ -12,6 +12,8 @@ export interface BackupReminderInput {
   persistent: boolean;
   canWrite: boolean;
   legacyBlocking: boolean;
+  /** The linked file holds the data, which does the work of a backup. */
+  fileSaved: boolean;
 }
 
 /** Why to remind the user of a backup, or null when there is no reason to; all dates are ISO. */
@@ -23,10 +25,11 @@ export function backupReminder({
   persistent,
   canWrite,
   legacyBlocking,
+  fileSaved,
 }: BackupReminderInput): 'never' | 'old' | null {
   // In these states the app already shows a stronger warning about saving.
   if (!persistent || !canWrite || legacyBlocking) return null;
-  if (invoiceCount === 0) return null;
+  if (invoiceCount === 0 || fileSaved) return null;
   if (snoozedOn !== null) {
     const snoozedFor = diffDays(snoozedOn, today);
     // A snooze date in the future (the clock moved back) must not mute the reminder for good.

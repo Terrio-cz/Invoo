@@ -1,7 +1,8 @@
-import { useRef, type ReactNode } from 'react';
+import { useCallback, useRef, type ReactNode } from 'react';
 import { toHash, type Route } from '../router';
 import { BackupReminder } from './BackupReminder';
 import { IconList, IconPlus, IconSettings, IconShield } from './Icons';
+import { LinkedFileNotice } from './LinkedFileNotice';
 import { Logo } from './Logo';
 import { StorageNotice } from './StorageNotice';
 
@@ -14,6 +15,7 @@ interface ShellProps {
 export function Shell({ route, children }: ShellProps) {
   const inApp = route.name !== 'uvod';
   const main = useRef<HTMLElement>(null);
+  const focusMain = useCallback(() => main.current?.focus({ preventScroll: true }), []);
   const current = (...names: Route['name'][]) => (names.includes(route.name) ? 'page' : undefined);
 
   return (
@@ -33,7 +35,7 @@ export function Shell({ route, children }: ShellProps) {
             <a
               className="local-pill"
               href={toHash({ name: 'nastaveni' })}
-              title="Data se ukládají jen v tomhle prohlížeči. Zálohu najdeš v nastavení."
+              title="Data jsou v tomhle prohlížeči, případně v souboru, který si připojíš."
             >
               <IconShield size={16} />
               Data jen u tebe
@@ -47,7 +49,8 @@ export function Shell({ route, children }: ShellProps) {
       </header>
 
       <StorageNotice />
-      <BackupReminder hidden={!inApp} onClose={() => main.current?.focus({ preventScroll: true })} />
+      <LinkedFileNotice onClose={focusMain} />
+      <BackupReminder hidden={!inApp} onClose={focusMain} />
 
       <main className="main" ref={main} tabIndex={-1}>
         {children}
@@ -56,7 +59,7 @@ export function Shell({ route, children }: ShellProps) {
       <footer className="footer">
         <div className="container footer__in">
           <Logo size={24} />
-          <p>Faktury s QR platbou. Zdarma, bez registrace, s daty jen v tvém prohlížeči.</p>
+          <p>Faktury s QR platbou. Zdarma, bez registrace, s daty jen u tebe.</p>
           <p className="footer__note">
             Invoo nemá server a faktury nikam neposílá. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.
           </p>

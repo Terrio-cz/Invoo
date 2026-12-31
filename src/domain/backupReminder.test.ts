@@ -9,6 +9,7 @@ const base = {
   persistent: true,
   canWrite: true,
   legacyBlocking: false,
+  fileSaved: false,
 };
 
 describe('backupReminder', () => {
@@ -24,6 +25,7 @@ describe('backupReminder', () => {
     ['the browser blocks storage', { persistent: false }],
     ['saving is off', { canWrite: false }],
     ['the Invokit data do not fit', { legacyBlocking: true }],
+    ['the linked file is saved', { fileSaved: true }],
   ])('stays silent when %s', (_case, state) => {
     expect(backupReminder({ ...base, ...state })).toBeNull();
   });

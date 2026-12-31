@@ -37,6 +37,8 @@ interface Store {
    * an unsaved change as saved, nor a rejected one as made.
    */
   dispatch: (action: AppStoreAction) => AppStoreOutcome;
+  /** The store as the browser storage has it now, without waiting for a render: another tab may have written. */
+  latest: () => AppStore;
   /** The unsaved new invoice; null when there is none. */
   loadDraft: () => Invoice | null;
   /** Keeps the unsaved new invoice (null clears it): in the browser, or for this visit only while it cannot be written. */
@@ -88,6 +90,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     current.current = next;
     setStore(next);
   }, []);
+
+  const latest = useCallback(() => {
+    adopt(syncAppStore(storage, current.current));
+    return current.current;
+  }, [adopt, storage]);
 
   const dispatch = useCallback(
     (action: AppStoreAction): AppStoreOutcome => {
@@ -153,6 +160,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       value={{
         data: store.data,
         dispatch,
+        latest,
         loadDraft,
         saveDraft,
         persistent,
