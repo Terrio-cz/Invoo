@@ -81,6 +81,14 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange }: I
 
   const rowNumbers = () => list.current?.querySelectorAll<HTMLElement>('.invoice-row__number') ?? [];
 
+  const focusPressedFilter = () => section.current?.querySelector<HTMLElement>('.filter[aria-pressed="true"]')?.focus();
+
+  // The pressed button leaves with the empty state.
+  const showAll = () => {
+    flushSync(() => change({ filter: 'all', query: '' }));
+    focusPressedFilter();
+  };
+
   const showMore = () => {
     flushSync(() => setView((old) => ({ ...old, shown: old.shown * 2 })));
     // The button follows the new rows and may be gone: without this a keyboard user loses the place.
@@ -94,7 +102,8 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange }: I
     if (button.isConnected) return;
     const numbers = rowNumbers();
     const next = numbers[Math.min(index, numbers.length - 1)];
-    (next ?? section.current?.querySelector<HTMLElement>('.filter[aria-pressed="true"]'))?.focus();
+    if (next) next.focus();
+    else focusPressedFilter();
   };
 
   const setPaid = (invoice: Invoice) => {
@@ -178,7 +187,7 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange }: I
               Vystavit fakturu
             </a>
           ) : (
-            <button type="button" className="btn btn--outline" onClick={() => change({ filter: 'all', query: '' })}>
+            <button type="button" className="btn btn--outline" onClick={showAll}>
               Zobrazit všechny
             </button>
           )}

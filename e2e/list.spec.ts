@@ -81,7 +81,8 @@ test('a list left open past midnight shows the new statuses on the next search',
   await context.clock.setFixedTime(new Date('2026-09-17T10:00:00+02:00'));
   await page.getByRole('searchbox', { name: /^Hledat podle/ }).fill('alfa');
   await expect(overdue).toHaveText('Po splatnosti3');
-  await expect(page.locator('.invoice-row__status')).toHaveText(['Po splatnosti']);
+  const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: '2026-09-001', exact: true }) });
+  await expect(row.getByText('Po splatnosti', { exact: true })).toBeVisible();
 });
 
 test('focus stays in the list when marking paid removes the row from a status filter', async ({ page }) => {
@@ -100,4 +101,15 @@ test('focus stays in the list when marking paid removes the row from a status fi
   await expect(link('2026-09-003')).toBeFocused();
   await pay('2026-09-003').press('Enter');
   await expect(pending).toBeFocused();
+});
+
+test('focus goes to the filter when showing everything removes the empty state', async ({ page }) => {
+  await page.goto('./');
+  await restoreBackup(page, manyInvoices(3, 1));
+  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+  await page.getByRole('button', { name: /^Čekají na platbu/ }).click();
+  await page.getByRole('searchbox', { name: /^Hledat podle/ }).fill('zzz');
+
+  await page.getByRole('button', { name: 'Zobrazit všechny' }).press('Enter');
+  await expect(page.getByRole('button', { name: /^Všechny/ })).toBeFocused();
 });
