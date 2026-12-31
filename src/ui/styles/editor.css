@@ -51,8 +51,9 @@ html:has(.savebar) {
   min-width: 1.4em;
   max-width: 100%;
   height: var(--fh);
-  /* The copy of a long text must not widen the page: it only measures, up to the line. */
-  overflow: hidden;
+  /* The copy of a long text must not widen the page. Clip, not hidden: a scroll container would give the field its
+     bottom edge for a baseline and drop the words of the sentence below the written ones. */
+  overflow: clip;
   padding: 0 0.4em;
   white-space: pre;
 }
@@ -489,7 +490,7 @@ html:has(.savebar) {
 }
 
 .pick__text strong {
-  overflow: hidden;
+  overflow: clip;
   font-weight: 600;
   text-overflow: ellipsis;
   display: -webkit-box;

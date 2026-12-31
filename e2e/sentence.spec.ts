@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { baselineOffsets } from './baselines';
 import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
 import { detailPage } from './detailPage';
 import { expect, test } from './test';
@@ -97,3 +98,21 @@ test('the focus stays on the page when a button of a tray leaves with its click'
   await page.keyboard.press('Enter');
   await expect(editor.price(page)).toBeFocused();
 });
+
+for (const width of [360, 768, 1280]) {
+  test(`the words of the sentence and the text of its fields stand on one line at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('./#nova-faktura');
+    await page.evaluate(() => document.fonts.ready);
+    const expectOneLine = async () => {
+      const offsets = await baselineOffsets(page);
+      expect(offsets.length).toBeGreaterThan(3);
+      for (const offset of offsets) expect(Math.abs(offset)).toBeLessThanOrEqual(1.5);
+    };
+    await expectOneLine();
+    await editor.customerName(page).fill('Nakladatelství Modrý mlok a přátelé, spolek s velmi dlouhým názvem');
+    await editor.price(page).fill('1234567,50');
+    await editor.description(page).fill('Vizuální identita a sazba výroční zprávy');
+    await expectOneLine();
+  });
+}
