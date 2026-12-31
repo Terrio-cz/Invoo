@@ -6,7 +6,11 @@ const NOW = Date.parse('2026-09-02T08:00:00.000Z');
 const MINUTE = 60_000;
 const APP = 'https://app.example.test/Invoo/';
 
-function begun({ mode = 'click', email = null as string | null, returnTo = '#faktury' } = {}) {
+function begun({
+  mode = 'click',
+  email = null,
+  returnTo = '#faktury',
+}: { mode?: SignInMode; email?: string | null; returnTo?: string } = {}) {
   const storage = new MemoryStorage();
   const deps = { storage, clientId: 'client', appUrl: APP, newState: () => 'state-1', now: () => NOW };
   const url = new URL(beginSignIn(deps, { mode, returnTo, email }) ?? '');

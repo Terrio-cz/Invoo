@@ -249,7 +249,7 @@ describe('an access of another account', () => {
   async function other() {
     const made = await expired();
     await made.here.connection.connect('');
-    const before = made.drive.writes.length;
+    const before = made.drive.requests.length;
     await made.here.letIn('petr');
     return { ...made, before };
   }
@@ -260,7 +260,7 @@ describe('an access of another account', () => {
     await passTime(2_000);
     await here.visit();
     await here.connection.look(safe, '');
-    expect(drive.writes).toHaveLength(before);
+    expect(drive.requests.slice(before).map(({ kind }) => kind)).toEqual(['about']);
     expect(here.connection.getState().other).toEqual({ signedIn: 'petr@example.test', linked: 'jana@example.test' });
   });
 

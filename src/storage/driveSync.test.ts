@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DriveComputer, FakeDrive, refusal, type DriveFault, type DriveRequestKind } from '../test/fakeDrive';
-import { FakeBrowser, FakeTab, passTime } from '../test/fakeLinkedFile';
+import { FakeTab, passTime } from '../test/fakeLinkedFile';
 import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
 import { CURRENT_VERSION, emptyAppData, type AppData } from './appData';
 import { DATA_KEY } from './appDataStorage';
@@ -92,6 +92,20 @@ describe('a change with Google Drive connected', () => {
   });
 });
 
+describe('an address for a large upload that is not one of Google Drive', () => {
+  it('gets nothing: the data goes to the usual one', async () => {
+    const { drive, file, here } = await connected();
+    const elsewhere = { headers: { Location: 'https://evil.example/upload/drive/v3/files/' } };
+    drive.onRequest = always('open', () => new Response('', elsewhere));
+    const note = 'ž'.repeat(2_000);
+    const invoices = Array.from({ length: 1_400 }, (_, i) => fixtureInvoice({ id: `${i}`, number: `${i}`, note }));
+    here.tab.change({ type: 'backup/restore', data: { ...withInvoices(), invoices } });
+    await passTime(2_000);
+    expect(numbersIn(file.content)).toHaveLength(1_400);
+    expect(drive.requests.filter(({ url }) => !url.startsWith('https://www.googleapis.com/'))).toEqual([]);
+  });
+});
+
 describe('the state of Google Drive', () => {
   it.each<[string, DriveRequestKind, () => DriveFault, object]>([
     ['is full', 'write', () => refusal(403, 'storageQuotaExceeded'), { kind: 'problem', problem: 'full' }],
@@ -168,25 +182,23 @@ describe('the file on Google Drive', () => {
 });
 
 describe('a file changed elsewhere between the check and the write', () => {
-  /** Both have 001; `there` saves 009 right when `here` saves 002, at the given request of `here`. */
-  async function crossed(at: DriveRequestKind) {
-    const made = await connected(2);
-    const { drive, file, here, there } = made;
+  // A look reads the state of the file first; the write checks it once more.
+  it.each([
+    ['is seen', 1],
+    ['is seen by the check right before the write', 2],
+  ])('%s, and stays as it is', async (_case, at) => {
+    const { drive, file, here } = await connected();
     const theirs = JSON.stringify({ ...withInvoices('009', '001'), sync: { eeeeeeee: 1 } });
+    let states = 0;
     drive.onRequest = (kind) => {
-      if (kind !== at) return null;
-      drive.onRequest = null;
+      if (kind === 'state') states += 1;
+      if (kind !== 'state' || states !== at) return null;
       file.content = theirs;
       file.revision += 1;
       return null;
     };
     here.tab.change(saveInvoice('002'));
     await passTime(2_000);
-    return { file, here, there, theirs };
-  }
-
-  it('is left as it is when the check still sees it', async () => {
-    const { file, here, theirs } = await crossed('state');
     expect(file.content).toBe(theirs);
     expect(here.tab.state.kind).toBe('conflict');
     expect(numbersOf(here)).toEqual(['002', '001']);
@@ -262,6 +274,38 @@ describe('a write whose reply was lost', () => {
     await passTime(1_500);
     expect(here.tab.state.kind).toBe('conflict');
     expect(numbersIn(file.content)).toEqual(['009', '002', '001']);
+  });
+});
+
+describe('browser data removed right before a write', () => {
+  it('leaves no note that later data follows that write', async () => {
+    const { drive, here } = await connected();
+    const { records } = here.browser;
+    const writeLink = records.writeLink.bind(records);
+    records.writeLink = (record) => {
+      here.storage.removeItem(DATA_KEY);
+      return writeLink(record);
+    };
+    drive.onRequest = always('write', () => 'replyLost');
+    here.tab.change(saveInvoice('002'));
+    await passTime(1_500);
+    expect(here.storage.getItem(SYNC_MARKER_KEY)).not.toContain('+');
+  });
+});
+
+describe('a browser storage that refuses to note the writes', () => {
+  it('leads to no endless traffic', async () => {
+    const { drive, here } = await connected();
+    here.storage.failingKeys.add(SYNC_MARKER_KEY);
+    drive.onRequest = always('write', () => 'replyLost');
+    here.tab.change(saveInvoice('002'));
+    await passTime(2_000);
+    drive.onRequest = null;
+    await passTime(30_000);
+    const before = drive.requests.length;
+    await passTime(24 * 3_600_000);
+    expect(here.tab.state.kind).toBe('saved');
+    expect(drive.requests).toHaveLength(before);
   });
 });
 
