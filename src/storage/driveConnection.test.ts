@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DriveComputer, FakeDrive } from '../test/fakeDrive';
+import { DriveComputer } from '../test/driveComputer';
+import { FakeDrive } from '../test/fakeDrive';
 import { passTime } from '../test/fakeLinkedFile';
 import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
 import { emptyAppData, type AppData } from './appData';

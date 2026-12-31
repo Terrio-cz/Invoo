@@ -56,7 +56,7 @@ export class LinkedFileSync<H extends Linkable> {
   };
   private readonly listeners = new Set<() => void>();
   private active = false;
-  private running = false;
+  private running: Promise<void> | null = null;
   private rerun = false;
   private resolving = false;
   private rechecking = false;
@@ -238,14 +238,16 @@ export class LinkedFileSync<H extends Linkable> {
     return true;
   }
 
-  private async run(): Promise<void> {
+  /** Ends when the file was looked at after this call, also when a look was already under way. */
+  private run(): Promise<void> {
     clearTimeout(this.timer);
     this.timer = undefined;
-    if (this.running) {
-      this.rerun = true;
-      return;
-    }
-    this.running = true;
+    if (this.running) this.rerun = true;
+    else this.running = this.lookUntilDone().finally(() => (this.running = null));
+    return this.running;
+  }
+
+  private async lookUntilDone(): Promise<void> {
     try {
       do {
         this.rerun = false;
@@ -253,8 +255,6 @@ export class LinkedFileSync<H extends Linkable> {
       } while (this.rerun && this.active);
     } catch {
       // The browser refuses the lock to a page that is going away; the next visit does the same work.
-    } finally {
-      this.running = false;
     }
   }
 

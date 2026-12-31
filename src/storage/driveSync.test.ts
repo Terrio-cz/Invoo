@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DriveComputer, FakeDrive, refusal, type DriveFault, type DriveRequestKind } from '../test/fakeDrive';
+import { DriveComputer } from '../test/driveComputer';
+import { FakeDrive, refusal, type DriveFault, type DriveRequestKind } from '../test/fakeDrive';
 import { FakeTab, passTime } from '../test/fakeLinkedFile';
 import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
 import { CURRENT_VERSION, emptyAppData, type AppData } from './appData';
@@ -53,6 +54,31 @@ describe('a change with Google Drive connected', () => {
     await passTime(2_000);
     await there.tab.sync.retry();
     expect(numbersOf(there)).toEqual(['002', '001']);
+  });
+
+  it('is saved once a second look ends, though the first one was still under way', async () => {
+    const { file, here } = await connected();
+    here.tab.change(saveInvoice('002'));
+    void here.tab.sync.retry();
+    await here.tab.sync.retry();
+    expect(here.tab.state.kind).toBe('saved');
+    expect(numbersIn(file.content)).toEqual(['002', '001']);
+  });
+
+  it('made while newer invoices are being loaded is not dropped by them', async () => {
+    const { here, there } = await connected(2);
+    here.tab.change(saveInvoice('002'));
+    await passTime(2_000);
+    const { records } = there.browser;
+    const writeReplaced = records.writeReplaced.bind(records);
+    records.writeReplaced = async (copy) => {
+      records.writeReplaced = writeReplaced;
+      await writeReplaced(copy);
+      there.tab.change(saveInvoice('009'));
+    };
+    await there.tab.sync.retry();
+    expect(there.tab.state.kind).toBe('conflict');
+    expect(numbersOf(there)).toEqual(['009', '001']);
   });
 
   it('made while offline is saved later without the user', async () => {
