@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { createBlankInvoice } from '../domain/newInvoice';
 import { TOO_MANY_LOGOS } from '../domain/logos';
 import { fullLogoData, printedLogos } from '../test/fullLogoData';
-import { FIXTURE_LOGO, fixtureInvoice, fixtureItem, fixtureLogo, fixtureProfile } from '../test/invoiceFixture';
+import {
+  FIXTURE_LOGO,
+  fixtureImported,
+  fixtureInvoice,
+  fixtureItem,
+  fixtureLogo,
+  fixtureProfile,
+} from '../test/invoiceFixture';
 import { olderAppData } from '../test/olderAppData';
 import { QuotaStorage } from '../test/quotaStorage';
 import { emptyAppData, type AppData } from './appData';
@@ -969,10 +976,7 @@ describe('logos the invoices print, across tabs', () => {
 
 describe('an import of invoices', () => {
   const NOW = '2026-12-15T10:00:00Z';
-  const incoming = ['2025-01-001', '2025-01-002'].map((number) => {
-    const { id: _id, savedAt: _savedAt, ...invoice } = fixtureInvoice({ number });
-    return invoice;
-  });
+  const incoming = ['2025-01-001', '2025-01-002'].map((number) => fixtureImported({ number }));
   const importBoth: AppStoreAction = { type: 'invoices/import', invoices: incoming, now: NOW };
   const STORED = text(withInvoices(other(1)));
 

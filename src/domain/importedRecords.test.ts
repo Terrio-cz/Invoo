@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAppData } from '../storage/appData';
-import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
+import { fixtureImported, fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
 import { importInvoices, mergeCustomers, type ImportedInvoice } from './importedRecords';
 import { emptyParty, type Party } from './invoice';
 
@@ -8,10 +8,8 @@ const NOW = '2026-12-15T10:00:00.000Z';
 
 const party = (overrides: Partial<Party>): Party => ({ ...emptyParty(), ...overrides });
 
-function incoming(number: string, overrides: Partial<ImportedInvoice> = {}): ImportedInvoice {
-  const { id: _id, savedAt: _savedAt, ...invoice } = fixtureInvoice({ number });
-  return { ...invoice, ...overrides };
-}
+const incoming = (number: string, overrides: Partial<ImportedInvoice> = {}) =>
+  fixtureImported({ number, ...overrides });
 
 describe('importInvoices', () => {
   it('adds the invoices behind newer numbers and leaves everything stored as it was', () => {

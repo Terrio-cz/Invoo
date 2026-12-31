@@ -236,7 +236,7 @@ export function fakturoidInvoice(row: FakturoidRow, context: FakturoidContext): 
   const problem = findInvoiceProblem({ ...invoice, id: '', savedAt: '' });
   if (problem) return { skip: SKIP_FIELD[problem.field] ?? SKIP_ROW.other };
   // The gate above leaves the supplier's texts to the form, which bounds them; stored data must keep the bound too.
-  if ([...Object.values(party), bankAccount].some((text) => text.length > LIMITS.text)) {
+  if ([...Object.values<string>({ ...party }), bankAccount].some((text) => text.length > LIMITS.text)) {
     return { skip: SKIP_ROW.tooLong };
   }
   if (invoiceTotals(invoice).totalCents !== totalCents) return { skip: SKIP_AMOUNT.mixed };
