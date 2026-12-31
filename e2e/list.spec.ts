@@ -1,9 +1,10 @@
 import { fillNewInvoice, restoreBackup, saveInvoice, saveSupplier } from './forms';
 import { manyInvoices } from './manyInvoices';
+import { detailPage } from './detailPage';
+import { listPage } from './listPage';
 import { expect, test } from './test';
 
 test('search and sorting survive opening an invoice and returning, outside the URL', async ({ page }) => {
-  const nav = page.getByRole('navigation', { name: 'Hlavní navigace' });
   await page.goto('./');
   await saveSupplier(page);
   for (const [description, price] of [
@@ -15,20 +16,20 @@ test('search and sorting survive opening an invoice and returning, outside the U
     await saveInvoice(page);
     await expect(page.getByRole('article')).toBeVisible();
   }
-  await nav.getByRole('link', { name: 'Faktury' }).click();
-  const numbers = page.getByRole('listitem').getByRole('link', { name: /^2026-/ });
+  await listPage.open(page);
+  const numbers = listPage.numbers(page);
   await expect(numbers).toHaveText(['2026-09-003', '2026-09-002', '2026-09-001']);
 
-  const search = page.getByRole('searchbox', { name: /^Hledat podle/ });
-  const sort = page.getByRole('combobox', { name: 'Řadit faktury' });
+  const search = listPage.search(page);
+  const sort = listPage.sort(page);
   await search.fill('udrzba');
   await expect(numbers).toHaveText(['2026-09-003', '2026-09-001']);
-  await expect(page.getByRole('status').filter({ hasText: 'Nalezeno' })).toHaveText('Nalezeno: 2 faktury');
+  await expect(listPage.found(page)).toHaveText('Nalezeno: 2 faktury');
   await sort.selectOption({ label: 'Částka od nejnižší' });
   await expect(numbers).toHaveText(['2026-09-001', '2026-09-003']);
 
   await numbers.first().click();
-  await page.getByRole('link', { name: 'Všechny faktury' }).click();
+  await detailPage.allInvoices(page).click();
   await expect(search).toHaveValue('udrzba');
   await expect(sort).toHaveValue('total-asc');
   await expect(numbers).toHaveText(['2026-09-001', '2026-09-003']);
@@ -38,19 +39,17 @@ test('search and sorting survive opening an invoice and returning, outside the U
 test('every match of a long list is reachable by keyboard and counted in full', async ({ page }) => {
   await page.goto('./');
   await restoreBackup(page, manyInvoices(250, 150));
-  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-  const numbers = page.getByRole('listitem').getByRole('link', { name: /^2026-/ });
-  const search = page.getByRole('searchbox', { name: /^Hledat podle/ });
-  const more = page.getByRole('button', { name: 'Zobrazit další' });
+  await listPage.open(page);
+  const numbers = listPage.numbers(page);
+  const search = listPage.search(page);
+  const more = listPage.showMore(page);
   await expect(numbers).toHaveCount(100);
 
   await search.fill('alfa');
-  await expect(page.getByRole('status').filter({ hasText: 'Nalezeno' })).toHaveText('Nalezeno: 150 faktur');
+  await expect(listPage.found(page)).toHaveText('Nalezeno: 150 faktur');
   await expect(numbers).toHaveCount(100);
   await expect(page.getByText('Zobrazeno prvních 100, celkem 150 faktur')).toBeVisible();
-  const first = page
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('link', { name: '2026-09-150', exact: true }) });
+  const first = listPage.rowOf(page, '2026-09-150');
   await expect(first).toHaveAttribute('aria-setsize', '150');
   await expect(first).toHaveAttribute('aria-posinset', '1');
 
@@ -63,7 +62,7 @@ test('every match of a long list is reachable by keyboard and counted in full', 
   await expect(more).toBeHidden();
 
   await numbers.last().click();
-  await page.getByRole('link', { name: 'Všechny faktury' }).click();
+  await detailPage.allInvoices(page).click();
   await expect(numbers).toHaveCount(150);
 
   await search.fill('');
@@ -73,25 +72,25 @@ test('every match of a long list is reachable by keyboard and counted in full', 
 test('a list left open past midnight shows the new statuses on the next search', async ({ page, context }) => {
   await page.goto('./');
   await restoreBackup(page, manyInvoices(3, 1));
-  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-  const overdue = page.getByRole('button', { name: /^Po splatnosti/ });
+  await listPage.open(page);
+  const overdue = listPage.filter(page, /^Po splatnosti/);
   await expect(overdue).toHaveText('Po splatnosti0');
 
   // The day after the due date of every invoice.
   await context.clock.setFixedTime(new Date('2026-09-17T10:00:00+02:00'));
-  await page.getByRole('searchbox', { name: /^Hledat podle/ }).fill('alfa');
+  await listPage.search(page).fill('alfa');
   await expect(overdue).toHaveText('Po splatnosti3');
-  const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: '2026-09-001', exact: true }) });
+  const row = listPage.rowOf(page, '2026-09-001');
   await expect(row.getByText('Po splatnosti', { exact: true })).toBeVisible();
 });
 
 test('focus stays in the list when marking paid removes the row from a status filter', async ({ page }) => {
   await page.goto('./');
   await restoreBackup(page, manyInvoices(3, 1));
-  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-  const pending = page.getByRole('button', { name: /^Čekají na platbu/ });
-  const link = (number: string) => page.getByRole('link', { name: number, exact: true });
-  const pay = (number: string) => page.getByRole('button', { name: `Označit fakturu ${number} jako zaplacenou` });
+  await listPage.open(page);
+  const pending = listPage.filter(page, /^Čekají na platbu/);
+  const link = (number: string) => listPage.numberLink(page, number);
+  const pay = (number: string) => listPage.markPaid(page, number);
   await pending.click();
 
   // The next row takes the place; without one it is the last row, and in an empty list the filter.
@@ -106,10 +105,10 @@ test('focus stays in the list when marking paid removes the row from a status fi
 test('focus goes to the filter when showing everything removes the empty state', async ({ page }) => {
   await page.goto('./');
   await restoreBackup(page, manyInvoices(3, 1));
-  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-  await page.getByRole('button', { name: /^Čekají na platbu/ }).click();
-  await page.getByRole('searchbox', { name: /^Hledat podle/ }).fill('zzz');
+  await listPage.open(page);
+  await listPage.filter(page, /^Čekají na platbu/).click();
+  await listPage.search(page).fill('zzz');
 
-  await page.getByRole('button', { name: 'Zobrazit všechny' }).press('Enter');
-  await expect(page.getByRole('button', { name: /^Všechny/ })).toBeFocused();
+  await listPage.showAll(page).press('Enter');
+  await expect(listPage.filter(page, /^Všechny/)).toBeFocused();
 });

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { blobTypes, recordBlobTypes } from './blobTypes';
-import { fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { listPage } from './listPage';
 import { expect, test } from './test';
 
 test('the accountant export downloads the chosen month, whatever the list is searching for', async ({ page }) => {
@@ -11,15 +12,15 @@ test('the accountant export downloads the chosen month, whatever the list is sea
     { description: 'Kniha', quantity: '1', price: '100', vatRate: '12' },
     { description: 'Poštovné', quantity: '1', price: '200', vatRate: '0' },
   ]);
-  await page.getByLabel('Název nebo jméno').fill('Novák; syn "A"');
-  await page.getByLabel('IČO (nepovinné)').fill('00001121');
-  await page.getByLabel('Datum splatnosti').fill('2026-09-16');
+  await editor.customerName(page).fill('Novák; syn "A"');
+  await editor.ico(page).fill('00001121');
+  await editor.dueDate(page).fill('2026-09-16');
   await saveInvoice(page);
   await expect(page.getByRole('article')).toBeVisible();
-  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-  await page.getByRole('searchbox', { name: /^Hledat podle/ }).fill('nic takového');
+  await listPage.open(page);
+  await listPage.search(page).fill('nic takového');
 
-  await page.getByText('Export pro účetní').click();
+  await listPage.accountantExport(page).click();
   const month = page.getByLabel('Měsíc', { exact: true });
   const button = page.getByRole('button', { name: 'Stáhnout CSV' });
   await expect(month).toHaveValue('8');

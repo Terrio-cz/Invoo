@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { restoreBackup } from './forms';
+import { listPage } from './listPage';
 import { expect, test } from './test';
 
 const fixture = readFileSync(new URL('./fixtures/backup-v1.json', import.meta.url), 'utf8');
@@ -18,8 +19,8 @@ for (const [name, account, hint] of [
   test(`the QR payment hint of an invoice with ${name}`, async ({ page }) => {
     await page.goto('./');
     await restoreBackup(page, backupWithAccount(account));
-    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-    await page.getByRole('link', { name: 'Upravit fakturu 2025-03-001' }).click();
+    await listPage.open(page);
+    await listPage.editInvoice(page, '2025-03-001').click();
 
     await expect(page.getByText(hint)).toBeVisible();
   });

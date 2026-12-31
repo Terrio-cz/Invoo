@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { navLink } from './navigation';
+import { settingsPage } from './settingsPage';
 
 // Invented companies and numbers only. 90000005 passes the IČO check, 19-2000145399/0800 passes mod 11.
 
@@ -32,60 +34,89 @@ export const mixedItems: ItemInput[] = [
   },
 ];
 
-function navLink(page: Page, name: string) {
-  return page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name });
-}
+/** The locators of the invoice editor; a label of the page is spelled here and nowhere else. */
+export const editor = {
+  open: (page: Page) => navLink(page, 'Nová faktura').click(),
+  customerName: (page: Page) => page.getByLabel('Název nebo jméno'),
+  ico: (page: Page) => page.getByLabel('IČO (nepovinné)'),
+  lookUpInAres: (page: Page) => page.getByRole('button', { name: 'Načíst z ARES' }),
+  street: (page: Page) => page.getByLabel('Ulice a číslo'),
+  zip: (page: Page) => page.getByLabel('PSČ', { exact: true }),
+  city: (page: Page) => page.getByLabel('Město'),
+  /** The customer's DIČ, optional or required. */
+  anyDic: (page: Page) => page.getByLabel(/^DIČ/),
+  requiredDic: (page: Page) => page.getByLabel('DIČ', { exact: true }),
+  optionalDic: (page: Page) => page.getByLabel('DIČ (nepovinné)'),
+  description: (page: Page) => page.getByLabel('Popis', { exact: true }),
+  quantity: (page: Page) => page.getByLabel('Množství', { exact: true }),
+  price: (page: Page) => page.getByLabel('Cena za jednotku', { exact: true }),
+  priceWithoutVat: (page: Page) => page.getByLabel('Cena bez DPH', { exact: true }),
+  rate: (page: Page) => page.getByLabel('DPH', { exact: true }),
+  discountKind: (page: Page) => page.getByLabel('Typ slevy', { exact: true }),
+  discount: (page: Page) => page.getByLabel('Sleva', { exact: true }),
+  addItem: (page: Page) => page.getByRole('button', { name: 'Přidat položku' }),
+  removeItem: (page: Page, position: number) => page.getByRole('button', { name: `Odebrat položku ${position}` }),
+  invoiceDiscountKind: (page: Page) => page.getByLabel('Typ slevy z celé faktury', { exact: true }),
+  invoiceDiscount: (page: Page) => page.getByLabel('Sleva z celé faktury'),
+  number: (page: Page) => page.getByLabel('Číslo faktury'),
+  dueDate: (page: Page) => page.getByLabel('Datum splatnosti'),
+  note: (page: Page) => page.getByLabel('Text pod součtem (nepovinné)'),
+  qrSwitch: (page: Page) => page.getByRole('switch', { name: /QR platba na faktuře/ }),
+  /** The checkbox is drawn by the label around it, so the user's click lands on the label text. */
+  qrLabel: (page: Page) => page.getByText('QR platba na faktuře', { exact: true }),
+  total: (page: Page) => page.getByText(/^Celkem k úhradě/).first(),
+  save: (page: Page) => page.getByRole('button', { name: 'Uložit fakturu' }).first(),
+  discard: (page: Page) => page.getByRole('button', { name: 'Zahodit změny' }),
+};
 
 /** Fills and saves the supplier in Nastavení; a DIČ makes the supplier a VAT payer. */
 export async function saveSupplier(page: Page, { dic }: { dic?: string } = {}): Promise<void> {
-  await navLink(page, 'Nastavení').click();
-  await page.getByLabel('Jméno nebo název firmy').fill('Ukázka s.r.o.');
-  await page.getByLabel('IČO', { exact: true }).fill('90000005');
-  await page.getByLabel('Ulice a číslo').fill('Vymyšlená 1');
-  await page.getByLabel('PSČ', { exact: true }).fill('110 00');
-  await page.getByLabel('Město').fill('Praha');
+  await settingsPage.open(page);
+  await settingsPage.supplierName(page).fill('Ukázka s.r.o.');
+  await settingsPage.ico(page).fill('90000005');
+  await settingsPage.street(page).fill('Vymyšlená 1');
+  await settingsPage.zip(page).fill('110 00');
+  await settingsPage.city(page).fill('Praha');
   if (dic) {
-    await page.getByRole('button', { name: 'Plátce DPH', exact: true }).click();
-    await page.getByLabel('DIČ', { exact: true }).fill(dic);
+    await settingsPage.vatPayer(page).click();
+    await settingsPage.dic(page).fill(dic);
   }
-  await page.getByLabel('Předčíslí').fill('19');
-  await page.getByLabel('Číslo účtu', { exact: true }).fill('2000145399');
-  await page.getByLabel('Banka', { exact: true }).selectOption('0800');
-  await page.getByRole('button', { name: 'Uložit údaje' }).click();
+  await settingsPage.accountPrefix(page).fill('19');
+  await settingsPage.accountNumber(page).fill('2000145399');
+  await settingsPage.bank(page).selectOption('0800');
+  await settingsPage.save(page).click();
 }
 
 /** Opens a new invoice and fills the customer and the items; saving is left to the test. */
 export async function fillNewInvoice(page: Page, items: ItemInput[], { dic }: { dic?: string } = {}): Promise<void> {
-  await navLink(page, 'Nová faktura').click();
-  await page.getByLabel('Název nebo jméno').fill('Odběratel Test a.s.');
-  await page.getByLabel('Ulice a číslo').fill('Testovací 5');
-  await page.getByLabel('PSČ', { exact: true }).fill('602 00');
-  await page.getByLabel('Město').fill('Brno');
-  if (dic) await page.getByLabel(/^DIČ/).fill(dic);
+  await editor.open(page);
+  await editor.customerName(page).fill('Odběratel Test a.s.');
+  await editor.street(page).fill('Testovací 5');
+  await editor.zip(page).fill('602 00');
+  await editor.city(page).fill('Brno');
+  if (dic) await editor.anyDic(page).fill(dic);
   for (const [index, item] of items.entries()) {
-    if (index > 0) await page.getByRole('button', { name: 'Přidat položku' }).click();
-    await page.getByLabel('Popis', { exact: true }).nth(index).fill(item.description);
-    await page.getByLabel('Množství', { exact: true }).nth(index).fill(item.quantity);
-    const priceLabel = item.vatRate === undefined ? 'Cena za jednotku' : 'Cena bez DPH';
-    await page.getByLabel(priceLabel, { exact: true }).nth(index).fill(item.price);
-    if (item.vatRate !== undefined) {
-      await page.getByLabel('DPH', { exact: true }).nth(index).selectOption(item.vatRate);
-    }
+    if (index > 0) await editor.addItem(page).click();
+    await editor.description(page).nth(index).fill(item.description);
+    await editor.quantity(page).nth(index).fill(item.quantity);
+    const price = item.vatRate === undefined ? editor.price(page) : editor.priceWithoutVat(page);
+    await price.nth(index).fill(item.price);
+    if (item.vatRate !== undefined) await editor.rate(page).nth(index).selectOption(item.vatRate);
     if (item.discount) {
-      await page.getByLabel('Typ slevy', { exact: true }).nth(index).selectOption(item.discount.kind);
-      await page.getByLabel('Sleva', { exact: true }).nth(index).fill(item.discount.number);
+      await editor.discountKind(page).nth(index).selectOption(item.discount.kind);
+      await editor.discount(page).nth(index).fill(item.discount.number);
     }
   }
 }
 
 /** Fills the discount of the whole invoice. */
 export async function fillInvoiceDiscount(page: Page, { number, kind }: DiscountInput): Promise<void> {
-  await page.getByLabel('Typ slevy z celé faktury', { exact: true }).selectOption(kind);
-  await page.getByLabel('Sleva z celé faktury').fill(number);
+  await editor.invoiceDiscountKind(page).selectOption(kind);
+  await editor.invoiceDiscount(page).fill(number);
 }
 
 export async function saveInvoice(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Uložit fakturu' }).first().click();
+  await editor.save(page).click();
 }
 
 /** Restores a backup file (a path or its content) through Nastavení. */
@@ -93,7 +124,7 @@ export async function restoreBackup(
   page: Page,
   file: string | { name: string; mimeType: string; buffer: Buffer },
 ): Promise<void> {
-  await navLink(page, 'Nastavení').click();
-  await page.getByLabel('Obnovit ze souboru').setInputFiles(file);
-  await page.getByRole('button', { name: 'Obnovit data' }).click();
+  await settingsPage.open(page);
+  await settingsPage.restoreFile(page).setInputFiles(file);
+  await settingsPage.confirmRestore(page).click();
 }

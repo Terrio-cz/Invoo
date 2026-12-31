@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { detailPage } from './detailPage';
+import { settingsPage } from './settingsPage';
+import { listPage } from './listPage';
 import { expect, test } from './test';
 
 const FILE = 'invoo-data.json';
@@ -50,12 +53,10 @@ async function changeElsewhere(page: Page, change: (data: StoredData) => void): 
 }
 
 const returnToTab = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-const navLink = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name });
 const card = (page: Page) => page.getByRole('region', { name: 'Připojený soubor' }).filter({ has: page.locator('h2') });
 
 async function linkNewFile(page: Page): Promise<void> {
-  await navLink(page, 'Nastavení').click();
+  await settingsPage.open(page);
   await card(page).getByRole('button', { name: 'Založit nový soubor' }).click();
   await expect(card(page)).toContainText(`Připojený soubor: ${FILE}. Naposledy uloženo`);
 }
@@ -104,7 +105,7 @@ test('choosing the file in a conflict downloads the version of the browser', asy
     data.supplier.party.name = 'Jiný název s.r.o.';
   });
   await createInvoice(page);
-  await navLink(page, 'Faktury').click();
+  await listPage.open(page);
   const notice = page.getByRole('region', { name: 'Připojený soubor' });
   await expect(notice.getByRole('alert')).toContainText('se změnil jinde a tady máš taky změny');
 
@@ -115,8 +116,8 @@ test('choosing the file in a conflict downloads the version of the browser', asy
   const kept = JSON.parse(await readFile(file, 'utf8')) as StoredData;
   expect(kept.invoices.map((invoice) => invoice.number)).toEqual(['2026-09-001']);
   await expect(notice).toBeHidden();
-  await navLink(page, 'Nastavení').click();
-  await expect(page.getByLabel('Jméno nebo název firmy')).toHaveValue('Jiný název s.r.o.');
+  await settingsPage.open(page);
+  await expect(settingsPage.supplierName(page)).toHaveValue('Jiný název s.r.o.');
   await expect(card(page)).toContainText('Nahrazená verze dat z 02. 09. 2026');
   expect(outside).toEqual([]);
 });
@@ -127,7 +128,7 @@ test('an untouched settings form follows newer data, one with changes keeps them
   await page.goto('./');
   await saveSupplier(page);
   await linkNewFile(page);
-  const name = page.getByLabel('Jméno nebo název firmy');
+  const name = settingsPage.supplierName(page);
 
   await changeElsewhere(page, (data) => {
     data.supplier.party.name = 'První změna s.r.o.';
@@ -145,7 +146,7 @@ test('an untouched settings form follows newer data, one with changes keeps them
   );
   await expect(name).toHaveValue('Rozepsaný název s.r.o.');
 
-  await page.getByRole('button', { name: 'Uložit údaje' }).click();
+  await settingsPage.save(page).click();
   await expect(card(page)).toContainText('se změnil jinde a tady máš taky změny');
   expect(await readLinked(page)).toContain('Druhá změna s.r.o.');
 });
@@ -164,14 +165,14 @@ test('an invoice open for editing in one tab holds back newer data in all tabs u
   await expect(card(other)).toContainText('Naposledy uloženo');
 
   await page.goto('./#upravit-2026-09-001');
-  await expect(page.getByLabel('Název nebo jméno')).toHaveValue('Odběratel Test a.s.');
+  await expect(editor.customerName(page)).toHaveValue('Odběratel Test a.s.');
   await changeElsewhere(page, (data) => {
     data.invoices[0]!.customer.name = 'Odběratel z druhého počítače';
   });
   await returnToTab(other);
   await expect(card(other)).toContainText('jsou novější data');
 
-  await navLink(page, 'Faktury').click();
+  await listPage.open(page);
   await expect(page.getByText('Odběratel z druhého počítače').first()).toBeVisible();
   await expect(card(other)).toContainText('Naposledy uloženo');
 });
@@ -191,13 +192,13 @@ test('the version of the file is refused while an invoice is open for editing', 
     page.getByText('Nejdřív ulož nebo zavři rozepsanou úpravu, tady nebo v jiné záložce, pak data ze souboru načtu.'),
   ).toBeVisible();
   await expect(notice.getByRole('alert')).toContainText('se změnil jinde');
-  await expect(page.getByLabel('Název nebo jméno')).toHaveValue('Odběratel Test a.s.');
+  await expect(editor.customerName(page)).toHaveValue('Odběratel Test a.s.');
 });
 
 test('focus stays on the page when the button used from the keyboard disappears', async ({ page }) => {
   await page.goto('./');
   await saveSupplier(page);
-  await navLink(page, 'Nastavení').click();
+  await settingsPage.open(page);
   await card(page).getByRole('button', { name: 'Založit nový soubor' }).press('Enter');
   await expect(card(page)).toContainText('Naposledy uloženo');
   await expect(card(page).getByRole('heading')).toBeFocused();
@@ -224,16 +225,16 @@ test('an open date form on the invoice detail makes newer data wait until it is 
   await saveSupplier(page);
   await linkNewFile(page);
   await createInvoice(page);
-  await page.getByRole('button', { name: 'Označit jako zaplacenou' }).click();
+  await detailPage.markPaid(page).click();
   await expect.poll(() => readLinked(page)).toContain('"paidAt":"2026-09-02"');
-  await page.getByRole('button', { name: 'Změnit datum úhrady' }).click();
+  await detailPage.changePaidDate(page).click();
   await changeElsewhere(page, (data) => {
     data.invoices[0]!.customer.name = 'Odběratel z druhého počítače';
   });
   await returnToTab(page);
   const notice = page.getByRole('region', { name: 'Připojený soubor' });
   await expect(notice).toContainText('jsou novější data');
-  await page.getByRole('button', { name: 'Zrušit' }).click();
+  await detailPage.cancelDate(page).click();
   await expect(page.getByRole('article')).toContainText('Odběratel z druhého počítače');
   await expect(notice).toBeHidden();
 });
@@ -243,23 +244,23 @@ test('a date form whose invoice another tab deleted does not keep newer data wai
   await saveSupplier(page);
   await linkNewFile(page);
   await createInvoice(page);
-  await page.getByRole('button', { name: 'Označit jako zaplacenou' }).click();
+  await detailPage.markPaid(page).click();
   await expect.poll(() => readLinked(page)).toContain('"paidAt":"2026-09-02"');
-  await page.getByRole('button', { name: 'Změnit datum úhrady' }).click();
+  await detailPage.changePaidDate(page).click();
 
   const other = await context.newPage();
   await other.goto('./#faktura-2026-09-001');
   other.on('dialog', (dialog) => void dialog.accept());
-  await other.getByRole('button', { name: 'Smazat fakturu' }).click();
+  await detailPage.remove(other).click();
   await expect(page.getByRole('heading', { name: 'Tuhle fakturu jsem nenašel' })).toBeVisible();
   await expect.poll(() => readLinked(page)).toContain('"invoices":[]');
 
-  await navLink(other, 'Nastavení').click();
+  await settingsPage.open(other);
   await changeElsewhere(other, (data) => {
     data.supplier.party.name = 'Jiný název s.r.o.';
   });
   await returnToTab(other);
-  await expect(other.getByLabel('Jméno nebo název firmy')).toHaveValue('Jiný název s.r.o.');
+  await expect(settingsPage.supplierName(other)).toHaveValue('Jiný název s.r.o.');
 });
 
 test('an earlier file the folder brings back is not loaded over a change saved since', async ({ page }) => {
@@ -269,7 +270,7 @@ test('an earlier file the folder brings back is not loaded over a change saved s
   await createInvoice(page);
   await expect.poll(() => readLinked(page)).toContain('"number":"2026-09-001"');
   const earlier = await readLinked(page);
-  await page.getByRole('button', { name: 'Označit jako zaplacenou' }).click();
+  await detailPage.markPaid(page).click();
   await expect.poll(() => readLinked(page)).toContain('"paidAt":"2026-09-02"');
 
   await writeLinked(page, earlier);
@@ -279,7 +280,7 @@ test('an earlier file the folder brings back is not loaded over a change saved s
   await expect(notice.getByRole('listitem').filter({ hasText: 'Liší se:' })).toContainText(
     'změněná faktura 2026-09-001',
   );
-  await expect(page.getByRole('button', { name: 'Změnit datum úhrady' })).toBeVisible();
+  await expect(detailPage.changePaidDate(page)).toBeVisible();
 });
 
 test('data removed from the browser while the page is open does not reach the file', async ({ page }) => {
@@ -294,7 +295,7 @@ test('data removed from the browser while the page is open does not reach the fi
   await returnToTab(page);
   const notice = page.getByRole('region', { name: 'Připojený soubor' });
   await expect(notice.getByRole('alert')).toContainText('Data z úložiště prohlížeče zmizela');
-  await page.getByRole('button', { name: 'Označit jako zaplacenou' }).click();
+  await detailPage.markPaid(page).click();
   await expect(notice.getByRole('listitem').filter({ hasText: 'Liší se:' })).toContainText(
     'změněná faktura 2026-09-001',
   );

@@ -1,4 +1,6 @@
 import { fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { detailPage } from './detailPage';
+import { settingsPage } from './settingsPage';
 import { expect, test } from './test';
 
 const ITEM = { description: 'Vývoj webu', quantity: '3', price: '1234,50' };
@@ -18,7 +20,7 @@ test('with blocked storage the app warns and still issues an invoice for this vi
   await saveSupplier(page);
   await fillNewInvoice(page, [ITEM]);
   await saveInvoice(page);
-  await expect(page.getByRole('article', { name: 'Faktura 2026-09-001' })).toContainText('3 703,50 Kč');
+  await expect(detailPage.paper(page, '2026-09-001')).toContainText('3 703,50 Kč');
   await expect(warning).toBeVisible();
 });
 
@@ -33,11 +35,11 @@ test('a walk through the app requests nothing from another origin', async ({ pag
   await saveSupplier(page);
   await fillNewInvoice(page, [ITEM]);
   await saveInvoice(page);
-  await expect(page.getByRole('article', { name: 'Faktura 2026-09-001' })).toBeVisible();
+  await expect(detailPage.paper(page, '2026-09-001')).toBeVisible();
   await page.pdf({ preferCSSPageSize: true });
-  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Nastavení' }).click();
+  await settingsPage.open(page);
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Stáhnout zálohu (JSON)' }).click();
+  await settingsPage.downloadBackup(page).click();
   await download;
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
 
@@ -59,7 +61,7 @@ test('a saved invoice opens offline after one visit', async ({ page, context }) 
   await context.setOffline(true);
   const response = await page.reload();
   expect(response?.fromServiceWorker()).toBe(true);
-  const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+  const paper = detailPage.paper(page, '2026-09-001');
   await expect(paper).toContainText('3 703,50 Kč');
   await expect(paper.getByRole('img', { name: 'QR Platba' })).toBeVisible();
 });

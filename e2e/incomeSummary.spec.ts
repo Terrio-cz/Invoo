@@ -3,12 +3,13 @@ import { blobTypes, recordBlobTypes } from './blobTypes';
 import { restoreBackup } from './forms';
 import { largestBackup } from './largestBackup';
 import { expectOneA4Page, pdfPages } from './pdf';
+import { listPage } from './listPage';
 import { expect, test } from './test';
 
 test('the income summary prints alone on one page and downloads as CSV', async ({ page }) => {
   await page.goto('./');
   await restoreBackup(page, largestBackup('invoo', { paidAt: '2026-03-10' }));
-  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+  await listPage.open(page);
 
   const panel = page.locator('.income-summary');
   await panel.getByText('Příjmy pro daňové přiznání').click();
@@ -71,7 +72,7 @@ function manyPaid(count: number, customerName: string, firstNumber?: string) {
 async function openList(page: Page, count: number, customerName = 'Odběratel Test a.s.', firstNumber?: string) {
   await page.goto('./');
   await restoreBackup(page, manyPaid(count, customerName, firstNumber));
-  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+  await listPage.open(page);
   return page.locator('.income-summary');
 }
 

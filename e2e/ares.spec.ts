@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
+import { editor } from './forms';
 import { expect, test } from './test';
 
 // An invented company under an IČO that ARES does not know. The real server is never asked: every test stubs it.
@@ -32,10 +33,6 @@ async function stubAres(context: BrowserContext, release: Promise<void> = Promis
   return { requests, answered };
 }
 
-function newInvoiceLink(page: Page) {
-  return page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Nová faktura' });
-}
-
 /** The lookup's status line while it says something; the toasts are a status region too. */
 function lookupStatus(page: Page) {
   return page.getByRole('status').filter({ hasText: 'ARES' });
@@ -44,9 +41,9 @@ function lookupStatus(page: Page) {
 test('a company is looked up in ARES only after the click and fills in the customer', async ({ page, context }) => {
   const ares = await stubAres(context);
   await page.goto('./');
-  await newInvoiceLink(page).click();
+  await editor.open(page);
 
-  const ico = page.getByLabel('IČO (nepovinné)');
+  const ico = editor.ico(page);
   await ico.fill(ICO);
   await ico.press('Tab');
   await expect(ico).not.toBeFocused();
@@ -54,13 +51,13 @@ test('a company is looked up in ARES only after the click and fills in the custo
   await expect(lookupStatus(page)).toHaveCount(0);
   expect(ares.requests).toEqual([]);
 
-  await page.getByRole('button', { name: 'Načíst z ARES' }).click();
+  await editor.lookUpInAres(page).click();
   await expect(lookupStatus(page)).toHaveText('Údaje jsou doplněné z ARES, zkontroluj je.');
-  await expect(page.getByLabel('Název nebo jméno')).toHaveValue('Smyšlená pekárna s.r.o.');
-  await expect(page.getByLabel('Ulice a číslo')).toHaveValue('Mlýnská 12');
-  await expect(page.getByLabel('PSČ', { exact: true })).toHaveValue('763 32');
-  await expect(page.getByLabel('Město')).toHaveValue('Vymyšlenov');
-  await expect(page.getByLabel('DIČ (nepovinné)')).toHaveValue('CZ90000005');
+  await expect(editor.customerName(page)).toHaveValue('Smyšlená pekárna s.r.o.');
+  await expect(editor.street(page)).toHaveValue('Mlýnská 12');
+  await expect(editor.zip(page)).toHaveValue('763 32');
+  await expect(editor.city(page)).toHaveValue('Vymyšlenov');
+  await expect(editor.optionalDic(page)).toHaveValue('CZ90000005');
   expect(ares.requests).toEqual([ARES_URL]);
 });
 
@@ -68,17 +65,17 @@ test('a customer edited while a lookup runs is not overwritten by the late answe
   let release = () => {};
   const ares = await stubAres(context, new Promise<void>((resolve) => (release = resolve)));
   await page.goto('./');
-  await newInvoiceLink(page).click();
-  await page.getByLabel('IČO (nepovinné)').fill(ICO);
-  await page.getByRole('button', { name: 'Načíst z ARES' }).click();
+  await editor.open(page);
+  await editor.ico(page).fill(ICO);
+  await editor.lookUpInAres(page).click();
   await expect(lookupStatus(page)).toHaveText('Hledám v ARES…');
 
-  const name = page.getByLabel('Název nebo jméno');
+  const name = editor.customerName(page);
   await name.fill('Odběratel Test a.s.');
   // The edit drops the lookup at once. One still running here would put its company over the typed name.
   await expect(lookupStatus(page)).toHaveCount(0);
   release();
   await ares.answered;
   await expect(name).toHaveValue('Odběratel Test a.s.');
-  await expect(page.getByLabel('Ulice a číslo')).toHaveValue('');
+  await expect(editor.street(page)).toHaveValue('');
 });

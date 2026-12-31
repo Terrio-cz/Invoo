@@ -1,0 +1,23 @@
+import type { Page } from '@playwright/test';
+import { navLink } from './navigation';
+
+export const settingsPage = {
+  open: (page: Page) => navLink(page, 'Nastavení').click(),
+  supplierName: (page: Page) => page.getByLabel('Jméno nebo název firmy'),
+  ico: (page: Page) => page.getByLabel('IČO', { exact: true }),
+  street: (page: Page) => page.getByLabel('Ulice a číslo'),
+  zip: (page: Page) => page.getByLabel('PSČ', { exact: true }),
+  city: (page: Page) => page.getByLabel('Město'),
+  vatPayer: (page: Page) => page.getByRole('button', { name: 'Plátce DPH', exact: true }),
+  nonPayer: (page: Page) => page.getByRole('button', { name: 'Neplátce DPH', exact: true }),
+  dic: (page: Page) => page.getByLabel('DIČ', { exact: true }),
+  accountPrefix: (page: Page) => page.getByLabel('Předčíslí'),
+  accountNumber: (page: Page) => page.getByLabel('Číslo účtu', { exact: true }),
+  bank: (page: Page) => page.getByLabel('Banka', { exact: true }),
+  save: (page: Page) => page.getByRole('button', { name: 'Uložit údaje' }),
+  downloadBackup: (page: Page) => page.getByRole('button', { name: 'Stáhnout zálohu (JSON)' }),
+  restoreFile: (page: Page) => page.getByLabel('Obnovit ze souboru'),
+  confirmRestore: (page: Page) => page.getByRole('button', { name: 'Obnovit data' }),
+  brandFooter: (page: Page) => page.getByText('Patička Vystaveno v Invoo', { exact: true }),
+  lookPreview: (page: Page) => page.getByRole('figure', { name: 'Náhled vzhledu faktury' }),
+};
