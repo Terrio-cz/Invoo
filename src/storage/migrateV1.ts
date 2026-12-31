@@ -5,8 +5,9 @@ import { defaultAppearance } from '../domain/invoiceAppearance';
 import type { CatalogItem, Invoice, InvoiceItem, Party } from '../domain/invoice';
 import { uniqueInvoiceId } from '../domain/invoiceNumber';
 import { LIMITS } from '../domain/limits';
+import { uncheckedRowId } from '../domain/uncheckedZero';
 import { lineTotalCents, parseQuantity } from '../domain/money';
-import { profileFromSnapshot, type SupplierProfile } from '../domain/supplierProfile';
+import { savedProfile, type SupplierProfile } from '../domain/supplierProfile';
 import { CURRENT_VERSION, type AppData } from './appData';
 import type { AppDataV1, InvoiceItemV1, InvoiceV1, PartyV1, SavedInvoiceV1, SupplierProfileV1 } from './appDataV1';
 
@@ -44,7 +45,7 @@ function migrateItem(item: InvoiceItemV1, index: number): InvoiceItem {
     quantityNumber === null ? '0' : (parseQuantity(item.quantity) ?? parseQuantity(quantityNumber.toFixed(6)) ?? '0');
   const v1Line = quantityNumber === null ? 0 : Math.round(quantityNumber * unitPriceCents);
   const migrated: InvoiceItem = {
-    id: String(index + 1),
+    id: uncheckedRowId(index),
     description: clip(item.description),
     quantity,
     unit: clip(item.unit),
@@ -123,11 +124,7 @@ export function migrateV1(v1: AppDataV1): AppData {
     taken.add(id);
     return migrateInvoice(invoice, id, invoice.paid, invoice.savedAt);
   });
-  const newest = invoices.reduce<Invoice | null>(
-    (best, i) => (!best || i.number.localeCompare(best.number) > 0 ? i : best),
-    null,
-  );
-  const supplier = v1.supplier ? migrateProfile(v1.supplier) : newest ? profileFromSnapshot(newest.supplier) : null;
+  const supplier = v1.supplier ? migrateProfile(v1.supplier) : savedProfile({ supplier: null, invoices });
   return {
     version: CURRENT_VERSION,
     supplier,

@@ -1,7 +1,9 @@
 import type { CatalogItem, Invoice, InvoiceItem, Party } from './invoice';
+import { compareInvoiceNumbers } from './invoiceSort';
 import { markDateProblem, type InvoiceMark } from './invoiceMark';
 import { filledItems } from './invoiceTotals';
 import { LIMITS } from './limits';
+import { isUncheckedZero } from './uncheckedZero';
 import { withoutReverseCharge } from './vatTreatment';
 
 /** The lists a save touches; the stored data has more fields, which every function here keeps as they are. */
@@ -89,7 +91,7 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
     remindedAt: state.remindedAt,
   };
   const invoices = [...data.invoices.filter((i) => i.id !== invoice.id), saved].sort((a, b) =>
-    b.number.localeCompare(a.number),
+    compareInvoiceNumbers(b.number, a.number),
   );
   return {
     ...data,
@@ -101,7 +103,8 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
 
 /**
  * Whose supplier gave a catalog entry its 0 %, judged by the invoice saved last with this description. 'unknown' when
- * there is none, or its item is not the one the entry holds (the invoice that wrote it is gone or was changed).
+ * there is none, its item is not the one the entry holds (the invoice that wrote it is gone or was changed), or a
+ * payer's item still has a 0 % nobody confirmed (a migrated invoice or its copy, not saved in the editor since).
  */
 export function zeroRateOrigin(entry: CatalogItem, invoices: Invoice[]): 'payer' | 'nonPayer' | 'unknown' {
   const sameDescription = (item: InvoiceItem) => norm(item.description) === norm(entry.description);
@@ -112,7 +115,8 @@ export function zeroRateOrigin(entry: CatalogItem, invoices: Invoice[]): 'payer'
   const written =
     item?.unit === entry.unit && item.unitPriceCents === entry.unitPriceCents && item.vatRate === entry.vatRate;
   if (!latest || !written) return 'unknown';
-  return latest.supplier.vatPayer ? 'payer' : 'nonPayer';
+  if (!latest.supplier.vatPayer) return 'nonPayer';
+  return isUncheckedZero(item) ? 'unknown' : 'payer';
 }
 
 export function deleteInvoice<T extends InvoiceRecords>(data: T, id: string): T {

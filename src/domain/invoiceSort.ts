@@ -18,8 +18,12 @@ interface SortableRow {
 // Numeric, so that …-1000 comes after …-999.
 const collator = new Intl.Collator('cs', { numeric: true });
 
+export function compareInvoiceNumbers(a: string, b: string): number {
+  return collator.compare(a, b);
+}
+
 const COMPARE: Record<InvoiceSortKey, (a: SortableRow, b: SortableRow) => number> = {
-  number: (a, b) => collator.compare(a.invoice.number, b.invoice.number),
+  number: (a, b) => compareInvoiceNumbers(a.invoice.number, b.invoice.number),
   issueDate: (a, b) => collator.compare(a.invoice.issueDate, b.invoice.issueDate),
   dueDate: (a, b) => collator.compare(a.invoice.dueDate, b.invoice.dueDate),
   total: (a, b) => a.total - b.total,

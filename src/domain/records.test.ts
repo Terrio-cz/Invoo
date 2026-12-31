@@ -96,6 +96,12 @@ describe('saveInvoice', () => {
     expect(data.invoices.map((i) => i.number)).toEqual(['2026-09-003', '2026-09-002', '2026-09-001']);
   });
 
+  it('stores 2026-1000 above 2026-999', () => {
+    let data = saveInvoice(emptyAppData(), invoice('2026-1000'), 'a');
+    data = saveInvoice(data, invoice('2026-999'), 'b');
+    expect(data.invoices.map((i) => i.number)).toEqual(['2026-1000', '2026-999']);
+  });
+
   it('stores a copy: a later edit of the draft does not change the saved invoice', () => {
     const draft = invoice('2026-09-001');
     const data = saveInvoice(emptyAppData(), draft, 'a');
@@ -277,6 +283,11 @@ describe('zeroRateOrigin', () => {
     ['a payer saved it after a non-payer', [saved('2026-01', false), saved('2026-02', true)], 'payer'],
     ['only an older invoice at another price is left', [saved('2026-01', false, 9_000)], 'unknown'],
     ['no invoice holds it', [], 'unknown'],
+    [
+      "a payer's migrated row holds it",
+      [{ ...saved('2026-01', true), items: [{ ...item('Vývoj', '1', 10_000), id: '1' }] }],
+      'unknown',
+    ],
   ])('answers when %s', (_case, invoices, expected) => {
     expect(zeroRateOrigin(entry, invoices)).toBe(expected);
   });

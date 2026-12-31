@@ -1,5 +1,6 @@
 import type { Invoice } from './invoice';
 import { invoiceTotals } from './invoiceTotals';
+import { isOwnSupplier } from './ownSupplier';
 
 /**
  * Act 235/2004 Sb.: turnover is consideration without tax (§ 4a); a calendar year's turnover above `turnoverCents`
@@ -34,14 +35,9 @@ function turnoverState(cents: number): TurnoverState {
   return cents >= VAT_LIMITS.warnCents ? 'near' : 'below';
 }
 
-/** Turnover by issue date of the invoices of one IČO; a blank IČO on either side counts. */
+/** Turnover by issue date of the invoices of one IČO. */
 export function vatTurnover(invoices: Invoice[], ico: string, today: string): VatTurnover {
-  const compact = (text: string) => text.replace(/\s/g, '');
-  const own = compact(ico);
-  const counted = invoices.filter((invoice) => {
-    const other = compact(invoice.supplier.party.ico);
-    return !own || !other || own === other;
-  });
+  const counted = invoices.filter((invoice) => isOwnSupplier(invoice, ico));
   const yearTurnover = (year: number): YearTurnover => {
     const cents = counted
       .filter((invoice) => invoice.issueDate.slice(0, 4) === String(year))
