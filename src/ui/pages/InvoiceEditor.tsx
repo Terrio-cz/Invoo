@@ -44,7 +44,7 @@ import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
 import { onEnter } from '../onEnter';
 import { printInvoice } from '../printInvoice';
-import { NEW_INVOICE_DRAFT, raisedInvoices } from '../raisedInvoices';
+import { copyKey, NEW_INVOICE_DRAFT, raisedInvoices } from '../raisedInvoices';
 import { navigate, toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
@@ -277,7 +277,9 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     return blank;
   });
   const [form, setForm] = useState(initial);
-  const [raisedBefore, setRaisedBefore] = useState(() => raisedInvoices.has(editId ?? NEW_INVOICE_DRAFT));
+  const [raisedBefore, setRaisedBefore] = useState(() =>
+    raisedInvoices.has(isNew ? NEW_INVOICE_DRAFT : copyKey(initial)),
+  );
   const [unknownZero, setUnknownZero] = useState(false);
   /** The hints under the items as they were, kept while the mouse press that left a field lasts. */
   const [heldHints, setHeldHints] = useState<{ reverse: string | null; zero: string } | null>(null);
@@ -437,8 +439,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
       saveDraft(null);
       raisedInvoices.delete(NEW_INVOICE_DRAFT);
     }
-    // An edited copy is checked now. A new invoice can take the id of a deleted copy, whose mark must not stay on it.
-    raisedInvoices.delete(toSave.id);
+    // An edited copy is checked now.
+    raisedInvoices.delete(copyKey(initial));
     return { invoice: toSave, stored: done.result === 'stored' };
   };
 
