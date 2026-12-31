@@ -44,15 +44,15 @@ function leadText({ invoices, firstDate, lastDate, totalCents, skipped, problem 
 }
 
 /**
- * An invoice saved earlier counts there as before, unless a warning says the saved ones will stop counting; one whose
- * number another invoice holds is missing like the rest.
+ * Nothing changes for an invoice saved earlier, whether the overviews count it or not, unless a warning says the saved
+ * ones will stop counting; one whose number another invoice holds is missing like the rest.
  */
 function skippedFootnote({ skipped, warnings }: FakturoidImportPlan): string | null {
   const inInvoo = skipped.filter(({ text }) => text === SKIP_IN_FILE.stored);
   if (inInvoo.length === skipped.length) return null;
   const missing = 'Přeskočené faktury se nepočítají do přehledu ani do obratu.';
-  const counted = inInvoo.length > 0 && !warnings.some(({ text }) => text === STORED_LEFT_OUT);
-  return counted ? `${missing} Ty, které už v Invoo máš, se počítají dál.` : missing;
+  const unchanged = inInvoo.length > 0 && !warnings.some(({ text }) => text === STORED_LEFT_OUT);
+  return unchanged ? `${missing} U těch, které už v Invoo máš, se nic nemění.` : missing;
 }
 
 function Note({ text, numbers }: FakturoidNote) {

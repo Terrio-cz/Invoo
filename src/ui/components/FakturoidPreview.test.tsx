@@ -1,20 +1,25 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { planFakturoidImport } from '../../domain/fakturoidImport';
-import { emptyAppData } from '../../storage/appData';
+import { emptyAppData, type AppData } from '../../storage/appData';
 import { fakturoidRows, type FakturoidCells } from '../../test/fakturoidFixture';
-import { fixtureInvoice, fixtureItem } from '../../test/invoiceFixture';
+import { fixtureInvoice, fixtureItem, fixtureProfile } from '../../test/invoiceFixture';
 import { FakturoidPreview } from './FakturoidPreview';
 
-function markup(rows: FakturoidCells[], error: string | null = null): string {
-  const { customer } = fixtureInvoice();
-  const stored = (number: string, totalCents: number) =>
-    fixtureInvoice({
-      number,
-      customer: { ...customer, ico: '00001121' },
-      items: [fixtureItem('Vývoj', '1', totalCents)],
-    });
-  const data = { ...emptyAppData(), invoices: [stored('stará', 121_000), stored('zkušební', 100)] };
+/** A saved invoice with the customer of the fixture row; 121 000 haléřů is its total too. */
+function stored(number: string, totalCents: number, supplierIco = '00001121') {
+  const { customer, supplier } = fixtureInvoice();
+  return fixtureInvoice({
+    number,
+    supplier: { ...supplier, party: { ...supplier.party, ico: supplierIco } },
+    customer: { ...customer, ico: '00001121' },
+    items: [fixtureItem('Vývoj', '1', totalCents)],
+  });
+}
+
+const SAVED: AppData = { ...emptyAppData(), invoices: [stored('stará', 121_000), stored('zkušební', 100)] };
+
+function markup(rows: FakturoidCells[], error: string | null = null, data = SAVED): string {
   const nothing = () => undefined;
   return renderToStaticMarkup(
     <FakturoidPreview
@@ -69,7 +74,7 @@ describe('FakturoidPreview', () => {
     ['only saved ones', [{ Number: 'stará' }], []],
     ['only ones missing in Invoo', [{ Currency: 'EUR' }], ['se nepočítají do přehledu']],
     ['only one whose number another invoice holds', [{ Number: 'zkušební' }], ['se nepočítají do přehledu']],
-    ['both', [{ Number: 'stará' }, { Currency: 'EUR' }], ['se nepočítají do přehledu', 'se počítají dál']],
+    ['both', [{ Number: 'stará' }, { Currency: 'EUR' }], ['se nepočítají do přehledu', 'se nic nemění']],
     [
       'both while the saved ones stop counting for another IČO',
       [{ Number: 'stará' }, { Currency: 'EUR' }, { Number: '2026-12-001', 'Issued on': '2026-12-01' }],
@@ -77,7 +82,15 @@ describe('FakturoidPreview', () => {
     ],
   ])('says which skipped invoices are missing from the overview: %s', (_, rows, said) => {
     const text = textOf(markup(rows));
-    expect(['se nepočítají do přehledu', 'se počítají dál'].filter((part) => text.includes(part))).toEqual(said);
+    expect(['se nepočítají do přehledu', 'se nic nemění'].filter((part) => text.includes(part))).toEqual(said);
+  });
+
+  it('does not say that invoices added before under another IČO than the saved one are counted', () => {
+    // The saved details are of 00001121, the file of 90000005: its invoice added earlier never counted.
+    const data = { ...emptyAppData(), invoices: [stored('dřív', 121_000, '90000005')], supplier: fixtureProfile() };
+    expect(textOf(markup([{ Number: 'dřív' }, { Currency: 'EUR' }], null, data))).toContain(
+      'Přeskočené faktury se nepočítají do přehledu ani do obratu. U těch, které už v Invoo máš, se nic nemění.',
+    );
   });
 
   it('does not promise to add invoices that do not fit', () => {

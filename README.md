@@ -51,9 +51,11 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   programu (může to být i webová pošta) až po kliknutí na odkaz, adresu doplníš a e-mail odešleš tam
 - **Export pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo
   DUZP (faktury neplátce se řadí vždy podle data vystavení); sloupce jsou číslo, data vystavení, DUZP a splatnosti,
-  odběratel s IČO a DIČ, základ a DPH podle sazeb, základ v přenesené daňové povinnosti, částka neplátce, celkem, datum
-  úhrady a stav; částky jsou v Kč s desetinnou čárkou, stav platí ke dni exportu, u faktury zaplacené bez data
-  zůstane datum úhrady prázdné; faktury bez data se do exportu nedostanou a panel vyjmenuje nejvýš pět z nich. Text,
+  odběratel s IČO a DIČ, základ a DPH podle sazeb, základ v přenesené daňové povinnosti, částka neplátce, zaokrouhlení,
+  celkem, datum úhrady a stav; ve sloupci Zaokrouhlení je zaokrouhlení faktury plátce DPH přenesené z Fakturoidu, které
+  nepatří do základu 0 % (u faktury se slevou na celou fakturu zůstává v základu 0 %); částky jsou v Kč s desetinnou
+  čárkou, stav platí ke dni exportu, u faktury zaplacené bez data zůstane datum úhrady prázdné; faktury bez data se do
+  exportu nedostanou a panel vyjmenuje nejvýš pět z nich. Text,
   který by tabulkový program mohl převést na číslo, datum nebo pravdivostní hodnotu (třeba IČO s nulami, číslo faktury
   nebo název začínající číslicí), nese neviditelný tabulátor, text začínající jako vzorec apostrof. V LibreOffice při
   otevření zvol UTF-8, oddělovač středník a nezaškrtávej „Pole v uvozovkách jako text“. Export nenahrazuje zálohu
@@ -64,8 +66,9 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   [Připojený soubor](#připojený-soubor))
 - neplátci DPH ukáže obrat za kalendářní rok proti limitu 2 000 000 Kč, upozorní od 80 % (1 600 000 Kč), po překročení
   limitu i nad 2 536 500 Kč, kdy se plátcem stává hned následující den (§ 4a, § 6 a lhůta pro přihlášku podle § 94
-  odst. 1 zákona č. 235/2004 Sb.); překročený limit z loňska zůstane zobrazený i v novém roce; počítá jen faktury
-  vystavené v Invoo podle data vystavení, faktury s jiným IČO dodavatele vynechá, není to daňová rada
+  odst. 1 zákona č. 235/2004 Sb.); překročený limit z loňska zůstane zobrazený i v novém roce; počítá jen faktury,
+  které v Invoo máš (i ty přenesené z Fakturoidu), podle data vystavení, faktury s jiným IČO dodavatele vynechá, není to
+  daňová rada
 - **Příjmy pro daňové přiznání** v přehledu faktur: za vybraný rok sečte faktury označené jako zaplacené podle data
   úhrady (ne vystavení), u faktur plátce DPH bez DPH, u neplátce celé, a odhadne výdaje paušálem 80, 60, 40 nebo 30 % se
   stropem 1 600 000, 1 200 000, 800 000 nebo 600 000 Kč a dílčí základ daně před odpočty. Stropy jsou ověřené pro roky
@@ -262,11 +265,11 @@ v Excelu už nemusí jít přečíst. Soubor se čte jen v prohlížeči, nikam 
 - Faktura, jejíž číslo už v Invoo je, se nepřidá ani nepřepíše. Stejný soubor jde proto vybrat znovu.
   Má-li faktura se stejným číslem v Invoo jiného odběratele nebo jinou částku, náhled na to upozorní.
 - Uložení odběratelé zůstanou, jak jsou, doplní se jim jen chybějící adresa nebo DIČ. Noví se přidají do seznamu.
-- Přidané faktury se počítají do přehledu a obratu, přeskočené ne. Ty, které už v Invoo máš, se počítají dál.
-- Do obratu pro DPH a do příjmů pro daňové přiznání se počítají jen faktury s tvým IČO. Faktury, na kterých je jiné IČO
-  dodavatele, se do nich nepočítají a náhled na ně upozorní. Nemáš-li v Nastavení uložené údaje, bere Invoo za tvoje IČO
-  z nejnovější faktury: je-li nejnovější faktura ze souboru a má jiné IČO, přestanou se počítat i faktury, které už
-  v Invoo máš. Své údaje si proto v Nastavení ulož ještě před importem.
+- Přidané faktury najdeš v přehledu faktur a počítají se do statistik, přeskočené ne. Do obratu pro DPH a do příjmů pro
+  daňové přiznání se počítají jen faktury s tvým IČO; na ty s jiným IČO dodavatele náhled upozorní. Faktury, které už
+  v Invoo máš, se importem nemění a počítají se jako dosud, s jednou výjimkou: nemáš-li v Nastavení uložené údaje, bere
+  Invoo za tvoje IČO z nejnovější faktury, a když je nejnovější faktura ze souboru a má jiné IČO, přestanou se do obratu
+  a příjmů počítat. Náhled na to upozorní; své údaje si proto v Nastavení ulož ještě před importem.
 - Přidají se všechny faktury z náhledu, nebo žádná: když se do prohlížeče nevejdou, nic se nezmění.
 
 ## Vývoj

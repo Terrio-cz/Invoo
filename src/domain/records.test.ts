@@ -124,6 +124,21 @@ describe('saveInvoice', () => {
   });
 });
 
+describe('saveInvoice of an imported invoice', () => {
+  const imported = (second: ReturnType<typeof item>) =>
+    fixtureInvoice({ items: [item('Vývoj webu', '1', 100_040, 0, 'souhrn'), second] });
+  const remembered = (second: ReturnType<typeof item>) =>
+    saveInvoice(emptyAppData(), imported(second), '2026-09-02T10:00:00Z').items.map((entry) => entry.description);
+
+  it('does not remember the rounding of the import as an item to offer', () => {
+    expect(remembered(item('Zaokrouhlení', '1', -40, 0, 'zaokrouhleni'))).toEqual(['Vývoj webu']);
+  });
+
+  it('remembers the line the user rewrote the rounding into', () => {
+    expect(remembered(item('Doprava', '1', 50_000, 0, 'zaokrouhleni'))).toEqual(['Vývoj webu', 'Doprava']);
+  });
+});
+
 describe('saveInvoice with a reverse charge item', () => {
   it('stores it for a VAT payer as marked, and remembers it so', () => {
     const data = saveInvoice(emptyAppData(), fixtureReverseCharge(), 'a');
