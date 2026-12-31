@@ -116,8 +116,10 @@ export class LinkedFileSync<H extends { name: string }> {
       name: picked.name,
       base: null,
       savedAt: null,
-      own: [],
       pending: false,
+      writer: this.deps.newId(),
+      counter: 0,
+      seen: {},
     };
     const remembered = await this.deps.lock(async () => {
       try {

@@ -31,7 +31,7 @@ describe('LinkedFileCard', () => {
       local: withInvoice('2026-09-001'),
       file: withInvoice('2026-09-002'),
       fileText: '',
-      gaps: null,
+      foreign: false,
     });
     const number = (text: string) => `<span class="linked-file__number">${text}</span>`;
     expect(html).toContain(`bez údajů dodavatele, poslední faktura ${number('2026-09-001')} z 02. 09. 2026`);

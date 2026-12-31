@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Invoice } from '../domain/invoice';
-import { fixtureInvoice, fixtureItem, fixtureProfile } from '../test/invoiceFixture';
+import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
 import { olderAppData } from '../test/olderAppData';
 import { emptyAppData, type AppData } from './appData';
 import { parseAppData } from './appDataSchema';
-import { withOwnChanges } from './ownChanges';
 import { decideSync, withLaterBackupDate, type RemoteContent } from './syncDecision';
+import { linkedFileText, type SyncVector } from './syncVector';
 
 const blank = emptyAppData();
 const withInvoice = (number: string): AppData => ({
@@ -18,8 +17,20 @@ const B = withInvoice('2026-09-002');
 const C = withInvoice('2026-09-003');
 const AB: AppData = { ...A, invoices: [...A.invoices, ...B.invoices] };
 
+const HERE = 'aaaaaaaa';
+const THERE = 'bbbbbbbb';
+const THIRD = 'cccccccc';
+/** The version the base is in these tests, and a file written by a computer that had it. */
+const SEEN: SyncVector = { [HERE]: 2, [THERE]: 1 };
+const LATER: SyncVector = { [HERE]: 2, [THERE]: 2 };
+
 const text = (data: AppData) => JSON.stringify(data);
-const holds = (data: AppData): RemoteContent => ({ kind: 'data', data, text: text(data) });
+const plain = (data: AppData): RemoteContent => ({ kind: 'data', data, text: text(data) });
+const holds = (data: AppData, vector: SyncVector = LATER): RemoteContent => ({
+  kind: 'data',
+  data,
+  text: linkedFileText(data, vector),
+});
 const empty: RemoteContent = { kind: 'empty', text: '' };
 
 describe('decideSync', () => {
@@ -39,25 +50,14 @@ describe('decideSync', () => {
     ['6: base unknown, both hold something else', null, A, holds(B), false, 'ask'],
     ['6: base unreadable, both hold something else', '{', A, holds(B), false, 'ask'],
     ['7: only the file changed, by one invoice more', text(A), A, holds(AB), false, 'load'],
-    ['7a: only the file changed, and lacks an invoice', text(AB), AB, holds(A), false, 'ask'],
+    ['7: only the file changed, by an invoice deleted elsewhere', text(AB), AB, holds(A), false, 'load'],
     ['8: only the file changed, to nothing', text(A), A, holds(blank), false, 'ask'],
     ['9: only the browser changed', text(A), B, holds(A), false, 'save'],
     ['10: only the browser changed, to nothing', text(A), blank, holds(A), false, 'ask'],
     ['11: both changed', text(A), B, holds(C), false, 'ask'],
   ])('row %s', (_row, base, local, remote, created, expected) => {
-    expect(decideSync({ base, own: [], local, remote, created, pending: false }).action).toBe(expected);
-  });
-
-  it('names the invoices the file lacks', () => {
-    const decision = decideSync({
-      base: text(AB),
-      own: [],
-      local: AB,
-      remote: holds(A),
-      created: false,
-      pending: false,
-    });
-    expect(decision).toMatchObject({ action: 'ask', gaps: { missing: ['2026-09-002'], different: [], other: false } });
+    const seen = base === null ? {} : SEEN;
+    expect(decideSync({ base, seen, local, remote, created, pending: false }).action).toBe(expected);
   });
 
   it.each([
@@ -67,118 +67,96 @@ describe('decideSync', () => {
     ['an invoice added here since', text(A), B, holds(A)],
     ['an invoice added in the file since', text(A), A, holds(AB)],
   ])('while a question is not answered asks again, with %s', (_case, base, local, remote) => {
-    expect(decideSync({ base, own: [], local, remote, created: false, pending: true }).action).toBe('ask');
+    expect(decideSync({ base, seen: SEEN, local, remote, created: false, pending: true }).action).toBe('ask');
   });
 
   it('drops the question once both hold the same', () => {
-    expect(decideSync({ base: text(A), own: [], local: A, remote: holds(A), created: false, pending: true })).toEqual({
-      action: 'settle',
-      advance: true,
-    });
+    const input = { base: text(A), seen: SEEN, local: A, remote: holds(A, SEEN), created: false, pending: true };
+    expect(decideSync(input)).toEqual({ action: 'settle', advance: true, seen: SEEN });
   });
 
-  it.each([2, 3, 4] as const)('sees no change in a base and a file of the older schema version %i', (version) => {
+  it.each([2, 3, 4, 5] as const)('sees no change in a base and a file of the older schema version %i', (version) => {
     const older = olderAppData(A, version);
     const migrated = parseAppData(older);
     const remote: RemoteContent = { kind: 'data', data: parseAppData(older), text: older };
-    expect(decideSync({ base: older, own: [], local: migrated, remote, created: false, pending: false })).toEqual({
-      action: 'settle',
-      advance: false,
-    });
+    const input = { base: older, seen: SEEN, local: migrated, remote, created: false, pending: false };
+    expect(decideSync(input)).toEqual({ action: 'settle', advance: false, seen: SEEN });
   });
 
   it('sees no change when only the backup date differs', () => {
     const exported = { ...A, lastBackupAt: '2026-09-02' };
-    const input = { base: text(A), own: [], local: exported, remote: holds(A), created: false, pending: false };
-    expect(decideSync(input)).toEqual({
-      action: 'settle',
-      advance: false,
-    });
+    const input = {
+      base: text(A),
+      seen: SEEN,
+      local: exported,
+      remote: holds(A, SEEN),
+      created: false,
+      pending: false,
+    };
+    expect(decideSync(input)).toEqual({ action: 'settle', advance: false, seen: SEEN });
   });
 });
 
 describe('decideSync, when only the file changed', () => {
-  const saved = (overrides: Partial<Invoice> = {}) =>
-    fixtureInvoice({ savedAt: '2026-09-02T08:00:00.000Z', ...overrides });
-  const withOne = (invoice: Invoice): AppData => ({
-    ...emptyAppData(),
-    supplier: fixtureProfile(),
-    invoices: [invoice],
-  });
-  const here = withOne(saved());
-  const decide = (local: AppData, file: AppData) =>
-    decideSync({ base: text(local), own: [], local, remote: holds(file), created: false, pending: false });
+  const decide = (remote: RemoteContent) =>
+    decideSync({ base: text(A), seen: SEEN, local: A, remote, created: false, pending: false });
 
-  it.each<[string, Invoice, Invoice]>([
-    ['edited elsewhere later', saved(), saved({ note: 'Jinde', savedAt: '2026-09-03T08:00:00.000Z' })],
-    ['marked as paid elsewhere', saved(), saved({ paid: true, paidAt: '2026-09-03' })],
-    [
-      'saved elsewhere for the first time since its migration',
-      saved({ savedAt: '' }),
-      saved({ note: 'Jinde', savedAt: '2026-09-03T08:00:00.000Z' }),
-    ],
-  ])('loads an invoice %s that has a row in common with the one here', (_case, local, file) => {
-    expect(decide(withOne(local), withOne(file)).action).toBe('load');
+  it.each<[string, SyncVector]>([
+    ['written by a computer that had the version here', LATER],
+    ['written after that by a third computer', { ...LATER, [THIRD]: 1 }],
+  ])('loads a file %s, and stands at its version', (_case, vector) => {
+    expect(decide(holds(AB, vector))).toEqual({ action: 'load', file: AB, seen: vector });
   });
 
-  it.each<[string, Invoice]>([
-    [
-      'another invoice of the same number, made on another computer',
-      saved({ items: [fixtureItem('Školení', '1', 50_000)], savedAt: '2026-09-03T08:00:00.000Z' }),
-    ],
-    ['a version saved earlier than the one here', saved({ note: 'Starší', savedAt: '2026-09-01T08:00:00.000Z' })],
-    ['a version whose time of saving cannot be read', saved({ note: 'Jinde', savedAt: 'včera' })],
-    ['another invoice without any row', saved({ items: [], savedAt: '2026-09-03T08:00:00.000Z' })],
-  ])('asks about %s under the same id', (_case, invoice) => {
-    expect(decide(here, withOne(invoice))).toMatchObject({
-      action: 'ask',
-      gaps: { missing: [], different: ['2026-09-001'], other: false },
-    });
+  it.each<[string, RemoteContent]>([
+    ['with another content under the same version', holds(AB, SEEN)],
+    ['an earlier upload of this browser the cloud brought back', holds(AB, { [HERE]: 1, [THERE]: 1 })],
+    ['written by a computer that had not got the last write made here', holds(AB, { [HERE]: 1, [THERE]: 2 })],
+    ['written by a third computer that had neither', holds(AB, { [THIRD]: 5 })],
+    ['put in its place as a plain backup', plain(AB)],
+    ['whose vector is not valid', { kind: 'data', data: AB, text: JSON.stringify({ sync: { [HERE]: -1 }, ...AB }) }],
+  ])('asks about a file %s', (_case, remote) => {
+    expect(decide(remote)).toMatchObject({ action: 'ask', foreign: true, remember: false });
   });
 
-  it('asks about a file that lost the supplier', () => {
-    expect(decide(here, { ...here, supplier: null })).toMatchObject({
-      action: 'ask',
-      gaps: { missing: [], different: [], other: true },
-    });
+  it('does not call a file foreign when the browser changed too', () => {
+    const input = { base: text(A), seen: SEEN, local: B, remote: holds(C), created: false, pending: false };
+    expect(decideSync(input)).toMatchObject({ action: 'ask', foreign: false });
   });
 });
 
-describe('decideSync, when only the file changed and this browser has written changes of its own', () => {
-  const row = (id: string, price: number) => fixtureItem('Práce', '1', price, 0, id);
-  const withRows = (savedAt: string, ...rows: ReturnType<typeof row>[]): AppData => ({
-    ...emptyAppData(),
-    supplier: fixtureProfile(),
-    invoices: [fixtureInvoice({ savedAt, items: rows })],
-  });
-  const read = (data: AppData) => parseAppData(text(data));
-  const decide = (before: AppData, local: AppData, file: AppData) =>
-    decideSync({
-      base: text(local),
-      own: withOwnChanges([], read(before), read(local)),
-      local,
-      remote: holds(file),
-      created: false,
-      pending: false,
+describe('decideSync, when both hold the same', () => {
+  const settle = (base: string | null, seen: SyncVector, remote: RemoteContent) =>
+    decideSync({ base, seen, local: A, remote, created: false, pending: false });
+
+  it('records what the file contains beyond the version here', () => {
+    const vector = { [HERE]: 1, [THERE]: 3 };
+    expect(settle(text(A), SEEN, holds(A, vector))).toEqual({
+      action: 'settle',
+      advance: true,
+      seen: { [HERE]: 2, [THERE]: 3 },
     });
-
-  it('asks when the row whose price was changed here is gone from the file', () => {
-    const before = withRows('2026-09-02T08:00:00.000Z', row('a', 100), row('b', 200));
-    const local = withRows('2026-09-02T09:00:00.000Z', row('a', 150), row('b', 200));
-    const file = withRows('2026-09-02T10:00:00.000Z', row('b', 200));
-    expect(decide(before, local, file)).toMatchObject({ action: 'ask', gaps: { different: ['2026-09-001'] } });
   });
 
-  it('loads when the file holds the price changed here and another row was changed elsewhere', () => {
-    const before = withRows('2026-09-02T08:00:00.000Z', row('a', 100), row('b', 200));
-    const local = withRows('2026-09-02T09:00:00.000Z', row('a', 150), row('b', 200));
-    const file = withRows('2026-09-02T10:00:00.000Z', row('a', 150), row('b', 250));
-    expect(decide(before, local, file).action).toBe('load');
+  it('stays at the version here when the cloud brought back an earlier upload with the same content', () => {
+    expect(settle(text(A), SEEN, holds(A, { [HERE]: 1 }))).toEqual({ action: 'settle', advance: false, seen: SEEN });
   });
 
-  it('asks when a customer saved here under the name __proto__ is not in the file', () => {
-    const local = { ...A, customers: [{ ...fixtureInvoice().customer, name: '__proto__' }] };
-    expect(decide(A, local, AB)).toMatchObject({ action: 'ask', gaps: { missing: [], different: [], other: true } });
+  it('stands at the version of the file when the base is not known', () => {
+    expect(settle(null, {}, holds(A, LATER))).toEqual({ action: 'settle', advance: true, seen: LATER });
+  });
+
+  it('stands at the same version as any browser that takes over the same file without a vector', () => {
+    const one = settle(null, {}, plain(A));
+    const loaded = decideSync({ base: null, seen: {}, local: blank, remote: plain(A), created: false, pending: false });
+    expect(one).toMatchObject({ action: 'settle', advance: true });
+    expect(loaded).toMatchObject({ action: 'load', seen: (one as { seen: SyncVector }).seen });
+  });
+
+  it('stands at another version than a browser that took over another file without a vector', () => {
+    const one = decideSync({ base: null, seen: {}, local: A, remote: plain(A), created: false, pending: false });
+    const other = decideSync({ base: null, seen: {}, local: B, remote: plain(B), created: false, pending: false });
+    expect((one as { seen: SyncVector }).seen).not.toEqual((other as { seen: SyncVector }).seen);
   });
 });
 

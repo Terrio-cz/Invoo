@@ -2,7 +2,8 @@ import { backupText } from './backupFile';
 import type { LinkedFileRecord, ReplacedCopy } from './linkedFileRecords';
 import type { LinkState } from './linkedFileState';
 import { canonicalText, isBlank, withLaterBackupDate, type RemoteContent } from './syncDecision';
-import { advanceBase, knownBase, ownAfterWrite, pausedState, withLinkedFile, type SyncDeps } from './syncSteps';
+import { advanceBase, knownBase, pausedState, withLinkedFile, writeFile, type SyncDeps } from './syncSteps';
+import { readVector, versionOf } from './syncVector';
 
 export type VersionSource = ReplacedCopy['source'];
 
@@ -83,20 +84,22 @@ export async function applyChoice<H>(
     if (now.data !== local.data) return stop('changed');
     if (choice === 'file' && held()) return stop('held');
     if (losing !== null) download(losing, source);
-    let agreed = local.data;
-    // The version of the browser goes over another one in the file: nobody else is known to have its changes.
-    let own = ownAfterWrite(knownBase(deps, record), local.data);
+    const known = knownBase(deps, record);
+    const applied = (): ChoiceOutcome => ({ result: 'applied', kept: losing !== null });
     if (choice === 'file' && remote.kind === 'data') {
       if (!deps.local.restore(withLaterBackupDate(remote.data, local.data))) {
         return pausedState(deps, record.name, 'unsaved');
       }
-      agreed = remote.data;
-      own = [];
-    } else if ((await deps.file.replace(record.handle, backupText(local.data), remote.text)) === 'changed') {
-      return stop('changed');
+      outcome = applied();
+      // The data here now is the file's, whatever was seen before.
+      const seen = versionOf(readVector(remote.text), canonicalText(remote.data));
+      return advanceBase(deps, record, remote.data, { ...known, seen });
     }
-    outcome = { result: 'applied', kept: losing !== null };
-    return advanceBase(deps, record, agreed, own);
+    // Chosen over the file, so the new version follows that one too.
+    const version = await writeFile(deps, record, known, local.data, remote.text);
+    if (version === 'changed') return stop('changed');
+    outcome = applied();
+    return advanceBase(deps, record, local.data, version);
   }
 
   const link = await withLinkedFile(deps, async (record) =>

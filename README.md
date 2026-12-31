@@ -172,17 +172,12 @@ k souboru znovu; do té doby se ukládá jen do prohlížeče a Invoo nabídne *
 
 **Když se data rozejdou:**
 
-- Změnil se jen prohlížeč: uloží se do souboru. Změnil se jen soubor: Invoo ho načte, pokud může být novější verzí
-  dat, která máš tady. Synchronizovaná složka totiž nechá ten soubor, který přišel poslední, i když ho uložil počítač,
-  který tvoje poslední změny ještě neměl. Invoo se proto nejdřív zeptá, když v souboru:
-  - chybí faktura, kterou máš tady (mohl jsi ji smazat jinde, nebo soubor někdo přepsal),
-  - je pod stejným číslem jiná faktura (vystavená na jiném počítači) nebo verze uložená dřív než ta tady,
-  - chybí dodavatel, nebo místo změny, kterou jsi tady uložil, zůstalo to, co bylo před ní: původní účet dodavatele,
-    faktura bez označení zaplacení, chybějící uložený odběratel nebo položka, faktura, kterou jsi tady smazal.
-
-  Otázka vyjmenuje čísla faktur, kterých se to týká. Změny, které jsi tady uložil, si Invoo pamatuje do chvíle, kdy mu
-  soubor dá novější data; pak už je má i druhý počítač.
-
+- Změnil se jen prohlížeč: uloží se do souboru. Změnil se jen soubor: Invoo ho načte, když navazuje na data, která máš
+  tady, tedy když ho uložil počítač, který tvoji poslední verzi už měl. Tak se na druhý počítač dostane i smazání
+  faktury, bez otázky.
+- Synchronizovaná složka nechá ten soubor, který přišel poslední, i když ho uložil počítač, který tvoje poslední změny
+  ještě neměl, nebo když cloud vrátil starší verzi. Takový soubor Invoo nenačte a zeptá se, která verze platí. Stejně
+  se zeptá na obyčejnou zálohu, kterou někdo položí na místo připojeného souboru.
 - Změnilo se obojí, na jedné straně data zmizela, nebo není jasné, z čeho data v prohlížeči vznikla (třeba po jejich
   smazání nebo obnovení): Invoo nic nepřepíše a zeptá se, která verze platí. U obou ukáže, co v nich je a čím se liší, a
   nabídne je ke stažení. Verze se neslučují a otázka počká na tvoji volbu, další úprava ani obnovení stránky ji
@@ -202,17 +197,20 @@ k souboru znovu; do té doby se ukládá jen do prohlížeče a Invoo nabídne *
 Dokud je soubor uložený, Invoo nepřipomíná zálohu. **Odpojit soubor** jen zapomene propojení: soubor i data
 v prohlížeči zůstanou.
 
-Propojení, poslední společná verze dat, přehled změn, které tenhle prohlížeč do souboru zapsal, a nahrazená verze jsou
-v IndexedDB (databáze `invoo`), značka, ke které verzi patří data v prohlížeči, v `localStorage` pod klíčem
-`invoo.linkedFile.v1`. Ani jedno není součástí zálohy.
+Aby Invoo poznalo, který soubor navazuje na který, zapisuje do něj navíc klíč `sync`: ke každému prohlížeči, který do
+souboru zapsal, náhodný technický identifikátor a počet jeho zápisů. O tobě ani o zařízení v něm nic není. Soubor jde
+dál obnovit jako každou zálohu, při obnově se klíč přeskočí; záloha stažená z Invoo ho neobsahuje.
+
+Propojení, identifikátor tohohle prohlížeče, poslední společná verze dat a nahrazená verze jsou v IndexedDB (databáze
+`invoo`), značka, ke které verzi patří data v prohlížeči, v `localStorage` pod klíčem `invoo.linkedFile.v1`. Ani jedno
+není součástí zálohy.
 
 Co je dobré vědět:
 
-- Když uložíš na dvou počítačích dřív, než cloud soubor přenese, pozná to až synchronizační služba. Obvykle vytvoří
-  vlastní kopii souboru s konfliktem; tu Invoo nevidí, jde ale obnovit jako záloha.
-- Změníš-li na dvou počítačích totéž (stejný údaj dodavatele, stejný údaj téže faktury) dřív, než se soubor přenese,
-  Invoo to od pozdější úpravy nerozezná: načte verzi ze souboru a tvoji nechá v **Nahrazená verze dat**. Stejně dopadne
-  změna, kterou třetí počítač přepíše souborem starším o víc než jednu úpravu téhož údaje.
+- Když uložíš na dvou počítačích dřív, než cloud soubor přenese, Invoo se zeptá na tom, ke kterému dorazí soubor toho
+  druhého. Synchronizační služba si k tomu může vytvořit vlastní kopii souboru s konfliktem; tu Invoo nevidí, jde ale
+  obnovit jako záloha.
+- Když v otázce vybereš data ze souboru, soubor se nezmění. Další počítač, který tu verzi neměl, se proto zeptá taky.
 - Zavřeš-li stránku dřív, než se zápis do souboru dokončí, zůstane v souboru předchozí obsah. Změna je v prohlížeči a do
   souboru se uloží při dalším otevření.
 - Rozepsaná nová faktura se do souboru neukládá, stejně jako do zálohy.

@@ -8,6 +8,7 @@ import { DATA_KEY } from './appDataStorage';
 import type { AppAction } from './appReducer';
 import { MemoryStorage } from './memoryStorage';
 import { SYNC_MARKER_KEY } from './syncMarker';
+import { linkedFileText, readVector } from './syncVector';
 
 const NOW = '2026-09-02T08:00:00.000Z';
 
@@ -32,10 +33,20 @@ function browserWith(data: AppData): FakeBrowser {
   return new FakeBrowser(storage);
 }
 
-/** A tab whose data, `001`, is saved in the linked file. */
+const ELSEWHERE = 'eeeeeeee';
+
+/** Puts `data` into the file as another computer that had got the file as it is now; the result is the new content. */
+function elsewhere(file: FakeFileHandle, data: AppData): string {
+  const had = readVector(file.content ?? '') ?? {};
+  file.content = linkedFileText(data, { ...had, [ELSEWHERE]: (had[ELSEWHERE] ?? 0) + 1 });
+  return file.content;
+}
+
+/** A tab whose data, `001`, is saved in the linked file, which another computer wrote. */
 async function linkedTab() {
   const browser = browserWith(withInvoices('001'));
-  const file = new FakeFileHandle('data.json', text(withInvoices('001')));
+  const file = new FakeFileHandle('data.json');
+  elsewhere(file, withInvoices('001'));
   const tab = await new FakeTab(browser).open();
   await tab.link(file);
   return { browser, file, tab };
@@ -56,18 +67,21 @@ interface Computer {
   tab: FakeTab;
 }
 
-async function computer(data: AppData, name: string): Promise<Computer> {
-  const browser = browserWith(data);
-  const file = new FakeFileHandle('invoo-data.json', text(data));
-  const tab = await new FakeTab(browser, name).open();
-  await tab.link(file);
-  return { browser, file, tab };
-}
-
-/** Two computers with the same supplier and no invoice, each with its own copy of the file in a synchronized folder. */
-async function twoComputers(): Promise<{ here: Computer; there: Computer }> {
+/**
+ * Computers with the same supplier and no invoice, each linked to its own copy of one backup in a synchronized
+ * folder.
+ */
+async function computers(count: number): Promise<Computer[]> {
   const start = { ...emptyAppData(), supplier: fixtureProfile() };
-  return { here: await computer(start, 'here'), there: await computer(start, 'there') };
+  const made: Computer[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const browser = browserWith(start);
+    const file = new FakeFileHandle('invoo-data.json', text(start));
+    const tab = await new FakeTab(browser).open();
+    await tab.link(file);
+    made.push({ browser, file, tab });
+  }
+  return made;
 }
 
 /** The folder keeps whichever file came last: the copy of one computer replaces the copy of the other. */
@@ -76,15 +90,21 @@ async function deliver(from: Computer, to: Computer): Promise<void> {
   await to.tab.sync.retry();
 }
 
-/** A new invoice as the editor makes and saves it: the next number, the id made of it, and a row id of its own. */
-function issue(tab: FakeTab, customer: string, row: string): void {
-  const blank = createBlankInvoice(tab.data, '2026-09-02', () => row);
+/** A change made on that computer, and written to its copy of the file. */
+async function change({ tab }: Computer, action: AppAction): Promise<void> {
+  tab.change(action);
+  await passTime(1_500);
+}
+
+/** A new invoice for "Odběratel <letter>" as the editor makes and saves it: the next number and a row id of its own. */
+function issued(tab: FakeTab, letter: string): AppAction {
+  const blank = createBlankInvoice(tab.data, '2026-09-02', () => `row-${letter}`);
   const invoice: Invoice = {
     ...blank,
-    customer: { ...blank.customer, name: customer },
+    customer: { ...blank.customer, name: `Odběratel ${letter}` },
     items: blank.items.map((item) => ({ ...item, description: 'Práce', unitPriceCents: 100_000 })),
   };
-  tab.change({ type: 'invoice/save', invoice, now: new Date().toISOString(), create: true });
+  return { type: 'invoice/save', invoice, now: new Date().toISOString(), create: true };
 }
 
 const bankCode = (code: string): AppAction => ({
@@ -92,10 +112,13 @@ const bankCode = (code: string): AppAction => ({
   supplier: fixtureProfile({ bankCode: code }),
   logo: null,
 });
+const paid: AppAction = { type: 'invoice/setPaid', id: '2026-09-001', paidAt: '2026-09-02' };
+const sent: AppAction = { type: 'invoice/setSent', id: '2026-09-001', sentAt: '2026-09-02' };
 const customersOf = (data: AppData) => data.invoices.map((invoice) => invoice.customer.name);
+const bankOf = ({ tab }: Computer) => tab.data.supplier?.bankCode;
 
 async function nextVisit(browser: FakeBrowser): Promise<FakeTab> {
-  const tab = await new FakeTab(browser, 'next').open();
+  const tab = await new FakeTab(browser).open();
   await passTime(1_000);
   return tab;
 }
@@ -147,7 +170,7 @@ describe('a linked file', () => {
   it('changed elsewhere is loaded on the next visit', async () => {
     const { browser, file, tab } = await linkedTab();
     tab.close();
-    file.content = text(withInvoices('001', '002'));
+    elsewhere(file, withInvoices('001', '002'));
     const next = await nextVisit(browser);
     expect(numbersOf(next.data)).toEqual(['001', '002']);
     expect(next.loadedFrom).toEqual(['data.json']);
@@ -155,7 +178,7 @@ describe('a linked file', () => {
 
   it('leaves the version it replaced to be downloaded', async () => {
     const { browser, file, tab } = await linkedTab();
-    file.content = text(withInvoices('001', '002'));
+    elsewhere(file, withInvoices('001', '002'));
     await tab.sync.retry();
     expect(tab.sync.getState().replaced?.source).toBe('browser');
     expect(numbersIn(browser.records.replaced?.text ?? null)).toEqual(['001']);
@@ -246,7 +269,7 @@ describe('browser data that lost its history', () => {
     const { browser, file, tab } = await linkedTab();
     tab.close();
     browser.storage.setItem(DATA_KEY, '{broken');
-    const recovered = new FakeTab(browser, 'recovered');
+    const recovered = new FakeTab(browser);
     file.permission = 'prompt';
     await recovered.open();
     recovered.change(saveInvoice('002'));
@@ -267,7 +290,7 @@ describe('browser data that lost its history', () => {
 
   it('is loaded again on the next visit when the browser refused to store it', async () => {
     const { browser, file, tab } = await linkedTab();
-    file.content = text(withInvoices('001', '002'));
+    elsewhere(file, withInvoices('001', '002'));
     browser.storage.failingKeys.add(DATA_KEY);
     await tab.sync.retry();
     expect(tab.state).toEqual({ kind: 'paused', name: 'data.json', gone: false });
@@ -365,12 +388,12 @@ describe('a question about a side without any data', () => {
 
 describe('a file overwritten by another computer', () => {
   it('that made a new one over it does not take the invoices away here', async () => {
-    const here = await new FakeTab(browserWith(withInvoices('001', '002', '003')), 'here').open();
+    const here = await new FakeTab(browserWith(withInvoices('001', '002', '003'))).open();
     const file = new FakeFileHandle('invoo-data.json');
     await here.link(file, 'new');
     // The save picker of the other browser empties the file.
     file.content = '';
-    const there = await new FakeTab(browserWith(emptyAppData()), 'there').open();
+    const there = await new FakeTab(browserWith(emptyAppData())).open();
     await there.link(file, 'new');
     await here.sync.retry();
     there.change(saveInvoice('101'));
@@ -384,35 +407,46 @@ describe('a file overwritten by another computer', () => {
     expect(numbersOf(here.data)).toEqual(['001', '002', '003']);
   });
 
-  it('is asked about by the numbers it lacks', async () => {
+  it('with a plain backup is asked about, and says so', async () => {
     const { file, tab } = await linkedTab();
     file.content = text(withInvoices('101'));
     await tab.sync.retry();
-    expect(tab.state).toMatchObject({ kind: 'conflict', gaps: { missing: ['001'] } });
+    expect(tab.state).toMatchObject({ kind: 'conflict', foreign: true });
     expect(numbersOf(tab.data)).toEqual(['001']);
+  });
+
+  it('with a plain backup the user then chose is not replaced by a file written without that backup', async () => {
+    const [here, there] = await computers(2);
+    await change(here!, issued(here!.tab, 'A'));
+    await deliver(here!, there!);
+    here!.file.content = text(withInvoices('101'));
+    await here!.tab.sync.retry();
+    await here!.tab.sync.resolve('file');
+    await change(there!, bankCode('2010'));
+    await deliver(there!, here!);
+    expect(here!.tab.state).toMatchObject({ kind: 'conflict', foreign: true });
+    expect(numbersOf(here!.tab.data)).toEqual(['101']);
   });
 });
 
 describe('two computers that issued an invoice under the same number', () => {
   async function bothIssued() {
-    const { here, there } = await twoComputers();
-    issue(here.tab, 'Odběratel A', 'row-a');
-    issue(there.tab, 'Odběratel B', 'row-b');
-    await passTime(1_500);
-    return { here, there };
+    const [here, there] = await computers(2);
+    await change(here!, issued(here!.tab, 'A'));
+    await change(there!, issued(there!.tab, 'B'));
+    return { here: here!, there: there! };
   }
 
-  it('are asked about it by the number', async () => {
+  it('are asked which one holds', async () => {
     const { here, there } = await bothIssued();
     await deliver(there, here);
-    expect(here.tab.state).toMatchObject({ kind: 'conflict', gaps: { missing: [], different: ['2026-09-001'] } });
+    expect(here.tab.state).toMatchObject({ kind: 'conflict', foreign: true });
   });
 
   it('keep the invoice issued here through two changes of the file', async () => {
     const { here, there } = await bothIssued();
     await deliver(there, here);
-    issue(there.tab, 'Odběratel C', 'row-c');
-    await passTime(1_500);
+    await change(there, issued(there.tab, 'C'));
     await deliver(there, here);
     expect(customersOf(here.tab.data)).toEqual(['Odběratel A']);
     expect(here.browser.records.replaced).toBeNull();
@@ -420,81 +454,158 @@ describe('two computers that issued an invoice under the same number', () => {
 });
 
 describe('a file written by a computer that had not got the last change made here', () => {
-  it('is not loaded over a bank account changed here', async () => {
-    const { here, there } = await twoComputers();
-    here.tab.change(bankCode('0100'));
-    issue(there.tab, 'Odběratel B', 'row-b');
-    await passTime(1_500);
-    await deliver(there, here);
-    expect(here.tab.state).toMatchObject({ kind: 'conflict', gaps: { missing: [], different: [], other: true } });
-    expect(here.tab.data.supplier?.bankCode).toBe('0100');
+  it('is not loaded over another bank account, however often it comes', async () => {
+    const [here, there] = await computers(2);
+    await change(here!, bankCode('0300'));
+    await change(there!, bankCode('2010'));
+    await deliver(there!, here!);
+    await change(there!, issued(there!.tab, 'B'));
+    await deliver(there!, here!);
+    expect(here!.tab.state).toMatchObject({ kind: 'conflict', foreign: true });
+    expect(bankOf(here!)).toBe('0300');
+    expect(here!.browser.records.replaced).toBeNull();
   });
 
-  it('is not loaded over an invoice marked as paid here', async () => {
-    const { here, there } = await twoComputers();
-    issue(here.tab, 'Odběratel A', 'row-a');
-    await passTime(1_500);
-    await deliver(here, there);
-    here.tab.change({ type: 'invoice/setPaid', id: '2026-09-001', paidAt: '2026-09-02' });
-    there.tab.change({ type: 'invoice/setSent', id: '2026-09-001', sentAt: '2026-09-02' });
-    await passTime(1_500);
-    await deliver(there, here);
-    expect(here.tab.state).toMatchObject({ kind: 'conflict', gaps: { different: ['2026-09-001'], other: false } });
-    expect(here.tab.data.invoices.map((invoice) => invoice.paid)).toEqual([true]);
+  it('is not loaded when a third computer wrote it one change behind, on either of the other two', async () => {
+    const [first, second, third] = await computers(3);
+    await change(first!, issued(first!.tab, 'A'));
+    await change(first!, paid);
+    await deliver(first!, second!);
+    await deliver(first!, third!);
+    await change(second!, sent);
+    await deliver(second!, first!);
+    await change(third!, bankCode('2010'));
+    await deliver(third!, first!);
+    await deliver(third!, second!);
+    const marks = ({ tab }: Computer) => tab.data.invoices.map((invoice) => [invoice.paid, invoice.sentAt]);
+    expect([first!.tab.state.kind, second!.tab.state.kind]).toEqual(['conflict', 'conflict']);
+    expect([marks(first!), marks(second!)]).toEqual([[[true, '2026-09-02']], [[true, '2026-09-02']]]);
   });
 
-  it('is not loaded when it lacks a customer saved here whose invoice is deleted', async () => {
-    const { here, there } = await twoComputers();
-    issue(here.tab, 'Odběratel A', 'row-a');
-    here.tab.change({ type: 'invoice/delete', id: '2026-09-001' });
-    issue(there.tab, 'Odběratel B', 'row-b');
-    await passTime(1_500);
-    await deliver(there, here);
-    expect(here.tab.state).toMatchObject({ kind: 'conflict', gaps: { missing: [], different: [], other: true } });
-    expect(here.tab.data.customers.map((customer) => customer.name)).toEqual(['Odběratel A']);
+  it('is not loaded when the page was closed before the browser noted the write of that change', async () => {
+    const [here, there] = await computers(2);
+    await change(here!, issued(here!.tab, 'A'));
+    await deliver(here!, there!);
+    here!.browser.storage.failingKeys.add(SYNC_MARKER_KEY);
+    await change(here!, paid);
+    here!.tab.close();
+    here!.browser.storage.failingKeys.clear();
+    const next = await nextVisit(here!.browser);
+    await change(there!, bankCode('2010'));
+    await deliver(there!, { ...here!, tab: next });
+    expect(next.state).toMatchObject({ kind: 'conflict', foreign: true });
+    expect(next.data.invoices.map((invoice) => invoice.paid)).toEqual([true]);
+  });
+
+  it('is not loaded when it is an earlier upload of this browser the cloud brought back', async () => {
+    const [here] = await computers(1);
+    await change(here!, bankCode('0300'));
+    const earlier = here!.file.content;
+    await change(here!, bankCode('2010'));
+    here!.file.content = earlier;
+    await here!.tab.sync.retry();
+    expect(here!.tab.state).toMatchObject({ kind: 'conflict', foreign: true });
+    expect(bankOf(here!)).toBe('2010');
+  });
+
+  it('is not loaded after a write here that was cut short and written again with other data', async () => {
+    const [here, third] = await computers(2);
+    const before = here!.file.content;
+    here!.file.duringWrite = () => (here!.browser.records.refused = true);
+    await change(here!, bankCode('0300'));
+    await deliver(here!, third!);
+    here!.browser.records.refused = false;
+    here!.file.content = before;
+    await change(here!, bankCode('2010'));
+    await change(third!, issued(third!.tab, 'C'));
+    await deliver(third!, here!);
+    expect(here!.tab.state).toMatchObject({ kind: 'conflict', foreign: true });
+    expect(bankOf(here!)).toBe('2010');
+  });
+
+  it('is not loaded elsewhere after this browser lost its data and took them from an older file', async () => {
+    const [here, there, third] = await computers(3);
+    await change(here!, issued(here!.tab, 'A'));
+    await deliver(here!, third!);
+    await change(there!, bankCode('2010'));
+    here!.tab.close();
+    here!.browser.storage.clear();
+    here!.file.content = there!.file.content;
+    const next = await nextVisit(here!.browser);
+    await change({ ...here!, tab: next }, issued(next, 'B'));
+    await deliver(here!, third!);
+    expect(third!.tab.state).toMatchObject({ kind: 'conflict', foreign: true });
+    expect(customersOf(third!.tab.data)).toEqual(['Odběratel A']);
   });
 });
 
 describe('a file written by a computer that had got the last change made here', () => {
   it('is loaded with a later edit of the invoice issued here', async () => {
-    const { here, there } = await twoComputers();
-    issue(here.tab, 'Odběratel A', 'row-a');
-    await passTime(1_500);
-    await deliver(here, there);
-    const [issued] = there.tab.data.invoices;
-    const edited = { ...issued!, note: 'Doplněno jinde' };
-    there.tab.change({ type: 'invoice/save', invoice: edited, now: new Date().toISOString(), create: false });
-    await passTime(1_500);
-    await deliver(there, here);
-    expect(here.tab.state.kind).toBe('saved');
-    expect(here.tab.data.invoices.map((invoice) => invoice.note)).toEqual(['Doplněno jinde']);
+    const [here, there] = await computers(2);
+    await change(here!, issued(here!.tab, 'A'));
+    await deliver(here!, there!);
+    const [invoice] = there!.tab.data.invoices;
+    const edited = { ...invoice!, note: 'Doplněno jinde' };
+    await change(there!, { type: 'invoice/save', invoice: edited, now: new Date().toISOString(), create: false });
+    await deliver(there!, here!);
+    expect(here!.tab.state.kind).toBe('saved');
+    expect(here!.tab.data.invoices.map((i) => i.note)).toEqual(['Doplněno jinde']);
   });
 
-  it('is loaded with another change of the bank account changed here', async () => {
-    const { here, there } = await twoComputers();
-    here.tab.change(bankCode('0100'));
-    await passTime(1_500);
-    await deliver(here, there);
-    there.tab.change(bankCode('2010'));
-    await passTime(1_500);
-    await deliver(there, here);
-    expect(here.tab.state.kind).toBe('saved');
-    expect(here.tab.data.supplier?.bankCode).toBe('2010');
+  it('is loaded without the invoice issued here that was deleted there', async () => {
+    const [here, there] = await computers(2);
+    await change(here!, issued(here!.tab, 'A'));
+    await deliver(here!, there!);
+    await change(there!, { type: 'invoice/delete', id: '2026-09-001' });
+    await deliver(there!, here!);
+    expect(here!.tab.state.kind).toBe('saved');
+    expect(here!.tab.data.invoices).toEqual([]);
   });
 
-  it('is loaded also when it takes the change back, once the file has shown the change', async () => {
-    const { here, there } = await twoComputers();
-    here.tab.change(bankCode('0100'));
-    await passTime(1_500);
+  it('is loaded also when it takes a change made here back', async () => {
+    const [here, there] = await computers(2);
+    await change(here!, bankCode('0300'));
+    await deliver(here!, there!);
+    await change(there!, bankCode('0800'));
+    await deliver(there!, here!);
+    expect(here!.tab.state.kind).toBe('saved');
+    expect(bankOf(here!)).toBe('0800');
+  });
+});
+
+describe('two computers after a question was answered on one of them', () => {
+  async function asked() {
+    const [here, there] = await computers(2);
+    await change(here!, bankCode('0300'));
+    await change(there!, bankCode('2010'));
+    await deliver(there!, here!);
+    return { here: here!, there: there! };
+  }
+
+  it('for the browser: the other one loads that version without a question', async () => {
+    const { here, there } = await asked();
+    await here.tab.sync.resolve('browser');
     await deliver(here, there);
-    issue(there.tab, 'Odběratel B', 'row-b');
-    await passTime(1_500);
-    await deliver(there, here);
-    there.tab.change(bankCode('0800'));
-    await passTime(1_500);
+    expect(there.tab.state.kind).toBe('saved');
+    expect(bankOf(there)).toBe('0300');
+  });
+
+  it('for the file: the other one loads what is changed here next without a question', async () => {
+    const { here, there } = await asked();
+    await here.tab.sync.resolve('file');
+    await change(here, issued(here.tab, 'A'));
+    await deliver(here, there);
+    expect(there.tab.state.kind).toBe('saved');
+    expect(customersOf(there.tab.data)).toEqual(['Odběratel A']);
+  });
+
+  it('for the file: what the other one changes next is loaded here without a question', async () => {
+    const { here, there } = await asked();
+    await here.tab.sync.resolve('file');
+    await change(there, bankCode('0800'));
     await deliver(there, here);
     expect(here.tab.state.kind).toBe('saved');
-    expect(here.tab.data.supplier?.bankCode).toBe('0800');
+    expect(bankOf(here)).toBe('0800');
   });
 });
 
@@ -526,9 +637,8 @@ describe('a file read that never ends', () => {
 describe('a form opened on the current data', () => {
   it('holds back the load and any write until it is closed', async () => {
     const { file, tab } = await linkedTab();
-    const newer = text(withInvoices('001', '002'));
     const release = tab.sync.holdLoad();
-    file.content = newer;
+    const newer = elsewhere(file, withInvoices('001', '002'));
     await tab.sync.retry();
     expect(tab.state).toEqual({ kind: 'waiting', name: 'data.json' });
     expect(numbersOf(tab.data)).toEqual(['001']);
@@ -541,7 +651,7 @@ describe('a form opened on the current data', () => {
   it('holds back a load already under way', async () => {
     const { browser, file, tab } = await linkedTab();
     browser.records.onReplaced = () => tab.sync.holdLoad();
-    file.content = text(withInvoices('001', '002'));
+    elsewhere(file, withInvoices('001', '002'));
     await tab.sync.retry();
     expect(tab.state.kind).toBe('waiting');
     expect(numbersOf(tab.data)).toEqual(['001']);
@@ -549,9 +659,9 @@ describe('a form opened on the current data', () => {
 
   it('holds back a load in another tab too', async () => {
     const { browser, file, tab } = await linkedTab();
-    const other = await new FakeTab(browser, 'other').open();
+    const other = await new FakeTab(browser).open();
     const release = tab.sync.holdLoad();
-    file.content = text(withInvoices('001', '002'));
+    elsewhere(file, withInvoices('001', '002'));
     await other.sync.retry();
     expect(other.state.kind).toBe('waiting');
     expect(numbersOf(other.data)).toEqual(['001']);
@@ -576,7 +686,7 @@ describe('a form opened on the current data', () => {
     'in %s refuses the version of the file until it is closed',
     async (where) => {
       const { browser, file, tab } = await conflict();
-      const other = await new FakeTab(browser, 'other').open();
+      const other = await new FakeTab(browser).open();
       const release = (where === 'another tab' ? other : tab).sync.holdLoad();
       expect(await tab.sync.resolve('file')).toEqual({ result: 'held' });
       expect(tab.state.kind).toBe('conflict');
@@ -623,7 +733,7 @@ describe('a form opened on the current data', () => {
 describe('two tabs', () => {
   it('end with one content and no question', async () => {
     const { browser, file, tab } = await linkedTab();
-    const other = await new FakeTab(browser, 'other').open();
+    const other = await new FakeTab(browser).open();
     tab.change(saveInvoice('002'));
     other.change(saveInvoice('003'));
     await passTime(1_500);
@@ -639,7 +749,7 @@ describe('two tabs', () => {
     const saved = text(withInvoices('001', '002'));
     file.content = saved;
     const link = { id: 'other', handle: file.asHandle(), name: file.name, base: saved, savedAt: NOW, pending: false };
-    await browser.records.writeLink({ ...link, own: [] });
+    await browser.records.writeLink({ ...link, writer: ELSEWHERE, counter: 1, seen: { [ELSEWHERE]: 1 } });
     await tab.sync.retry();
     expect(tab.state.kind).toBe('saved');
     browser.storage.setItem(DATA_KEY, saved);

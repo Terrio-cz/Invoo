@@ -23,6 +23,10 @@ import type { MemoryStorage } from '../storage/memoryStorage';
 import type { VersionSource } from '../storage/syncChoice';
 import { syncMarker } from '../storage/syncMarker';
 
+let ids = 0;
+/** Ids of the shape the app makes, yet the same in every run. */
+const nextId = () => `${String((ids += 1)).padStart(8, '0')}-0000-4000-8000-000000000000`;
+
 /** A file on the disk as a browser hands it out; content null: deleted. Tests change it as another computer would. */
 export class FakeFileHandle {
   readonly kind = 'file';
@@ -166,9 +170,8 @@ export class FakeTab {
   private readonly storage: MemoryStorage;
   private store;
   private stop: (() => void) | null = null;
-  private ids = 0;
 
-  constructor(browser: FakeBrowser, name = 'tab') {
+  constructor(browser: FakeBrowser) {
     this.storage = browser.storage;
     const loaded = loadAppData(browser.storage);
     this.store = openAppStore(loaded);
@@ -193,7 +196,7 @@ export class FakeTab {
       holds: browser.holds,
       lock: browser.lock,
       now: () => new Date().toISOString(),
-      newId: () => `${name}-${Date.now()}-${(this.ids += 1)}`,
+      newId: nextId,
       dataLost: loaded.recovered || loaded.nothingStored,
       download: (text, source) => this.downloads.push({ text, source }),
       onLoaded: (from) => this.loadedFrom.push(from),

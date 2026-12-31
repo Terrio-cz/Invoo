@@ -1,7 +1,6 @@
 import type { AppData } from './appData';
 import { parseAppData } from './appDataSchema';
-import { fileGaps, type FileGaps } from './fileGaps';
-import type { OwnChange } from './ownChanges';
+import { covers, join, readVector, versionOf, type SyncVector } from './syncVector';
 
 /** What the linked file holds now; `text` is its raw content, compared again right before the file is replaced. */
 export type RemoteContent =
@@ -12,22 +11,23 @@ export type RemoteContent =
 export type RemoteProblem = Exclude<RemoteContent['kind'], 'data'>;
 
 export type SyncDecision =
-  /** File and browser hold the same data; `advance`: the base does not say so yet. */
-  | { action: 'settle'; advance: boolean }
+  /** File and browser hold the same data, at the version `seen`; `advance`: the record does not say so yet. */
+  | { action: 'settle'; advance: boolean; seen: SyncVector }
   | { action: 'save'; expected: string }
-  | { action: 'load'; file: AppData }
+  /** `seen`: the version of the file. */
+  | { action: 'load'; file: AppData; seen: SyncVector }
   /**
-   * `gaps`: only the file changed, and this is why it is not loaded. `remember`: the question is about a side without
-   * any data and has to outlive its next change.
+   * `foreign`: only the file changed, but it does not follow the version here. `remember`: the question is about a
+   * side without any data and has to outlive its next change.
    */
-  | { action: 'ask'; file: AppData; fileText: string; gaps: FileGaps | null; remember: boolean }
+  | { action: 'ask'; file: AppData; fileText: string; foreign: boolean; remember: boolean }
   | { action: 'problem'; problem: RemoteProblem; text: string | null };
 
 export interface SyncInput {
   /** The data file and browser last had in common, as text of any schema version; null when it is not known. */
   base: string | null;
-  /** What this browser changed and wrote to the file since the file last gave it data. */
-  own: readonly OwnChange[];
+  /** The version of the file the base is; empty when the base is not known. */
+  seen: SyncVector;
   local: AppData;
   remote: RemoteContent;
   /** The file was made by the save picker for this link, so being empty is expected. */
@@ -41,23 +41,18 @@ export interface SyncInput {
  * The backup date is left out, otherwise exporting a backup would count as a change of the data.
  */
 export function canonicalText(data: AppData): string {
-  return JSON.stringify(comparable(JSON.stringify(data)));
+  return comparable(JSON.stringify(data));
 }
 
-function comparable(text: string): AppData {
-  return { ...parseAppData(text), lastBackupAt: null };
+function comparable(text: string): string {
+  return JSON.stringify({ ...parseAppData(text), lastBackupAt: null });
 }
 
 /** A base nobody can read any more says nothing about who changed what. */
 function readBase(base: string | null): string | null {
-  const data = base === null ? null : comparableData(base);
-  return data && JSON.stringify(data);
-}
-
-/** A stored text of any schema version as data to compare; null when nobody can read it any more. */
-export function comparableData(text: string): AppData | null {
+  if (base === null) return null;
   try {
-    return comparable(text);
+    return comparable(base);
   } catch {
     return null;
   }
@@ -70,34 +65,35 @@ export function isBlank(data: AppData): boolean {
 
 /**
  * What to do with the linked file. It saves or loads only when one side alone has changed since the base, and loads
- * only a file that may be a later version of the data here: a synchronized folder keeps whichever file came last, also
- * one written without the last changes made here.
+ * only a file that follows the version here (syncVector.ts).
  */
-export function decideSync({ base, own, local, remote, created, pending }: SyncInput): SyncDecision {
+export function decideSync({ base, seen, local, remote, created, pending }: SyncInput): SyncDecision {
   if (remote.kind === 'empty' && created) return { action: 'save', expected: remote.text };
   if (remote.kind !== 'data') {
     return { action: 'problem', problem: remote.kind, text: 'text' in remote ? remote.text : null };
   }
   const { data: file, text: fileText } = remote;
   const save = { action: 'save', expected: fileText } as const;
-  const load = { action: 'load', file } as const;
-  const ask = { action: 'ask' as const, file, fileText, gaps: null, remember: false };
+  const ask = { action: 'ask' as const, file, fileText, foreign: false, remember: false };
 
   const before = readBase(base);
-  const localData = comparable(JSON.stringify(local));
-  const fileData = comparable(JSON.stringify(file));
-  const here = JSON.stringify(localData);
-  const there = JSON.stringify(fileData);
-  if (there === here) return { action: 'settle', advance: pending || before !== here };
+  const here = canonicalText(local);
+  const there = canonicalText(file);
+  const vector = readVector(fileText);
+  if (there === here) {
+    const agreed = versionOf(join(seen, vector), there);
+    return { action: 'settle', advance: pending || before !== here || !covers(seen, agreed), seen: agreed };
+  }
   if (pending) return { ...ask, remember: true };
   if (before === null) {
-    if (isBlank(local)) return load;
+    if (isBlank(local)) return { action: 'load', file, seen: versionOf(vector, there) };
     return isBlank(file) ? save : ask;
   }
   if (here === before) {
     if (isBlank(file)) return { ...ask, remember: true };
-    const gaps = fileGaps(localData, fileData, own);
-    return gaps ? { ...ask, gaps } : load;
+    // Equal vectors with another content, a file behind, beside, or without a vector: not a later version.
+    const follows = vector !== null && covers(vector, seen) && !covers(seen, vector);
+    return follows ? { action: 'load', file, seen: vector } : { ...ask, foreign: true };
   }
   if (there === before) return isBlank(local) ? { ...ask, remember: true } : save;
   return ask;

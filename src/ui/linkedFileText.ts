@@ -1,6 +1,5 @@
 import { formatCzechDate, toIsoDate } from '../domain/dates';
 import type { AppData } from '../storage/appData';
-import type { FileGaps } from '../storage/fileGaps';
 import type { FileAccessSupport } from '../storage/fileSystemAccess';
 import type { LinkState } from '../storage/linkedFileState';
 import type { ChoiceOutcome, VersionSource } from '../storage/syncChoice';
@@ -41,33 +40,16 @@ function someNumbers(numbers: string[]): string {
   return numbers.length > NAMED ? `${named} a další ${numbers.length - NAMED}` : named;
 }
 
-/** Why a file that alone changed was not loaded; after its first sentence the file is "v něm". */
-function gapsText(name: string, { missing, different, other }: FileGaps): string {
-  const lacks = `V souboru ${name} chybí faktury, které tady máš (${someNumbers(missing)}).`;
-  if (different.length === 0 && !other) {
-    return `${lacks} Smazal jsi je jinde, nebo soubor někdo přepsal? Vyber, co platí.`;
-  }
-  const where = missing.length > 0 ? 'v něm' : `v souboru ${name}`;
-  const one = different.length === 1;
-  const differs =
-    `${one ? 'Faktura' : 'Faktury'} ${someNumbers(different)} ${one ? 'je' : 'jsou'} ${where} ` +
-    `${one ? 'jiná nebo starší' : 'jiné nebo starší'} než tady.`;
-  const first = missing.length + different.length === 0;
-  const unsaved = first
-    ? `V souboru ${name} nejsou všechny změny, které jsi tady uložil.`
-    : 'Nejsou v něm ani další změny, které jsi tady uložil.';
-  const sentences = [missing.length > 0 && lacks, different.length > 0 && differs, other && unsaved];
-  return (
-    `${sentences.filter((sentence) => sentence !== false).join(' ')} Nejspíš ho uložil jiný počítač dřív, ` +
-    'než dostal tvoje poslední změny. Vyber, co platí.'
-  );
-}
-
 function conflictText(link: LinkState & { kind: 'conflict' }): string {
   const { name } = link;
   if (isBlank(link.file)) return `V souboru ${name} nejsou žádná data, tady ano. Vyber, co platí.`;
   if (isBlank(link.local)) return `Tady v prohlížeči nejsou žádná data, v souboru ${name} ano. Vyber, co platí.`;
-  if (link.gaps) return gapsText(name, link.gaps);
+  if (link.foreign) {
+    return (
+      `Soubor ${name} nenavazuje na data, která máš tady. Přepsal ho jiný počítač, který ještě neměl tvoje ` +
+      'poslední změny, nebo ho něco nahradilo jinou verzí. Vyber, co platí.'
+    );
+  }
   return `Soubor ${name} se změnil jinde a tady máš taky změny. Vyber, co platí. Druhou verzi ti předtím stáhnu.`;
 }
 
@@ -152,6 +134,15 @@ export function storedWhere(link: LinkState, storing: boolean): string {
   return link.kind === 'off' ? 'Všechno je uložené jen v tomhle prohlížeči' : 'Všechno je uložené v tomhle prohlížeči';
 }
 
+/** What clearing the browser data would do to the data, said after where it is stored. */
+export function afterClearing(link: LinkState, storing: boolean): string {
+  // The storage does not hold what the page shows, so there is nothing in it to lose: the page is the only copy.
+  if (!storing || link.kind === 'paused') return 'Stáhni si zálohu, než stránku zavřeš.';
+  return link.kind === 'saved'
+    ? 'Když smažeš data prohlížeče, zůstanou v připojeném souboru.'
+    : 'Když smažeš data prohlížeče, zmizí. Zálohuj si je do souboru.';
+}
+
 /** "3 faktury, 2 odběratelé, 5 položek, dodavatel Ukázka s.r.o., poslední faktura 2026-09-003 z 02. 09. 2026" */
 export function versionSummary(data: AppData): string {
   const parts = [
@@ -168,13 +159,15 @@ export function versionSummary(data: AppData): string {
   return parts.join(', ');
 }
 
-/** What the two versions of a conflict differ in: "změněné faktury 001; údaje dodavatele". */
+/** What the two versions of a conflict differ in: "změněná faktura 001; údaje dodavatele". */
 export function versionDifference(local: AppData, file: AppData): string {
   const diff = versionDiff(local, file);
+  const invoices = (numbers: string[], one: string, more: string) =>
+    numbers.length > 0 && `${numbers.length === 1 ? one : more} ${someNumbers(numbers)}`;
   const parts = [
-    diff.onlyLocal.length > 0 && `faktury jen v prohlížeči ${someNumbers(diff.onlyLocal)}`,
-    diff.onlyFile.length > 0 && `faktury jen v souboru ${someNumbers(diff.onlyFile)}`,
-    diff.changedInvoices.length > 0 && `změněné faktury ${someNumbers(diff.changedInvoices)}`,
+    invoices(diff.onlyLocal, 'faktura jen v prohlížeči', 'faktury jen v prohlížeči'),
+    invoices(diff.onlyFile, 'faktura jen v souboru', 'faktury jen v souboru'),
+    invoices(diff.changedInvoices, 'změněná faktura', 'změněné faktury'),
     diff.supplier && 'údaje dodavatele',
     diff.customers && 'uložení odběratelé',
     diff.items && 'uložené položky',

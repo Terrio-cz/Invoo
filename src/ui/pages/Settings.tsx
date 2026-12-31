@@ -29,7 +29,7 @@ import { onEnter } from '../onEnter';
 import { previewInvoice } from '../previewInvoice';
 import { navigate } from '../router';
 import { useLinkedFile, useLoadHold } from '../LinkedFileProvider';
-import { storedWhere } from '../linkedFileText';
+import { afterClearing, storedWhere } from '../linkedFileText';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
 import { useAresLookup } from '../useAresLookup';
@@ -496,10 +496,7 @@ export function Settings() {
             </h2>
             <p>
               {storedWhere(file.link, storing)}: {czechPlural(data.invoices.length, INVOICES)}, tvoje údaje, uložení
-              odběratelé a položky.{' '}
-              {file.link.kind === 'saved'
-                ? 'Když smažeš data prohlížeče, zůstanou v připojeném souboru.'
-                : 'Když smažeš data prohlížeče, zmizí. Zálohuj si je do souboru.'}
+              odběratelé a položky. {afterClearing(file.link, storing)}
             </p>
             <p className="backup__last">
               {data.lastBackupAt

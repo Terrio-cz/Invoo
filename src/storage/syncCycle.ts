@@ -6,9 +6,9 @@ import { decideSync, isBlank, withLaterBackupDate, type SyncDecision } from './s
 import {
   advanceBase,
   knownBase,
-  ownAfterWrite,
   pausedState,
   withLinkedFile,
+  writeFile,
   type KnownBase,
   type SyncDeps,
 } from './syncSteps';
@@ -42,15 +42,20 @@ export async function runCycle<H>(deps: SyncDeps<H>, input: CycleInput): Promise
   async function save(
     record: LinkedFileRecord<H>,
     data: AppData,
-    decision: SyncDecision & { action: 'save' },
     known: KnownBase,
+    expected: string,
   ): Promise<StepResult> {
     input.onSaving(record.name);
-    const outcome = await deps.file.replace(record.handle, backupText(data), decision.expected);
-    return outcome === 'changed' ? 'again' : advanceBase(deps, record, data, ownAfterWrite(known, data));
+    const version = await writeFile(deps, record, known, data, expected);
+    return version === 'changed' ? 'again' : advanceBase(deps, record, data, version);
   }
 
-  async function load(record: LinkedFileRecord<H>, data: AppData, file: AppData): Promise<StepResult> {
+  async function load(
+    record: LinkedFileRecord<H>,
+    data: AppData,
+    known: KnownBase,
+    { file, seen }: SyncDecision & { action: 'load' },
+  ): Promise<StepResult> {
     if (!isBlank(data)) {
       await deps.records.writeReplaced({ text: backupText(data), source: 'browser', at: deps.now() });
     }
@@ -62,7 +67,7 @@ export async function runCycle<H>(deps: SyncDeps<H>, input: CycleInput): Promise
     // A refused write leaves the base alone: the next start then loads the file again instead of saving old data.
     if (!deps.local.restore(withLaterBackupDate(file, data))) return pausedState(deps, record.name, 'unsaved');
     loaded = true;
-    return advanceBase(deps, record, file, []);
+    return advanceBase(deps, record, file, { ...known, seen });
   }
 
   async function attempt(record: LinkedFileRecord<H>): Promise<StepResult> {
@@ -77,17 +82,15 @@ export async function runCycle<H>(deps: SyncDeps<H>, input: CycleInput): Promise
     switch (decision.action) {
       case 'settle':
         if (!decision.advance) return { kind: 'saved', name, savedAt: record.savedAt };
-        // Both agree without a load: what differs from the base was written here, by a write cut short before it was
-        // recorded. Without a base the file holds all there is here, so nothing is this browser's own.
-        return advanceBase(deps, record, data, known.base === null ? [] : ownAfterWrite(known, data));
+        return advanceBase(deps, record, data, { ...known, seen: decision.seen });
       case 'save':
-        return save(record, data, decision, known);
+        return save(record, data, known, decision.expected);
       case 'load':
-        return (await deps.holds.whileFree(() => load(record, data, decision.file))) ?? { kind: 'waiting', name };
+        return (await deps.holds.whileFree(() => load(record, data, known, decision))) ?? { kind: 'waiting', name };
       case 'ask': {
         if (decision.remember && !record.pending) await deps.records.writeLink({ ...record, pending: true });
-        const { file, fileText, gaps } = decision;
-        return { kind: 'conflict', name, local: data, file, fileText, gaps };
+        const { file, fileText, foreign } = decision;
+        return { kind: 'conflict', name, local: data, file, fileText, foreign };
       }
       case 'problem':
         return { kind: 'problem', name, problem: decision.problem, text: decision.text };

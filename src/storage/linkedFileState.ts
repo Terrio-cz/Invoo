@@ -1,5 +1,4 @@
 import type { AppData } from './appData';
-import type { FileGaps } from './fileGaps';
 import type { ReplacedCopy } from './linkedFileRecords';
 import type { RemoteProblem } from './syncDecision';
 
@@ -17,9 +16,9 @@ export type LinkState =
   | { kind: 'permission'; name: string; permission: 'prompt' | 'denied' }
   /**
    * Both versions as they are shown; a choice applies only while they still are what file and browser hold.
-   * `gaps`: only the file changed, and this is why it was not loaded.
+   * `foreign`: only the file changed, but it does not follow the version here.
    */
-  | { kind: 'conflict'; name: string; local: AppData; file: AppData; fileText: string; gaps: FileGaps | null }
+  | { kind: 'conflict'; name: string; local: AppData; file: AppData; fileText: string; foreign: boolean }
   /** `text` is the content of an empty or invalid file, which the user may let be overwritten. */
   | { kind: 'problem'; name: string; problem: RemoteProblem | 'write'; text: string | null }
   /** The browser storage says a file is linked, but the browser no longer has its record. */

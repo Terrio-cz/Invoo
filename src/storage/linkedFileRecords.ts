@@ -1,7 +1,17 @@
-import type { OwnChange } from './ownChanges';
+import type { SyncVector } from './syncVector';
+
+/** Where a link stands among the versions of its file (syncVector.ts). */
+export interface LinkVersion {
+  /** Names this link in the vectors; random, and new whenever the data here stops being known to follow the base. */
+  writer: string;
+  /** The number of its last write; taken before the file gets it, so no number ever stands for two contents. */
+  counter: number;
+  /** The version of the file the base is. */
+  seen: SyncVector;
+}
 
 /** The linked file as this browser remembers it. `H` is what names the file: a file handle, the only kind so far. */
-export interface LinkedFileRecord<H> {
+export interface LinkedFileRecord<H> extends LinkVersion {
   /** New with every base; the browser storage holds the same id while the base belongs to its data (syncMarker.ts). */
   id: string;
   handle: H;
@@ -10,8 +20,6 @@ export interface LinkedFileRecord<H> {
   base: string | null;
   /** When that was, ISO date and time. */
   savedAt: string | null;
-  /** What this browser changed and wrote to the file since the file last gave it data. */
-  own: OwnChange[];
   /**
    * One side was found without any data and the user has not chosen yet. It is remembered, because after the next
    * change that side no longer looks empty, and saving or loading it would answer for the user.

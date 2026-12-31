@@ -1,12 +1,17 @@
-import { emptyAppData, type AppData } from './appData';
+import type { AppData } from './appData';
 import { backupText } from './backupFile';
 import type { FileProblem } from './linkedFile';
-import { LinkedFileRecordsError, type LinkedFileRecord, type LinkedFileRecords } from './linkedFileRecords';
+import {
+  LinkedFileRecordsError,
+  type LinkedFileRecord,
+  type LinkedFileRecords,
+  type LinkVersion,
+} from './linkedFileRecords';
 import type { LinkState } from './linkedFileState';
 import type { LoadHolds } from './loadHolds';
-import { withOwnChanges, type OwnChange } from './ownChanges';
-import { comparableData, type RemoteContent } from './syncDecision';
+import type { RemoteContent } from './syncDecision';
 import type { SyncMarker } from './syncMarker';
+import { linkedFileText, nextVector, readVector } from './syncVector';
 
 /** The data of this browser, always as its storage holds it at the moment of the call. */
 export interface LocalData {
@@ -82,39 +87,49 @@ async function failure<H>(deps: SyncDeps<H>, record: LinkedFileRecord<H>, error:
   return { kind: 'problem', name, problem: 'write', text: null };
 }
 
-/** What the record knows about the data in the browser storage: nothing while the marker names another base. */
-export interface KnownBase {
-  base: string | null;
-  own: OwnChange[];
-}
-
-export function knownBase<H>(deps: SyncDeps<H>, record: LinkedFileRecord<H>): KnownBase {
-  if (deps.marker.read() !== record.id) return { base: null, own: [] };
-  // A record stored before this field existed has none.
-  return { base: record.base, own: record.own ?? [] };
-}
+/** What the record says about the data in the browser storage. */
+export type KnownBase = LinkVersion & { base: string | null };
 
 /**
- * What is this browser's own once it has put `data` into the file: what it wrote before, and what `data` changes
- * against the base. Without a readable base nothing in the data is known to be anywhere else.
+ * While the marker names another base, the record says nothing: the data here may have come from anywhere, so it
+ * stands at no version, and what it writes is the work of a new writer that does not follow the earlier writes.
  */
-export function ownAfterWrite({ base, own }: KnownBase, data: AppData): OwnChange[] {
-  const before = (base === null ? null : comparableData(base)) ?? emptyAppData();
-  return withOwnChanges(own, before, comparableData(JSON.stringify(data)) ?? data);
+export function knownBase<H>(deps: SyncDeps<H>, record: LinkedFileRecord<H>): KnownBase {
+  if (deps.marker.read() !== record.id) return { base: null, writer: deps.newId(), counter: 0, seen: {} };
+  const { base, writer, counter, seen } = record;
+  return { base, writer, counter, seen };
 }
 
 /**
- * Records that file and browser both hold `data`; `own` as the record is to keep it, nothing when the file gave the
- * data. The marker goes last: when only one of the two writes is done, the ids differ and the base is not trusted. No
- * marker is written beside data that is no longer stored.
+ * Puts `data` into the file in place of the text `replaced`, as the version after all that was seen here and that
+ * text; the result is that version. `changed`: the file holds something else by now and was left alone.
+ */
+export async function writeFile<H>(
+  deps: SyncDeps<H>,
+  record: LinkedFileRecord<H>,
+  { writer, counter, seen }: LinkVersion,
+  data: AppData,
+  replaced: string,
+): Promise<LinkVersion | 'changed'> {
+  const version = { writer, counter: counter + 1, seen: nextVector(seen, readVector(replaced), writer, counter) };
+  // The number is taken first: a page that dies right after the write must not give it to another content later.
+  await deps.records.writeLink({ ...record, writer, counter: version.counter });
+  const outcome = await deps.file.replace(record.handle, linkedFileText(data, version.seen), replaced);
+  return outcome === 'changed' ? 'changed' : version;
+}
+
+/**
+ * Records that file and browser both hold `data`, at `version`. The marker goes last: when only one of the two writes
+ * is done, the ids differ and the base is not trusted. No marker is written beside data that is no longer stored.
  */
 export async function advanceBase<H>(
   deps: SyncDeps<H>,
   record: LinkedFileRecord<H>,
   data: AppData,
-  own: OwnChange[],
+  { writer, counter, seen }: LinkVersion,
 ): Promise<LinkState> {
-  const next = { ...record, id: deps.newId(), base: backupText(data), savedAt: deps.now(), own, pending: false };
+  const agreed = { id: deps.newId(), base: backupText(data), savedAt: deps.now(), pending: false };
+  const next = { ...record, ...agreed, writer, counter, seen };
   await deps.records.writeLink(next);
   const { state } = deps.local.read();
   if (state !== 'stored') return pausedState(deps, next.name, state);

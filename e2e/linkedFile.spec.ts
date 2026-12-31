@@ -6,6 +6,7 @@ import { expect, test } from './test';
 const FILE = 'invoo-data.json';
 
 interface StoredData {
+  sync: Record<string, number>;
   supplier: { party: { name: string } };
   invoices: { id: string; number: string; customer: { name: string } }[];
 }
@@ -26,19 +27,26 @@ function readLinked(page: Page): Promise<string> {
   }, FILE);
 }
 
-/** Changes the file as another computer would, through the synchronized folder. */
-async function changeElsewhere(page: Page, change: (data: StoredData) => void): Promise<void> {
-  const data = JSON.parse(await readLinked(page)) as StoredData;
-  change(data);
-  await page.evaluate(
+function writeLinked(page: Page, content: string): Promise<void> {
+  return page.evaluate(
     async ([name, text]) => {
       const handle = await (await navigator.storage.getDirectory()).getFileHandle(name);
       const writable = await handle.createWritable();
       await writable.write(text);
       await writable.close();
     },
-    [FILE, JSON.stringify(data)] as const,
+    [FILE, content] as const,
   );
+}
+
+const ELSEWHERE = 'eeeeeeee';
+
+/** Changes the file as another computer that had got it would, through the synchronized folder. */
+async function changeElsewhere(page: Page, change: (data: StoredData) => void): Promise<void> {
+  const data = JSON.parse(await readLinked(page)) as StoredData;
+  change(data);
+  data.sync[ELSEWHERE] = (data.sync[ELSEWHERE] ?? 0) + 1;
+  await writeLinked(page, JSON.stringify(data));
 }
 
 const returnToTab = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -254,6 +262,26 @@ test('a date form whose invoice another tab deleted does not keep newer data wai
   await expect(other.getByLabel('Jméno nebo název firmy')).toHaveValue('Jiný název s.r.o.');
 });
 
+test('an earlier file the folder brings back is not loaded over a change saved since', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await linkNewFile(page);
+  await createInvoice(page);
+  await expect.poll(() => readLinked(page)).toContain('"number":"2026-09-001"');
+  const earlier = await readLinked(page);
+  await page.getByRole('button', { name: 'Označit jako zaplacenou' }).click();
+  await expect.poll(() => readLinked(page)).toContain('"paidAt":"2026-09-02"');
+
+  await writeLinked(page, earlier);
+  await returnToTab(page);
+  const notice = page.getByRole('region', { name: 'Připojený soubor' });
+  await expect(notice.getByRole('alert')).toContainText('Soubor invoo-data.json nenavazuje na data, která máš tady.');
+  await expect(notice.getByRole('listitem').filter({ hasText: 'Liší se:' })).toContainText(
+    'změněná faktura 2026-09-001',
+  );
+  await expect(page.getByRole('button', { name: 'Změnit datum úhrady' })).toBeVisible();
+});
+
 test('data removed from the browser while the page is open does not reach the file', async ({ page }) => {
   await page.goto('./');
   await saveSupplier(page);
@@ -268,7 +296,7 @@ test('data removed from the browser while the page is open does not reach the fi
   await expect(notice.getByRole('alert')).toContainText('Data z úložiště prohlížeče zmizela');
   await page.getByRole('button', { name: 'Označit jako zaplacenou' }).click();
   await expect(notice.getByRole('listitem').filter({ hasText: 'Liší se:' })).toContainText(
-    'změněné faktury 2026-09-001',
+    'změněná faktura 2026-09-001',
   );
   expect(await readLinked(page)).toBe(before);
 });
