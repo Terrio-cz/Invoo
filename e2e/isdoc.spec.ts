@@ -23,6 +23,24 @@ async function openRestored(page: Page, change: (invoice: RestoredInvoice) => vo
   await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
 }
 
+/** Waits until the page has stood still for 20 frames: a smooth scroll has then run to its end, or was stopped. */
+async function scrollEnd(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let last = window.scrollY;
+        let still = 0;
+        const frame = () => {
+          still = window.scrollY === last ? still + 1 : 0;
+          last = window.scrollY;
+          if (still === 20) resolve();
+          else requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
+}
+
 test('the ISDOC file of a saved invoice carries the total of the paper and nothing leaves the browser', async ({
   page,
   baseURL,
@@ -76,6 +94,25 @@ test('an invoice without a due date gives no ISDOC file until the date is filled
   await download;
   // The refused click gave no file: this is the only one.
   expect(names).toEqual(['faktura-2026-09-001.isdoc']);
+});
+
+test('the reason for no ISDOC file stays in view when the page was still scrolling to its top', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await openRestored(page, (invoice) => {
+    invoice.dueDate = '';
+  });
+  await expect(page.getByRole('button', { name: 'Stáhnout ISDOC' })).toBeVisible();
+  // The scroll of the opening itself: one restarted in the same moment it is stopped may not run at all.
+  await scrollEnd(page);
+  // Opening an invoice from a scrolled page starts this same smooth scroll; here the click surely comes before its end.
+  await page.evaluate(() => {
+    window.scrollTo({ top: 900, behavior: 'instant' });
+    window.scrollTo(0, 0);
+    document.querySelector<HTMLButtonElement>('.isdoc-download .btn')!.click();
+  });
+  // A scroll left running would take the message out of view only later.
+  await scrollEnd(page);
+  await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
 });
 
 test('an invoice without the street of its supplier leads to the settings instead of a file', async ({ page }) => {

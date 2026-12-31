@@ -25,7 +25,11 @@ export function IsdocDownload({ invoice }: { invoice: Invoice }) {
   const box = useRef<HTMLDivElement>(null);
   // The button is the last thing in a scrolling panel, so the text under it can appear out of sight.
   useEffect(() => {
-    if (problem || remarks?.length) box.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    if (!problem && !remarks?.length) return;
+    // The page scrolls to its top smoothly when an invoice is opened. Still running, that scroll would go on after this
+    // one and push the end of the sticky panel below the screen again, so it is stopped where it is.
+    window.scrollTo({ top: window.scrollY, behavior: 'instant' });
+    box.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [problem, remarks]);
 
   const download = async () => {
