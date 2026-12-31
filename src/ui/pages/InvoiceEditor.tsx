@@ -333,6 +333,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const errorFor = (targetId: string) => (problem?.targetId === targetId ? problem.message : null);
   const vatPayer = invoice.supplier.vatPayer;
   const reverseCharge = usesReverseCharge(invoice);
+  const account = invoice.supplier.bankAccount.trim();
   const totals = invoiceTotals(invoice);
   const term = diffDays(invoice.issueDate, invoice.dueDate);
   const { customer } = invoice;
@@ -783,9 +784,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
               onChange={(showQr) => patch({ showQr })}
               label="QR platba na faktuře"
               hint={
-                invoice.supplier.bankAccount
-                  ? `Z účtu ${invoice.supplier.bankAccount}, částky a variabilního symbolu.`
-                  : 'Nejdřív doplň číslo účtu v nastavení.'
+                account ? `Z účtu ${account}, částky a variabilního symbolu.` : 'Nejdřív doplň číslo účtu v nastavení.'
               }
             />
           </section>
