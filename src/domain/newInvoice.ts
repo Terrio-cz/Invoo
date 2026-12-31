@@ -1,8 +1,9 @@
 import { addDays, diffDays } from './dates';
-import { IMPORTED_ITEM_ID, isImportedInvoice } from './importedItems';
+import { isImportedInvoice, isImportedRounding } from './importedItems';
 import { emptyParty, type Invoice, type InvoiceItem } from './invoice';
 import { defaultAppearance } from './invoiceAppearance';
 import { nextNumber, uniqueInvoiceId, variableSymbolFor } from './invoiceNumber';
+import { isBankTransfer } from './paymentMethod';
 import { isUncheckedZero } from './uncheckedZero';
 import { savedProfile, snapshotOf, type SupplierProfile } from './supplierProfile';
 import { defaultVatRate, raiseZeroRates } from './vatTreatment';
@@ -55,7 +56,7 @@ export function createBlankInvoice(book: InvoiceBook, today: string, newId: () =
 /**
  * A copy dated today with a new number, the same payment term and template, and the current supplier profile with
  * its accent, logo and footer; unpaid, not sent and not reminded. What an import derived from that one document, its
- * rounding and the QR payment switched off, is not copied.
+ * rounding and the QR payment switched off for a transfer, is not copied.
  */
 export function duplicateInvoice(source: Invoice, book: InvoiceBook, today: string, newId: () => string): Invoice {
   const blank = createBlankInvoice(book, today, newId);
@@ -64,7 +65,11 @@ export function duplicateInvoice(source: Invoice, book: InvoiceBook, today: stri
   // A copied line is a new line: the migrated rounding of the source does not carry over. A payer's copy of a
   // payer's migrated 0 % keeps the id, so the rate is still asked about.
   const bothPayers = source.supplier.vatPayer && supplier.vatPayer;
-  const copied = source.items.filter((item) => item.id !== IMPORTED_ITEM_ID.rounding);
+  const kept = source.items.filter((item) => !isImportedRounding(item));
+  // An invoice needs a line: a rounding that is all there is stays.
+  const copied = kept.length > 0 ? kept : source.items;
+  // The import switched the QR off for cash or a card too, and the copy says the same method.
+  const byTransfer = source.paymentMethod.trim() === '' || isBankTransfer(source.paymentMethod);
   const items: InvoiceItem[] = copied.map((item) => ({
     id: bothPayers && isUncheckedZero(item) ? item.id : newId(),
     description: item.description,
@@ -84,7 +89,7 @@ export function duplicateInvoice(source: Invoice, book: InvoiceBook, today: stri
     ...(source.discount ? { discount: { ...source.discount } } : {}),
     note: source.note,
     paymentMethod: source.paymentMethod,
-    showQr: isImportedInvoice(source) ? blank.showQr : source.showQr,
+    showQr: isImportedInvoice(source) && byTransfer ? blank.showQr : source.showQr,
   };
 }
 

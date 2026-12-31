@@ -4,7 +4,7 @@ import { addDays, isIsoDate } from './dates';
 import { fakturoidAmounts, SKIP_AMOUNT } from './fakturoidAmounts';
 import type { FakturoidColumn, FakturoidRow } from './fakturoidExport';
 import { cutText } from './importedText';
-import { IMPORTED_ITEM_ID } from './importedItems';
+import { IMPORTED_ITEM_ID, IMPORTED_ROUNDING_TEXT } from './importedItems';
 import type { ImportedInvoice } from './importedRecords';
 import type { InvoiceItem, Party } from './invoice';
 import { defaultAppearance } from './invoiceAppearance';
@@ -13,6 +13,7 @@ import { invoiceTotals } from './invoiceTotals';
 import { findInvoiceProblem, type ProblemField } from './invoiceValidation';
 import { LIMITS } from './limits';
 import { parseCents } from './money';
+import { isBankTransfer } from './paymentMethod';
 import type { SupplierProfile } from './supplierProfile';
 
 /** What the user should know about an imported invoice. */
@@ -142,7 +143,7 @@ function readMethod(row: FakturoidRow): { paymentMethod: string; byBank: boolean
   const human = row.read('payment method human');
   return {
     paymentMethod: cutText(human, LIMITS.text) || (METHODS.get(method) ?? ''),
-    byBank: BANK_METHODS.has(method) || human.toLowerCase().includes('převod'),
+    byBank: BANK_METHODS.has(method) || isBankTransfer(human),
   };
 }
 
@@ -210,7 +211,7 @@ export function fakturoidInvoice(row: FakturoidRow, context: FakturoidContext): 
   });
   const items = [line(IMPORTED_ITEM_ID.summary, description, amounts.baseCents, amounts.vatRate)];
   if (amounts.roundingCents !== 0)
-    items.push(line(IMPORTED_ITEM_ID.rounding, 'Zaokrouhlení', amounts.roundingCents, 0));
+    items.push(line(IMPORTED_ITEM_ID.rounding, IMPORTED_ROUNDING_TEXT, amounts.roundingCents, 0));
 
   const symbol = compact(row.read('variable symbol'));
   const variableSymbol = /^\d{0,10}$/.test(symbol) ? symbol : '';
