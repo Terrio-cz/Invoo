@@ -38,7 +38,7 @@ describe('IncomeReport', () => {
     expect(html.split('<dl')[0]).toContain(ALL_SUPPLIERS);
   });
 
-  const UNSAVED = 'V Nastavení nemáš uložený profil, za tvoje proto bereme IČO dodavatele z nejnovější faktury.';
+  const UNSAVED = 'V Nastavení nemáš uložené údaje, za tvoje proto bereme IČO dodavatele z faktury s nejvyšším číslem.';
 
   function renderFor(ico: string, profileSaved: boolean): string {
     const profile = fixtureProfile({ party: { ...fixtureProfile().party, ico } });
@@ -58,14 +58,14 @@ describe('IncomeReport', () => {
     expect(renderFor('   ', true)).toContain('Ukázka s.r.o. · Stav k');
   });
 
-  it('says that the IČO comes from the newest invoice when no profile is saved', () => {
+  it('says that the IČO comes from the highest-numbered invoice when no details are saved', () => {
     expect(renderFor('00001121', false)).toContain(UNSAVED);
   });
 
   it.each([
-    ['the profile is saved', '00001121', true],
+    ['the details are saved', '00001121', true],
     ['there is no IČO to take', '', false],
-  ])('says nothing about the newest invoice when %s', (_, ico, saved) => {
+  ])('says nothing about the highest-numbered invoice when %s', (_, ico, saved) => {
     expect(renderFor(ico, saved)).not.toContain(UNSAVED);
   });
 

@@ -110,12 +110,9 @@
   }
 
   .income-summary tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'number amount'
-      'customer customer'
-      'paid issued';
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     column-gap: 12px;
     padding: 8px 0;
     border-top: 1px solid var(--line);
@@ -126,8 +123,10 @@
     border-top: 0;
   }
 
+  /* Number and amount, the customer, then the dates; a date that does not fit goes to its own line. */
   .income-summary__number {
-    grid-area: number;
+    flex: 1 1 0;
+    order: 1;
   }
 
   .income-summary td.income-summary__number {
@@ -135,20 +134,20 @@
   }
 
   .income-summary__amount {
-    grid-area: amount;
+    order: 2;
   }
 
   .income-summary__customer {
-    grid-area: customer;
+    flex-basis: 100%;
+    order: 3;
   }
 
   .income-summary__paid {
-    grid-area: paid;
+    order: 4;
   }
 
   .income-summary__issued {
-    grid-area: issued;
-    text-align: right;
+    order: 5;
   }
 
   .income-summary__paid::before {

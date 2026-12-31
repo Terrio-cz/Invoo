@@ -160,3 +160,26 @@ test('a long customer name in the statistics does not scroll the page sideways',
   await expect(page.getByRole('heading', { name: 'Největší odběratelé' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+for (const width of [320, 360]) {
+  test(`the two dates of a row do not overlap at ${width} px`, async ({ page }) => {
+    const panel = await openList(page, 1);
+    await page.setViewportSize({ width, height: 800 });
+    await panel.locator('summary').click();
+    const paid = panel.getByRole('cell', { name: /10\.\s03\.\s2026/ });
+    const issued = panel.getByRole('cell', { name: /02\.\s09\.\s2026/ });
+    const a = (await paid.boundingBox())!;
+    const b = (await issued.boundingBox())!;
+    const shared = Math.min(
+      Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x),
+      Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y),
+    );
+    expect(shared).toBeLessThanOrEqual(0);
+    // Text wider than its cell would be painted over the neighbour without moving the box.
+    expect(await paid.evaluate((cell) => cell.scrollWidth - cell.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await issued.evaluate((cell) => cell.scrollWidth - cell.clientWidth)).toBeLessThanOrEqual(0);
+    const table = (await panel.getByRole('region', { name: 'Započtené faktury' }).boundingBox())!;
+    const amount = (await panel.getByRole('cell', { name: /Kč$/ }).boundingBox())!;
+    expect(amount.x + amount.width).toBeLessThanOrEqual(table.x + table.width);
+  });
+}

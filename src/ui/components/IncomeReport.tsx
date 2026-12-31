@@ -78,7 +78,7 @@ interface IncomeReportProps {
   summary: IncomeSummary;
   rate: LumpSumRate;
   profile: SupplierProfile | null;
-  /** False when `profile` is only taken from the newest invoice. */
+  /** False when `profile` is only taken from the invoice with the highest number. */
   profileSaved: boolean;
   today: string;
 }
