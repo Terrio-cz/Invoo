@@ -61,6 +61,25 @@ describe('incomeSummary', () => {
     expect(summary.counted.cents).toBe(0);
   });
 
+  it('lists an undated invoice of another IČO apart, not with the own undated ones', () => {
+    const summary = incomeSummary([paid(null, { supplier: supplierWith('90000005') })], ICO, 2026);
+    expect(summary.otherSupplier.cents).toBe(800_000);
+    expect(summary.undated.cents).toBe(0);
+  });
+
+  it('leaves out an invoice of another IČO paid in another year', () => {
+    const summary = incomeSummary([paid('2025-03-01', { supplier: supplierWith('90000005') })], ICO, 2026);
+    expect(summary.otherSupplier.entries).toEqual([]);
+  });
+
+  it.each([
+    ['', true],
+    ['   ', true],
+    [ICO, false],
+  ])('marks for the own IČO "%s" whether every supplier is counted: %s', (ico, all) => {
+    expect(incomeSummary([], ico, 2026).allSuppliers).toBe(all);
+  });
+
   it.each(['', '000 01 121'])('counts an invoice with the supplier IČO "%s" as own', (ico) => {
     expect(incomeSummary([paid('2026-03-01', { supplier: supplierWith(ico) })], ICO, 2026).counted.cents).toBe(800_000);
   });

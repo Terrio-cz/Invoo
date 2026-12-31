@@ -1,7 +1,8 @@
 import { csvFile, type CsvCell } from '../domain/csv';
 import type { IncomeEntry, IncomeSummary } from '../domain/incomeSummary';
 import { lumpSum, type LumpSumRate } from '../domain/lumpSum';
-import { INCOME_NOTE } from './texts';
+import type { SupplierProfile } from '../domain/supplierProfile';
+import { INCOME_ALL_SUPPLIERS, INCOME_NOTE, INCOME_REFUNDS, LUMP_SUM_ACTIVITY } from './texts';
 
 const HEADER: CsvCell[] = [
   'Zaplaceno dne',
@@ -33,18 +34,28 @@ function row({ invoice, total, cents }: IncomeEntry, excluded: string): CsvCell[
 }
 
 /** The invoices of the summary, then its figures; summing the counted-income column gives the income. */
-export function incomeSummaryCsv(summary: IncomeSummary, rate: LumpSumRate): string {
+export function incomeSummaryCsv(
+  summary: IncomeSummary,
+  rate: LumpSumRate,
+  profile: SupplierProfile | null,
+  today: string,
+): string {
   const { year, counted, undated, otherSupplier } = summary;
   const result = lumpSum(counted.cents, rate, year);
   const expenses: CsvCell = result ? { cents: result.cents } : `neznámé, stropy pro rok ${year} Invoo nemá ověřené`;
   const figures: CsvCell[][] = [
     ['Rok', String(year)],
-    ['Příjmy celkem', { cents: counted.cents }],
-    [`Výdaje paušálem ${rate} %`, expenses],
+    ['Stav k', { isoDate: today }],
   ];
+  if (profile?.party.name) figures.push(['Dodavatel', profile.party.name]);
+  if (profile?.party.ico) figures.push(['IČO dodavatele', profile.party.ico]);
+  if (summary.allSuppliers) figures.push(['Upozornění', INCOME_ALL_SUPPLIERS]);
+  figures.push(['Příjmy celkem', { cents: counted.cents }]);
+  figures.push([`Výdaje paušálem ${rate} %: ${LUMP_SUM_ACTIVITY[rate]}`, expenses]);
   if (result) {
     figures.push(['Strop výdajů', { cents: result.capCents }]);
     figures.push(['Odhad základu daně', { cents: result.taxBaseCents }]);
+    if (counted.cents < 0) figures.push(['Upozornění', INCOME_REFUNDS]);
   }
   if (undated.entries.length > 0) {
     figures.push(['Zaplaceno bez data úhrady (nezapočteno)', { cents: undated.cents }]);

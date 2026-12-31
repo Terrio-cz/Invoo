@@ -26,6 +26,7 @@ export function IncomeSummary({ invoices, profile, today }: IncomeSummaryProps) 
   const toast = useToast();
   const panel = useRef<HTMLDetailsElement>(null);
   const [year, setYear] = useState(() => defaultIncomeYear(today));
+  const [open, setOpen] = useState(false);
   const [rate, setRate] = useState<LumpSumRate>(60);
   const ico = profile?.party.ico ?? '';
   const summary = useMemo(() => incomeSummary(invoices, ico, year), [invoices, ico, year]);
@@ -34,12 +35,12 @@ export function IncomeSummary({ invoices, profile, today }: IncomeSummaryProps) 
 
   const download = () => {
     const name = incomeSummaryFileName(year);
-    downloadText(incomeSummaryCsv(summary, rate), name, 'text/csv;charset=utf-8');
+    downloadText(incomeSummaryCsv(summary, rate, profile, today), name, 'text/csv;charset=utf-8');
     toast(`Přehled se stahuje jako ${name}.`);
   };
 
   return (
-    <details className="card income-summary" ref={panel}>
+    <details className="card income-summary" ref={panel} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>Příjmy pro daňové přiznání</summary>
       <div className="income-summary__controls">
         <Field label="Rok" htmlFor="is-year">
@@ -69,7 +70,8 @@ export function IncomeSummary({ invoices, profile, today }: IncomeSummaryProps) 
       <p className="visually-hidden" role="status">
         Rok {year}: {czechPlural(summary.counted.entries.length, INVOICES)}, {formatCzk(summary.counted.cents)}
       </p>
-      <IncomeReport summary={summary} rate={rate} profile={profile} today={today} />
+      {/* A closed panel renders no rows: the list page re-renders it on every search keystroke. */}
+      {open && <IncomeReport summary={summary} rate={rate} profile={profile} today={today} />}
       <div className="income-summary__actions">
         <button
           type="button"

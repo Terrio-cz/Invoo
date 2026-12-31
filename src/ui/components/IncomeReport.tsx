@@ -5,7 +5,7 @@ import { formatCzk } from '../../domain/money';
 import type { SupplierProfile } from '../../domain/supplierProfile';
 import { czechPlural, INVOICES } from '../czechPlural';
 import { toHash } from '../router';
-import { INCOME_NOTE, LUMP_SUM_ACTIVITY } from '../texts';
+import { INCOME_ALL_SUPPLIERS, INCOME_NOTE, INCOME_REFUNDS, LUMP_SUM_ACTIVITY } from '../texts';
 
 interface TableProps {
   titleId: string;
@@ -22,28 +22,49 @@ function Table({ titleId, title, entries, amountLabel, showPaid = true }: TableP
       <h3 className="stats-panel__subtitle" id={titleId}>
         {title}
       </h3>
-      <table>
-        <thead>
-          <tr>
-            {showPaid && <th scope="col">Zaplaceno</th>}
-            <th scope="col">Faktura</th>
-            <th scope="col">Vystaveno</th>
-            <th scope="col">Odběratel</th>
-            <th scope="col" className="num">
+      {/* Explicit roles: the phone layout changes `display`, which drops the implicit table semantics. */}
+      <table role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            {showPaid && (
+              <th scope="col" role="columnheader">
+                Zaplaceno
+              </th>
+            )}
+            <th scope="col" role="columnheader">
+              Faktura
+            </th>
+            <th scope="col" role="columnheader">
+              Vystaveno
+            </th>
+            <th scope="col" role="columnheader">
+              Odběratel
+            </th>
+            <th scope="col" role="columnheader" className="num">
               {amountLabel}
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {entries.map(({ invoice, cents }) => (
-            <tr key={invoice.id}>
-              {showPaid && <td className="income-summary__date">{formatCzechDate(invoice.paidAt ?? '') || '–'}</td>}
-              <td className="income-summary__date">
+            <tr key={invoice.id} role="row">
+              {showPaid && (
+                <td role="cell" className="income-summary__date income-summary__paid">
+                  {formatCzechDate(invoice.paidAt ?? '') || '–'}
+                </td>
+              )}
+              <td role="cell" className="income-summary__date income-summary__number">
                 <a href={toHash({ name: 'faktura', id: invoice.id })}>{invoice.number}</a>
               </td>
-              <td className="income-summary__date">{formatCzechDate(invoice.issueDate)}</td>
-              <td className="income-summary__customer">{invoice.customer.name}</td>
-              <td className="num income-summary__amount">{formatCzk(cents)}</td>
+              <td role="cell" className="income-summary__date income-summary__issued">
+                {formatCzechDate(invoice.issueDate)}
+              </td>
+              <td role="cell" className="income-summary__customer">
+                {invoice.customer.name}
+              </td>
+              <td role="cell" className="num income-summary__amount">
+                {formatCzk(cents)}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -71,6 +92,7 @@ export function IncomeReport({ summary, rate, profile, today }: IncomeReportProp
       <p>
         {supplier && `${supplier} · `}Stav k {formatCzechDate(today)}
       </p>
+      {summary.allSuppliers && <p>{INCOME_ALL_SUPPLIERS}</p>}
       <dl className="income-report__figures">
         <div>
           <dt>Příjmy ({czechPlural(counted.entries.length, INVOICES)})</dt>
@@ -97,7 +119,7 @@ export function IncomeReport({ summary, rate, profile, today }: IncomeReportProp
         </p>
       )}
       {!result && <p>Stropy paušálu pro rok {year} Invoo nemá ověřené, výdaje ani základ daně proto nepočítá.</p>}
-      {result && counted.cents < 0 && <p>Vrácené platby převýšily příjmy, paušál je proto 0 Kč.</p>}
+      {result && counted.cents < 0 && <p>{INCOME_REFUNDS}</p>}
       {counted.entries.length > 0 ? (
         <Table
           titleId="is-counted"

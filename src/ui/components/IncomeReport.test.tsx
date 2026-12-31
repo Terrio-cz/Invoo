@@ -21,7 +21,20 @@ function render(invoices: Invoice[], year = 2026): string {
   ).replaceAll('\u00a0', ' ');
 }
 
+const ALL_SUPPLIERS = 'V Nastavení nemáš vyplněné IČO, proto se počítají faktury všech dodavatelů.';
+
 describe('IncomeReport', () => {
+  it.each(['', '   '])('says above the figures that every supplier counts when the own IČO is "%s"', (ico) => {
+    const html = renderToStaticMarkup(
+      <IncomeReport summary={incomeSummary([], ico, 2026)} rate={60} profile={null} today="2026-12-31" />,
+    );
+    expect(html.split('<dl')[0]).toContain(ALL_SUPPLIERS);
+  });
+
+  it('gives no such warning when the own IČO is known', () => {
+    expect(render([])).not.toContain(ALL_SUPPLIERS);
+  });
+
   it('says the caps are unknown and shows no tax base for such a year', () => {
     const html = render([paid(100_000, { paidAt: '2022-03-01' })], 2022);
     expect(html).toContain('Stropy paušálu pro rok 2022 Invoo nemá ověřené');

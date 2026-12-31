@@ -2,7 +2,7 @@ import { isIsoDate } from './dates';
 import type { Invoice } from './invoice';
 import { sortInvoices } from './invoiceSort';
 import { invoiceTotals } from './invoiceTotals';
-import { isOwnSupplier } from './ownSupplier';
+import { hasOwnIco, isOwnSupplier } from './ownSupplier';
 
 export interface IncomeEntry {
   invoice: Invoice;
@@ -19,6 +19,8 @@ export interface IncomeGroup {
 
 export interface IncomeSummary {
   year: number;
+  /** No own IČO is known, so the invoices of every supplier are taken as own. */
+  allSuppliers: boolean;
   counted: IncomeGroup;
   /** Paid without a payment date, so of no known year. */
   undated: IncomeGroup;
@@ -52,6 +54,7 @@ export function incomeSummary(invoices: readonly Invoice[], ico: string, year: n
   const counted = own.filter(inYear).sort((a, b) => paidDate(a.invoice).localeCompare(paidDate(b.invoice)));
   return {
     year,
+    allSuppliers: !hasOwnIco(ico),
     counted: group(counted),
     undated: group(own.filter(isUndated)),
     otherSupplier: group(

@@ -84,6 +84,74 @@
   overflow-wrap: anywhere;
 }
 
+/* A phone cannot hold five columns: a row becomes number and amount, the customer, then the dates. */
+@media screen and (max-width: 520px) {
+  .income-summary table,
+  .income-summary tbody {
+    display: block;
+  }
+
+  .income-summary thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .income-summary tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'number amount'
+      'customer customer'
+      'paid issued';
+    column-gap: 12px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .income-summary td {
+    padding: 2px 0;
+    border-top: 0;
+  }
+
+  .income-summary__number {
+    grid-area: number;
+  }
+
+  .income-summary td.income-summary__number {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .income-summary__amount {
+    grid-area: amount;
+  }
+
+  .income-summary__customer {
+    grid-area: customer;
+  }
+
+  .income-summary__paid {
+    grid-area: paid;
+  }
+
+  .income-summary__issued {
+    grid-area: issued;
+    text-align: right;
+  }
+
+  .income-summary__paid::before {
+    content: 'Zaplaceno ';
+  }
+
+  .income-summary__issued::before {
+    content: 'Vystaveno ';
+  }
+}
+
 .income-report__note {
   color: var(--muted);
   font-size: 13px;
