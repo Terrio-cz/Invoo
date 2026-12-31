@@ -214,7 +214,8 @@ Co je dobré vědět:
   druhého. Synchronizační služba si k tomu může vytvořit vlastní kopii souboru s konfliktem; tu Invoo nevidí, jde ale
   obnovit jako záloha.
 - Po volbě v otázce Invoo soubor zapíše znovu, i když platí data ze souboru: ostatní počítače tak vybranou verzi
-  převezmou bez další otázky. Nepodaří-li se ten zápis, volba platí dál a další počítač se může zeptat ještě jednou.
+  převezmou bez další otázky. Nepodaří-li se ten zápis, volba platí dál a další počítač se může zeptat ještě jednou;
+  stejně se zeptá na změnu, kterou jiný počítač uložil dřív, než k němu vybraná verze dorazila.
 - Zkopíruješ-li celý profil prohlížeče na jiný počítač nebo ho obnovíš ze starší kopie, mají dva prohlížeče stejný
   identifikátor. Invoo to pozná, jakmile jeden z nich dostane soubor s vyšším počtem zápisů, než sám udělal: zeptá se
   a dál zapisuje pod novým identifikátorem. Když ale takový prohlížeč uloží změnu dřív, než ten soubor uvidí, může se

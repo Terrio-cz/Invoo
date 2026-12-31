@@ -164,7 +164,8 @@ export class LinkedFileSync<H extends { name: string }> {
         await this.settle(done.link);
         return done.outcome;
       });
-      if (outcome.result !== 'applied' && outcome.result !== 'held') await this.run();
+      // Also after a choice that was applied: the file may have moved on while its version was being written back.
+      if (outcome.result !== 'held') await this.run();
       return outcome;
     } finally {
       this.resolving = false;

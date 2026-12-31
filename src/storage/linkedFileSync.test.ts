@@ -685,7 +685,6 @@ describe('the version of the file, chosen in a conflict', () => {
     await passTime(1_500);
     file.duringWrite = () => write(file);
     const outcome = await tab.sync.resolve('file');
-    await tab.sync.retry();
     return { outcome, tab };
   }
 
