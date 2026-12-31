@@ -3,6 +3,7 @@ import { emptyParty, type Invoice, type InvoiceItem } from './invoice';
 import { defaultAppearance } from './invoiceAppearance';
 import { nextNumber, uniqueInvoiceId, variableSymbolFor } from './invoiceNumber';
 import { savedProfile, snapshotOf, type SupplierProfile } from './supplierProfile';
+import { defaultVatRate, raiseZeroRates } from './vatTreatment';
 
 const DUE_DAYS = 14;
 
@@ -12,7 +13,14 @@ export interface InvoiceBook {
 }
 
 export function newItem(vatPayer: boolean, newId: () => string): InvoiceItem {
-  return { id: newId(), description: '', quantity: '1', unit: 'ks', unitPriceCents: 0, vatRate: vatPayer ? 21 : 0 };
+  return {
+    id: newId(),
+    description: '',
+    quantity: '1',
+    unit: 'ks',
+    unitPriceCents: 0,
+    vatRate: defaultVatRate(vatPayer),
+  };
 }
 
 /** A fresh invoice continuing the number series, with the current supplier profile and its look. */
@@ -49,27 +57,39 @@ export function createBlankInvoice(book: InvoiceBook, today: string, newId: () =
 export function duplicateInvoice(source: Invoice, book: InvoiceBook, today: string, newId: () => string): Invoice {
   const blank = createBlankInvoice(book, today, newId);
   const term = Math.max(0, diffDays(source.issueDate, source.dueDate) || 0);
+  const supplier = book.supplier ? blank.supplier : structuredClone(source.supplier);
+  // A copied line is a new line: the migrated rounding of the source does not carry over.
+  const items: InvoiceItem[] = source.items.map((item) => ({
+    id: newId(),
+    description: item.description,
+    quantity: item.quantity,
+    unit: item.unit,
+    unitPriceCents: item.unitPriceCents,
+    vatRate: item.vatRate,
+    ...(item.discount ? { discount: { ...item.discount } } : {}),
+  }));
   return {
     ...blank,
     dueDate: addDays(today, term),
-    supplier: book.supplier ? blank.supplier : structuredClone(source.supplier),
+    supplier,
     appearance: { ...blank.appearance, template: source.appearance.template },
     customer: { ...source.customer },
-    // A copied line is a new line: the migrated rounding of the source does not carry over.
-    items: source.items.map((item) => ({
-      id: newId(),
-      description: item.description,
-      quantity: item.quantity,
-      unit: item.unit,
-      unitPriceCents: item.unitPriceCents,
-      vatRate: item.vatRate,
-      ...(item.discount ? { discount: { ...item.discount } } : {}),
-    })),
+    items: raiseZeroRates(items, source.supplier.vatPayer, supplier.vatPayer),
     ...(source.discount ? { discount: { ...source.discount } } : {}),
     note: source.note,
     paymentMethod: source.paymentMethod,
     showQr: source.showQr,
   };
+}
+
+/**
+ * The new invoice under the supplier as it is now: the same object while the VAT status holds, else with that supplier
+ * and the rates raiseZeroRates gives. The reverse charge stays in a non-payer's one: saving turns it into 0 %, and
+ * switching back keeps the choice.
+ */
+export function adoptSupplier(draft: Invoice, supplier: Invoice['supplier']): Invoice {
+  if (draft.supplier.vatPayer === supplier.vatPayer) return draft;
+  return { ...draft, supplier, items: raiseZeroRates(draft.items, draft.supplier.vatPayer, supplier.vatPayer) };
 }
 
 /**
