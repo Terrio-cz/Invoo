@@ -1,4 +1,5 @@
 import type { CatalogItem, Invoice, InvoiceItem, Party } from './invoice';
+import { compareInvoiceNumbers } from './invoiceSort';
 import { markDateProblem, type InvoiceMark } from './invoiceMark';
 import { filledItems } from './invoiceTotals';
 import { LIMITS } from './limits';
@@ -89,7 +90,7 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
     remindedAt: state.remindedAt,
   };
   const invoices = [...data.invoices.filter((i) => i.id !== invoice.id), saved].sort((a, b) =>
-    b.number.localeCompare(a.number),
+    compareInvoiceNumbers(b.number, a.number),
   );
   return {
     ...data,
