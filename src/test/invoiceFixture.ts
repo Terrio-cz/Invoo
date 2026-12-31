@@ -1,4 +1,4 @@
-import type { Invoice, InvoiceItem, VatRate } from '../domain/invoice';
+import type { Invoice, InvoiceItem, VatTreatment } from '../domain/invoice';
 import { defaultAppearance } from '../domain/invoiceAppearance';
 import type { SupplierProfile } from '../domain/supplierProfile';
 
@@ -18,7 +18,7 @@ export function fixtureItem(
   description: string,
   quantity: string,
   unitPriceCents: number,
-  vatRate: VatRate = 0,
+  vatRate: VatTreatment = 0,
   id = `i-${description.normalize('NFD').replace(/[^A-Za-z0-9]/g, '') || 'row'}`,
 ): InvoiceItem {
   return { id, description, quantity, unit: 'ks', unitPriceCents, vatRate };
@@ -84,4 +84,26 @@ export function fixtureDiscounted(overrides: Partial<Invoice> = {}): Invoice {
     discount: { kind: 'percent', basisPoints: 1_000 },
     ...overrides,
   });
+}
+
+/**
+ * fixtureDiscounted with two more lines, worked by hand: 100,00 at 0 %, and 2 000,00 under the reverse charge less
+ * 10 %, which is 1 800,00. 10 % off the invoice leaves bases of 6 120,00 / 225,00 / 90,00 and 1 620,00 under the
+ * reverse charge, 8 055,00 together, with VAT 1 285,20 and 27,00. To pay: 9 367,20.
+ */
+export function fixtureReverseCharge(overrides: Partial<Invoice> = {}): Invoice {
+  const discounted = fixtureDiscounted();
+  return {
+    ...discounted,
+    customer: { ...discounted.customer, dic: 'CZ90000005' },
+    items: [
+      ...discounted.items,
+      fixtureItem('Kurz', '1', 10_000, 0),
+      {
+        ...fixtureItem('Montáž', '4', 50_000, 'reverseCharge'),
+        discount: { kind: 'percent', basisPoints: 1_000 },
+      },
+    ],
+    ...overrides,
+  };
 }

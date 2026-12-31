@@ -50,7 +50,7 @@ const OLD = withInvoices(other(1));
 const OLD_SINCE = withInvoices(other(1), other(2));
 const V2 = olderAppData(OLD);
 const V2_SINCE = olderAppData(OLD_SINCE);
-const NEWER = JSON.stringify({ ...OLD, version: 6, somethingNew: [1] });
+const NEWER = JSON.stringify({ ...OLD, version: 7, somethingNew: [1] });
 
 /** Every key the storage holds, to prove that nothing was written or removed. */
 function snapshot(storage: Storage): Record<string, string | null> {
@@ -361,7 +361,7 @@ describe('version 3 data under the data key', () => {
   const V3 = olderAppData(OLD, 3);
   const markSent: AppStoreAction = { type: 'invoice/setSent', id: 'other-1', sentAt: '2026-10-05' };
 
-  it('is stored as version 5 by the first change, not by loading, and never touches the previous key', () => {
+  it('is stored as version 6 by the first change, not by loading, and never touches the previous key', () => {
     const storage = holding({ [DATA_KEY]: V3, [PREVIOUS_DATA_KEY]: V2 });
     const opened = open(storage);
     expect(opened.data).toEqual(OLD);
@@ -370,7 +370,7 @@ describe('version 3 data under the data key', () => {
 
     expect(changeAppStore(storage, opened, markSent).written).toBe('saved');
     expect(JSON.parse(storage.getItem(DATA_KEY)!)).toMatchObject({
-      version: 5,
+      version: 6,
       invoices: [{ id: 'other-1', sentAt: '2026-10-05', remindedAt: null }],
     });
     expect(storage.getItem(PREVIOUS_DATA_KEY)).toBe(V2);

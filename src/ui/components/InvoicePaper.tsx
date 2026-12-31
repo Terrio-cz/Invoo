@@ -6,6 +6,7 @@ import type { Invoice } from '../../domain/invoice';
 import { paymentResult } from '../../domain/invoicePayment';
 import { filledItems, invoiceTotals, itemTotalCents } from '../../domain/invoiceTotals';
 import { formatCzk, formatQuantity } from '../../domain/money';
+import { vatLabel } from '../../domain/vatTreatment';
 import { paperAppearance } from '../paperAppearance';
 import { Eyes } from './Eyes';
 import { QrCode } from './QrCode';
@@ -34,6 +35,9 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
   const eyes = look.template === 'invoo';
   const payer = supplier.vatPayer;
   const totals = invoiceTotals(invoice);
+  const { reverseChargeCents } = totals;
+  // Under the reverse charge alone no VAT amount is stated (§ 29(3)(e)), not even a zero one.
+  const statesVat = reverseChargeCents === undefined || totals.rates.length > 0;
   const payment = paymentResult(invoice);
   const iban = czechAccountToIban(supplier.bankAccount);
   const items = filledItems(invoice.items);
@@ -136,7 +140,7 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
                     {formatQuantity(item.quantity)} {item.unit}
                   </td>
                   <td className="num">{formatCzk(item.unitPriceCents)}</td>
-                  {payer ? <td className="num">{item.vatRate} %</td> : null}
+                  {payer ? <td className="num">{vatLabel(item.vatRate)}</td> : null}
                   {hasItemDiscount ? (
                     <td className="num">{item.discount ? formatDiscount(item.discount) : null}</td>
                   ) : null}
@@ -177,17 +181,24 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
                 <tbody>
                   {totals.rates.map((rate) => (
                     <tr key={rate.rate}>
-                      <td>{rate.rate} %</td>
+                      <td>{vatLabel(rate.rate)}</td>
                       <td className="num">{formatCzk(rate.baseCents)}</td>
                       <td className="num">{formatCzk(rate.vatCents)}</td>
                     </tr>
                   ))}
+                  {reverseChargeCents !== undefined ? (
+                    <tr>
+                      <td>Daň odvede zákazník (PDP)</td>
+                      <td className="num">{formatCzk(reverseChargeCents)}</td>
+                      <td className="num" />
+                    </tr>
+                  ) : null}
                 </tbody>
                 <tfoot>
                   <tr>
                     <th>Celkem</th>
                     <td className="num">{formatCzk(totals.baseCents)}</td>
-                    <td className="num">{formatCzk(totals.vatCents)}</td>
+                    <td className="num">{statesVat ? formatCzk(totals.vatCents) : null}</td>
                   </tr>
                 </tfoot>
               </table>

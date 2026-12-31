@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureDiscounted, fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
+import { emptyAppData } from '../storage/appData';
+import { parseAppData } from '../storage/appDataSchema';
+import { fixtureDiscounted, fixtureInvoice, fixtureProfile, fixtureReverseCharge } from '../test/invoiceFixture';
 import { defaultAppearance, type InvoiceAppearance } from './invoiceAppearance';
 import { createBlankInvoice, duplicateInvoice } from './newInvoice';
+import { saveInvoice } from './records';
 
 let row = 0;
 const newId = () => `r${++row}`;
@@ -49,6 +52,22 @@ describe('duplicateInvoice', () => {
     Object.assign(copy.discount!, { basisPoints: 1 });
     Object.assign(copy.items[1]!.discount!, { cents: 1 });
     expect(source).toEqual(fixtureDiscounted());
+  });
+
+  it("keeps the reverse charge and the customer's DIČ", () => {
+    const source = fixtureReverseCharge();
+    const copy = duplicateInvoice(source, { invoices: [source], supplier: null }, '2026-10-01', newId);
+    expect(copy.items.map((item) => item.vatRate)).toEqual([21, 12, 0, 'reverseCharge']);
+    expect(copy.customer.dic).toBe('CZ90000005');
+  });
+
+  it('gives a supplier who is a non-payer now a copy that saves without the reverse charge and loads back', () => {
+    const source = fixtureReverseCharge();
+    const data = { ...emptyAppData(), supplier: fixtureProfile({ vatPayer: false }), invoices: [source] };
+    const copy = duplicateInvoice(source, data, '2026-10-01', newId);
+    const loaded = parseAppData(JSON.stringify(saveInvoice(data, copy, 'a', true)));
+    const saved = loaded.invoices.find((invoice) => invoice.number === copy.number);
+    expect(saved?.items.map((item) => item.vatRate)).toEqual([21, 12, 0, 0]);
   });
 
   it('gives a copy of an invoice without discounts no discount key', () => {

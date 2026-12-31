@@ -1,5 +1,6 @@
-import type { CatalogItem, Party } from '../../domain/invoice';
+import type { CatalogItem, Party, VatTreatment } from '../../domain/invoice';
 import { centsToInput } from '../../domain/money';
+import { vatLabel } from '../../domain/vatTreatment';
 import { IconPlus, IconTrash } from './Icons';
 
 interface SavedRecordsProps {
@@ -8,6 +9,11 @@ interface SavedRecordsProps {
   onNewInvoice: (customer: Party) => void;
   onDeleteCustomer: (customer: Party) => void;
   onDeleteItem: (item: CatalogItem) => void;
+}
+
+function vatText(treatment: VatTreatment): string {
+  if (treatment === 0) return '';
+  return treatment === 'reverseCharge' ? ` · ${vatLabel(treatment)}` : ` · DPH ${vatLabel(treatment)}`;
 }
 
 /** The customers and items remembered from saved invoices, with a way to remove them. */
@@ -61,7 +67,7 @@ export function SavedRecords({ customers, items, onNewInvoice, onDeleteCustomer,
                   <strong>{item.description}</strong>
                   <span>
                     {centsToInput(item.unitPriceCents)} Kč / {item.unit || 'ks'}
-                    {item.vatRate ? ` · DPH ${item.vatRate} %` : ''}
+                    {vatText(item.vatRate)}
                   </span>
                 </div>
                 <button
