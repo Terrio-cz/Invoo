@@ -49,6 +49,9 @@ export default defineConfig({
     locale: 'cs-CZ',
     timezoneId: 'Europe/Prague',
     trace: 'retain-on-failure',
+    // `locale` does not reach the native date field: its day and month order follows the language of the browser itself,
+    // which Chromium takes from --lang on Windows and from LANGUAGE on Linux.
+    launchOptions: { args: ['--lang=cs-CZ'], env: { ...process.env, LANGUAGE: 'cs' } },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   // The production build: the service worker does not exist under `vite dev`.
