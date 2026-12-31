@@ -111,6 +111,29 @@ describe('InvoicePaper', () => {
     expect(text).not.toContain('ariabilní symbol');
   });
 
+  it.each([
+    ['issueDate', 'Vystaveno'],
+    ['taxableSupplyDate', 'DUZP'],
+    ['dueDate', 'Splatnost'],
+  ] as const)('prints no bare header label for an empty %s', (field, label) => {
+    // The brand footer says "Vystaveno v Invoo".
+    const appearance = { ...fixtureInvoice().appearance, brandFooter: false };
+    const invoice = fixtureInvoice({ supplier: payer(), appearance, [field]: '' });
+    expect(printedText(invoice)).not.toContain(label);
+    expect(textOf(invoice)).toContain(`|${label}|…|`);
+  });
+
+  it('prints no payment method of only whitespace next to the QR payment', () => {
+    const text = printedText(fixtureInvoice({ paymentMethod: '   ' }));
+    expect(text).toContain('QR platba');
+    expect(text).not.toContain('Způsob úhrady');
+  });
+
+  it('heads the payment line as a transfer for a payment method of only whitespace', () => {
+    const invoice = { ...transfer('19-2000145399/0800', '202609001'), paymentMethod: '   ' };
+    expect(printedText(invoice)).toContain('Platba převodemÚčet 19-2000145399/0800');
+  });
+
   it('keeps the placeholders of the missing values on screen', () => {
     const markup = renderToStaticMarkup(<InvoicePaper invoice={transfer('', '')} logo={null} />);
     expect(markup.replace(/<[^>]*>/g, '')).toContain('Účet …, variabilní symbol …');

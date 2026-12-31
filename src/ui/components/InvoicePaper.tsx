@@ -18,6 +18,16 @@ function Placeholder({ text }: { text: string }) {
   return <span className="screen-only">{text}</span>;
 }
 
+/** A header cell; without its value the label stays off the printed invoice too. */
+function MetaCell({ label, value, missing = '…' }: { label: string; value: string; missing?: string }) {
+  return (
+    <div className={value ? undefined : 'screen-only'}>
+      <span>{label}</span>
+      <strong>{value || <Placeholder text={missing} />}</strong>
+    </div>
+  );
+}
+
 interface InvoicePaperProps {
   invoice: Invoice;
   /** The data URL of the logo the invoice names (see logoUrl), null for none. */
@@ -44,6 +54,7 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
   // A missing value takes its label off the printed invoice with it; the screen keeps both.
   const account = supplier.bankAccount.trim();
   const symbol = invoice.variableSymbol;
+  const method = invoice.paymentMethod.trim();
   const items = filledItems(invoice.items);
   const hasItemDiscount = items.some((item) => item.discount);
   const hasCustomer = customer.name.trim() !== '';
@@ -96,28 +107,11 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
         </section>
 
         <section className={`paper__meta${payer ? ' paper__meta--payer' : ''}`}>
-          <div>
-            <span>Vystaveno</span>
-            <strong>{formatCzechDate(invoice.issueDate)}</strong>
-          </div>
-          {payer ? (
-            <div>
-              <span>DUZP</span>
-              <strong>{formatCzechDate(invoice.taxableSupplyDate)}</strong>
-            </div>
-          ) : null}
-          <div>
-            <span>Splatnost</span>
-            <strong>{formatCzechDate(invoice.dueDate)}</strong>
-          </div>
-          <div className={symbol ? undefined : 'screen-only'}>
-            <span>Variabilní symbol</span>
-            <strong>{symbol || <Placeholder text="…" />}</strong>
-          </div>
-          <div className={account ? undefined : 'screen-only'}>
-            <span>Účet</span>
-            <strong>{account || <Placeholder text="doplň v nastavení" />}</strong>
-          </div>
+          <MetaCell label="Vystaveno" value={formatCzechDate(invoice.issueDate)} />
+          {payer ? <MetaCell label="DUZP" value={formatCzechDate(invoice.taxableSupplyDate)} /> : null}
+          <MetaCell label="Splatnost" value={formatCzechDate(invoice.dueDate)} />
+          <MetaCell label="Variabilní symbol" value={symbol} />
+          <MetaCell label="Účet" value={account} missing="doplň v nastavení" />
         </section>
 
         <table className="paper__items">
@@ -221,13 +215,13 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
                   <strong>QR platba</strong>
                   <span>Naskenuj v aplikaci své banky.</span>
                   <span className="paper__iban">IBAN {formatIban(payment.request.iban)}</span>
-                  {invoice.paymentMethod ? <span>Způsob úhrady: {invoice.paymentMethod}</span> : null}
+                  {method ? <span>Způsob úhrady: {method}</span> : null}
                 </div>
               </div>
             ) : (
               <div className="paper__qr paper__qr--off">
                 <div>
-                  <strong>{invoice.paymentMethod || 'Platba převodem'}</strong>
+                  <strong>{method || 'Platba převodem'}</strong>
                   <span className={account ? undefined : 'paper__vs-first'}>
                     <span className={account ? undefined : 'screen-only'}>Účet {account || '…'}</span>
                     <span className={account && symbol ? undefined : 'screen-only'}>, </span>
