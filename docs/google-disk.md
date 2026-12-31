@@ -133,14 +133,25 @@ Google, do produkčního klienta místní adresy nepatří.
 | bez internetu nebo Google neodpovídá     | faktury se ukládají v prohlížeči a na Disk se pošlou později                                 |
 | povolení vypršelo (asi po hodině)        | Invoo si řekne o nové samo, stránka na okamžik přejde ke Googlu a vrátí se                   |
 | Google nové povolení bez kliknutí nedá   | v aplikaci zůstane jedno tlačítko k novému přihlášení, do té doby se ukládá jen v prohlížeči |
-| na Disku i v prohlížeči jsou různé změny | Invoo se zeptá, které faktury nechat, a ty druhé stáhne do počítače                          |
+| na Disku i v prohlížeči jsou různé změny | Invoo se zeptá, které faktury nechat, a ty druhé stáhne do zařízení                          |
 | soubor na Disku je v koši                | Invoo ho samo neobnoví, nabídne uložení znovu                                                |
 | na Disku není místo                      | faktury zůstávají v prohlížeči, uloží se po uvolnění místa                                   |
 | přihlášení k jinému účtu                 | nic se nezmění, dokud to uživatel nepotvrdí                                                  |
 | odpojení                                 | prohlížeč zapomene povolení i účet; soubor na Disku a ostatní zařízení zůstanou, jak jsou    |
+| Google po kliknutí neodpoví do 30 s      | stránka se vrátí, řekne to a tlačítko je tu znovu                                            |
 
-Automatické obnovení nikdy nepřeruší rozepsaný formulář, otázku ani tisk a neopakuje se dokola: nejvýš jednou za
-10 minut, po chybě od Googlu až za 24 hodin a po pokusu, který se nevrátil, až po kliknutí uživatele.
+Automatické obnovení nikdy nepřeruší rozepsaný formulář, otázku, vybraný soubor k importu ani tisk a neopakuje se
+dokola: nejvýš jednou za 10 minut, po chybě od Googlu až za 24 hodin a po pokusu, který se nevrátil, až po kliknutí
+uživatele. Samo se spouští jen v prohlížeči, kde se uživatel přihlásil kliknutím; odpojení tu paměť smaže
+(`invoo.drive.renewal.v1`), takže se pak nic nepřihlásí samo ani po zavření stránky uprostřed odpojování.
+
+Otázka na dvě sady faktur u každé možnosti říká, co by zmizelo („Zmizí 1 faktura: 009.“) a co by se přepsalo
+(„Přepíše se faktura 2026-12-001 z Google Disku.“: stejné číslo s jiným obsahem, typicky první faktura měsíce vystavená
+na novém zařízení před připojením). Doporučená je možnost, se kterou zmizí méně faktur, při shodě ta z Disku.
+
+Kde se připojení nabízí: v nastavení (karta Google Disk je první, soubor na disku počítače je pod **Další možnosti**),
+v připomínce zálohy, po první faktuře kartou v seznamu (**Teď ne** ji zavře natrvalo; od chvíle, kdy má promluvit
+připomínka zálohy, mluví jen ona) a odkazem na úvodní stránce a v prázdném seznamu.
 
 ## Když potřebuješ starší faktury
 

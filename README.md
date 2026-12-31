@@ -1,8 +1,9 @@
 # Invoo
 
 Faktury s QR platbou zdarma, bez registrace, na [invoo.cz](https://invoo.cz). Invoo běží celé ve tvém prohlížeči:
-nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizích serverů. Jediný požadavek jinam je načtení
-údajů firmy z registru ARES, a to jen když si o něj řekneš (viz [Soukromí](#soukromí)).
+nemá server a písma ani skripty nenačítá z cizích serverů. Jinam posílá něco jen ve dvou případech, o které si řekneš
+sám: IČO do registru ARES, když chceš načíst údaje firmy, a faktury na tvůj vlastní Google Disk, když si ho připojíš
+(viz [Soukromí](#soukromí)).
 
 ## Co umí
 
@@ -91,14 +92,19 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
 
 ## Soukromí
 
-Faktury, odběratelé, položky ani tvoje údaje z prohlížeče samy neodcházejí. Ven se něco dostane jen ve dvou případech,
-vždy až na tvoje kliknutí nebo Enter:
+Faktury, odběratelé, položky ani tvoje údaje z prohlížeče samy neodcházejí. Ven se něco dostane jen ve třech
+případech, vždy až na tvoje kliknutí nebo Enter:
 
 - **Načtení údajů z ARES**: po kliknutí na **Načíst z ARES** nebo po Enteru v poli IČO odejde na `https://ares.gov.cz`
   zadané IČO, a to jen když projde kontrolou číslic. Nic jiného se neposílá, ani cookies. Jako každý server vidí ARES
   IP adresu, ze které se ptáš.
 - **Připomínka platby**: odkaz na e-mail předá text připomínky tvému poštovnímu programu (může to být i webová pošta);
   odešleš ho ty.
+- **Google Disk**: teprve když klikneš na **Zálohovat na Google Disk** a přihlásíš se u Googlu, ukládá Invoo všechna
+  data do jednoho souboru na tvém Disku a načítá je odtud. Jde to rovnou z prohlížeče ke Googlu; Invoo nemá server ani
+  vlastní přihlašování, které by stály mezi tím. Dokud je Disk připojený, spojuje se Invoo s Googlem samo, při otevření
+  i během práce. **Odpojit Google Disk** v nastavení to ukončí. Podrobně to lidem vysvětluje stránka
+  [Soukromí](https://terrio-cz.github.io/Invoo/soukromi.html) (`public/soukromi.html`), viz i [Google Disk](#google-disk).
 
 Bez toho se neposílá nic a všechny údaje jde vyplnit ručně.
 
@@ -231,7 +237,7 @@ Dokud je soubor uložený, Invoo nepřipomíná zálohu. **Odpojit soubor** jen 
 v prohlížeči zůstanou.
 
 Aby Invoo poznalo, který soubor navazuje na který, zapisuje do něj navíc klíč `sync`: ke každému prohlížeči, který do
-souboru zapsal, náhodný technický identifikátor a počet jeho zápisů. Soubor, který Invoo převezme bez tohoto klíče
+souboru zapsal, náhodný technický identifikátor a číslo jeho posledního zápisu (roste, o náhodný krok). Soubor, který Invoo převezme bez tohoto klíče
 (třeba zálohu), si místo toho označí krátkým otiskem spočítaným z jeho dat. O tobě ani o zařízení v klíči nic není.
 Soubor jde dál obnovit jako každou zálohu, při obnově se klíč přeskočí. Záloha stažená z Invoo ho neobsahuje;
 **Stáhnout verzi ze souboru** a uchovaná nahrazená verze ze souboru jsou ale přesný obsah souboru, tedy i s klíčem
@@ -250,12 +256,36 @@ Co je dobré vědět:
   převezmou bez další otázky. Nepodaří-li se ten zápis, volba platí dál a další počítač se může zeptat ještě jednou;
   stejně se zeptá na změnu, kterou jiný počítač uložil dřív, než k němu vybraná verze dorazila.
 - Zkopíruješ-li celý profil prohlížeče na jiný počítač nebo ho obnovíš ze starší kopie, mají dva prohlížeče stejný
-  identifikátor. Invoo to pozná, jakmile jeden z nich dostane soubor s vyšším počtem zápisů, než sám udělal: zeptá se
-  a dál zapisuje pod novým identifikátorem. Když ale takový prohlížeč uloží změnu dřív, než ten soubor uvidí, může se
-  jeho verze na jiném počítači načíst bez otázky místo novější.
+  identifikátor. Invoo to pozná, jakmile jeden z nich dostane soubor s vyšším číslem zápisu, než sám udělal: zeptá se
+  a dál zapisuje pod novým identifikátorem. Číslo zápisu proto roste o náhodný krok: uloží-li oba ve stejnou chvíli,
+  vezmou si různá čísla, a ten, jehož zápis ten druhý přepsal, se zeptá a o nic nepřijde. Jiný počítač, který mezitím
+  stihl načíst přepsanou verzi, může tu druhou převzít bez otázky; přepsaná zůstává v prohlížeči, který ji uložil.
 - Zavřeš-li stránku dřív, než se zápis do souboru dokončí, zůstane v souboru předchozí obsah. Změna je v prohlížeči a do
   souboru se uloží při dalším otevření.
 - Rozepsaná nová faktura se do souboru neukládá, stejně jako do zálohy.
+
+### Google Disk
+
+Kde je to zapnuté (na adrese, kterou zná Google, viz [docs/google-disk.md](docs/google-disk.md)), nabízí Invoo jako
+první možnost **Zálohovat na Google Disk**: v nastavení, v připomínce zálohy, po první faktuře jednou kartou v seznamu
+(**Teď ne** ji zavře natrvalo) a na úvodní stránce a v prázdném seznamu odkazem **Už máš faktury na Google Disku?
+Přihlásit se** pro toho, kdo přišel na nový počítač nebo telefon. Jinde se o Disku nic neukazuje a nikam se neposílá.
+
+- Jedno tlačítko a přihlášení na stránce Googlu. Invoo vidí jen soubor „Invoo – data faktur.json“, který si na Disku
+  samo založí, ne tvoje ostatní soubory. Najde ho i po přejmenování nebo přesunutí.
+- Ukládá a načítá se stejně jako u připojeného souboru (viz výše), včetně otázky, když se faktury změnily na dvou
+  místech. Otázka u každé možnosti říká, které faktury by zmizely a které by se přepsaly, a ty druhé se před volbou
+  stáhnou do zařízení a uchovají v prohlížeči. Doporučená je ta možnost, se kterou zmizí méně faktur; při shodě ta
+  z Disku.
+- Povolení od Googlu platí asi hodinu. Invoo si ho obnovuje samo krátkým přechodem ke Googlu a zpět, nikdy ale přes
+  rozepsaný formulář, otevřenou otázku, vybraný soubor k importu nebo tisk. Když to Google bez kliknutí nedovolí, zůstane
+  jedno tlačítko **Přihlásit se znovu** a do té doby se ukládá jen do prohlížeče.
+- **Odpojit Google Disk** zapomene v tomhle prohlížeči povolení, účet i propojení a ukončí i právě běžící odesílání.
+  Soubor na Disku, data v prohlížeči a ostatní zařízení zůstanou. Přístup úplně zrušíš ve svém účtu Google.
+- S připojeným Diskem je soubor na disku počítače v nastavení pod **Další možnosti**; připojit jde vždy jen jedno
+  z toho.
+- V prohlížeči k tomu leží mimo zálohu: povolení (`invoo.drive.access.v1`), paměť automatického obnovování
+  (`invoo.drive.renewal.v1`), rozdělané přihlášení (`invoo.drive.signIn.v1`) a zavřená nabídka (`invoo.drive.offer.v1`).
 
 ## Import z Fakturoidu
 
