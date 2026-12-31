@@ -111,13 +111,18 @@ něj by Invoo nemuselo najít soubory založené tím původním.
 - Authorized JavaScript origins: `https://invoo.cz`
 - Authorized redirect URIs: `https://invoo.cz/`
 
+V kódu změň `REGISTERED_URL` v `src/storage/driveConfig.ts` na `https://invoo.cz/`. Jinak se na nové adrese nabídka Disku
+bez jakékoli chyby vůbec neukáže.
+
 Potom v **Branding** změň úvodní stránku a odkaz na Soukromí a přidej doménu `invoo.cz`. Data v prohlížeči na novou
 adresu sama nepřejdou: kdo má připojený Disk, připojí ho tam znovu, ostatní potřebují zálohu.
 
 ## Pro vývojáře: kam patří client ID
 
 Aplikace ho čte v `src/storage/driveConfig.ts`: z proměnné `VITE_DRIVE_CLIENT_ID` při sestavení, jinak z veřejné
-konstanty v tomtéž souboru. Prázdná nebo neplatná hodnota nabídku skryje. Pro vývoj na `localhost` založ samostatný projekt
+konstanty v tomtéž souboru. Konstanta platí jen na adrese v `REGISTERED_URL`, protože jinam Google přihlášeného nevrátí;
+jinde (`localhost`, náhled, vlastní kopie) se nabídka ukáže, jen když při sestavení zadáš `VITE_DRIVE_CLIENT_ID`.
+Neplatná hodnota nabídku skryje. Pro vývoj na `localhost` založ samostatný projekt
 Google, do produkčního klienta místní adresy nepatří.
 
 ## Jak se to chová
@@ -136,6 +141,17 @@ Google, do produkčního klienta místní adresy nepatří.
 
 Automatické obnovení nikdy nepřeruší rozepsaný formulář, otázku ani tisk a neopakuje se dokola: nejvýš jednou za
 10 minut, po chybě od Googlu až za 24 hodin a po pokusu, který se nevrátil, až po kliknutí uživatele.
+
+## Když potřebuješ starší faktury
+
+Google si nějakou dobu nechává starší podoby souboru. Jak dlouho, za to neručí, a po mnoha změnách je smaže dřív, takže
+zálohu to nenahradí.
+
+1. Otevři na počítači [Google Disk](https://drive.google.com/) a najdi soubor **Invoo – data faktur.json**.
+2. Klikni na něj pravým tlačítkem a vyber **Informace o souboru**, pak **Spravovat verze**.
+3. U verze ze dne, který potřebuješ, klikni na tři tečky a stáhni ji.
+4. V Invoo otevři **Nastavení**, klikni na **Obnovit ze souboru** a stažený soubor vyber. Nahradí faktury, které v Invoo
+   teď jsou, i ty na Disku, proto si je předtím stáhni jako zálohu.
 
 ## Omezení
 
