@@ -173,6 +173,17 @@ Přechod z Invokitu (dřívější název aplikace): data ze starého klíče `i
 spuštění nebo při obnově automaticky převedou na aktuální verzi se stejnými částkami; starý klíč zůstává v prohlížeči
 beze změny.
 
+Sazba 0 % po registraci k DPH: položkám, které vznikly u neplátce, Invoo v kopii, rozepsané faktuře a při výběru
+uložené položky nastaví 21 % a upozorní na to; 0 %, které si zvolil plátce, zůstává. Invokit sazby DPH neznal, takže
+převedené položky mají 0 % i u plátce: sazbu jim Invoo nemění, ale plátce pod položkami žádá, aby sazby i ceny
+zkontroloval. Ptá se kvůli vyplněnému řádku s 0 %, který pochází z převedené faktury (při její úpravě, v její kopii a
+v rozepsané faktuře z Invokitu), a kvůli řádku, do kterého vybereš uloženou položku s 0 %, u které Invoo neví, kdo
+sazbu zvolil: převedenou z Invokitu, nebo takovou, jejíž faktura už není uložená nebo ji má jinak. U řádku se ptát
+přestane, jakmile mu v nabídce DPH změníš sazbu (i když se pak vrátíš na 0 %) nebo do něj vybereš uloženou položku, u
+které sazbu zná. U celé faktury se přestane ptát, jakmile ji uložíš v editoru; tím potvrdíš i 0 %, která je správně.
+Přepsání popisu, obnovení stránky ani odchod z rozepsané faktury otázku neukončí. Vystaveným fakturám se částky
+nemění.
+
 ### Připojený soubor
 
 V nastavení jde připojit soubor, do kterého Invoo samo ukládá všechna data ve stejném formátu jako zálohu. Prohlížeč

@@ -240,6 +240,9 @@ test('the last button of a tall side panel is reachable before the page end', as
     await expect(page.getByRole('switch', { name: mark })).toBeChecked();
   }
 
+  // Opening the detail scrolls the page back to the top; a position read before that ends belongs to the list.
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
   // The page may move only until the panel sticks: from its starting place to its sticky `top`. The starting place
   // is the grid's, in document coordinates: the panel itself moves once the page is scrolled.
   const wayToSticky = await page
@@ -250,6 +253,7 @@ test('the last button of a tall side panel is reachable before the page end', as
     );
   const last = page.getByRole('button', { name: 'Smazat fakturu' });
   await last.scrollIntoViewIfNeeded();
-  await expect(last).toBeInViewport({ ratio: 1 });
+  // Not 1: the line heights of some fonts are fractional and leave a part of a pixel outside.
+  await expect(last).toBeInViewport({ ratio: 0.95 });
   expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(wayToSticky);
 });
