@@ -4,7 +4,7 @@ import { keepListView, returnToListView, type ListView } from './invoiceListView
 
 const first = fixtureInvoice({ id: 'a' });
 const second = fixtureInvoice({ id: 'b' });
-const view: ListView = { filter: 'paid', query: 'vzorek', sort: { key: 'total', direction: 'asc' } };
+const view: ListView = { filter: 'paid', query: 'vzorek', sort: { key: 'total', direction: 'asc' }, shown: 400 };
 
 describe('returnToListView', () => {
   beforeEach(() => keepListView(view, [first, second]));
@@ -13,11 +13,12 @@ describe('returnToListView', () => {
     expect(returnToListView([first, second])).toEqual(view);
   });
 
-  it('clears the search and the filter, not the sort, when an invoice was added', () => {
+  it('clears the search and the filter, not the sort or the shown rows, when an invoice was added', () => {
     expect(returnToListView([first, second, fixtureInvoice({ id: 'c' })])).toEqual({
       filter: 'all',
       query: '',
       sort: { key: 'total', direction: 'asc' },
+      shown: 400,
     });
   });
 
@@ -29,6 +30,7 @@ describe('returnToListView', () => {
       filter: 'all',
       query: '',
       sort: { key: 'total', direction: 'asc' },
+      shown: 400,
     });
   });
 
