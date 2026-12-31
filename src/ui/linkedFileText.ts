@@ -1,5 +1,6 @@
 import { formatCzechDate, toIsoDate } from '../domain/dates';
 import type { AppData } from '../storage/appData';
+import type { FileGaps } from '../storage/fileGaps';
 import type { FileAccessSupport } from '../storage/fileSystemAccess';
 import type { LinkState } from '../storage/linkedFileState';
 import type { ChoiceOutcome, VersionSource } from '../storage/syncChoice';
@@ -40,16 +41,33 @@ function someNumbers(numbers: string[]): string {
   return numbers.length > NAMED ? `${named} a další ${numbers.length - NAMED}` : named;
 }
 
+/** Why a file that alone changed was not loaded; after its first sentence the file is "v něm". */
+function gapsText(name: string, { missing, different, other }: FileGaps): string {
+  const lacks = `V souboru ${name} chybí faktury, které tady máš (${someNumbers(missing)}).`;
+  if (different.length === 0 && !other) {
+    return `${lacks} Smazal jsi je jinde, nebo soubor někdo přepsal? Vyber, co platí.`;
+  }
+  const where = missing.length > 0 ? 'v něm' : `v souboru ${name}`;
+  const one = different.length === 1;
+  const differs =
+    `${one ? 'Faktura' : 'Faktury'} ${someNumbers(different)} ${one ? 'je' : 'jsou'} ${where} ` +
+    `${one ? 'jiná nebo starší' : 'jiné nebo starší'} než tady.`;
+  const first = missing.length + different.length === 0;
+  const unsaved = first
+    ? `V souboru ${name} nejsou všechny změny, které jsi tady uložil.`
+    : 'Nejsou v něm ani další změny, které jsi tady uložil.';
+  const sentences = [missing.length > 0 && lacks, different.length > 0 && differs, other && unsaved];
+  return (
+    `${sentences.filter((sentence) => sentence !== false).join(' ')} Nejspíš ho uložil jiný počítač dřív, ` +
+    'než dostal tvoje poslední změny. Vyber, co platí.'
+  );
+}
+
 function conflictText(link: LinkState & { kind: 'conflict' }): string {
   const { name } = link;
   if (isBlank(link.file)) return `V souboru ${name} nejsou žádná data, tady ano. Vyber, co platí.`;
   if (isBlank(link.local)) return `Tady v prohlížeči nejsou žádná data, v souboru ${name} ano. Vyber, co platí.`;
-  if (link.missing.length > 0) {
-    return (
-      `V souboru ${name} chybí faktury, které tady máš (${someNumbers(link.missing)}). Smazal jsi je jinde, nebo ` +
-      'soubor někdo přepsal? Vyber, co platí.'
-    );
-  }
+  if (link.gaps) return gapsText(name, link.gaps);
   return `Soubor ${name} se změnil jinde a tady máš taky změny. Vyber, co platí. Druhou verzi ti předtím stáhnu.`;
 }
 
@@ -121,6 +139,17 @@ export function linkText(link: LinkState, support: FileAccessSupport): string {
         ? 'Prohlížeč teď nepustil Invoo k údajům o připojeném souboru. Zatím ukládám jen sem do prohlížeče.'
         : 'Prohlížeč si nedovolil soubor zapamatovat, proto ho nejde připojit. Zálohu si stáhni ručně.';
   }
+}
+
+/**
+ * Where the data is stored, to be followed by what it is. `storing`: the browser storage takes this page's changes.
+ * While the linked file is paused, the storage lost the data or does not hold what the page shows.
+ */
+export function storedWhere(link: LinkState, storing: boolean): string {
+  if (!storing) return 'Teď se nic neukládá';
+  if (link.kind === 'paused') return 'V tomhle prohlížeči teď uložené nejsou';
+  if (link.kind === 'saved') return `Všechno je uložené v tomhle prohlížeči a v souboru ${link.name}`;
+  return link.kind === 'off' ? 'Všechno je uložené jen v tomhle prohlížeči' : 'Všechno je uložené v tomhle prohlížeči';
 }
 
 /** "3 faktury, 2 odběratelé, 5 položek, dodavatel Ukázka s.r.o., poslední faktura 2026-09-003 z 02. 09. 2026" */

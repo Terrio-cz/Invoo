@@ -1,10 +1,11 @@
-import type { AppData } from './appData';
+import { emptyAppData, type AppData } from './appData';
 import { backupText } from './backupFile';
 import type { FileProblem } from './linkedFile';
 import { LinkedFileRecordsError, type LinkedFileRecord, type LinkedFileRecords } from './linkedFileRecords';
 import type { LinkState } from './linkedFileState';
 import type { LoadHolds } from './loadHolds';
-import type { RemoteContent } from './syncDecision';
+import { withOwnChanges, type OwnChange } from './ownChanges';
+import { comparableData, type RemoteContent } from './syncDecision';
 import type { SyncMarker } from './syncMarker';
 
 /** The data of this browser, always as its storage holds it at the moment of the call. */
@@ -81,16 +82,39 @@ async function failure<H>(deps: SyncDeps<H>, record: LinkedFileRecord<H>, error:
   return { kind: 'problem', name, problem: 'write', text: null };
 }
 
+/** What the record knows about the data in the browser storage: nothing while the marker names another base. */
+export interface KnownBase {
+  base: string | null;
+  own: OwnChange[];
+}
+
+export function knownBase<H>(deps: SyncDeps<H>, record: LinkedFileRecord<H>): KnownBase {
+  if (deps.marker.read() !== record.id) return { base: null, own: [] };
+  // A record stored before this field existed has none.
+  return { base: record.base, own: record.own ?? [] };
+}
+
 /**
- * Records that file and browser both hold `data`. The marker goes last: when only one of the two writes is done, the
- * ids differ and the base is not trusted. No marker is written beside data that is no longer stored.
+ * What is this browser's own once it has put `data` into the file: what it wrote before, and what `data` changes
+ * against the base. Without a readable base nothing in the data is known to be anywhere else.
+ */
+export function ownAfterWrite({ base, own }: KnownBase, data: AppData): OwnChange[] {
+  const before = (base === null ? null : comparableData(base)) ?? emptyAppData();
+  return withOwnChanges(own, before, comparableData(JSON.stringify(data)) ?? data);
+}
+
+/**
+ * Records that file and browser both hold `data`; `own` as the record is to keep it, nothing when the file gave the
+ * data. The marker goes last: when only one of the two writes is done, the ids differ and the base is not trusted. No
+ * marker is written beside data that is no longer stored.
  */
 export async function advanceBase<H>(
   deps: SyncDeps<H>,
   record: LinkedFileRecord<H>,
   data: AppData,
+  own: OwnChange[],
 ): Promise<LinkState> {
-  const next = { ...record, id: deps.newId(), base: backupText(data), savedAt: deps.now(), pending: false };
+  const next = { ...record, id: deps.newId(), base: backupText(data), savedAt: deps.now(), own, pending: false };
   await deps.records.writeLink(next);
   const { state } = deps.local.read();
   if (state !== 'stored') return pausedState(deps, next.name, state);

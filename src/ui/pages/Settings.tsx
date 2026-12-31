@@ -12,7 +12,6 @@ import { byDescription, byName } from '../../domain/records';
 import { emptyProfile, profileAccount, savedProfile, type SupplierProfile } from '../../domain/supplierProfile';
 import type { AppData } from '../../storage/appData';
 import { backupFileName, downloadBackup, readBackup } from '../../storage/backupFile';
-import type { LinkState } from '../../storage/linkedFileState';
 import { newRowId, todayIso } from '../clock';
 import { CUSTOMERS, czechPlural, INVOICES } from '../czechPlural';
 import { AdSlot } from '../components/AdSlot';
@@ -30,6 +29,7 @@ import { onEnter } from '../onEnter';
 import { previewInvoice } from '../previewInvoice';
 import { navigate } from '../router';
 import { useLinkedFile, useLoadHold } from '../LinkedFileProvider';
+import { storedWhere } from '../linkedFileText';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
 import { useAresLookup } from '../useAresLookup';
@@ -65,11 +65,6 @@ function ibanPreview(profile: SupplierProfile): string {
   if (!account) return 'Doplň číslo účtu a banku';
   const iban = czechAccountToIban(account);
   return iban && isValidIban(iban) ? formatIban(iban) : 'Číslo účtu neprošlo kontrolou.';
-}
-
-function storedWhere(link: LinkState): string {
-  if (link.kind === 'saved') return `Všechno je uložené v tomhle prohlížeči a v souboru ${link.name}`;
-  return link.kind === 'off' ? 'Všechno je uložené jen v tomhle prohlížeči' : 'Všechno je uložené v tomhle prohlížeči';
 }
 
 export function Settings() {
@@ -500,8 +495,8 @@ export function Settings() {
               Data a záloha
             </h2>
             <p>
-              {storing ? storedWhere(file.link) : 'Teď se nic neukládá'}: {czechPlural(data.invoices.length, INVOICES)},
-              tvoje údaje, uložení odběratelé a položky.{' '}
+              {storedWhere(file.link, storing)}: {czechPlural(data.invoices.length, INVOICES)}, tvoje údaje, uložení
+              odběratelé a položky.{' '}
               {file.link.kind === 'saved'
                 ? 'Když smažeš data prohlížeče, zůstanou v připojeném souboru.'
                 : 'Když smažeš data prohlížeče, zmizí. Zálohuj si je do souboru.'}

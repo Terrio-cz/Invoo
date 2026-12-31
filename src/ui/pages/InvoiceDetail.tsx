@@ -34,8 +34,9 @@ export function InvoiceDetail({ id }: { id: string }) {
   const [remindedUsed, setRemindedUsed] = useState(false);
   const invoice = data.invoices.find((item) => item.id === id);
   const [editing, setEditing] = useState<InvoiceMark | null>(null);
-  // The open date form was filled from the current data, so newer data from the linked file waits for it.
-  useLoadHold(editing !== null);
+  // The open date form was filled from the current data, so newer data from the linked file waits for it. A form
+  // whose invoice is gone is not shown any more, and must not keep the data waiting.
+  useLoadHold(invoice !== undefined && editing !== null);
   const [lostForms, setLostForms] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   useDocumentTitle(invoice ? `Faktura ${invoice.number}` : 'Faktura nenalezena');

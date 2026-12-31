@@ -2,7 +2,7 @@ import { backupText } from './backupFile';
 import type { LinkedFileRecord, ReplacedCopy } from './linkedFileRecords';
 import type { LinkState } from './linkedFileState';
 import { canonicalText, isBlank, withLaterBackupDate, type RemoteContent } from './syncDecision';
-import { advanceBase, pausedState, withLinkedFile, type SyncDeps } from './syncSteps';
+import { advanceBase, knownBase, ownAfterWrite, pausedState, withLinkedFile, type SyncDeps } from './syncSteps';
 
 export type VersionSource = ReplacedCopy['source'];
 
@@ -61,7 +61,9 @@ export async function applyChoice<H>(
     const remote = await deps.file.read(record.handle);
     const local = deps.local.read();
     if (local.state !== 'stored') return pausedState(deps, record.name, local.state);
-    if (!('text' in remote) || remote.text !== shownText) return stop('changed');
+    // The file is out of reach, which is no change of what the user was shown: its own state says what is wrong.
+    if (!('text' in remote)) return { kind: 'problem', name: record.name, problem: remote.kind, text: null };
+    if (remote.text !== shownText) return stop('changed');
     if (shown.kind === 'conflict' && canonicalText(local.data) !== canonicalText(shown.local)) return stop('changed');
     if (choice === 'file' && remote.kind !== 'data') return stop('changed');
 
@@ -82,16 +84,19 @@ export async function applyChoice<H>(
     if (choice === 'file' && held()) return stop('held');
     if (losing !== null) download(losing, source);
     let agreed = local.data;
+    // The version of the browser goes over another one in the file: nobody else is known to have its changes.
+    let own = ownAfterWrite(knownBase(deps, record), local.data);
     if (choice === 'file' && remote.kind === 'data') {
       if (!deps.local.restore(withLaterBackupDate(remote.data, local.data))) {
         return pausedState(deps, record.name, 'unsaved');
       }
       agreed = remote.data;
+      own = [];
     } else if ((await deps.file.replace(record.handle, backupText(local.data), remote.text)) === 'changed') {
       return stop('changed');
     }
     outcome = { result: 'applied', kept: losing !== null };
-    return advanceBase(deps, record, agreed);
+    return advanceBase(deps, record, agreed, own);
   }
 
   const link = await withLinkedFile(deps, async (record) =>

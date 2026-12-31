@@ -31,10 +31,11 @@ describe('LinkedFileCard', () => {
       local: withInvoice('2026-09-001'),
       file: withInvoice('2026-09-002'),
       fileText: '',
-      missing: [],
+      gaps: null,
     });
-    expect(html).toContain('bez údajů dodavatele, poslední faktura 2026-09-001 z 02. 09. 2026');
-    expect(html).toContain('bez údajů dodavatele, poslední faktura 2026-09-002 z 02. 09. 2026');
+    const number = (text: string) => `<span class="linked-file__number">${text}</span>`;
+    expect(html).toContain(`bez údajů dodavatele, poslední faktura ${number('2026-09-001')} z 02. 09. 2026`);
+    expect(html).toContain(`bez údajů dodavatele, poslední faktura ${number('2026-09-002')} z 02. 09. 2026`);
     expect([...html.matchAll(/<button[^>]*>([^<]*)/g)].map((match) => match[1])).toEqual([
       'Nechat data z prohlížeče',
       'Načíst data ze souboru',

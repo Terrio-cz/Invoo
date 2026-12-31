@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
+import type { Invoice } from '../domain/invoice';
+import { fixtureInvoice, fixtureItem, fixtureProfile } from '../test/invoiceFixture';
 import { olderAppData } from '../test/olderAppData';
 import { emptyAppData, type AppData } from './appData';
 import { parseAppData } from './appDataSchema';
+import { withOwnChanges } from './ownChanges';
 import { decideSync, withLaterBackupDate, type RemoteContent } from './syncDecision';
 
 const blank = emptyAppData();
@@ -43,12 +45,19 @@ describe('decideSync', () => {
     ['10: only the browser changed, to nothing', text(A), blank, holds(A), false, 'ask'],
     ['11: both changed', text(A), B, holds(C), false, 'ask'],
   ])('row %s', (_row, base, local, remote, created, expected) => {
-    expect(decideSync({ base, local, remote, created, pending: false }).action).toBe(expected);
+    expect(decideSync({ base, own: [], local, remote, created, pending: false }).action).toBe(expected);
   });
 
   it('names the invoices the file lacks', () => {
-    const decision = decideSync({ base: text(AB), local: AB, remote: holds(A), created: false, pending: false });
-    expect(decision).toMatchObject({ action: 'ask', missing: ['2026-09-002'] });
+    const decision = decideSync({
+      base: text(AB),
+      own: [],
+      local: AB,
+      remote: holds(A),
+      created: false,
+      pending: false,
+    });
+    expect(decision).toMatchObject({ action: 'ask', gaps: { missing: ['2026-09-002'], different: [], other: false } });
   });
 
   it.each([
@@ -58,11 +67,11 @@ describe('decideSync', () => {
     ['an invoice added here since', text(A), B, holds(A)],
     ['an invoice added in the file since', text(A), A, holds(AB)],
   ])('while a question is not answered asks again, with %s', (_case, base, local, remote) => {
-    expect(decideSync({ base, local, remote, created: false, pending: true }).action).toBe('ask');
+    expect(decideSync({ base, own: [], local, remote, created: false, pending: true }).action).toBe('ask');
   });
 
   it('drops the question once both hold the same', () => {
-    expect(decideSync({ base: text(A), local: A, remote: holds(A), created: false, pending: true })).toEqual({
+    expect(decideSync({ base: text(A), own: [], local: A, remote: holds(A), created: false, pending: true })).toEqual({
       action: 'settle',
       advance: true,
     });
@@ -72,7 +81,7 @@ describe('decideSync', () => {
     const older = olderAppData(A, version);
     const migrated = parseAppData(older);
     const remote: RemoteContent = { kind: 'data', data: parseAppData(older), text: older };
-    expect(decideSync({ base: older, local: migrated, remote, created: false, pending: false })).toEqual({
+    expect(decideSync({ base: older, own: [], local: migrated, remote, created: false, pending: false })).toEqual({
       action: 'settle',
       advance: false,
     });
@@ -80,10 +89,96 @@ describe('decideSync', () => {
 
   it('sees no change when only the backup date differs', () => {
     const exported = { ...A, lastBackupAt: '2026-09-02' };
-    expect(decideSync({ base: text(A), local: exported, remote: holds(A), created: false, pending: false })).toEqual({
+    const input = { base: text(A), own: [], local: exported, remote: holds(A), created: false, pending: false };
+    expect(decideSync(input)).toEqual({
       action: 'settle',
       advance: false,
     });
+  });
+});
+
+describe('decideSync, when only the file changed', () => {
+  const saved = (overrides: Partial<Invoice> = {}) =>
+    fixtureInvoice({ savedAt: '2026-09-02T08:00:00.000Z', ...overrides });
+  const withOne = (invoice: Invoice): AppData => ({
+    ...emptyAppData(),
+    supplier: fixtureProfile(),
+    invoices: [invoice],
+  });
+  const here = withOne(saved());
+  const decide = (local: AppData, file: AppData) =>
+    decideSync({ base: text(local), own: [], local, remote: holds(file), created: false, pending: false });
+
+  it.each<[string, Invoice, Invoice]>([
+    ['edited elsewhere later', saved(), saved({ note: 'Jinde', savedAt: '2026-09-03T08:00:00.000Z' })],
+    ['marked as paid elsewhere', saved(), saved({ paid: true, paidAt: '2026-09-03' })],
+    [
+      'saved elsewhere for the first time since its migration',
+      saved({ savedAt: '' }),
+      saved({ note: 'Jinde', savedAt: '2026-09-03T08:00:00.000Z' }),
+    ],
+  ])('loads an invoice %s that has a row in common with the one here', (_case, local, file) => {
+    expect(decide(withOne(local), withOne(file)).action).toBe('load');
+  });
+
+  it.each<[string, Invoice]>([
+    [
+      'another invoice of the same number, made on another computer',
+      saved({ items: [fixtureItem('Školení', '1', 50_000)], savedAt: '2026-09-03T08:00:00.000Z' }),
+    ],
+    ['a version saved earlier than the one here', saved({ note: 'Starší', savedAt: '2026-09-01T08:00:00.000Z' })],
+    ['a version whose time of saving cannot be read', saved({ note: 'Jinde', savedAt: 'včera' })],
+    ['another invoice without any row', saved({ items: [], savedAt: '2026-09-03T08:00:00.000Z' })],
+  ])('asks about %s under the same id', (_case, invoice) => {
+    expect(decide(here, withOne(invoice))).toMatchObject({
+      action: 'ask',
+      gaps: { missing: [], different: ['2026-09-001'], other: false },
+    });
+  });
+
+  it('asks about a file that lost the supplier', () => {
+    expect(decide(here, { ...here, supplier: null })).toMatchObject({
+      action: 'ask',
+      gaps: { missing: [], different: [], other: true },
+    });
+  });
+});
+
+describe('decideSync, when only the file changed and this browser has written changes of its own', () => {
+  const row = (id: string, price: number) => fixtureItem('Práce', '1', price, 0, id);
+  const withRows = (savedAt: string, ...rows: ReturnType<typeof row>[]): AppData => ({
+    ...emptyAppData(),
+    supplier: fixtureProfile(),
+    invoices: [fixtureInvoice({ savedAt, items: rows })],
+  });
+  const read = (data: AppData) => parseAppData(text(data));
+  const decide = (before: AppData, local: AppData, file: AppData) =>
+    decideSync({
+      base: text(local),
+      own: withOwnChanges([], read(before), read(local)),
+      local,
+      remote: holds(file),
+      created: false,
+      pending: false,
+    });
+
+  it('asks when the row whose price was changed here is gone from the file', () => {
+    const before = withRows('2026-09-02T08:00:00.000Z', row('a', 100), row('b', 200));
+    const local = withRows('2026-09-02T09:00:00.000Z', row('a', 150), row('b', 200));
+    const file = withRows('2026-09-02T10:00:00.000Z', row('b', 200));
+    expect(decide(before, local, file)).toMatchObject({ action: 'ask', gaps: { different: ['2026-09-001'] } });
+  });
+
+  it('loads when the file holds the price changed here and another row was changed elsewhere', () => {
+    const before = withRows('2026-09-02T08:00:00.000Z', row('a', 100), row('b', 200));
+    const local = withRows('2026-09-02T09:00:00.000Z', row('a', 150), row('b', 200));
+    const file = withRows('2026-09-02T10:00:00.000Z', row('a', 150), row('b', 250));
+    expect(decide(before, local, file).action).toBe('load');
+  });
+
+  it('asks when a customer saved here under the name __proto__ is not in the file', () => {
+    const local = { ...A, customers: [{ ...fixtureInvoice().customer, name: '__proto__' }] };
+    expect(decide(A, local, AB)).toMatchObject({ action: 'ask', gaps: { missing: [], different: [], other: true } });
   });
 });
 

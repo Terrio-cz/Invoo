@@ -1,3 +1,5 @@
+import type { OwnChange } from './ownChanges';
+
 /** The linked file as this browser remembers it. `H` is what names the file: a file handle, the only kind so far. */
 export interface LinkedFileRecord<H> {
   /** New with every base; the browser storage holds the same id while the base belongs to its data (syncMarker.ts). */
@@ -8,6 +10,8 @@ export interface LinkedFileRecord<H> {
   base: string | null;
   /** When that was, ISO date and time. */
   savedAt: string | null;
+  /** What this browser changed and wrote to the file since the file last gave it data. */
+  own: OwnChange[];
   /**
    * One side was found without any data and the user has not chosen yet. It is remembered, because after the next
    * change that side no longer looks empty, and saving or loading it would answer for the user.

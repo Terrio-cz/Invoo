@@ -3,6 +3,7 @@ import { isNoticed, linkText } from '../linkedFileText';
 import { IconAlert } from './Icons';
 import { useFocusAfterRemoval } from '../useFocusAfterRemoval';
 import { LinkedFileActions } from './LinkedFileActions';
+import { Unbroken } from './Unbroken';
 
 interface LinkedFileNoticeProps {
   /** Called when the button the user has just used disappeared with the state it belonged to. */
@@ -22,7 +23,7 @@ export function LinkedFileNotice({ onClose }: LinkedFileNoticeProps) {
       <IconAlert size={18} />
       <div className="banner__body linked-file">
         <p className="linked-file__text" role={urgent ? 'alert' : 'status'}>
-          {linkText(link, support)}
+          <Unbroken text={linkText(link, support)} />
         </p>
         <LinkedFileActions link={link} sync={sync} plain="btn--outline" />
       </div>

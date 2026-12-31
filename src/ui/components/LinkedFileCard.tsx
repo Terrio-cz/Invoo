@@ -7,6 +7,7 @@ import { useFocusAfterRemoval } from '../useFocusAfterRemoval';
 import { IconFile } from './Icons';
 import { LinkedFileActions } from './LinkedFileActions';
 import { useToast } from './Toast';
+import { Unbroken } from './Unbroken';
 
 interface LinkedFileCardProps extends LinkedFileSnapshot {
   support: FileAccessSupport;
@@ -36,7 +37,7 @@ export function LinkedFileCard({ support, sync, link, replaced }: LinkedFileCard
       </h2>
       {/* What the notice at the top of the page announces is not announced twice. */}
       <p className="linked-file__text" role={isNoticed(link) ? undefined : 'status'}>
-        {linkText(link, support)}
+        <Unbroken text={linkText(link, support)} />
       </p>
       {sync ? <LinkedFileActions link={link} sync={sync} plain="btn--outline" /> : null}
       {(link.kind === 'off' || link.kind === 'forgotten') && sync ? (

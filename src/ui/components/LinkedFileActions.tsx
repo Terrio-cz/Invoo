@@ -7,6 +7,7 @@ import type { VersionSource } from '../../storage/syncChoice';
 import { todayIso } from '../clock';
 import { choiceText, versionDifference, versionFileName, versionSummary } from '../linkedFileText';
 import { useToast } from './Toast';
+import { Unbroken } from './Unbroken';
 import './linkedFile.css';
 
 interface LinkedFileActionsProps {
@@ -21,13 +22,13 @@ const ConflictVersions = memo(function ConflictVersions({ local, file }: { local
   return (
     <ul className="linked-file__versions">
       <li>
-        <strong>V prohlížeči:</strong> {versionSummary(local)}
+        <strong>V prohlížeči:</strong> <Unbroken text={versionSummary(local)} />
       </li>
       <li>
-        <strong>V souboru:</strong> {versionSummary(file)}
+        <strong>V souboru:</strong> <Unbroken text={versionSummary(file)} />
       </li>
       <li>
-        <strong>Liší se:</strong> {versionDifference(local, file)}
+        <strong>Liší se:</strong> <Unbroken text={versionDifference(local, file)} />
       </li>
     </ul>
   );

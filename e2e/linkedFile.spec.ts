@@ -230,6 +230,30 @@ test('an open date form on the invoice detail makes newer data wait until it is 
   await expect(notice).toBeHidden();
 });
 
+test('a date form whose invoice another tab deleted does not keep newer data waiting', async ({ page, context }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await linkNewFile(page);
+  await createInvoice(page);
+  await page.getByRole('button', { name: 'Označit jako zaplacenou' }).click();
+  await expect.poll(() => readLinked(page)).toContain('"paidAt":"2026-09-02"');
+  await page.getByRole('button', { name: 'Změnit datum úhrady' }).click();
+
+  const other = await context.newPage();
+  await other.goto('./#faktura-2026-09-001');
+  other.on('dialog', (dialog) => void dialog.accept());
+  await other.getByRole('button', { name: 'Smazat fakturu' }).click();
+  await expect(page.getByRole('heading', { name: 'Tuhle fakturu jsem nenašel' })).toBeVisible();
+  await expect.poll(() => readLinked(page)).toContain('"invoices":[]');
+
+  await navLink(other, 'Nastavení').click();
+  await changeElsewhere(other, (data) => {
+    data.supplier.party.name = 'Jiný název s.r.o.';
+  });
+  await returnToTab(other);
+  await expect(other.getByLabel('Jméno nebo název firmy')).toHaveValue('Jiný název s.r.o.');
+});
+
 test('data removed from the browser while the page is open does not reach the file', async ({ page }) => {
   await page.goto('./');
   await saveSupplier(page);

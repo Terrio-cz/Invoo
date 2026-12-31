@@ -3,7 +3,15 @@ import { backupText } from './backupFile';
 import type { LinkedFileRecord } from './linkedFileRecords';
 import type { LinkState } from './linkedFileState';
 import { decideSync, isBlank, withLaterBackupDate, type SyncDecision } from './syncDecision';
-import { advanceBase, pausedState, withLinkedFile, type SyncDeps } from './syncSteps';
+import {
+  advanceBase,
+  knownBase,
+  ownAfterWrite,
+  pausedState,
+  withLinkedFile,
+  type KnownBase,
+  type SyncDeps,
+} from './syncSteps';
 
 export interface CycleInput {
   /** The id of a link whose file the save picker has just made. */
@@ -35,10 +43,11 @@ export async function runCycle<H>(deps: SyncDeps<H>, input: CycleInput): Promise
     record: LinkedFileRecord<H>,
     data: AppData,
     decision: SyncDecision & { action: 'save' },
+    known: KnownBase,
   ): Promise<StepResult> {
     input.onSaving(record.name);
     const outcome = await deps.file.replace(record.handle, backupText(data), decision.expected);
-    return outcome === 'changed' ? 'again' : advanceBase(deps, record, data);
+    return outcome === 'changed' ? 'again' : advanceBase(deps, record, data, ownAfterWrite(known, data));
   }
 
   async function load(record: LinkedFileRecord<H>, data: AppData, file: AppData): Promise<StepResult> {
@@ -53,7 +62,7 @@ export async function runCycle<H>(deps: SyncDeps<H>, input: CycleInput): Promise
     // A refused write leaves the base alone: the next start then loads the file again instead of saving old data.
     if (!deps.local.restore(withLaterBackupDate(file, data))) return pausedState(deps, record.name, 'unsaved');
     loaded = true;
-    return advanceBase(deps, record, file);
+    return advanceBase(deps, record, file, []);
   }
 
   async function attempt(record: LinkedFileRecord<H>): Promise<StepResult> {
@@ -61,21 +70,24 @@ export async function runCycle<H>(deps: SyncDeps<H>, input: CycleInput): Promise
     const remote = await deps.file.read(record.handle);
     const { data, state } = deps.local.read();
     if (state !== 'stored') return pausedState(deps, name, state);
-    const base = deps.marker.read() === record.id ? record.base : null;
-    baseKnown = base !== null;
+    const known = knownBase(deps, record);
+    baseKnown = known.base !== null;
     const created = record.base === null && record.id === input.createdId;
-    const decision = decideSync({ base, local: data, remote, created, pending: record.pending });
+    const decision = decideSync({ ...known, local: data, remote, created, pending: record.pending });
     switch (decision.action) {
       case 'settle':
-        return decision.advance ? advanceBase(deps, record, data) : { kind: 'saved', name, savedAt: record.savedAt };
+        if (!decision.advance) return { kind: 'saved', name, savedAt: record.savedAt };
+        // Both agree without a load: what differs from the base was written here, by a write cut short before it was
+        // recorded. Without a base the file holds all there is here, so nothing is this browser's own.
+        return advanceBase(deps, record, data, known.base === null ? [] : ownAfterWrite(known, data));
       case 'save':
-        return save(record, data, decision);
+        return save(record, data, decision, known);
       case 'load':
         return (await deps.holds.whileFree(() => load(record, data, decision.file))) ?? { kind: 'waiting', name };
       case 'ask': {
         if (decision.remember && !record.pending) await deps.records.writeLink({ ...record, pending: true });
-        const { file, fileText, missing } = decision;
-        return { kind: 'conflict', name, local: data, file, fileText, missing };
+        const { file, fileText, gaps } = decision;
+        return { kind: 'conflict', name, local: data, file, fileText, gaps };
       }
       case 'problem':
         return { kind: 'problem', name, problem: decision.problem, text: decision.text };
