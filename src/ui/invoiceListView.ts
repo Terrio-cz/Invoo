@@ -26,13 +26,11 @@ export function keepListView(view: ListView, invoices: readonly Invoice[]): void
 
 /**
  * The view as it was left. An invoice not known by number, customer and issue date (new, restored, or edited in one
- * of them) clears the filter and the search and returns to the first rows, so it is never hidden.
+ * of them) clears the filter and the search, so it is never filtered out. The shown rows stay as they were.
  */
 export function returnToListView(invoices: readonly Invoice[]): ListView {
   if (!kept) return { filter: 'all', query: '', sort: DEFAULT_SORT, shown: FIRST_SHOWN };
   const { view } = kept;
   const known = new Set(kept.invoices.map(identity));
-  return invoices.every((invoice) => known.has(identity(invoice)))
-    ? view
-    : { ...view, filter: 'all', query: '', shown: FIRST_SHOWN };
+  return invoices.every((invoice) => known.has(identity(invoice))) ? view : { ...view, filter: 'all', query: '' };
 }

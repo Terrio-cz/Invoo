@@ -13,12 +13,12 @@ describe('returnToListView', () => {
     expect(returnToListView([first, second])).toEqual(view);
   });
 
-  it('clears the search and the filter, not the sort, when an invoice was added', () => {
+  it('clears the search and the filter, not the sort or the shown rows, when an invoice was added', () => {
     expect(returnToListView([first, second, fixtureInvoice({ id: 'c' })])).toEqual({
       filter: 'all',
       query: '',
       sort: { key: 'total', direction: 'asc' },
-      shown: 100,
+      shown: 400,
     });
   });
 
@@ -30,7 +30,7 @@ describe('returnToListView', () => {
       filter: 'all',
       query: '',
       sort: { key: 'total', direction: 'asc' },
-      shown: 100,
+      shown: 400,
     });
   });
 

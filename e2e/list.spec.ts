@@ -47,7 +47,7 @@ test('every match of a long list is reachable by keyboard and counted in full', 
   await search.fill('alfa');
   await expect(page.getByRole('status').filter({ hasText: 'Nalezeno' })).toHaveText('Nalezeno: 150 faktur');
   await expect(numbers).toHaveCount(100);
-  await expect(page.getByText('Zobrazeno 100 z 150 faktur')).toBeVisible();
+  await expect(page.getByText('Zobrazeno prvních 100, celkem 150 faktur')).toBeVisible();
   const first = page
     .getByRole('listitem')
     .filter({ has: page.getByRole('link', { name: '2026-09-150', exact: true }) });
@@ -68,4 +68,36 @@ test('every match of a long list is reachable by keyboard and counted in full', 
 
   await search.fill('');
   await expect(numbers).toHaveCount(100);
+});
+
+test('a list left open past midnight shows the new statuses on the next search', async ({ page, context }) => {
+  await page.goto('./');
+  await restoreBackup(page, manyInvoices(3, 1));
+  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+  const overdue = page.getByRole('button', { name: /^Po splatnosti/ });
+  await expect(overdue).toHaveText('Po splatnosti0');
+
+  // The day after the due date of every invoice.
+  await context.clock.setFixedTime(new Date('2026-09-17T10:00:00+02:00'));
+  await page.getByRole('searchbox', { name: /^Hledat podle/ }).fill('alfa');
+  await expect(overdue).toHaveText('Po splatnosti3');
+  await expect(page.locator('.invoice-row__status')).toHaveText(['Po splatnosti']);
+});
+
+test('focus stays in the list when marking paid removes the row from a status filter', async ({ page }) => {
+  await page.goto('./');
+  await restoreBackup(page, manyInvoices(3, 1));
+  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+  const pending = page.getByRole('button', { name: /^Čekají na platbu/ });
+  const link = (number: string) => page.getByRole('link', { name: number, exact: true });
+  const pay = (number: string) => page.getByRole('button', { name: `Označit fakturu ${number} jako zaplacenou` });
+  await pending.click();
+
+  // The next row takes the place; without one it is the last row, and in an empty list the filter.
+  await pay('2026-09-002').press('Enter');
+  await expect(link('2026-09-001')).toBeFocused();
+  await pay('2026-09-001').press('Enter');
+  await expect(link('2026-09-003')).toBeFocused();
+  await pay('2026-09-003').press('Enter');
+  await expect(pending).toBeFocused();
 });

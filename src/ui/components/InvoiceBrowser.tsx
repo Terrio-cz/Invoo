@@ -30,6 +30,8 @@ interface InvoiceBrowserProps {
   rows: readonly InvoiceBrowserRow[];
   stats: Record<ListView['filter'], { count: number }>;
   today: string;
+  /** Called on every change of the filter, the search or the order. */
+  onViewChange: () => void;
 }
 
 const FILTERS: { id: ListView['filter']; label: string }[] = [
@@ -55,17 +57,21 @@ const sortValue = ({ key, direction }: InvoiceSort) => `${key}-${direction}`;
 /**
  * The list with its search, filters and sorting. The view state lives here, so that typing re-renders only the list.
  */
-export function InvoiceBrowser({ invoices, rows, stats, today }: InvoiceBrowserProps) {
+export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange }: InvoiceBrowserProps) {
   const { dispatch } = useStore();
   const toast = useToast();
   const duplicate = useDuplicateInvoice();
   const [view, setView] = useState(() => returnToListView(invoices));
   const { filter, query, sort, shown } = view;
+  const section = useRef<HTMLElement>(null);
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => keepListView(view, invoices), [view, invoices]);
 
   // Another filter, search or order is another list: it starts from its first rows.
-  const change = (patch: Partial<ListView>) => setView((old) => ({ ...old, ...patch, shown: FIRST_SHOWN }));
+  const change = (patch: Partial<ListView>) => {
+    setView((old) => ({ ...old, ...patch, shown: FIRST_SHOWN }));
+    onViewChange();
+  };
 
   const sorted = useMemo(() => sortInvoices(rows, sort), [rows, sort]);
   const visible = sorted.filter(
@@ -73,13 +79,25 @@ export function InvoiceBrowser({ invoices, rows, stats, today }: InvoiceBrowserP
   );
   const narrowed = filter !== 'all' || query.trim() !== '';
 
+  const rowNumbers = () => list.current?.querySelectorAll<HTMLElement>('.invoice-row__number') ?? [];
+
   const showMore = () => {
     flushSync(() => setView((old) => ({ ...old, shown: old.shown * 2 })));
     // The button follows the new rows and may be gone: without this a keyboard user loses the place.
-    list.current?.querySelectorAll<HTMLElement>('.invoice-row__number')[shown]?.focus();
+    rowNumbers()[shown]?.focus();
   };
 
-  const togglePaid = (invoice: Invoice) => {
+  // A status filter drops the row with the pressed button. Focus goes to a number link or a filter, never to another
+  // row's payment button, where a repeated Enter would mark that invoice too.
+  const togglePaid = (invoice: Invoice, button: HTMLButtonElement, index: number) => {
+    flushSync(() => setPaid(invoice));
+    if (button.isConnected) return;
+    const numbers = rowNumbers();
+    const next = numbers[Math.min(index, numbers.length - 1)];
+    (next ?? section.current?.querySelector<HTMLElement>('.filter[aria-pressed="true"]'))?.focus();
+  };
+
+  const setPaid = (invoice: Invoice) => {
     if (invoice.paid) {
       const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: null });
       toast(withStoredNote(`Faktura ${invoice.number} je zpátky mezi nezaplacenými.`, done));
@@ -92,7 +110,7 @@ export function InvoiceBrowser({ invoices, rows, stats, today }: InvoiceBrowserP
   };
 
   return (
-    <section className="list-main" aria-label="Seznam faktur">
+    <section className="list-main" aria-label="Seznam faktur" ref={section}>
       <div className="toolbar">
         <div className="filters" role="group" aria-label="Filtr podle stavu">
           {FILTERS.map((item) => (
@@ -222,7 +240,7 @@ export function InvoiceBrowser({ invoices, rows, stats, today }: InvoiceBrowserP
                 <button
                   type="button"
                   className={`icon-btn${invoice.paid ? '' : ' icon-btn--accent'}`}
-                  onClick={() => togglePaid(invoice)}
+                  onClick={(event) => togglePaid(invoice, event.currentTarget, index)}
                   aria-label={
                     invoice.paid
                       ? `Vrátit fakturu ${invoice.number} mezi nezaplacené`
@@ -240,9 +258,9 @@ export function InvoiceBrowser({ invoices, rows, stats, today }: InvoiceBrowserP
 
       {visible.length > shown ? (
         <div className="list-more">
-          {/* Shown only past FIRST_SHOWN rows, where the genitive after "z" is always "faktur". */}
+          {/* Shown only past FIRST_SHOWN rows, where both counts take "faktur". */}
           <p>
-            Zobrazeno {shown} z {visible.length} faktur
+            Zobrazeno prvních {shown}, celkem {visible.length} faktur
           </p>
           <button type="button" className="btn btn--outline" onClick={showMore}>
             Zobrazit další

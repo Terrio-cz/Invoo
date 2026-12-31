@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { invoiceSearchText } from '../../domain/invoiceSearch';
 import { getStatus, type InvoiceStatus } from '../../domain/invoiceStatus';
 import { invoiceTotals } from '../../domain/invoiceTotals';
@@ -16,6 +16,8 @@ import { useDocumentTitle } from '../useDocumentTitle';
 export function InvoiceList() {
   const { data } = useStore();
   const today = todayIso();
+  // Typing renders only the browser. Its view changes report the day here, so a new day renders the page again.
+  const [, setDay] = useState(today);
   useDocumentTitle('Faktury');
 
   const rows = useMemo(
@@ -70,7 +72,13 @@ export function InvoiceList() {
 
       <AccountantExport invoices={data.invoices} vatPayer={savedProfile(data)?.vatPayer ?? false} today={today} />
 
-      <InvoiceBrowser invoices={data.invoices} rows={rows} stats={stats} today={today} />
+      <InvoiceBrowser
+        invoices={data.invoices}
+        rows={rows}
+        stats={stats}
+        today={today}
+        onViewChange={() => setDay(todayIso())}
+      />
 
       <StatsPanel invoices={data.invoices} today={today} />
     </div>
