@@ -98,7 +98,7 @@ describe('parseCsv', () => {
   });
 
   it.each([
-    ['row', { ...WIDE, maxRows: 2 }, 'a\nb', 'a\nb\nc', 'Soubor má víc než 2 řádků.'],
+    ['row below the heading', { ...WIDE, maxRows: 2 }, 'a\nb\nc', 'a\nb\nc\nd', 'Soubor má víc než 2 řádků.'],
     ['column', { ...WIDE, maxColumns: 2 }, 'a,b', 'a,b,c', 'Na řádku 1 je příliš mnoho údajů.'],
     ['character', { ...WIDE, maxCell: 3 }, 'abc', 'abcd', 'Na řádku 1 je příliš dlouhý text.'],
     ['quoted character', { ...WIDE, maxCell: 3 }, '"a""b"', '"a""bc"', 'Na řádku 1 je příliš dlouhý text.'],

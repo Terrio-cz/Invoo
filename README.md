@@ -249,8 +249,9 @@ v Excelu už nemusí jít přečíst. Soubor se čte jen v prohlížeči, nikam 
 - Přeskočí se zálohové a stornované faktury, dobropisy, faktury v cizí měně, s více sazbami DPH, se starší sazbou
   (15 nebo 10 %) a s cenami zadanými včetně DPH, u kterých by se daň lišila o haléře. Náhled je vypíše i s důvodem.
 - Faktura, jejíž číslo už v Invoo je, se nepřidá ani nepřepíše. Stejný soubor jde proto vybrat znovu.
+  Má-li faktura se stejným číslem v Invoo jiného odběratele nebo jinou částku, náhled na to upozorní.
 - Uložení odběratelé zůstanou, jak jsou, doplní se jim jen chybějící adresa nebo DIČ. Noví se přidají do seznamu.
-- Přidané faktury se počítají do přehledu a obratu, přeskočené ne.
+- Přidané faktury se počítají do přehledu a obratu, přeskočené ne. Ty, které už v Invoo máš, se počítají dál.
 - Přidají se všechny faktury z náhledu, nebo žádná: když se do prohlížeče nevejdou, nic se nezmění.
 
 ## Vývoj

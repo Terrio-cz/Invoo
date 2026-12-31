@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FAKTUROID_HEADER, fakturoidTable } from '../test/fakturoidFixture';
 import { readFakturoidExport } from './fakturoidExport';
 
@@ -9,16 +9,37 @@ const without = (...names: string[]) => {
   return fakturoidTable({}).map((cells) => cells.filter((_, index) => kept[index]));
 };
 
+afterEach(() => vi.restoreAllMocks());
+
 describe('readFakturoidExport', () => {
   it('reads by column name when the columns come in another order', () => {
     const table = fakturoidTable({ Number: '2026-09-007' }).map((cells) => [...cells].reverse());
     expect(readFakturoidExport(table)[0]?.read('number')).toBe('2026-09-007');
   });
 
-  it('names what is missing in a file that is something else', () => {
+  it('names what is missing when the export only lost some columns', () => {
     expect(() => readFakturoidExport(without('Number', 'Total'))).toThrow(
       `${NOT_FAKTUROID} Stáhni si ve Fakturoidu export faktur a vyber stažený soubor. (V souboru chybí „number“, „total“.)`,
     );
+  });
+
+  it('says nothing about missing names for a file that is something else', () => {
+    expect(() =>
+      readFakturoidExport([
+        ['Datum', 'Total'],
+        ['1', '2'],
+      ]),
+    ).toThrow(
+      /^Tohle není export faktur z Fakturoidu\. Stáhni si ve Fakturoidu export faktur a vyber stažený soubor\.$/,
+    );
+  });
+
+  it('cleans a cell only once however often it is read', () => {
+    const [row] = readFakturoidExport(fakturoidTable({ Subject: 'Vývoj  webu' }));
+    row?.read('subject');
+    const normalize = vi.spyOn(String.prototype, 'normalize');
+    expect(row?.read('subject')).toBe('Vývoj webu');
+    expect(normalize).not.toHaveBeenCalled();
   });
 
   it('reads an export without the optional columns', () => {

@@ -15,11 +15,25 @@ interface SortableRow {
   total: number;
 }
 
+type DatedInvoice = Pick<Invoice, 'issueDate' | 'number'> & Partial<Pick<Invoice, 'savedAt'>>;
+
 // Numeric, so that …-1000 comes after …-999.
 const collator = new Intl.Collator('cs', { numeric: true });
 
 export function compareInvoiceNumbers(a: string, b: string): number {
   return collator.compare(a, b);
+}
+
+/**
+ * Which of two invoices is newer: by issue date, then number, then the time it was saved; positive when `a` is. A number
+ * alone does not tell, as series of different forms can follow each other (FV2019-012, then 2026-0012).
+ */
+export function compareInvoiceAge(a: DatedInvoice, b: DatedInvoice): number {
+  if (a.issueDate !== b.issueDate) return a.issueDate > b.issueDate ? 1 : -1;
+  const byNumber = compareInvoiceNumbers(a.number, b.number);
+  if (byNumber !== 0) return byNumber;
+  const [savedA, savedB] = [a.savedAt ?? '', b.savedAt ?? ''];
+  return savedA === savedB ? 0 : savedA > savedB ? 1 : -1;
 }
 
 const COMPARE: Record<InvoiceSortKey, (a: SortableRow, b: SortableRow) => number> = {

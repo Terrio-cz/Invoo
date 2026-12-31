@@ -1,7 +1,7 @@
 export interface CsvOptions {
   /** Known in advance; otherwise a `sep=` line or the most frequent one of the first row decides. */
   separator?: string;
-  /** Counted with the heading row. */
+  /** Not counting the first row, the heading. */
   maxRows: number;
   maxColumns: number;
   maxCell: number;
@@ -81,7 +81,7 @@ export function parseCsv(source: string, options: CsvOptions): string[][] {
   const endRow = () => {
     const blank = row.length === 1 && row[0]?.trim() === '';
     if (!blank) {
-      if (result.length >= options.maxRows) {
+      if (result.length > options.maxRows) {
         throw new Error(
           `Soubor má víc než ${rows.format(options.maxRows)} řádků. Vyber menší soubor, třeba jen za jeden rok.`,
         );

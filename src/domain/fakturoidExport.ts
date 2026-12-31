@@ -69,21 +69,30 @@ export function readFakturoidExport(table: readonly (readonly string[])[]): Fakt
     if (columns.has(name)) repeated.add(name);
     else columns.set(name, index);
   });
+  const missing = REQUIRED.filter((name) => !columns.has(name));
+  // Names help only when Fakturoid changed its export; another file altogether just lacks everything.
+  if (missing.length * 2 > REQUIRED.length) throw new Error(NOT_FAKTUROID);
   const quote = (names: readonly string[]) =>
     names
       .slice(0, NAMED)
       .map((name) => `„${name}“`)
       .join(', ');
-  const missing = REQUIRED.filter((name) => !columns.has(name));
   if (missing.length > 0) throw new Error(`${NOT_FAKTUROID} (V souboru chybí ${quote(missing)}.)`);
   const twice = REQUIRED.filter((name) => repeated.has(name));
   if (twice.length > 0) throw new Error(`${NOT_FAKTUROID} (V souboru je dvakrát ${quote(twice)}.)`);
   if (body.length === 0) {
     throw new Error('V souboru není žádná faktura. Stáhni si ve Fakturoidu export faktur znovu a vyber ho.');
   }
-  return body.map((cells, index) => ({
-    line: index + 2,
-    whole: cells.length === head.length,
-    read: (column) => cleanText(cells[columns.get(column) ?? -1] ?? ''),
-  }));
+  return body.map((cells, index) => {
+    // The plan is made again with every change of the stored data, so each cell is cleaned only once.
+    const cleaned: (string | undefined)[] = [];
+    return {
+      line: index + 2,
+      whole: cells.length === head.length,
+      read: (column) => {
+        const at = columns.get(column);
+        return at === undefined ? '' : (cleaned[at] ??= cleanText(cells[at] ?? ''));
+      },
+    };
+  });
 }

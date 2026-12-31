@@ -1,9 +1,11 @@
 import type { FakturoidRow } from './fakturoidExport';
 import { fakturoidFlag, fakturoidInvoice, SKIP_ROW, type FakturoidRemark } from './fakturoidInvoice';
+import { customerKey } from './customerKey';
 import { cutText } from './importedText';
 import { importLimitProblem, mergeCustomers, type ImportedInvoice } from './importedRecords';
-import type { Party, SupplierSnapshot } from './invoice';
+import type { Invoice, Party, SupplierSnapshot } from './invoice';
 import { nextNumber } from './invoiceNumber';
+import { compareInvoiceAge } from './invoiceSort';
 import { invoiceTotals } from './invoiceTotals';
 import { parseCents } from './money';
 import type { InvoiceRecords } from './records';
@@ -39,6 +41,7 @@ export const SKIP_IN_FILE = {
   broken: 'Poškozené řádky a řádky bez čísla faktury',
   repeated: 'Čísla, která jsou v souboru víckrát (bereme jen první fakturu)',
   stored: 'Faktury, které už v Invoo máš (zůstanou beze změny)',
+  taken: 'Čísla, pod kterými už máš v Invoo jinou fakturu',
 } as const;
 
 const REMARKS: Record<FakturoidRemark, { text: string; act: boolean }> = {
@@ -50,11 +53,21 @@ const REMARKS: Record<FakturoidRemark, { text: string; act: boolean }> = {
     text: 'Tyto faktury souvisejí s jiným dokladem. Zkontroluj, že stejná částka není v Invoo dvakrát.',
     act: true,
   },
+  rate: {
+    text: 'U těchto faktur jsme sazbu DPH 12 % dopočítali z částek. Zkontroluj ji podle původní faktury.',
+    act: true,
+  },
+  status: {
+    text: 'U těchto faktur jsme nepoznali, jestli jsou zaplacené. Přidáme je jako nezaplacené, zkontroluj je.',
+    act: true,
+  },
   advancePaid: { text: 'U těchto faktur byla odečtená záloha, přidáme je s celou částkou.', act: false },
   uncollectible: { text: 'Fakturoid je vede jako nedobytné, tady budou nezaplacené.', act: false },
   date: { text: 'Datum zaplacení, odeslání nebo upomínky nejde použít, zůstane prázdné.', act: false },
   symbol: { text: 'Variabilní symbol nejsou jen číslice (nejvýš 10), zůstane prázdný.', act: false },
   subject: { text: 'Popis je moc dlouhý, konec zkrátíme.', act: false },
+  account: { text: 'Číslo účtu není české nebo je v něm chyba. Necháme ho, jak je, ale bez QR platby.', act: false },
+  accountConflict: { text: 'Číslo účtu a IBAN k sobě nepatří, proto budou bez QR platby.', act: false },
 };
 
 const SHOWN_NUMBER = 40;
@@ -92,33 +105,38 @@ function showsVat(row: FakturoidRow): boolean {
   return total !== subtotal && total - (parseCents(row.read('rounding adjustment')) ?? 0) !== subtotal;
 }
 
-const NO_VAT = 'Na fakturách máš DIČ, ale žádné DPH.';
-
 /**
- * The VAT status of a row's supplier. A DIČ that never comes with VAT may be a payer's without a taxed supply or an
- * identified person's; the saved profile with the same IČO decides, else it is a payer.
+ * The VAT status of a row's supplier. Czech non-payers often have a DIČ too, so one that never comes with VAT does not
+ * make a payer; the saved profile with the same IČO decides, else it is a non-payer.
  */
 function vatStatusReader(rows: readonly FakturoidRow[], profile: SupplierProfile | null) {
   const taxed = new Set(rows.filter(showsVat).map((row) => compact(row.read('your vat no'))));
-  return (row: FakturoidRow): { vatPayer: boolean; guess: 'profile' | 'payer' | null } => {
+  return (row: FakturoidRow): { vatPayer: boolean; guess: 'profile' | 'nonPayer' | null } => {
     const dic = compact(row.read('your vat no'));
     if (dic === '') return { vatPayer: false, guess: null };
     if (taxed.has(dic)) return { vatPayer: true, guess: null };
     const known = profile !== null && compact(profile.party.ico) === compact(row.read('your registration no'));
-    return known ? { vatPayer: profile.vatPayer, guess: 'profile' } : { vatPayer: true, guess: 'payer' };
+    return known ? { vatPayer: profile.vatPayer, guess: 'profile' } : { vatPayer: false, guess: 'nonPayer' };
   };
 }
 
-function guessNote(guess: 'profile' | 'payer', vatPayer: boolean): string {
-  if (guess === 'payer') {
-    return `${NO_VAT} Přidáme je jako faktury plátce DPH. Pokud plátce nejsi, nejdřív si v Nastavení vyplň a ulož svoje údaje.`;
+function guessNote(guess: 'profile' | 'nonPayer', vatPayer: boolean): string {
+  if (guess === 'nonPayer') {
+    return 'Na fakturách máš DIČ, ale žádné DPH, proto je přidáme jako faktury neplátce DPH. Pokud jsi plátce, nejdřív si to v Nastavení ulož.';
   }
-  return `${NO_VAT} Podle Nastavení je přidáme jako faktury ${vatPayer ? 'plátce' : 'neplátce'} DPH.`;
+  return `Na fakturách máš DIČ, ale žádné DPH. Podle Nastavení je přidáme jako faktury ${vatPayer ? 'plátce' : 'neplátce'} DPH.`;
 }
 
 function hasOtherIco(party: Party, profile: SupplierProfile | null): boolean {
   const own = compact(profile?.party.ico ?? '');
   return own !== '' && party.ico !== '' && party.ico !== own;
+}
+
+function isSameDocument(imported: ImportedInvoice, stored: Invoice): boolean {
+  return (
+    invoiceTotals(imported).totalCents === invoiceTotals(stored).totalCents &&
+    customerKey(imported.customer) === customerKey(stored.customer)
+  );
 }
 
 /** Sorts the rows of an export into invoices to import and rows left out, each with its reason. Pure. */
@@ -130,7 +148,7 @@ export function planFakturoidImport(
   const profile = savedProfile(data);
   const whole = rows.filter((row) => row.whole);
   const vatStatus = vatStatusReader(whole, profile);
-  const stored = new Set(data.invoices.map((invoice) => invoice.number.trim()));
+  const stored = new Map(data.invoices.map((invoice) => [invoice.number.trim(), invoice]));
   const seen = new Set<string>();
   const invoices: ImportedInvoice[] = [];
   const skipped = new NoteList();
@@ -159,8 +177,16 @@ export function planFakturoidImport(
       continue;
     }
     seen.add(number);
-    if (stored.has(number)) {
-      skip(SKIP_IN_FILE.stored);
+    const namesake = stored.get(number);
+    if (namesake) {
+      const same = isSameDocument(result.invoice, namesake);
+      skip(same ? SKIP_IN_FILE.stored : SKIP_IN_FILE.taken);
+      if (!same) {
+        warnings.add(
+          'Pod těmito čísly už máš v Invoo jiné faktury (jiný odběratel nebo částka). Ty z Fakturoidu nepřidáme, zkontroluj je.',
+          shownNumber(row),
+        );
+      }
       continue;
     }
     invoices.push(result.invoice);
@@ -168,7 +194,7 @@ export function planFakturoidImport(
       const { text, act } = REMARKS[remark];
       (act ? warnings : notes).add(text, shownNumber(row));
     }
-    if (guess !== null) (guess === 'payer' ? warnings : notes).add(guessNote(guess, vatPayer));
+    if (guess !== null) (guess === 'nonPayer' ? warnings : notes).add(guessNote(guess, vatPayer));
     if (hasOtherIco(result.invoice.supplier.party, profile)) {
       warnings.add(
         'Na těchto fakturách je jiné tvoje IČO než v Nastavení, proto se nezapočítají do obratu pro DPH. Pokud jsou tvoje, zkontroluj IČO v Nastavení.',
@@ -189,7 +215,7 @@ export function planFakturoidImport(
   }
 
   const newest = invoices.reduce<ImportedInvoice | null>(
-    (best, next) => (best && best.issueDate >= next.issueDate ? best : next),
+    (best, next) => (best && compareInvoiceAge(best, next) >= 0 ? best : next),
     null,
   );
   const skippedNotes = skipped.notes();

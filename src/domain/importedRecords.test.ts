@@ -43,6 +43,11 @@ describe('importInvoices', () => {
     ]);
   });
 
+  it('stores 2026-1000 above 2026-999', () => {
+    const { invoices } = importInvoices(emptyAppData(), [incoming('2026-999'), incoming('2026-1000')], NOW);
+    expect(invoices.map(({ number }) => number)).toEqual(['2026-1000', '2026-999']);
+  });
+
   it('adds nothing when one of the numbers is taken', () => {
     const data = { ...emptyAppData(), invoices: [fixtureInvoice()] };
     expect(() => importInvoices(data, [incoming('2025-01-001'), incoming('2026-09-001')], NOW)).toThrow(
@@ -74,6 +79,13 @@ describe('mergeCustomers', () => {
   it('keeps the details of a saved customer and fills in only the missing DIČ', () => {
     const { customers, added } = mergeCustomers([saved], [incoming('1', { customer: fromFile })]);
     expect(customers).toEqual([{ ...saved, dic: 'CZ00001121' }]);
+    expect(added).toBe(0);
+  });
+
+  it('does not add a saved customer again when their IČO was typed with spaces', () => {
+    const spaced = { ...saved, ico: '000 01 121' };
+    const { customers, added } = mergeCustomers([spaced], [incoming('1', { customer: fromFile })]);
+    expect(customers.map(({ ico }) => ico)).toEqual(['000 01 121']);
     expect(added).toBe(0);
   });
 

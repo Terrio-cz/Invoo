@@ -82,6 +82,7 @@ describe('fakturoidInvoice', () => {
     ],
     ['a cancelled invoice', { Status: 'cancelled' }, 'Stornované faktury'],
     ['an invoice with a cancellation date', { 'Cancelled at': '2026-09-05' }, 'Stornované faktury'],
+    ['an invoice cancelled in Czech', { Status: 'zrušená' }, 'Stornované faktury'],
     ['a foreign currency', { Currency: 'EUR' }, 'Faktury v jiné měně než v korunách'],
     ['an impossible issue date', { 'Issued on': '2026-02-30' }, 'Faktury bez platného data vystavení'],
     ['an issue date before 2000', { 'Issued on': '1999-12-31' }, 'Faktury bez platného data vystavení'],
@@ -225,5 +226,34 @@ describe('fakturoidInvoice', () => {
     expect(row && fakturoidInvoice(row, { vatPayer: true, profile, today: TODAY })).toMatchObject({
       invoice: { appearance: { template, brandFooter: false } },
     });
+  });
+
+  it.each<[string, FakturoidCells, string[]]>([
+    ['a status it does not know', { Status: 'void' }, ['status']],
+    ['an unknown word for a tax document', { 'Tax document': 'snad' }, ['taxDocument']],
+    [
+      'a VAT rate of 12 % known only from the amounts',
+      { Total: '1120,00', 'Remaining amount': '1120,00', Vat: '' },
+      ['rate'],
+    ],
+  ])('asks the user to check %s', (_, cells, remarks) => {
+    const result = imported(cells);
+    expect(result.remarks).toEqual(remarks);
+    expect(result.invoice.paid).toBe(false);
+  });
+
+  it('keeps a foreign IBAN as the account when there is no other', () => {
+    const { invoice, remarks } = imported({ 'Bank account': '', Iban: 'DE89 3704 0044 0532 0130 00' });
+    expect(invoice.supplier.bankAccount).toBe('DE89 3704 0044 0532 0130 00');
+    expect(invoice.showQr).toBe(false);
+    expect(remarks).toEqual(['account']);
+  });
+
+  it('says that the QR is off because the account and the IBAN differ', () => {
+    expect(imported({ Iban: 'DE89370400440532013000' }).remarks).toEqual(['accountConflict']);
+  });
+
+  it('imports an invoice whose IBAN is too long to be stored, without it', () => {
+    expect(imported({ 'Bank account': '', Iban: '1'.repeat(301) }).invoice.supplier.bankAccount).toBe('');
   });
 });

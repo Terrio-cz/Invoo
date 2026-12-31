@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { emptyAppData, type AppData } from '../storage/appData';
 import { parseAppData } from '../storage/appDataSchema';
 import { fakturoidRows, fakturoidTable, nonPayerCells, type FakturoidCells } from '../test/fakturoidFixture';
-import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
+import { fixtureInvoice, fixtureItem, fixtureProfile } from '../test/invoiceFixture';
 import { readFakturoidExport } from './fakturoidExport';
 import { planFakturoidImport } from './fakturoidImport';
 import { importInvoices } from './importedRecords';
+import { createBlankInvoice } from './newInvoice';
 import { vatTurnover } from './vatTurnover';
 
 const TODAY = '2026-12-15';
@@ -18,6 +19,14 @@ const profileWith = (ico: string, vatPayer: boolean) => {
   const base = fixtureProfile();
   return { supplier: { ...base, vatPayer, party: { ...base.party, ico } } };
 };
+
+/** The invoice of the fixture row as the user may have it already: the same number, customer and total. */
+const namesake = (ico = '00001121', totalCents = 121_000) =>
+  fixtureInvoice({
+    number: '2026-09-001',
+    customer: { ...fixtureInvoice().customer, ico },
+    items: [fixtureItem('Vývoj', '1', totalCents)],
+  });
 
 const EXEMPT: FakturoidCells = { Subtotal: '500,00', Total: '500,00', 'Remaining amount': '500,00', Vat: '0.0' };
 
@@ -49,7 +58,7 @@ describe('planFakturoidImport', () => {
     const short = (rows[0] ?? []).slice(1);
     const { invoices, skipped, skippedCount } = planFakturoidImport(
       readFakturoidExport([head, ...rows, short]),
-      { ...emptyAppData(), invoices: [fixtureInvoice({ number: '2026-09-001' })] },
+      { ...emptyAppData(), invoices: [namesake()] },
       TODAY,
     );
     expect(invoices.map(({ number }) => number)).toEqual(['2026-09-002']);
@@ -60,6 +69,34 @@ describe('planFakturoidImport', () => {
       { text: 'Poškozené řádky a řádky bez čísla faktury', numbers: ['řádek 7', 'řádek 8'] },
     ]);
     expect(skippedCount).toBe(6);
+  });
+
+  it.each([
+    ['another customer', namesake('90000005')],
+    ['another total', namesake('00001121', 121_001)],
+  ])('warns when the number belongs to a saved invoice with %s', (_, stored) => {
+    const { invoices, skipped, warnings } = plan([{}], { invoices: [stored] });
+    expect(invoices).toEqual([]);
+    expect(skipped).toEqual([{ text: 'Čísla, pod kterými už máš v Invoo jinou fakturu', numbers: ['2026-09-001'] }]);
+    expect(warnings).toEqual([
+      {
+        text: 'Pod těmito čísly už máš v Invoo jiné faktury (jiný odběratel nebo částka). Ty z Fakturoidu nepřidáme, zkontroluj je.',
+        numbers: ['2026-09-001'],
+      },
+    ]);
+  });
+
+  it('knows the customer of a saved invoice by an IČO written with spaces', () => {
+    expect(plan([{}], { invoices: [namesake('000 01 121')] }).warnings).toEqual([]);
+  });
+
+  it('tells a supplier with a DIČ but no VAT what to do when they do pay VAT', () => {
+    expect(plan([EXEMPT]).warnings).toEqual([
+      {
+        text: 'Na fakturách máš DIČ, ale žádné DPH, proto je přidáme jako faktury neplátce DPH. Pokud jsi plátce, nejdřív si to v Nastavení ulož.',
+        numbers: [],
+      },
+    ]);
   });
 
   it('warns that the next number is taken by a cancelled invoice', () => {
@@ -78,10 +115,10 @@ describe('planFakturoidImport', () => {
   });
 
   it.each<[string, Partial<AppData>, boolean]>([
-    ['a payer without a saved profile', {}, true],
+    ['a non-payer without a saved profile', {}, false],
     ['a non-payer when the profile with this IČO says so', profileWith('90000005', false), false],
     ['a payer when the profile with this IČO says so', profileWith('90000005', true), true],
-    ['a payer when the profile is of another IČO', profileWith('00001121', false), true],
+    ['a non-payer when the profile is of another IČO', profileWith('00001121', true), false],
   ])('takes a supplier with a DIČ but no VAT for %s', (_, data, vatPayer) => {
     expect(plan([EXEMPT], data).supplier?.vatPayer).toBe(vatPayer);
   });
@@ -130,6 +167,17 @@ describe('an imported file', () => {
     ]);
     const data = importInvoices(emptyAppData(), invoices, NOW);
     expect(vatTurnover(data.invoices, '90000005', TODAY).current.cents).toBe(100_000);
+  });
+
+  it('gives the next new invoice the supplier of the newest import, not of the highest number', () => {
+    const { invoices } = plan([
+      { ...EXEMPT, Number: 'FV2019-012', 'Issued on': '2019-05-02', 'Your city': 'Brno' },
+      { ...EXEMPT, Number: '2026-0012', 'Issued on': '2026-05-02', 'Your city': 'Praha' },
+    ]);
+    const data = importInvoices(emptyAppData(), invoices, NOW);
+    const next = createBlankInvoice(data, TODAY, () => 'row');
+    expect(next.supplier.party.city).toBe('Praha');
+    expect(next.items[0]?.vatRate).toBe(0);
   });
 
   it('loads again as a backup whatever its texts hold', () => {

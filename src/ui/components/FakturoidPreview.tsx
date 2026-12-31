@@ -22,7 +22,8 @@ interface FakturoidPreviewProps {
 /** A date that never splits at the end of a line. */
 const unbrokenDate = (isoDate: string) => formatCzechDate(isoDate).replaceAll(' ', '\u00a0');
 
-function leadText({ invoices, firstDate, lastDate, totalCents, skipped }: FakturoidImportPlan): string {
+function leadText({ invoices, firstDate, lastDate, totalCents, skipped, problem }: FakturoidImportPlan): string {
+  if (problem !== null) return 'Faktury z tohoto souboru teď přidat nejde.';
   const what = `Přidáme ${czechPlural(invoices.length, INVOICES_ACCUSATIVE)}`;
   if (invoices.length === 1) return `${what} z ${unbrokenDate(firstDate)} za ${formatCzk(totalCents)}.`;
   if (invoices.length > 1) {
@@ -35,6 +36,14 @@ function leadText({ invoices, firstDate, lastDate, totalCents, skipped }: Faktur
   return skipped.every(({ text }) => text === SKIP_IN_FILE.stored)
     ? 'Všechny faktury z tohoto souboru už v Invoo máš.'
     : 'V souboru není žádná nová faktura, kterou by Invoo umělo přidat.';
+}
+
+/** What the user already has in Invoo counts there as before; only the rest is missing. */
+function skippedFootnote(skipped: FakturoidNote[]): string | null {
+  const inInvoo = skipped.filter(({ text }) => text === SKIP_IN_FILE.stored || text === SKIP_IN_FILE.taken);
+  if (inInvoo.length === skipped.length) return null;
+  const missing = 'Přeskočené faktury se nepočítají do přehledu ani do obratu.';
+  return inInvoo.length > 0 ? `${missing} Ty, které už v Invoo máš, se počítají dál.` : missing;
 }
 
 function Note({ text, numbers }: FakturoidNote) {
@@ -62,26 +71,27 @@ export function FakturoidPreview({ plan, fileName, error, onConfirm, onCancel }:
   useEffect(() => lead.current?.focus({ preventScroll: true }), []);
   const { invoices, skipped, skippedCount, warnings, notes, supplier, newCustomers, problem } = plan;
   const importable = invoices.length > 0 && problem === null;
+  const footnote = skippedFootnote(skipped);
 
   return (
     <div className="fakturoid__preview">
       <h3 className="fakturoid__lead" ref={lead} tabIndex={-1}>
         {leadText(plan)}
       </h3>
-      {invoices.length > 0 ? (
+      {importable ? (
         <p className="field__hint">
           Každá bude mít jen jeden řádek s celkovou částkou, jednotlivé položky v souboru nejsou. Původní faktury si
           proto nech.
         </p>
       ) : null}
-      {warnings.length > 0 ? (
+      {warnings.length > 0 && problem === null ? (
         <ul className="fakturoid__notes fakturoid__notes--warning" aria-label="Na co si dát pozor">
           {warnings.map((note) => (
             <Note key={note.text} {...note} />
           ))}
         </ul>
       ) : null}
-      {skippedCount > 0 ? (
+      {skippedCount > 0 && problem === null ? (
         <details open={invoices.length === 0}>
           <summary>Přeskočíme {czechPlural(skippedCount, INVOICES_ACCUSATIVE)}</summary>
           <ul className="fakturoid__notes">
@@ -92,10 +102,10 @@ export function FakturoidPreview({ plan, fileName, error, onConfirm, onCancel }:
               </li>
             ))}
           </ul>
-          <p className="field__hint">Co přeskočíme, se nepočítá do přehledu ani do obratu.</p>
+          {footnote !== null ? <p className="field__hint">{footnote}</p> : null}
         </details>
       ) : null}
-      {supplier ? (
+      {supplier && problem === null ? (
         <details>
           <summary>Podrobnosti</summary>
           <ul className="fakturoid__notes">

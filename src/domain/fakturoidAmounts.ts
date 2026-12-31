@@ -16,7 +16,15 @@ export interface FakturoidAmounts {
 }
 
 /** What the invoice gets: its base with one VAT treatment and, only when not zero, the rounding of the total. */
-export type AmountsResult = { baseCents: number; vatRate: VatTreatment; roundingCents: number } | { skip: string };
+export interface FakturoidBase {
+  baseCents: number;
+  vatRate: VatTreatment;
+  roundingCents: number;
+  /** 12 % follows from the amounts alone, which 21 % and 0 % mixed at 4 : 3 give too. */
+  unconfirmedRate: boolean;
+}
+
+export type AmountsResult = FakturoidBase | { skip: string };
 
 export const SKIP_AMOUNT = {
   unreadable: 'Faktury s částkou, kterou nejde přečíst',
@@ -33,6 +41,7 @@ export const SKIP_AMOUNT = {
 const CURRENT: readonly { rate: VatRate; from: string }[] = [
   { rate: 21, from: '2013-01-01' },
   { rate: 12, from: '2024-01-01' },
+  { rate: 0, from: '' },
 ];
 const PAST = [
   { rate: 15, from: '2013-01-01', until: '2024-01-01' },
@@ -49,7 +58,7 @@ function vatOf(baseCents: number, rate: number): number {
 /**
  * The amounts of one row as Invoo can state them to the haléř, or why it cannot. The file has no VAT breakdown and what
  * its Subtotal does with the rounding is not documented, so both readings are tried and a rate is accepted only when it
- * gives exactly the VAT of the document. A mix of rates is never guessed.
+ * gives exactly the VAT of the document. A mix of rates is never guessed, nor is one of two bases or rates that both fit.
  */
 export function fakturoidAmounts(row: FakturoidAmounts): AmountsResult {
   const subtotal = parseCents(row.subtotal);
@@ -71,19 +80,32 @@ export function fakturoidAmounts(row: FakturoidAmounts): AmountsResult {
 
   if (row.reverseCharge) {
     if (!row.vatPayer || !row.czechCustomer || !untaxed) return { skip: SKIP_AMOUNT.reverseCharge };
-    return { baseCents: untaxed.baseCents, vatRate: 'reverseCharge', roundingCents: rounding };
+    return {
+      baseCents: untaxed.baseCents,
+      vatRate: 'reverseCharge',
+      roundingCents: rounding,
+      unconfirmedRate: false,
+    };
   }
-  if (untaxed) {
-    // A non-payer's document states no VAT, whatever the column holds.
-    if (row.vatPayer && contradicts(0, 0)) return { skip: SKIP_AMOUNT.mixed };
-    return { baseCents: untaxed.baseCents, vatRate: 0, roundingCents: rounding };
+  if (!row.vatPayer) {
+    if (!untaxed) return { skip: SKIP_AMOUNT.noDic };
+    // A non-payer's document states no VAT, whatever the Vat column holds.
+    return { baseCents: untaxed.baseCents, vatRate: 0, roundingCents: rounding, unconfirmedRate: false };
   }
-  if (!row.vatPayer) return { skip: SKIP_AMOUNT.noDic };
 
   const rates = CURRENT.filter(({ from }) => row.taxDate >= from);
-  for (const { baseCents, vatCents } of readings) {
-    const fit = rates.find(({ rate }) => vatOf(baseCents, rate) === vatCents && !contradicts(rate, vatCents));
-    if (fit) return { baseCents, vatRate: fit.rate, roundingCents: rounding };
+  const fits = readings.flatMap(({ baseCents, vatCents }) =>
+    rates
+      .filter(({ rate }) => vatOf(baseCents, rate) === vatCents && !contradicts(rate, vatCents))
+      // The column equal to both the rate and the amount proves neither.
+      .map(({ rate }) => ({ baseCents, rate, confirmed: stated === rate * 100 && stated !== vatCents })),
+  );
+  const confirmed = fits.filter((fit) => fit.confirmed);
+  const [fit, another] = confirmed.length > 0 ? confirmed : fits;
+  if (fit && another) return { skip: SKIP_AMOUNT.mixed };
+  if (fit) {
+    const unconfirmedRate = fit.rate === 12 && !fit.confirmed;
+    return { baseCents: fit.baseCents, vatRate: fit.rate, roundingCents: rounding, unconfirmedRate };
   }
   const near = ({ rate }: { rate: number }) =>
     readings.some(

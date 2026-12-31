@@ -3,11 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { planFakturoidImport } from '../../domain/fakturoidImport';
 import { emptyAppData } from '../../storage/appData';
 import { fakturoidRows, type FakturoidCells } from '../../test/fakturoidFixture';
-import { fixtureInvoice } from '../../test/invoiceFixture';
+import { fixtureInvoice, fixtureItem } from '../../test/invoiceFixture';
 import { FakturoidPreview } from './FakturoidPreview';
 
 function markup(rows: FakturoidCells[], error: string | null = null): string {
-  const data = { ...emptyAppData(), invoices: [fixtureInvoice({ number: 'stará' })] };
+  const { customer } = fixtureInvoice();
+  const stored = (number: string, totalCents: number) =>
+    fixtureInvoice({
+      number,
+      customer: { ...customer, ico: '00001121' },
+      items: [fixtureItem('Vývoj', '1', totalCents)],
+    });
+  const data = { ...emptyAppData(), invoices: [stored('stará', 121_000), stored('zkušební', 100)] };
   const nothing = () => undefined;
   return renderToStaticMarkup(
     <FakturoidPreview
@@ -52,5 +59,31 @@ describe('FakturoidPreview', () => {
     expect(html).toContain('&lt;img src=x&gt;');
     expect(html).toContain('&lt;script&gt;');
     expect(html).not.toMatch(/<img|<script/);
+  });
+
+  it('does not say the invoices are in Invoo when one of them is another invoice there', () => {
+    expect(textOf(markup([{ Number: 'stará' }, { Number: 'zkušební' }]))).not.toContain('už v Invoo máš.');
+  });
+
+  it.each<[string, FakturoidCells[], string[]]>([
+    ['only saved ones', [{ Number: 'stará' }], []],
+    ['only ones missing in Invoo', [{ Currency: 'EUR' }], ['se nepočítají do přehledu']],
+    ['both', [{ Number: 'stará' }, { Currency: 'EUR' }], ['se nepočítají do přehledu', 'se počítají dál']],
+  ])('says which skipped invoices are missing from the overview: %s', (_, rows, said) => {
+    const text = textOf(markup(rows));
+    expect(['se nepočítají do přehledu', 'se počítají dál'].filter((part) => text.includes(part))).toEqual(said);
+  });
+
+  it('does not promise to add invoices that do not fit', () => {
+    const plan = {
+      ...planFakturoidImport(fakturoidRows({}), emptyAppData(), '2026-12-15'),
+      problem: 'Tolik faktur ne.',
+    };
+    const nothing = () => undefined;
+    const html = renderToStaticMarkup(
+      <FakturoidPreview plan={plan} fileName="faktury.csv" error={null} onConfirm={nothing} onCancel={nothing} />,
+    );
+    expect(textOf(html)).toContain('Faktury z tohoto souboru teď přidat nejde.');
+    expect(html).not.toMatch(/Přidáme|Importovat/);
   });
 });

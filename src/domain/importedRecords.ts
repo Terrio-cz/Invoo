@@ -1,16 +1,12 @@
+import { customerKey } from './customerKey';
 import type { Invoice, Party } from './invoice';
 import { invoiceSlug } from './invoiceNumber';
+import { compareInvoiceAge, compareInvoiceNumbers } from './invoiceSort';
 import { LIMITS } from './limits';
 import type { InvoiceRecords } from './records';
 
 /** An invoice of another program, before it is stored: storing gives it its id. */
 export type ImportedInvoice = Omit<Invoice, 'id' | 'savedAt'>;
-
-/** The same key for two parties that sameParty holds for one customer. */
-function partyKey(party: Party): string {
-  const ico = party.ico.trim();
-  return ico ? `ico:${ico}` : `name:${party.name.trim().toLowerCase()}`;
-}
 
 export interface MergedCustomers {
   customers: Party[];
@@ -36,16 +32,14 @@ function withMissingDetails(saved: Party, imported: Party): Party {
  * as it is, only a wholly blank address and a blank DIČ are filled in; new ones go behind the saved ones.
  */
 export function mergeCustomers(saved: Party[], invoices: readonly ImportedInvoice[]): MergedCustomers {
-  const newestFirst = [...invoices].sort((a, b) =>
-    a.issueDate < b.issueDate ? 1 : a.issueDate > b.issueDate ? -1 : 0,
-  );
+  const newestFirst = [...invoices].sort((a, b) => compareInvoiceAge(b, a));
   const imported = new Map<string, Party>();
   for (const { customer } of newestFirst) {
-    const key = partyKey(customer);
+    const key = customerKey(customer);
     if (!imported.has(key)) imported.set(key, customer);
   }
   const customers = saved.map((customer) => {
-    const key = partyKey(customer);
+    const key = customerKey(customer);
     const match = imported.get(key);
     if (!match) return customer;
     imported.delete(key);
@@ -104,7 +98,7 @@ export function importInvoices<T extends InvoiceRecords>(
   });
   return {
     ...data,
-    invoices: [...data.invoices, ...added].sort((a, b) => b.number.localeCompare(a.number)),
+    invoices: [...data.invoices, ...added].sort((a, b) => compareInvoiceNumbers(b.number, a.number)),
     customers: mergeCustomers(data.customers, invoices).customers,
   };
 }

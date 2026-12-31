@@ -16,7 +16,17 @@ import type { SupplierProfile } from './supplierProfile';
 
 /** What the user should know about an imported invoice. */
 export type FakturoidRemark =
-  'advanceDue' | 'advancePaid' | 'taxDocument' | 'uncollectible' | 'date' | 'symbol' | 'subject';
+  | 'advanceDue'
+  | 'advancePaid'
+  | 'taxDocument'
+  | 'rate'
+  | 'status'
+  | 'uncollectible'
+  | 'date'
+  | 'symbol'
+  | 'subject'
+  | 'account'
+  | 'accountConflict';
 
 export type FakturoidResult = { invoice: ImportedInvoice; remarks: FakturoidRemark[] } | { skip: string };
 
@@ -72,6 +82,8 @@ const METHODS = new Map([
   ['cod', 'Dobírkou'],
   ['paypal', 'PayPal'],
 ]);
+const KNOWN_STATUSES = new Set(['', 'open', 'sent', 'overdue', 'paid', 'uncollectible']);
+const CANCELLED = /^(cancell?ed|storno|zru[sš])/i;
 const BANK_METHODS = new Set(['', 'bank', 'bank_transfer']);
 const MAX_DUE_DAYS = 3650;
 
@@ -109,14 +121,19 @@ function readDueDate(row: FakturoidRow, issueDate: string): string {
   return /^\d{1,4}$/.test(days) && Number(days) <= MAX_DUE_DAYS ? addDays(issueDate, Number(days)) : '';
 }
 
-/** The account to print, and whether a QR payment to it is safe: another valid IBAN in the row makes it doubtful. */
-function readAccount(row: FakturoidRow): { bankAccount: string; certain: boolean } {
+/** The account to print, and what speaks against a QR payment to it. */
+function readAccount(row: FakturoidRow): { bankAccount: string; doubt: 'account' | 'accountConflict' | null } {
   const written = row.read('bank account');
-  const iban = compact(row.read('iban')).toUpperCase();
+  const ibanText = row.read('iban');
+  const iban = compact(ibanText).toUpperCase();
   const own = czechAccountToIban(written);
   const bankAccount = ibanToCzechAccount(own ?? iban);
-  if (bankAccount === null) return { bankAccount: written, certain: false };
-  return { bankAccount, certain: own === null || own === iban || !isValidIban(iban) };
+  if (bankAccount === null) {
+    const text = written || (ibanText.length <= LIMITS.text ? ibanText : '');
+    return { bankAccount: text, doubt: text === '' ? null : 'account' };
+  }
+  const conflict = own !== null && own !== iban && isValidIban(iban);
+  return { bankAccount, doubt: conflict ? 'accountConflict' : null };
 }
 
 function readMethod(row: FakturoidRow): { paymentMethod: string; byBank: boolean } {
@@ -135,7 +152,7 @@ function skipKind(row: FakturoidRow): string | null {
   if (flags.includes(undefined) || fakturoidFlag(row.read('transferred tax liability')) === undefined) {
     return SKIP_ROW.unknownWord;
   }
-  if (row.read('cancelled at') !== '' || /^(cancell?ed|storno)/i.test(row.read('status'))) return SKIP_ROW.cancelled;
+  if (row.read('cancelled at') !== '' || CANCELLED.test(row.read('status'))) return SKIP_ROW.cancelled;
   if (row.read('currency').toUpperCase() !== 'CZK') return SKIP_ROW.currency;
   const issueDate = row.read('issued on');
   if (!isIsoDate(issueDate) || issueDate < '2000-01-01' || issueDate > '2099-12-31') return SKIP_ROW.issueDate;
@@ -200,6 +217,8 @@ export function fakturoidInvoice(row: FakturoidRow, context: FakturoidContext): 
   const status = row.read('status').toLowerCase();
   const paid = status === 'paid' || row.read('paid on') !== '';
   if (!paid && status === 'uncollectible') remarks.add('uncollectible');
+  if (!paid && !KNOWN_STATUSES.has(status)) remarks.add('status');
+  if (amounts.unconfirmedRate) remarks.add('rate');
   // What is left to pay after a deducted advance, not what the customer still owes: normally equal to the total.
   const totalCents = parseCents(row.read('total'));
   const remainingCents = parseCents(row.read('remaining amount'));
@@ -207,10 +226,12 @@ export function fakturoidInvoice(row: FakturoidRow, context: FakturoidContext): 
   if (advance && !paid) remarks.add('advanceDue');
   // Nothing left on a paid invoice says nothing about an advance.
   if (advance && paid && remainingCents !== 0) remarks.add('advancePaid');
-  if (fakturoidFlag(row.read('tax document')) === true && row.read('related') !== '') remarks.add('taxDocument');
+  const taxDocument = fakturoidFlag(row.read('tax document'));
+  if (taxDocument === undefined || (taxDocument && row.read('related') !== '')) remarks.add('taxDocument');
 
   const party = readParty(row, 'your');
-  const { bankAccount, certain } = readAccount(row);
+  const { bankAccount, doubt } = readAccount(row);
+  if (doubt) remarks.add(doubt);
   const { paymentMethod, byBank } = readMethod(row);
   const ownLook = profile !== null && party.ico !== '' && compact(profile.party.ico) === party.ico;
   const invoice: ImportedInvoice = {
@@ -226,7 +247,7 @@ export function fakturoidInvoice(row: FakturoidRow, context: FakturoidContext): 
     items,
     note: '',
     paymentMethod,
-    showQr: certain && byBank && !(advance && !paid),
+    showQr: bankAccount !== '' && doubt === null && byBank && !(advance && !paid),
     paid,
     paidAt: markDate('paid on'),
     sentAt: markDate('sent at'),
