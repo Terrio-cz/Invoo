@@ -1,3 +1,4 @@
+import { importInvoices, type ImportedInvoice } from '../domain/importedRecords';
 import type { Invoice, Party } from '../domain/invoice';
 import type { InvoiceMark } from '../domain/invoiceMark';
 import { pruneLogos, saveSupplierLogo } from '../domain/logos';
@@ -17,6 +18,8 @@ import type { AppData } from './appData';
 export type AppAction =
   /** `create`: a new invoice, refused when its number or id is taken; otherwise it replaces the one with its id. */
   | { type: 'invoice/save'; invoice: Invoice; now: string; create: boolean }
+  /** All of them or none: refused when a number is taken or there is no room (see changeAppStore for the storage). */
+  | { type: 'invoices/import'; invoices: ImportedInvoice[]; now: string }
   | { type: 'invoice/delete'; id: string }
   | { type: 'invoice/setPaid'; id: string; paidAt: string | null }
   | { type: 'invoice/setSent'; id: string; sentAt: string | null }
@@ -32,7 +35,7 @@ export type AppAction =
   | { type: 'data/reload'; data: AppData };
 
 /** An invoice naming a logo that is no longer stored (removed in another tab) is saved without one. */
-function withKnownLogo(data: AppData, invoice: Invoice): Invoice {
+function withKnownLogo<T extends Pick<Invoice, 'appearance'>>(data: AppData, invoice: T): T {
   const { logoId } = invoice.appearance;
   if (logoId === null || data.logos.some((logo) => logo.id === logoId)) return invoice;
   return { ...invoice, appearance: { ...invoice.appearance, logoId: null } };
@@ -56,6 +59,10 @@ function change(data: AppData, action: AppAction): AppData {
   switch (action.type) {
     case 'invoice/save':
       return pruneLogos(saveInvoice(data, withKnownLogo(data, action.invoice), action.now, action.create));
+    case 'invoices/import': {
+      const invoices = action.invoices.map((invoice) => withKnownLogo(data, invoice));
+      return importInvoices(data, invoices, action.now);
+    }
     case 'invoice/delete':
       return pruneLogos(deleteInvoice(known(data, action.id), action.id));
     case 'invoice/setPaid':

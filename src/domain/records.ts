@@ -1,3 +1,5 @@
+import { customerKey } from './customerKey';
+import { isImportedRounding } from './importedItems';
 import type { CatalogItem, Invoice, InvoiceItem, Party } from './invoice';
 import { compareInvoiceNumbers } from './invoiceSort';
 import { markDateProblem, type InvoiceMark } from './invoiceMark';
@@ -19,8 +21,7 @@ const norm = (text: string) => text.trim().toLowerCase();
 
 /** Customers are the same when their IČO matches, or their name when neither has an IČO. */
 export function sameParty(a: Party, b: Party): boolean {
-  if (a.ico.trim() || b.ico.trim()) return a.ico.trim() === b.ico.trim();
-  return norm(a.name) === norm(b.name);
+  return customerKey(a) === customerKey(b);
 }
 
 /** Said when a new invoice got the id of one saved meanwhile under another number; saving again gives it a free id. */
@@ -51,9 +52,10 @@ function upsertCustomer(customers: Party[], customer: Party): Party[] {
   return [{ ...customer }, ...rest].slice(0, LIMITS.customers);
 }
 
+// The rounding of an imported invoice belongs to that one total: it is no item to offer again.
 function upsertCatalog(catalog: CatalogItem[], items: InvoiceItem[]): CatalogItem[] {
   const used = items
-    .filter((item) => item.description.trim())
+    .filter((item) => item.description.trim() && !isImportedRounding(item))
     .map((item) => ({
       description: item.description,
       unit: item.unit,

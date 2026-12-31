@@ -22,7 +22,7 @@ describe('supplier profile', () => {
     expect(blank.supplier.party.name).toBe('Ukázka s.r.o.');
   });
 
-  it('falls back to the invoice with the highest number when none was saved', () => {
+  it('falls back to the newest invoice when none was saved', () => {
     let data = saveInvoice(emptyAppData(), fixtureInvoice({ id: 'a', number: '2026-09-001' }), 'a');
     const newer = fixtureInvoice({ id: 'b', number: '2026-09-002' });
     newer.supplier = { ...newer.supplier, party: { ...newer.supplier.party, name: 'Novější' } };
@@ -32,12 +32,25 @@ describe('supplier profile', () => {
     expect(savedProfile(emptyAppData())).toBeNull();
   });
 
-  it('takes 2026-1000 as higher than 2026-999', () => {
+  it('takes 2026-1000 as newer than 2026-999 of the same day', () => {
     const { supplier } = fixtureInvoice();
     const named = (number: string, name: string) =>
       fixtureInvoice({ id: number, number, supplier: { ...supplier, party: { ...supplier.party, name } } });
     const invoices = [named('2026-1000', 'Tisící'), named('2026-999', 'Devítistá')];
     expect(savedProfile({ supplier: null, invoices })?.party.name).toBe('Tisící');
+  });
+
+  it('takes the later issue date over a higher number of an older series', () => {
+    const { supplier } = fixtureInvoice();
+    const named = (number: string, issueDate: string) =>
+      fixtureInvoice({
+        id: number,
+        number,
+        issueDate,
+        supplier: { ...supplier, party: { ...supplier.party, name: number } },
+      });
+    const invoices = [named('FV2019-012', '2019-05-02'), named('2026-0012', '2026-05-02')];
+    expect(savedProfile({ supplier: null, invoices })?.party.name).toBe('2026-0012');
   });
 
   it('leaves the account fields empty when the invoice account does not parse', () => {

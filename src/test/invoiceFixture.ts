@@ -1,3 +1,4 @@
+import type { ImportedInvoice } from '../domain/importedRecords';
 import type { Invoice, InvoiceItem, VatTreatment } from '../domain/invoice';
 import { defaultAppearance } from '../domain/invoiceAppearance';
 import type { SupplierProfile } from '../domain/supplierProfile';
@@ -66,6 +67,14 @@ export function fixtureInvoice(overrides: Partial<Invoice> = {}): Invoice {
     savedAt: '',
     ...overrides,
   };
+}
+
+/** fixtureInvoice as an import hands it over: without an id and the time it was saved. */
+export function fixtureImported(overrides: Partial<ImportedInvoice> = {}): ImportedInvoice {
+  const invoice: Partial<Invoice> = fixtureInvoice(overrides);
+  delete invoice.id;
+  delete invoice.savedAt;
+  return invoice as ImportedInvoice;
 }
 
 /**
