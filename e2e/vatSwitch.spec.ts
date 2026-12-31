@@ -84,8 +84,17 @@ test("a picked non-payer's item gets 21 % once, and typing on keeps the rate cho
   await nav(page, 'Nová faktura').click();
   await description(page).fill('Vývoj');
   await description(page).press('Tab');
-  await expect(rate(page)).toHaveValue('21');
   await expect(page.getByText(HINT)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Zahodit změny' }).click();
+  await nav(page, 'Nová faktura').click();
+  await description(page).fill('Vývoj');
+  // The click itself leaves the field: a hint shown on the press would move the button from under the pointer.
+  await page.getByRole('button', { name: 'Přidat položku' }).click();
+  await expect(rate(page)).toHaveCount(2);
+  await expect(rate(page).first()).toHaveValue('21');
+  await expect(page.getByText(HINT)).toBeVisible();
+  await page.getByRole('button', { name: 'Odebrat položku 2' }).click();
 
   await rate(page).selectOption('0');
   await description(page).press('End');
@@ -179,4 +188,19 @@ test('a company that arrives from ARES after the switch leaves a 0 % chosen mean
   release();
   await expect(page.getByLabel('Název nebo jméno')).toHaveValue('Smyšlená pekárna s.r.o.');
   await expect(rate(page)).toHaveValue('0');
+});
+
+test('a reverse charge item picked by clicking a button straight from the field does not lose the click', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await saveSupplier(page, { dic: 'CZ90000005' });
+  const item = { description: 'Montáž', quantity: '1', price: '100', vatRate: 'reverseCharge' as const };
+  await fillNewInvoice(page, [item], { dic: 'CZ90000005' });
+  await saveInvoice(page);
+  await nav(page, 'Nová faktura').click();
+  await description(page).fill('Montáž');
+  await page.getByRole('button', { name: 'Přidat položku' }).click();
+  await expect(rate(page)).toHaveCount(2);
+  await expect(page.getByText(/^Přenesená daňová povinnost/)).toBeVisible();
 });

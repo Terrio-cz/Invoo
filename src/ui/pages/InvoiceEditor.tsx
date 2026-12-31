@@ -29,6 +29,7 @@ import {
   vatLabel,
 } from '../../domain/vatTreatment';
 import { newRowId, todayIso } from '../clock';
+import { afterPress } from '../afterPress';
 import { AdSlot } from '../components/AdSlot';
 import { AresLookup } from '../components/AresLookup';
 import { DecimalInput } from '../components/DecimalInput';
@@ -73,7 +74,7 @@ interface ItemRowProps {
   catalog: CatalogItem[];
   onChange: (changes: Partial<InvoiceItem>) => void;
   /** The user chose a catalog item, or left the field with another one's name in it. */
-  onPick: (description: string, entry: CatalogItem) => void;
+  onPick: (description: string, entry: CatalogItem, leaving: boolean) => void;
   onRemove: () => void;
   /** A save problem of this row, shown under its description. */
   error: string | null;
@@ -91,7 +92,7 @@ function ItemRow({ item, index, vatPayer, removable, catalog, onChange, onPick, 
     const entry = chosen ? catalogEntry(description) : undefined;
     if (!entry) return onChange({ description });
     enteredName.current = norm(description);
-    onPick(description, entry);
+    onPick(description, entry, false);
   };
 
   const leaveDescription = (input: HTMLInputElement) => {
@@ -101,7 +102,7 @@ function ItemRow({ item, index, vatPayer, removable, catalog, onChange, onPick, 
     enteredName.current = null;
     if (entered === null || norm(item.description) === entered) return;
     const entry = catalogEntry(item.description);
-    if (entry) onPick(item.description, entry);
+    if (entry) onPick(item.description, entry, true);
   };
 
   const changeVat = (value: string) => {
@@ -278,6 +279,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const [form, setForm] = useState(initial);
   const [raisedBefore, setRaisedBefore] = useState(() => raisedInvoices.has(editId ?? initial.id));
   const [unknownZero, setUnknownZero] = useState(false);
+  /** The hints under the items as they were, kept while the press that left a field lasts. */
+  const [heldHints, setHeldHints] = useState<{ reverse: string | null; zero: string } | null>(null);
   const [mobileView, setMobileView] = useState<'form' | 'preview'>('form');
   const [problem, setProblem] = useState<EditorProblem | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -353,7 +356,19 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
       items: current.items.map((item) => (item.id === id ? changedItem(item, changes) : item)),
     }));
 
-  const pickItem = (id: string, description: string, entry: CatalogItem) => {
+  const hints = {
+    reverse: reverseCharge ? REVERSE_CHARGE_HINT : null,
+    zero: [raisedBefore || raising ? RAISED_HINT : null, unknownZero ? UNKNOWN_ZERO_HINT : null]
+      .filter(Boolean)
+      .join(' '),
+  };
+  const shownHints = heldHints ?? hints;
+
+  const pickItem = (id: string, description: string, entry: CatalogItem, leaving: boolean) => {
+    if (leaving) {
+      setHeldHints(hints);
+      afterPress(() => setHeldHints(null));
+    }
     let { vatRate } = entry;
     if (vatPayer && vatRate === 0) {
       const origin = zeroRateOrigin(entry, data.invoices);
@@ -635,21 +650,19 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                   catalog={catalog}
                   error={errorFor(`i-desc-${item.id}`)}
                   onChange={(changes) => patchItem(item.id, changes)}
-                  onPick={(description, entry) => pickItem(item.id, description, entry)}
+                  onPick={(description, entry, leaving) => pickItem(item.id, description, entry, leaving)}
                   onRemove={() => patch({ items: draft.items.filter((other) => other.id !== item.id) })}
                 />
               ))}
             </ul>
             {vatPayer ? (
               <p className="field__hint" role="status">
-                {reverseCharge ? REVERSE_CHARGE_HINT : null}
+                {shownHints.reverse}
               </p>
             ) : null}
             {vatPayer ? (
               <p className="field__hint" role="status">
-                {[raisedBefore || raising ? RAISED_HINT : null, unknownZero ? UNKNOWN_ZERO_HINT : null]
-                  .filter(Boolean)
-                  .join(' ')}
+                {shownHints.zero}
               </p>
             ) : null}
             <Field
