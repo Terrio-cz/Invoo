@@ -28,8 +28,6 @@ import { useDuplicateInvoice } from '../useDuplicateInvoice';
 
 // The longest amount that fits the summary card of a narrow phone at the full size, "9 999 999,00 Kč".
 const FULL_SIZE_TOTAL_CHARS = 15;
-// Number and customer name together; longer ones wrap to so many lines that the side outgrows a laptop screen.
-const STICKY_SIDE_NAME_CHARS = 120;
 
 export function InvoiceDetail({ id }: { id: string }) {
   const { data, dispatch } = useStore();
@@ -67,7 +65,6 @@ export function InvoiceDetail({ id }: { id: string }) {
   const total = invoiceTotals(invoice).totalCents;
   const reminder = paymentReminder(invoice, today);
   const totalText = formatCzk(total);
-  const tallSide = invoice.number.length + invoice.customer.name.length > STICKY_SIDE_NAME_CHARS;
 
   // The marks take the day of the click, not of the last render: the page may have been open since yesterday.
   const togglePaid = () => {
@@ -132,7 +129,7 @@ export function InvoiceDetail({ id }: { id: string }) {
           <InvoicePaper invoice={invoice} logo={logoUrl(data.logos, invoice.appearance.logoId)} />
         </div>
 
-        <aside className={tallSide ? 'detail__side detail__side--tall' : 'detail__side'}>
+        <aside className="detail__side">
           <section className="card detail__summary">
             <StatusChip status={status} />
             <h1 ref={heading} tabIndex={-1}>

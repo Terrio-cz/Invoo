@@ -1358,6 +1358,9 @@ select.sort {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  max-height: calc(100vh - var(--header-h) - 24px);
+  max-height: calc(100dvh - var(--header-h) - 24px);
+  overflow-y: auto;
 }
 
 .detail__summary {
@@ -1417,11 +1420,11 @@ select.sort {
   line-height: 1.45;
 }
 
-/* With the reminder or very long names the side is taller than most screens: it scrolls with the page, so its end is
-   reachable. */
-.detail__side:has(.detail__reminder),
-.detail__side--tall {
+/* With the reminder the side is taller than most screens: it scrolls with the page, so its end is reachable. */
+.detail__side:has(.detail__reminder) {
   position: static;
+  max-height: none;
+  overflow: visible;
 }
 
 .detail__actions {
