@@ -43,7 +43,7 @@ import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
 import { onEnter } from '../onEnter';
 import { printInvoice } from '../printInvoice';
-import { raisedCopies } from '../raisedCopies';
+import { raisedInvoices } from '../raisedInvoices';
 import { navigate, toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
@@ -72,7 +72,7 @@ interface ItemRowProps {
   removable: boolean;
   catalog: CatalogItem[];
   onChange: (changes: Partial<InvoiceItem>) => void;
-  /** The typed description named another catalog item. */
+  /** The user chose a catalog item, or left the field with another one's name in it. */
   onPick: (description: string, entry: CatalogItem) => void;
   onRemove: () => void;
   /** A save problem of this row, shown under its description. */
@@ -80,14 +80,28 @@ interface ItemRowProps {
 }
 
 function ItemRow({ item, index, vatPayer, removable, catalog, onChange, onPick, onRemove, error }: ItemRowProps) {
-  const changeDescription = (description: string) => {
-    // Typing that leaves the name as it was (a space, a capital) must not undo the row's rate and price.
-    const picked =
-      norm(description) === norm(item.description)
-        ? undefined
-        : catalog.find((entry) => norm(entry.description) === norm(description));
-    if (picked) onPick(description, picked);
-    else onChange({ description });
+  /** The name the field was entered with, or the one chosen since; null outside a visit of the field. */
+  const enteredName = useRef<string | null>(null);
+  const catalogEntry = (description: string) => catalog.find((entry) => norm(entry.description) === norm(description));
+
+  // Typing never picks: a name typed through, or a typo taken back, would overwrite the row's rate and price.
+  const changeDescription = (description: string, event: Event) => {
+    // A choice from the datalist is not typing: a plain Event, or an InputEvent that replaces the text.
+    const chosen = !(event instanceof InputEvent) || !event.inputType || event.inputType === 'insertReplacementText';
+    const entry = chosen ? catalogEntry(description) : undefined;
+    if (!entry) return onChange({ description });
+    enteredName.current = norm(description);
+    onPick(description, entry);
+  };
+
+  const leaveDescription = (input: HTMLInputElement) => {
+    // A switch to another window blurs a field that stays the active one: the user is still typing in it.
+    if (document.activeElement === input) return;
+    const entered = enteredName.current;
+    enteredName.current = null;
+    if (entered === null || norm(item.description) === entered) return;
+    const entry = catalogEntry(item.description);
+    if (entry) onPick(item.description, entry);
   };
 
   const changeVat = (value: string) => {
@@ -105,7 +119,9 @@ function ItemRow({ item, index, vatPayer, removable, catalog, onChange, onPick, 
           list={CATALOG_LIST}
           maxLength={LIMITS.text}
           value={item.description}
-          onChange={(event) => changeDescription(event.target.value)}
+          onFocus={() => (enteredName.current ??= norm(item.description))}
+          onChange={(event) => changeDescription(event.target.value, event.nativeEvent)}
+          onBlur={(event) => leaveDescription(event.target)}
         />
       </Field>
       <Field label="Množství" htmlFor={`i-qty-${item.id}`}>
@@ -253,10 +269,14 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const [initial] = useState<Invoice>(() => {
     if (existing) return structuredClone(existing);
     const stored = loadDraft();
-    return stored ? refreshDraft(stored, data, todayIso()) : createBlankInvoice(data, todayIso(), newRowId);
+    if (stored) return refreshDraft(stored, data, todayIso());
+    const blank = createBlankInvoice(data, todayIso(), newRowId);
+    // The id of an earlier draft that is gone can be offered again, and its mark must not come with it.
+    raisedInvoices.delete(blank.id);
+    return blank;
   });
   const [form, setForm] = useState(initial);
-  const [raisedBefore, setRaisedBefore] = useState(() => editId !== undefined && raisedCopies.has(editId));
+  const [raisedBefore, setRaisedBefore] = useState(() => raisedInvoices.has(editId ?? initial.id));
   const [unknownZero, setUnknownZero] = useState(false);
   const [mobileView, setMobileView] = useState<'form' | 'preview'>('form');
   const [problem, setProblem] = useState<EditorProblem | null>(null);
@@ -269,9 +289,13 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   // Derived, never stored by an effect: a tab in the background must not write the draft when the profile changes.
   const draft = isNew ? adoptSupplier(form, supplier) : form;
   const raising = isNew && raisesFilledRate(form.items, form.supplier.vatPayer, supplier.vatPayer);
+  const rememberRaised = () => {
+    setRaisedBefore(true);
+    if (isNew) raisedInvoices.add(form.id);
+  };
   const setDraft = (change: (current: Invoice) => Invoice) => {
     setProblem(null);
-    if (raising) setRaisedBefore(true);
+    if (raising) rememberRaised();
     setForm((current) => change(isNew ? adoptSupplier(current, supplier) : current));
   };
   const heading = isNew ? 'Nová faktura' : `Úprava faktury ${existing?.number ?? draft.number}`;
@@ -335,7 +359,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
       const origin = zeroRateOrigin(entry, data.invoices);
       if (origin === 'nonPayer') {
         vatRate = defaultVatRate(true);
-        setRaisedBefore(true);
+        rememberRaised();
       } else if (origin === 'unknown') {
         setUnknownZero(true);
       }
@@ -380,6 +404,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     // reloaded before the next keystroke, this tab opens it again.
     const unstorable = (message: string) => {
       if (isNew) saveDraft(draft);
+      // The stored draft has the raised rates, so reopening it cannot tell they were raised.
+      if (raising) rememberRaised();
       return refuse({ message, targetId: message.startsWith('Faktura s číslem') ? 'f-number' : 'items-sum' });
     };
     const stored = saveProblem(data, toSave, isNew);
@@ -396,7 +422,9 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     // An answer during the print dialog would change the form and so store the saved invoice as a draft again.
     ares.reset();
     if (isNew) saveDraft(null);
-    raisedCopies.delete(toSave.id);
+    // A new invoice can be saved under another id than its draft had.
+    raisedInvoices.delete(form.id);
+    raisedInvoices.delete(toSave.id);
     return { invoice: toSave, stored: done.result === 'stored' };
   };
 
@@ -423,7 +451,10 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
 
   const discard = () => {
     ares.reset();
-    if (isNew) saveDraft(null);
+    if (isNew) {
+      saveDraft(null);
+      raisedInvoices.delete(form.id);
+    }
     // An invoice deleted in another tab has no detail to go back to.
     navigate(existing ? { name: 'faktura', id: invoice.id } : { name: 'faktury' });
   };
