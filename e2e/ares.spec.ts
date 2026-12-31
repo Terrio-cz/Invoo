@@ -35,7 +35,7 @@ async function stubAres(context: BrowserContext, release: Promise<void> = Promis
 
 /** The lookup's status line while it says something; the toasts are a status region too. */
 function lookupStatus(page: Page) {
-  return page.getByRole('status').filter({ hasText: 'ARES' });
+  return page.getByRole('status').filter({ hasText: /ARES|údaje jsou vyplněné/ });
 }
 
 test('a company is looked up in ARES only after the click and fills in the customer', async ({ page, context }) => {
@@ -52,7 +52,7 @@ test('a company is looked up in ARES only after the click and fills in the custo
   expect(ares.requests).toEqual([]);
 
   await editor.lookUpInAres(page).click();
-  await expect(lookupStatus(page)).toHaveText('Údaje jsou doplněné z ARES, zkontroluj je.');
+  await expect(lookupStatus(page)).toHaveText('Hotovo, údaje jsou vyplněné. Zkontroluj je.');
   await expect(editor.customerName(page)).toHaveValue('Smyšlená pekárna s.r.o.');
   await expect(editor.street(page)).toHaveValue('Mlýnská 12');
   await expect(editor.zip(page)).toHaveValue('763 32');

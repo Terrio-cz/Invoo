@@ -9,7 +9,7 @@ html:has(.savebar) {
 /* ---------- The sentence: words, and places to write in ---------- */
 
 .say {
-  --fh: 1.28em;
+  --fh: max(1.28em, 44px);
   font-family: var(--font-display);
   font-size: clamp(30px, 3.5vw, 50px);
   font-weight: 600;
@@ -48,6 +48,8 @@ html:has(.savebar) {
   min-width: 1.4em;
   max-width: 100%;
   height: var(--fh);
+  /* The copy of a long text must not widen the page: it only measures, up to the line. */
+  overflow: hidden;
   padding: 0 0.4em;
   white-space: pre;
 }
@@ -168,6 +170,7 @@ html:has(.savebar) {
 }
 
 .studio__what {
+  overflow-wrap: anywhere;
   margin-bottom: 12px;
   font-size: 17px;
   font-weight: 500;
@@ -212,12 +215,9 @@ html:has(.savebar) {
   margin-top: 0;
 }
 
-.studio__hint {
+/* Always rendered, so that screen readers announce it; empty it takes no room. */
+.studio__hint:not(:empty) {
   margin-top: 14px;
-}
-
-.studio__hint:empty {
-  display: none;
 }
 
 .studio--sentence .more {
@@ -298,12 +298,26 @@ html:has(.savebar) {
   box-shadow: var(--lift);
 }
 
-.tray > section {
+.tray > section,
+.tray__body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 18px;
-  animation: tray 0.4s var(--ease);
+}
+
+.tray__body {
+  align-self: stretch;
+}
+
+.tray__body > * {
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tray > section {
+    animation: tray 0.4s var(--ease);
+  }
 }
 
 .tray > section > * {
@@ -467,6 +481,10 @@ html:has(.savebar) {
   padding-left: 4px;
 }
 
+.pick__text {
+  overflow-wrap: anywhere;
+}
+
 .pick__text strong {
   overflow: hidden;
   font-weight: 600;
@@ -547,58 +565,6 @@ html:has(.savebar) {
   color: var(--text-2);
 }
 
-.discount {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 70px;
-}
-
-.discount .input:first-child {
-  border-radius: var(--r-m) 0 0 var(--r-m);
-}
-
-.discount .discount__kind {
-  grid-row: 1;
-  grid-column: 2;
-  margin-left: -1px;
-  padding: 0 26px 0 10px;
-  border-radius: 0 var(--r-m) var(--r-m) 0;
-  background-position: right 5px center;
-  background-size: 16px;
-}
-
-.discount .input:focus {
-  position: relative;
-  z-index: 1;
-}
-
-.discount .field__hint {
-  grid-column: 1 / -1;
-  margin-top: 7px;
-}
-
-.ares-lookup__status {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.ares-lookup__status:empty {
-  display: none;
-}
-
-.ares-lookup__status--failed {
-  color: var(--danger-ink);
-}
-
-.ares-lookup .btn {
-  min-height: 50px;
-}
-
-.ares-lookup .btn[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: progress;
-}
-
 /* The total and the way out are always at hand, whatever part of the form is open. */
 
 .savebar {
@@ -611,8 +577,9 @@ html:has(.savebar) {
   gap: 12px;
   min-height: 72px;
   margin-block: 28px 16px;
+  flex-wrap: wrap;
   padding: 10px 12px 10px 26px;
-  border-radius: 999px;
+  border-radius: 36px;
   background: var(--white);
   box-shadow:
     0 0 0 1px rgb(20 50 80 / 0.08),
@@ -700,7 +667,7 @@ html:has(.savebar) {
   }
   /* Tall enough for a finger. */
   .say {
-    --fh: 1.6em;
+    --fh: max(1.6em, 44px);
     font-size: clamp(27.5px, 7.7vw, 34px);
     line-height: 1.84;
   }

@@ -29,12 +29,14 @@ test('a draft from before the VAT registration is raised to 21 % and a 0 % chose
   await expect(editor.total(page)).toContainText('1 210,00 Kč');
   await expect(page.getByText(HINT)).toBeVisible();
 
+  await editor.openMore(page);
   await editor.note(page).fill('Děkujeme.');
   await expect(page.getByText(HINT)).toBeVisible();
   await settingsPage.open(page);
   await editor.open(page);
   await expect(page.getByText(HINT)).toBeVisible();
 
+  await editor.openItem(page);
   await editor.rate(page).selectOption('0');
   await page.reload();
   await expect(editor.rate(page)).toHaveValue('0');
@@ -143,6 +145,7 @@ test('a copy that got the id of the unsaved new invoice does not share the raise
   await becomePayer(page);
   const note = editor.note(page);
   await editor.open(page);
+  await editor.openMore(page);
   await note.fill('Děkujeme.');
   await listPage.open(page);
   await listPage.numberLink(page, '2026-09-001').click();
@@ -180,6 +183,7 @@ test("a payer's own 0 % is picked as it is, and asks for a check once its invoic
   page.once('dialog', (dialog) => void dialog.accept());
   await detailPage.remove(page).click();
   await editor.open(page);
+  await editor.openItem(page);
   await editor.addItem(page).click();
   await editor.description(page).nth(1).fill('Kurz');
   await editor.description(page).nth(1).press('Tab');
@@ -234,12 +238,14 @@ test('a company that arrives from ARES after the switch leaves a 0 % chosen mean
   await page.goto('./');
   await saveSupplier(page);
   await fillNewInvoice(page, [work]);
+  await editor.openCustomer(page);
   await editor.ico(page).fill('90000005');
   await editor.lookUpInAres(page).click();
   const other = await context.newPage();
   await other.goto('./#nastaveni');
   await becomePayer(other);
 
+  await editor.openItem(page);
   await editor.rate(page).selectOption('0');
   release();
   await expect(editor.customerName(page)).toHaveValue('Smyšlená pekárna s.r.o.');

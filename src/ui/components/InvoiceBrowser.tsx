@@ -61,7 +61,6 @@ const SORTS: (InvoiceSort & { label: string })[] = [
   { key: 'total', direction: 'asc', label: 'Nejnižší částka' },
 ];
 
-
 const sortValue = ({ key, direction }: InvoiceSort) => `${key}-${direction}`;
 
 /**
@@ -135,11 +134,7 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
 
   return (
     <section className="list-main container" aria-label="Seznam faktur" ref={section}>
-      <div
-        className="tally"
-        role="group"
-        aria-label="Filtr podle stavu"
-      >
+      <div className="tally" role="group" aria-label="Filtr podle stavu">
         {FILTERS.map((item) => (
           <button
             key={item.id}

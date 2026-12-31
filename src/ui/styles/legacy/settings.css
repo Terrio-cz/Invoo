@@ -151,3 +151,22 @@
 .card--dark :focus-visible {
   outline-color: var(--white);
 }
+
+.editor__save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 760px) {
+  .editor__save .btn {
+    width: 100%;
+  }
+}
+
+@media print {
+  .editor__save {
+    display: none !important;
+  }
+}

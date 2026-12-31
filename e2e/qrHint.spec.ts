@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { restoreBackup } from './forms';
+import { editor, restoreBackup } from './forms';
 import { listPage } from './listPage';
 import { expect, test } from './test';
 
@@ -22,6 +22,7 @@ for (const [name, account, hint] of [
     await listPage.open(page);
     await listPage.editInvoice(page, '2025-03-001').click();
 
+    await editor.openMore(page);
     await expect(page.getByText(hint)).toBeVisible();
   });
 }

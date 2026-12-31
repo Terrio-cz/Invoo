@@ -1,0 +1,99 @@
+import type { Page } from '@playwright/test';
+import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { detailPage } from './detailPage';
+import { expect, test } from './test';
+
+const focused = (page: Page) => page.locator(':focus');
+
+/** Presses Tab until the element has the focus; the bound ends a walk that never gets there. */
+async function tabTo(page: Page, name: RegExp): Promise<void> {
+  const target = page.getByLabel(name);
+  for (let press = 0; press < 40; press++) {
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  await expect(target).toBeFocused();
+}
+
+test('a sentence is written and saved with the keyboard alone, trays included', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await editor.open(page);
+  const name = editor.customerName(page);
+  await name.focus();
+  await page.keyboard.type('Odběratel Test a.s.');
+  // The customer's own fields come before the next word of the sentence.
+  await page.keyboard.press('Tab');
+  await expect(editor.ico(page)).toBeFocused();
+  await tabTo(page, /^Ulice a číslo$/);
+  await page.keyboard.type('Testovací 5');
+  await tabTo(page, /^Cena v korunách/);
+  await page.keyboard.type('1500');
+  await page.keyboard.press('Enter');
+  await expect(editor.description(page)).toBeFocused();
+  await page.keyboard.type('Úprava webu');
+  // And so do the quantity and the unit of the item.
+  await page.keyboard.press('Tab');
+  await expect(editor.quantity(page)).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('2');
+  await page.keyboard.press('Shift+Tab');
+  await expect(editor.description(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(focused(page)).toHaveAccessibleName(/změnit splatnost$/);
+  await page.keyboard.press('Tab');
+  await expect(focused(page)).toHaveText(/^7 dní/);
+  await tabTo(page, /^Hotovo, uložit fakturu$/);
+  await page.keyboard.press('Enter');
+
+  const paper = detailPage.paper(page, '2026-09-001');
+  await expect(paper).toContainText('Testovací 5');
+  await expect(paper).toContainText('3 000,00 Kč');
+});
+
+test('the PDF is offered only once the invoice can be saved', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await editor.open(page);
+  const pdf = page.getByRole('button', { name: 'Stáhnout PDF' });
+  await editor.customerName(page).fill('Odběratel Test a.s.');
+  await editor.price(page).fill('500');
+  await expect(pdf).toHaveCount(0);
+  await editor.description(page).fill('Vývoj');
+  await expect(pdf).toBeVisible();
+});
+
+test('the DIČ a refused save asks of a saved customer can be typed whole', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page, { dic: 'CZ90000005' });
+  await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '100', vatRate: '21' }]);
+  await saveInvoice(page);
+  await editor.open(page);
+  await page.getByRole('button', { name: /Odběratel Test a\.s\./ }).click();
+  await editor.price(page).or(editor.priceWithoutVat(page)).fill('100');
+  await editor.description(page).fill('Montáž');
+  await editor.rate(page).selectOption('reverseCharge');
+  await saveInvoice(page);
+
+  const dic = editor.anyDic(page);
+  await expect(dic).toBeFocused();
+  await dic.pressSequentially('CZ90000005');
+  await expect(dic).toHaveValue('CZ90000005');
+  await saveInvoice(page);
+  await expect(detailPage.paper(page, '2026-09-002')).toContainText('DIČ CZ90000005');
+});
+
+test('the focus stays on the page when a button of a tray leaves with its click', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '100' }]);
+  await saveInvoice(page);
+  await editor.open(page);
+
+  await page.getByRole('button', { name: /Někdo nový/ }).click();
+  await expect(editor.ico(page)).toBeFocused();
+  await page.getByRole('button', { name: 'Vybrat někoho známého' }).click();
+  await expect(focused(page)).toContainText('Odběratel Test a.s.');
+  await page.keyboard.press('Enter');
+  await expect(editor.price(page)).toBeFocused();
+});

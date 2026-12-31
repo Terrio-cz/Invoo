@@ -40,6 +40,7 @@ test('the QR payment is on the saved invoice only while it is switched on', asyn
   await fillNewInvoice(page, [{ description: 'Vývoj webu', quantity: '1', price: '500' }]);
   const toggle = editor.qrSwitch(page);
   const label = editor.qrLabel(page);
+  await editor.openMore(page);
   await label.click();
   await expect(toggle).not.toBeChecked();
   await saveInvoice(page);
@@ -49,6 +50,7 @@ test('the QR payment is on the saved invoice only while it is switched on', asyn
   await expect(paper.getByRole('img', { name: 'QR Platba' })).toHaveCount(0);
 
   await detailPage.edit(page).click();
+  await editor.openMore(page);
   await label.click();
   await expect(toggle).toBeChecked();
   await saveInvoice(page);
@@ -84,10 +86,13 @@ test('a reverse charge invoice needs the DIČ of its customer and keeps one tota
   await fillInvoiceDiscount(page, { number: '10', kind: '%' });
   const treatment = editor.rate(page).nth(3);
   await treatment.selectOption('0');
+  await editor.openCustomer(page);
   await expect(editor.optionalDic(page)).toBeVisible();
   await expect(hint).toHaveCount(0);
+  await editor.openItem(page, 4);
   await treatment.selectOption('reverseCharge');
   await expect(hint).toContainText('ověř s účetní');
+  await editor.openCustomer(page);
   await expect(editor.requiredDic(page)).toBeVisible();
   await expect(editor.total(page)).toContainText('9 367,20 Kč');
   await saveInvoice(page);
@@ -142,6 +147,7 @@ test('150 typed as a percentage is refused and becomes 150 Kč when the kind is 
   await page.goto('./');
   await saveSupplier(page);
   await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '500' }]);
+  await editor.addDiscount(page);
   const discount = editor.discount(page);
   // Key by key: "15" on the way is a valid percentage.
   await discount.pressSequentially('150');

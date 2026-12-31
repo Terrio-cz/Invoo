@@ -78,7 +78,7 @@ test('a picked 0 % nobody confirmed is still asked about after the row is rename
   await editor.description(page).press('Tab');
   await editor.description(page).fill('Konzultace leden');
   await editor.description(page).press('Tab');
-  await expect(editor.priceWithoutVat(page)).toHaveValue('1200');
+  await expect(editor.priceWithoutVat(page)).toHaveValue('1\u00a0200');
 
   await page.reload();
   await expect(editor.description(page)).toHaveValue('Konzultace leden');
@@ -132,6 +132,7 @@ test("a payer's unsaved Invokit draft asks about its 0 %", async ({ page }) => {
 test('a refused save keeps the focus on the faulty migrated row and the question', async ({ page }) => {
   await openWithDraft(page, payerData());
   await editor.open(page);
+  await editor.addDiscount(page);
   await editor.discountKind(page).first().selectOption('Kč');
   const discount = editor.discount(page).first();
   await discount.fill('99999');
@@ -151,6 +152,7 @@ test('a raised migrated row set back to 0 % is not asked about, also after a rel
   await settingsPage.save(page).click();
   await editor.open(page);
   await expect(editor.rate(page).first()).toHaveValue('21');
+  await editor.openItem(page);
   await editor.rate(page).first().selectOption('0');
   await expect(page.getByText(CHECK_HINT)).toHaveCount(0);
 

@@ -6,9 +6,11 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
 
 ## Co umí
 
+- faktura se píše jako věta „Fakturuju komu kolik Kč za co. Peníze chci do 14 dnů.“; množství, jednotka, sazba
+  a sleva jsou pod právě psaným místem, číslo, datum, poznámka, QR a vzhled pod **Číslo, datum, poznámka a další**
 - údaje dodavatele vyplníš jednou v nastavení (IČO, DIČ, adresa, účet); každá uložená faktura si je uloží k sobě, takže
   pozdější změna nastavení vystavené faktury nezmění
-- název, adresu a DIČ odběratele i dodavatele doplní podle IČO z registru ARES (tlačítko **Načíst z ARES** nebo Enter
+- název, adresu a DIČ odběratele i dodavatele doplní podle IČO z registru ARES (tlačítko **Doplnit údaje** nebo Enter
   v poli IČO); údaje jde potom upravit
 - neplátce i plátce DPH: sazby 21 %, 12 % a 0 % u položek, na faktuře „Daňový doklad“, DUZP, DIČ obou stran a rozpis
   základu a DPH podle sazeb
@@ -49,7 +51,7 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
 - k faktuře po splatnosti nabídne slušný text připomínky s číslem, částkou, splatností, účtem a variabilním symbolem:
   zkopíruješ ho, nebo ho otevřeš jako předvyplněný e-mail. Invoo samo nic neposílá; text předá tvému poštovnímu
   programu (může to být i webová pošta) až po kliknutí na odkaz, adresu doplníš a e-mail odešleš tam
-- **Export pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo
+- **Pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo
   DUZP (faktury neplátce se řadí vždy podle data vystavení); sloupce jsou číslo, data vystavení, DUZP a splatnosti,
   odběratel s IČO a DIČ, základ a DPH podle sazeb, základ v přenesené daňové povinnosti, částka neplátce, celkem, datum
   úhrady a stav; částky jsou v Kč s desetinnou čárkou, stav platí ke dni exportu, u faktury zaplacené bez data
@@ -91,7 +93,7 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
 Faktury, odběratelé, položky ani tvoje údaje z prohlížeče samy neodcházejí. Ven se něco dostane jen ve dvou případech,
 vždy až na tvoje kliknutí nebo Enter:
 
-- **Načtení údajů z ARES**: po kliknutí na **Načíst z ARES** nebo po Enteru v poli IČO odejde na `https://ares.gov.cz`
+- **Načtení údajů z ARES**: po kliknutí na **Doplnit údaje** nebo po Enteru v poli IČO odejde na `https://ares.gov.cz`
   zadané IČO, a to jen když projde kontrolou číslic. Nic jiného se neposílá, ani cookies. Jako každý server vidí ARES
   IP adresu, ze které se ptáš.
 - **Připomínka platby**: odkaz na e-mail předá text připomínky tvému poštovnímu programu (může to být i webová pošta);

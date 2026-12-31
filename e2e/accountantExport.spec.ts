@@ -14,6 +14,7 @@ test('the accountant export downloads the chosen month, whatever the list is sea
   ]);
   await editor.customerName(page).fill('Novák; syn "A"');
   await editor.ico(page).fill('00001121');
+  await editor.openDue(page);
   await editor.dueDate(page).fill('2026-09-16');
   await saveInvoice(page);
   await expect(page.getByRole('article')).toBeVisible();

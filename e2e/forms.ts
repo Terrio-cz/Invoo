@@ -40,9 +40,30 @@ export const editor = {
   open: async (page: Page) => {
     if (!page.url().endsWith('#nova-faktura')) await navLink(page, 'Nová faktura').click();
   },
-  customerName: (page: Page) => page.getByLabel('Název nebo jméno'),
-  ico: (page: Page) => page.getByLabel('IČO (nepovinné)'),
-  lookUpInAres: (page: Page) => page.getByRole('button', { name: 'Načíst z ARES' }),
+  customerName: (page: Page) => page.getByLabel(/^Komu fakturuješ, název/),
+  /** Shows the customer's tray under the sentence. */
+  openCustomer: (page: Page) => editor.customerName(page).focus(),
+  /** Shows the tray of the item at this position, with its quantity, VAT rate and discount. */
+  openItem: (page: Page, position = 1) =>
+    editor
+      .description(page)
+      .nth(position - 1)
+      .focus(),
+  itemTray: (page: Page, position = 1) => page.getByRole('region', { name: `Položka ${position}`, exact: true }),
+  /** Opens the item and its discount, which most items do not have. */
+  addDiscount: async (page: Page, position = 1) => {
+    await editor.openItem(page, position);
+    await page.getByRole('button', { name: `Přidat slevu na položku ${position}` }).click();
+  },
+  openDue: (page: Page) => page.getByRole('button', { name: /změnit splatnost$/ }).click(),
+  /** Opens "Číslo, datum, poznámka a další" unless it is open. */
+  openMore: async (page: Page) => {
+    const title = page.getByText('Číslo, datum, poznámka a další', { exact: true });
+    const open = await title.evaluate((element) => element.closest('details')!.open);
+    if (!open) await title.click();
+  },
+  ico: (page: Page) => page.getByLabel('IČO', { exact: true }),
+  lookUpInAres: (page: Page) => page.getByRole('button', { name: 'Doplnit údaje' }),
   street: (page: Page) => page.getByLabel('Ulice a číslo'),
   zip: (page: Page) => page.getByLabel('PSČ', { exact: true }),
   city: (page: Page) => page.getByLabel('Město'),
@@ -50,10 +71,10 @@ export const editor = {
   anyDic: (page: Page) => page.getByLabel(/^DIČ/),
   requiredDic: (page: Page) => page.getByLabel('DIČ', { exact: true }),
   optionalDic: (page: Page) => page.getByLabel('DIČ (nepovinné)'),
-  description: (page: Page) => page.getByLabel('Popis', { exact: true }),
-  quantity: (page: Page) => page.getByLabel('Množství', { exact: true }),
-  price: (page: Page) => page.getByLabel('Cena za jednotku', { exact: true }),
-  priceWithoutVat: (page: Page) => page.getByLabel('Cena bez DPH', { exact: true }),
+  description: (page: Page) => page.getByLabel(/^Za co fakturuješ/),
+  quantity: (page: Page) => page.getByLabel('Kolikrát', { exact: true }),
+  price: (page: Page) => page.getByLabel(/^Cena v korunách/),
+  priceWithoutVat: (page: Page) => page.getByLabel(/^Cena bez DPH v korunách/),
   rate: (page: Page) => page.getByLabel('DPH', { exact: true }),
   discountKind: (page: Page) => page.getByLabel('Typ slevy', { exact: true }),
   discount: (page: Page) => page.getByLabel('Sleva', { exact: true }),
@@ -62,14 +83,14 @@ export const editor = {
   invoiceDiscountKind: (page: Page) => page.getByLabel('Typ slevy z celé faktury', { exact: true }),
   invoiceDiscount: (page: Page) => page.getByLabel('Sleva z celé faktury'),
   number: (page: Page) => page.getByLabel('Číslo faktury'),
-  dueDate: (page: Page) => page.getByLabel('Datum splatnosti'),
-  note: (page: Page) => page.getByLabel('Text pod součtem (nepovinné)'),
+  dueDate: (page: Page) => page.getByLabel('Jiný den'),
+  note: (page: Page) => page.getByLabel('Poznámka na faktuře (nepovinné)'),
   qrSwitch: (page: Page) => page.getByRole('switch', { name: /QR platba na faktuře/ }),
   /** The checkbox is drawn by the label around it, so the user's click lands on the label text. */
   qrLabel: (page: Page) => page.getByText('QR platba na faktuře', { exact: true }),
-  total: (page: Page) => page.getByText(/^Celkem k úhradě/).first(),
-  save: (page: Page) => page.getByRole('button', { name: 'Uložit fakturu' }).first(),
-  discard: (page: Page) => page.getByRole('button', { name: 'Zahodit změny' }),
+  total: (page: Page) => page.locator('#items-sum'),
+  save: (page: Page) => page.getByRole('button', { name: 'Hotovo, uložit fakturu' }),
+  discard: (page: Page) => page.getByRole('button', { name: /^Zahodit/ }),
 };
 
 /** Fills and saves the supplier in Nastavení; a DIČ makes the supplier a VAT payer. */
@@ -94,6 +115,8 @@ export async function saveSupplier(page: Page, { dic }: { dic?: string } = {}): 
 export async function fillNewInvoice(page: Page, items: ItemInput[], { dic }: { dic?: string } = {}): Promise<void> {
   await editor.open(page);
   await editor.customerName(page).fill('Odběratel Test a.s.');
+  // Somebody invoiced before keeps the address closed.
+  if (await editor.street(page).isHidden()) await page.getByRole('button', { name: 'Upravit adresu a údaje' }).click();
   await editor.street(page).fill('Testovací 5');
   await editor.zip(page).fill('602 00');
   await editor.city(page).fill('Brno');
@@ -106,14 +129,17 @@ export async function fillNewInvoice(page: Page, items: ItemInput[], { dic }: { 
     await price.nth(index).fill(item.price);
     if (item.vatRate !== undefined) await editor.rate(page).nth(index).selectOption(item.vatRate);
     if (item.discount) {
-      await editor.discountKind(page).nth(index).selectOption(item.discount.kind);
-      await editor.discount(page).nth(index).fill(item.discount.number);
+      await editor.addDiscount(page, index + 1);
+      const tray = editor.itemTray(page, index + 1);
+      await tray.getByLabel('Typ slevy', { exact: true }).selectOption(item.discount.kind);
+      await tray.getByLabel('Sleva', { exact: true }).fill(item.discount.number);
     }
   }
 }
 
 /** Fills the discount of the whole invoice. */
 export async function fillInvoiceDiscount(page: Page, { number, kind }: DiscountInput): Promise<void> {
+  await editor.openMore(page);
   await editor.invoiceDiscountKind(page).selectOption(kind);
   await editor.invoiceDiscount(page).fill(number);
 }

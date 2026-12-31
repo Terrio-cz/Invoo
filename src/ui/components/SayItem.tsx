@@ -1,0 +1,102 @@
+import { useRef } from 'react';
+import type { CatalogItem, InvoiceItem } from '../../domain/invoice';
+import { parseItemPrice } from '../../domain/itemInput';
+import { LIMITS } from '../../domain/limits';
+import { formatQuantity } from '../../domain/money';
+import { onEnter } from '../onEnter';
+import { priceText } from '../sayText';
+import { DecimalInput } from './DecimalInput';
+import { Grow } from './Grow';
+
+const norm = (text: string) => text.trim().toLowerCase();
+
+interface SayItemProps {
+  item: InvoiceItem;
+  index: number;
+  last: boolean;
+  active: boolean;
+  vatPayer: boolean;
+  catalog: CatalogItem[];
+  catalogList: string;
+  onFocus: () => void;
+  onNext: () => void;
+  onChange: (changes: Partial<InvoiceItem>) => void;
+  /** The user chose a catalog item, or left the field with another one's name in it. */
+  onPick: (description: string, entry: CatalogItem, leaving: boolean) => void;
+  error: string | null;
+}
+
+/** One item inside the sentence: "28 500 Kč za vizuální identitu". Count, unit and the rest are in its tray. */
+export function SayItem(props: SayItemProps) {
+  const { item, index, last, active, vatPayer, catalog, catalogList, onFocus, onNext, onChange, onPick, error } = props;
+  /** The name the field was entered with, or the one chosen since; null outside a visit of the field. */
+  const enteredName = useRef<string | null>(null);
+  const description = useRef<HTMLInputElement>(null);
+  const catalogEntry = (description: string) => catalog.find((entry) => norm(entry.description) === norm(description));
+  const which = index === 0 ? '' : `, položka ${index + 1}`;
+  const count = formatQuantity(item.quantity);
+
+  // Typing never picks: a name typed through, or a typo taken back, would overwrite the row's rate and price.
+  const changeDescription = (description: string, event: Event) => {
+    // A choice from the datalist is not typing: a plain Event, or an InputEvent that replaces the text.
+    const chosen = !(event instanceof InputEvent) || !event.inputType || event.inputType === 'insertReplacementText';
+    const entry = chosen ? catalogEntry(description) : undefined;
+    if (!entry) return onChange({ description });
+    enteredName.current = norm(description);
+    onPick(description, entry, false);
+  };
+
+  const leaveDescription = (input: HTMLInputElement) => {
+    // A switch to another window blurs a field that stays the active one: the user is still typing in it.
+    if (document.activeElement === input) return;
+    const entered = enteredName.current;
+    enteredName.current = null;
+    if (entered === null || norm(item.description) === entered) return;
+    const entry = catalogEntry(item.description);
+    if (entry) onPick(item.description, entry, true);
+  };
+
+  return (
+    <span className={`say__item${active ? ' is-active' : ''}`} onFocus={onFocus}>
+      {index > 0 ? <span className="say__word">{last ? ' a ' : ', '}</span> : null}
+      {count === '1' ? null : <span className="say__count">{count} × </span>}
+      <span className="say__keep">
+        <Grow text={priceText(item.unitPriceCents) || 'kolik'}>
+          <DecimalInput
+            id={`i-price-${item.id}`}
+            aria-label={`${vatPayer ? 'Cena bez DPH' : 'Cena'} v korunách${which}`}
+            placeholder="kolik"
+            value={item.unitPriceCents}
+            format={priceText}
+            parse={(text) => (text.trim() === '' ? 0 : parseItemPrice(text))}
+            onCommit={(unitPriceCents) => onChange({ unitPriceCents })}
+            onNext={() => (item.description.trim() ? onNext() : description.current?.focus())}
+            invalidHint="Napiš částku číslem do 1 000 000 000 Kč, nejvýš se 2 desetinnými místy."
+          />
+        </Grow>
+        <span className="say__word"> Kč</span>
+      </span>
+      {vatPayer ? <span className="say__word"> bez DPH</span> : null}
+      <span className="say__word"> za </span>
+      <Grow text={item.description || 'co'}>
+        <input
+          ref={description}
+          id={`i-desc-${item.id}`}
+          className="input"
+          aria-label={`Za co fakturuješ${which}`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'say-problem' : undefined}
+          placeholder="co"
+          list={catalogList}
+          autoComplete="off"
+          maxLength={LIMITS.text}
+          value={item.description}
+          onFocus={() => (enteredName.current ??= norm(item.description))}
+          onChange={(event) => changeDescription(event.target.value, event.nativeEvent)}
+          onBlur={(event) => leaveDescription(event.target)}
+          onKeyDown={(event) => onEnter(event, onNext)}
+        />
+      </Grow>
+    </span>
+  );
+}

@@ -1,49 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { isValidDic } from '../../czech/dic';
-import { isValidIco } from '../../czech/ico';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { addDays, diffDays, formatCzechDate } from '../../domain/dates';
 import type { Discount } from '../../domain/discount';
 import { defaultAppearance } from '../../domain/invoiceAppearance';
-import { VAT_TREATMENTS, type CatalogItem, type Invoice, type InvoiceItem, type Party } from '../../domain/invoice';
+import type { CatalogItem, Invoice, InvoiceItem, Party } from '../../domain/invoice';
 import { uniqueInvoiceId, variableSymbolFor } from '../../domain/invoiceNumber';
-import { invoiceTotals, itemTotalCents } from '../../domain/invoiceTotals';
+import { filledItems, invoiceTotals } from '../../domain/invoiceTotals';
 import {
   findInvoiceProblem,
   invoiceDiscountProblem,
   isCompleteSupplier,
-  itemDiscountProblem,
   type InvoiceProblem,
 } from '../../domain/invoiceValidation';
-import { parseItemPrice, parseItemQuantity } from '../../domain/itemInput';
 import { LIMITS } from '../../domain/limits';
 import { logoUrl } from '../../domain/logos';
-import { centsToInput, formatCzk, formatQuantity } from '../../domain/money';
+import { formatCzk } from '../../domain/money';
 import { adoptSupplier, createBlankInvoice, newItem, refreshDraft } from '../../domain/newInvoice';
 import { byDescription, byName, saveProblem, zeroRateOrigin } from '../../domain/records';
 import { completeSupplierSnapshot, savedProfile, snapshotOf } from '../../domain/supplierProfile';
 import { asksToCheckZero, withCheckedRows, withQuestionsInIds, type RateQuestions } from '../../domain/uncheckedZero';
-import {
-  defaultVatRate,
-  parseVatTreatment,
-  raisesFilledRate,
-  usesReverseCharge,
-  vatLabel,
-} from '../../domain/vatTreatment';
+import { defaultVatRate, raisesFilledRate, usesReverseCharge } from '../../domain/vatTreatment';
 import { newRowId, todayIso } from '../clock';
 import { afterPress } from '../afterPress';
 import { AdSlot } from '../components/AdSlot';
-import { AresLookup } from '../components/AresLookup';
-import { DecimalInput } from '../components/DecimalInput';
+import { CustomerTray } from '../components/CustomerTray';
 import { DiscountInput } from '../components/DiscountInput';
 import { Eyes } from '../components/Eyes';
 import { Field } from '../components/Field';
-import { IconDownload, IconPlus, IconTrash } from '../components/Icons';
+import { Grow } from '../components/Grow';
+import { IconDownload, IconEye, IconPencil, IconPlus } from '../components/Icons';
 import { InvoicePaper } from '../components/InvoicePaper';
+import { ItemTray } from '../components/ItemTray';
+import { More } from '../components/More';
 import { NotFound } from '../components/NotFound';
+import { SayItem } from '../components/SayItem';
 import { TemplatePicker } from '../components/TemplatePicker';
 import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
-import { onEnter } from '../onEnter';
 import { printInvoice } from '../printInvoice';
 import { copyKey, NEW_INVOICE_DRAFT, raisedInvoices } from '../raisedInvoices';
 import { navigate, toHash } from '../router';
@@ -51,6 +44,7 @@ import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
 import { useAresLookup } from '../useAresLookup';
 import { useDocumentTitle } from '../useDocumentTitle';
+import { useTone } from '../useTone';
 
 const TERMS = [7, 14, 30];
 const CATALOG_LIST = 'catalog-items';
@@ -66,145 +60,19 @@ const RAISED_HINT =
 const UNCHECKED_ZERO_HINT =
   'Sazbu 0 % u některých položek Invoo převzalo z Invokitu nebo z uložené položky. Zkontroluj sazby i ceny, ceny ' +
   'jsou bez DPH.';
-const norm = (text: string) => text.trim().toLowerCase();
 const DELETED_ELSEWHERE =
   'Tuhle fakturu mezitím smazala jiná záložka. Co máš ve formuláři, zůstává: když fakturu uložíš, vrátí se mezi uložené.';
 
-interface ItemRowProps {
-  item: InvoiceItem;
-  index: number;
-  vatPayer: boolean;
-  removable: boolean;
-  catalog: CatalogItem[];
-  onChange: (changes: Partial<InvoiceItem>) => void;
-  /** The user chose a catalog item, or left the field with another one's name in it. */
-  onPick: (description: string, entry: CatalogItem, leaving: boolean) => void;
-  onRemove: () => void;
-  /** A save problem of this row, shown under its description. */
-  error: string | null;
-}
+/** The fields inside "Číslo, datum, poznámka a další". */
+const MORE_FIELDS = new Set(['f-number', 'f-vs', 'f-issue', 'f-duzp', 'f-note', 'f-discount']);
 
-function ItemRow({ item, index, vatPayer, removable, catalog, onChange, onPick, onRemove, error }: ItemRowProps) {
-  /** The name the field was entered with, or the one chosen since; null outside a visit of the field. */
-  const enteredName = useRef<string | null>(null);
-  const catalogEntry = (description: string) => catalog.find((entry) => norm(entry.description) === norm(description));
-
-  // Typing never picks: a name typed through, or a typo taken back, would overwrite the row's rate and price.
-  const changeDescription = (description: string, event: Event) => {
-    // A choice from the datalist is not typing: a plain Event, or an InputEvent that replaces the text.
-    const chosen = !(event instanceof InputEvent) || !event.inputType || event.inputType === 'insertReplacementText';
-    const entry = chosen ? catalogEntry(description) : undefined;
-    if (!entry) return onChange({ description });
-    enteredName.current = norm(description);
-    onPick(description, entry, false);
-  };
-
-  const leaveDescription = (input: HTMLInputElement) => {
-    // A switch to another window blurs a field that stays the active one: the user is still typing in it.
-    if (document.activeElement === input) return;
-    const entered = enteredName.current;
-    enteredName.current = null;
-    if (entered === null || norm(item.description) === entered) return;
-    const entry = catalogEntry(item.description);
-    if (entry) onPick(item.description, entry, true);
-  };
-
-  const changeVat = (value: string) => {
-    const vatRate = parseVatTreatment(value);
-    if (vatRate !== null) onChange({ vatRate });
-  };
-
-  return (
-    <li className="item">
-      <Field label="Popis" htmlFor={`i-desc-${item.id}`} className="item__desc" error={error}>
-        <input
-          id={`i-desc-${item.id}`}
-          className="input"
-          placeholder="Co fakturuješ"
-          list={CATALOG_LIST}
-          maxLength={LIMITS.text}
-          value={item.description}
-          onFocus={() => (enteredName.current ??= norm(item.description))}
-          onChange={(event) => changeDescription(event.target.value, event.nativeEvent)}
-          onBlur={(event) => leaveDescription(event.target)}
-        />
-      </Field>
-      <Field label="Množství" htmlFor={`i-qty-${item.id}`}>
-        <DecimalInput
-          id={`i-qty-${item.id}`}
-          value={item.quantity}
-          format={formatQuantity}
-          parse={parseItemQuantity}
-          onCommit={(quantity) => onChange({ quantity })}
-          invalidHint="Zadej číslo do 1 000 000, nejvýš 6 desetinných míst."
-        />
-      </Field>
-      <Field label="Jednotka" htmlFor={`i-unit-${item.id}`}>
-        <input
-          id={`i-unit-${item.id}`}
-          className="input"
-          maxLength={LIMITS.text}
-          value={item.unit}
-          onChange={(event) => onChange({ unit: event.target.value })}
-        />
-      </Field>
-      <Field label={vatPayer ? 'Cena bez DPH' : 'Cena za jednotku'} htmlFor={`i-price-${item.id}`}>
-        <DecimalInput
-          id={`i-price-${item.id}`}
-          value={item.unitPriceCents}
-          format={centsToInput}
-          parse={parseItemPrice}
-          onCommit={(unitPriceCents) => onChange({ unitPriceCents })}
-          invalidHint="Zadej částku do 1 000 000 000 Kč, nejvýš 2 desetinná místa."
-        />
-      </Field>
-      {vatPayer ? (
-        <Field label="DPH" htmlFor={`i-vat-${item.id}`}>
-          <select
-            id={`i-vat-${item.id}`}
-            className="input"
-            value={item.vatRate}
-            onChange={(event) => changeVat(event.target.value)}
-          >
-            {VAT_TREATMENTS.map((treatment) => (
-              <option key={treatment} value={treatment}>
-                {vatLabel(treatment)}
-                {treatment === 'reverseCharge' ? ' (daň odvede zákazník)' : ''}
-              </option>
-            ))}
-          </select>
-        </Field>
-      ) : null}
-      <Field
-        label="Sleva"
-        htmlFor={`i-discount-${item.id}`}
-        className="item__discount"
-        hint={vatPayer ? PAYER_DISCOUNT_HINT : undefined}
-        error={itemDiscountProblem(item)}
-      >
-        <DiscountInput
-          id={`i-discount-${item.id}`}
-          value={item.discount}
-          kindLabel="Typ slevy"
-          onChange={(discount) => onChange({ discount })}
-        />
-      </Field>
-      <div className="item__total">
-        <span>Celkem</span>
-        <strong>{formatCzk(itemTotalCents(item))}</strong>
-      </div>
-      <button
-        type="button"
-        className="icon-btn item__remove"
-        aria-label={`Odebrat položku ${index + 1}`}
-        title="Odebrat položku"
-        disabled={!removable}
-        onClick={onRemove}
-      >
-        <IconTrash />
-      </button>
-    </li>
-  );
+/** What the closed options are set to. */
+function moreNote(invoice: Invoice): string {
+  const parts = [`Číslo ${invoice.number || 'chybí'}`, `vystaveno ${formatCzechDate(invoice.issueDate)}`];
+  if (invoice.discount) parts.push('se slevou');
+  if (invoice.note.trim()) parts.push('s poznámkou');
+  if (invoice.showQr && invoice.supplier.bankAccount.trim()) parts.push('s QR platbou');
+  return parts.join(', ');
 }
 
 interface EditorProblem {
@@ -246,6 +114,59 @@ function problemTarget(problem: InvoiceProblem, firstItemId: string): string {
       return 'f-note';
   }
 }
+
+/** A place of the sentence that is being filled: the tray under it shows what belongs to it. */
+type Blank = 'customer' | 'due' | 'done' | `item:${string}`;
+
+/** The place of the sentence whose tray holds this field; null for one elsewhere. */
+function blankOf(targetId: string): Blank | null {
+  if (targetId.startsWith('c-')) return 'customer';
+  if (targetId === 'f-due') return 'due';
+  const item = /^i-(?:desc|price|qty|unit|vat|discount)-(.+)$/.exec(targetId)?.[1];
+  return item ? `item:${item}` : null;
+}
+
+/** What the Tab key can stop at inside the element. */
+const tabStops = (root: Element | null) =>
+  [...(root?.querySelectorAll<HTMLElement>('input, select, textarea, button, a[href]') ?? [])].filter(
+    (element) => !element.matches(':disabled') && element.getClientRects().length > 0,
+  );
+
+/** The field of the sentence that a tray belongs to, the last one where a place has two. */
+function anchorOf(blank: Blank): string | null {
+  if (blank === 'done') return null;
+  if (blank === 'customer') return 'c-name';
+  if (blank === 'due') return 'say-due';
+  return `i-desc-${blank.slice('item:'.length)}`;
+}
+
+/**
+ * The tray follows the field with the focus, so in the order of the page the next field of the sentence would replace
+ * it before the keyboard reached it: Tab goes from the field through its tray and only then on.
+ */
+function tabThroughTray(event: KeyboardEvent<HTMLFormElement>, blank: Blank): void {
+  if (event.key !== 'Tab') return;
+  const anchor = anchorOf(blank);
+  const form = event.currentTarget;
+  const tray = tabStops(form.querySelector('.tray'));
+  const target = event.target as HTMLElement;
+  let next: HTMLElement | undefined;
+  if (target.id === anchor && !event.shiftKey) next = tray[0];
+  else if (target === tray[0] && event.shiftKey)
+    next = anchor ? (document.getElementById(anchor) ?? undefined) : undefined;
+  else if (target === tray.at(-1) && !event.shiftKey) {
+    const sentence = tabStops(form.querySelector('.say'));
+    next = sentence[sentence.findIndex((element) => element.id === anchor) + 1];
+  }
+  if (!next) return;
+  event.preventDefault();
+  next.focus();
+}
+
+const focusOn = (id: string) => document.getElementById(id)?.focus();
+
+/** An item the sentence still misses something of. */
+const itemGap = (item: InvoiceItem) => item.unitPriceCents === 0 || item.description.trim() === '';
 
 /** No discount is a missing key, never an undefined one. */
 function withDiscount<T extends { discount?: Discount }>(target: T, discount: Discount | undefined): T {
@@ -290,8 +211,19 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const [heldHints, setHeldHints] = useState<{ reverse: string | null; zero: string } | null>(null);
   const [mobileView, setMobileView] = useState<'form' | 'preview'>('form');
   const [problem, setProblem] = useState<EditorProblem | null>(null);
+  /** A field among the other options that was clicked on the paper. */
+  const [pointed, setPointed] = useState<{ id: string } | null>(null);
+  const [blank, setBlank] = useState<Blank>(() => {
+    if (!isNew) return 'done';
+    // Whoever comes with a part of the sentence written starts at the first gap.
+    const { customer: to, items } = initial;
+    if (to.name.trim() === '' || to.street.trim() === '') return 'customer';
+    const gap = items.find((item) => itemGap(item));
+    return gap ? `item:${gap.id}` : 'done';
+  });
   const formRef = useRef<HTMLFormElement>(null);
   const ares = useAresLookup();
+  useTone(missing ? 'calm' : 'draft');
   // A new invoice takes the supplier profile as it is now. An issued one keeps its own snapshot (VAT status, bank
   // account, notes); only the details it lacks to name its supplier are filled in from the profile.
   const profile = savedProfile(data);
@@ -423,6 +355,80 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     });
   };
 
+  /** Leads through the sentence: from this place to the next one, skipping items already written. */
+  const goOn = (from: Blank) => {
+    const { items } = draft;
+    const first = from === 'customer' ? 0 : items.findIndex((item) => from === `item:${item.id}`) + 1;
+    const next = from === 'due' ? undefined : items.slice(first).find((item) => itemGap(item));
+    if (next) {
+      flushSync(() => setBlank(`item:${next.id}`));
+      focusOn(next.unitPriceCents === 0 ? `i-price-${next.id}` : `i-desc-${next.id}`);
+      return;
+    }
+    const target = from === 'due' ? 'done' : 'due';
+    flushSync(() => setBlank(target));
+    focusOn(target === 'due' ? 'say-due' : 'save');
+  };
+
+  const addItem = () => {
+    const item = newItem(vatPayer, newRowId);
+    flushSync(() => {
+      patch({ items: [...draft.items, item] });
+      setBlank(`item:${item.id}`);
+    });
+    focusOn(`i-price-${item.id}`);
+  };
+
+  const removeItem = (id: string) => {
+    const at = draft.items.findIndex((item) => item.id === id);
+    const left = draft.items.filter((item) => item.id !== id);
+    const near = left[Math.max(0, at - 1)];
+    if (!near) return;
+    flushSync(() => {
+      patch({ items: left });
+      setBlank(`item:${near.id}`);
+    });
+    focusOn(`i-desc-${near.id}`);
+  };
+
+  /** The invoice itself is a map of the form: a click on a part of it opens what it says. A shortcut for the mouse. */
+  const openFromPaper = (event: MouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    const inside = (selector: string) => target.closest(selector);
+    const nth = (element: Element | null) =>
+      element ? [...(element.parentElement?.children ?? [])].indexOf(element) : -1;
+    const open = (id: string) => {
+      const place = blankOf(id);
+      flushSync(() => {
+        setMobileView('form');
+        if (place) setBlank(place);
+        else setPointed({ id });
+      });
+      focusOn(id);
+    };
+    const row = nth(inside('.paper__items tbody tr'));
+    if (inside('.paper__number')) open('f-number');
+    else if (inside('.paper__parties > div:last-child')) open('c-name');
+    else if (inside('.paper__parties')) navigate({ name: 'nastaveni' });
+    else if (inside('.paper__meta')) {
+      const cells = vatPayer ? ['f-issue', 'f-duzp', 'f-due', 'f-vs'] : ['f-issue', 'f-due', 'f-vs'];
+      const cell = cells[nth(inside('.paper__meta > div'))];
+      if (cell === 'f-due') {
+        flushSync(() => {
+          setMobileView('form');
+          setBlank('due');
+        });
+        focusOn('say-due');
+      } else if (cell) open(cell);
+      else navigate({ name: 'nastaveni' });
+    } else if (inside('.paper__items')) {
+      const filled = filledItems(draft.items);
+      const item = filled[row] ?? draft.items[0];
+      if (item) open(`i-desc-${item.id}`);
+    } else if (inside('.paper__totals')) open('f-discount');
+    else if (inside('.paper__pay')) open('f-note');
+  };
+
   /**
    * Validates and saves; returns null (after a Czech message) when the invoice cannot be saved, also when the store
    * rejects it. `stored` is false when the invoice is kept for this visit only (saving off, write refused, storage
@@ -436,6 +442,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     const found = findInvoiceProblem(toSave);
     const refuse = (next: EditorProblem) => {
       setMobileView('form');
+      setBlank((current) => blankOf(next.targetId) ?? current);
       setProblem(next);
       return null;
     };
@@ -504,48 +511,99 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     navigate(existing ? { name: 'faktura', id: invoice.id } : { name: 'faktury' });
   };
 
+  const known = customer.name.trim() !== '';
+  const dueText = TERMS.includes(term) ? `${term} dnů` : formatCzechDate(invoice.dueDate);
+  const said = known && draft.items.every((item) => !itemGap(item));
+  /** Nothing is missing, so "Hotovo" will not be refused for a gap. */
+  const complete = said && supplierComplete;
+  const active = blank.startsWith('item:') && !draft.items.some((item) => blank === `item:${item.id}`) ? 'done' : blank;
+  // The PDF is offered once saving would not be refused.
+  const printable = findInvoiceProblem(invoice) === null;
+  const paperPart = active.startsWith('item:') ? 'items' : active;
+
   return (
-    <div className="page container">
-      <header className="page__head">
-        <div>
-          <h1>{heading}</h1>
-          <p className="page__lead">
-            {supplierFilledIn
-              ? 'Chybějící údaje dodavatele se doplní z nastavení. DPH, účet a poznámky zůstávají jako při vystavení.'
-              : !isNew
-                ? 'Dodavatel, DPH a účet zůstávají tak, jak byly při vystavení.'
-                : 'Vpravo vidíš fakturu tak, jak půjde do tisku. Mění se, jak píšeš.'}
-          </p>
-        </div>
-        <div className="page__actions">
+    <div className={`studio studio--sentence studio--${mobileView}`}>
+      <form
+        ref={formRef}
+        className="studio__form"
+        onSubmit={(event) => event.preventDefault()}
+        onKeyDown={(event) => tabThroughTray(event, active)}
+        noValidate
+      >
+        <h1 className="visually-hidden">{heading}</h1>
+        <p className="studio__what">
+          {isNew ? 'Nová faktura' : heading}
+          {supplierFilledIn
+            ? '. Chybějící údaje o tobě se doplní z nastavení, DPH a účet zůstávají jako při vystavení.'
+            : !isNew
+              ? '. Údaje o tobě, DPH i účet zůstávají jako při vystavení.'
+              : null}
+        </p>
+
+        {/* The whole invoice is one sentence. */}
+        <div className={`say${said ? ' say--complete' : ''}`}>
+          <span className="say__word">Fakturuju </span>
+          <Grow text={customer.name || 'komu'} className={active === 'customer' ? 'is-active' : ''}>
+            <input
+              id="c-name"
+              className="input"
+              aria-label="Komu fakturuješ, název nebo jméno"
+              aria-invalid={errorFor('c-name') ? true : undefined}
+              aria-describedby={errorFor('c-name') ? 'say-problem' : undefined}
+              placeholder="komu"
+              autoComplete="off"
+              maxLength={LIMITS.text}
+              value={customer.name}
+              onFocus={() => setBlank('customer')}
+              onChange={(event) => patchCustomer({ name: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                goOn('customer');
+              }}
+            />
+          </Grow>{' '}
+          {draft.items.map((item, index) => (
+            <SayItem
+              key={item.id}
+              item={item}
+              index={index}
+              last={index === draft.items.length - 1}
+              active={active === `item:${item.id}`}
+              vatPayer={vatPayer}
+              catalog={catalog}
+              catalogList={CATALOG_LIST}
+              error={errorFor(`i-desc-${item.id}`)}
+              onFocus={() => setBlank(`item:${item.id}`)}
+              onNext={() => goOn(`item:${item.id}`)}
+              onChange={(changes) => patchItem(item.id, changes)}
+              onPick={(description, entry, leaving) => pickItem(item.id, description, entry, leaving)}
+            />
+          ))}
+          <span className="say__word">. Peníze chci do </span>
           <button
+            id="say-due"
             type="button"
-            className="btn btn--outline"
-            onClick={downloadPdf}
-            title="Otevře tisk, kde zvolíš Uložit jako PDF."
+            className={`blank${active === 'due' ? ' is-active' : ''}`}
+            aria-expanded={active === 'due'}
+            aria-controls="tray-due"
+            aria-label={`Peníze chci do ${dueText}, změnit splatnost`}
+            onClick={() => setBlank('due')}
+            onFocus={() => setBlank('due')}
           >
-            <IconDownload size={18} />
-            Stáhnout PDF
+            {dueText}
           </button>
-          <button type="button" className="btn btn--primary" onClick={save}>
-            Uložit fakturu
-          </button>
+          <span className="say__word">.</span>
         </div>
-      </header>
+        <datalist id={CATALOG_LIST}>
+          {catalog.map((entry) => (
+            <option key={entry.description} value={entry.description} />
+          ))}
+        </datalist>
 
-      <div className="segmented editor__switch" role="group" aria-label="Zobrazení">
-        <button type="button" aria-pressed={mobileView === 'form'} onClick={() => setMobileView('form')}>
-          Formulář
-        </button>
-        <button type="button" aria-pressed={mobileView === 'preview'} onClick={() => setMobileView('preview')}>
-          Náhled
-        </button>
-      </div>
-
-      <div className={`editor editor--${mobileView}`}>
-        <form ref={formRef} className="editor__form" onSubmit={(event) => event.preventDefault()} noValidate>
-          <div className="form-problem" role="alert">
-            {problem ? problem.message : null}
+        <div className="studio__problems">
+          <div className="form-problem" id="say-problem" role="alert">
+            {problem && problem.targetId !== 'supplier-notice' ? problem.message : null}
           </div>
           {deletedElsewhere ? (
             <div className="notice" role="alert">
@@ -555,220 +613,79 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
           {!supplierComplete ? (
             <div
               id="supplier-notice"
-              className={`notice${problem?.targetId === 'supplier-notice' ? ' notice--error' : ''}`}
+              className={`notice notice--you${problem?.targetId === 'supplier-notice' ? ' notice--error' : ''}`}
               tabIndex={-1}
             >
-              Na faktuře chybí tvoje údaje: jméno nebo název, adresa a IČO
-              {invoice.supplier.vatPayer ? ', u plátce DPH i DIČ' : ''}.{' '}
-              <a href={toHash({ name: 'nastaveni' })}>Doplň je v nastavení</a>.
+              <span>
+                <strong>Ještě chybíš ty.</strong> Jméno, adresu a IČO{invoice.supplier.vatPayer ? ' i DIČ' : ''} zadáš
+                jednou a budou na každé faktuře. Rozepsaná faktura tu počká.
+              </span>
+              <a className={`btn btn--sm ${said ? 'btn--primary' : 'btn--light'}`} href={toHash({ name: 'nastaveni' })}>
+                Vyplnit moje údaje
+              </a>
             </div>
           ) : null}
-          <section className="card">
-            <h2 className="card__title">Odběratel</h2>
-            {customers.length > 0 ? (
-              <Field label="Vybrat uloženého odběratele" htmlFor="c-past">
-                <select
-                  id="c-past"
-                  className="input"
-                  value=""
-                  onChange={(event) => {
-                    const picked = customers[Number(event.target.value)];
-                    if (picked) patchCustomer({ ...picked });
-                  }}
-                >
-                  <option value="">Vybrat ze seznamu</option>
-                  {customers.map((saved, index) => (
-                    <option key={`${saved.ico}-${saved.name}`} value={index}>
-                      {saved.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            ) : null}
+        </div>
 
-            <div className="grid-2">
-              <Field
-                label="IČO (nepovinné)"
-                htmlFor="c-ico"
-                hint={
-                  customer.ico && !isValidIco(customer.ico)
-                    ? 'IČO neprošlo kontrolou. U zahraničního odběratele to nevadí.'
-                    : undefined
-                }
-              >
-                <input
-                  id="c-ico"
-                  className="input"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={LIMITS.text}
-                  value={customer.ico}
-                  onChange={(event) => patchCustomer({ ico: event.target.value })}
-                  onKeyDown={(event) => onEnter(event, lookUpCustomer)}
-                />
-              </Field>
-              <AresLookup id="c-ares" state={ares.state} onStart={lookUpCustomer} />
-              <Field label="Název nebo jméno" htmlFor="c-name" className="span-2" error={errorFor('c-name')}>
-                <input
-                  id="c-name"
-                  className="input"
-                  maxLength={LIMITS.text}
-                  value={customer.name}
-                  onChange={(event) => patchCustomer({ name: event.target.value })}
-                />
-              </Field>
-              <Field label="Ulice a číslo" htmlFor="c-street" className="span-2">
-                <input
-                  id="c-street"
-                  className="input"
-                  maxLength={LIMITS.text}
-                  value={customer.street}
-                  onChange={(event) => patchCustomer({ street: event.target.value })}
-                />
-              </Field>
-              <Field label="PSČ" htmlFor="c-zip">
-                <input
-                  id="c-zip"
-                  className="input"
-                  inputMode="numeric"
-                  maxLength={LIMITS.text}
-                  value={customer.zip}
-                  onChange={(event) => patchCustomer({ zip: event.target.value })}
-                />
-              </Field>
-              <Field label="Město" htmlFor="c-city">
-                <input
-                  id="c-city"
-                  className="input"
-                  maxLength={LIMITS.text}
-                  value={customer.city}
-                  onChange={(event) => patchCustomer({ city: event.target.value })}
-                />
-              </Field>
-              <Field
-                label={reverseCharge ? 'DIČ' : 'DIČ (nepovinné)'}
-                htmlFor="c-dic"
-                error={errorFor('c-dic')}
-                hint={customer.dic && !isValidDic(customer.dic) ? 'České DIČ má tvar CZ a 8 až 10 číslic.' : undefined}
-              >
-                <input
-                  id="c-dic"
-                  className="input"
-                  maxLength={LIMITS.text}
-                  value={customer.dic}
-                  onChange={(event) => patchCustomer({ dic: event.target.value })}
-                />
-              </Field>
-            </div>
+        <div className="tray">
+          <section hidden={active !== 'customer'} aria-label="Zákazník">
+            <CustomerTray
+              customer={customer}
+              customers={customers}
+              invoices={data.invoices}
+              ares={ares.state}
+              dicRequired={reverseCharge}
+              dicError={errorFor('c-dic')}
+              openFields={problem?.targetId === 'c-dic'}
+              onChange={patchCustomer}
+              onPick={(picked) => {
+                flushSync(() => patchCustomer({ ...picked }));
+                goOn('customer');
+              }}
+              onNew={() => {
+                flushSync(() => patchCustomer({ name: '', street: '', zip: '', city: '', ico: '', dic: '' }));
+                focusOn('c-ico');
+              }}
+              onLookUp={lookUpCustomer}
+            />
           </section>
-
-          <section className="card">
-            <h2 className="card__title">Položky</h2>
-            <datalist id={CATALOG_LIST}>
-              {catalog.map((entry) => (
-                <option key={entry.description} value={entry.description} />
-              ))}
-            </datalist>
-            <ul className={`items${vatPayer ? ' items--vat' : ''}`}>
-              {draft.items.map((item, index) => (
-                <ItemRow
-                  key={item.id}
-                  item={item}
-                  index={index}
-                  vatPayer={vatPayer}
-                  removable={draft.items.length > 1}
-                  catalog={catalog}
-                  error={errorFor(`i-desc-${item.id}`)}
-                  onChange={(changes) => {
-                    if ('vatRate' in changes) setQuestion(item.id, 'answered');
-                    patchItem(item.id, changes);
-                  }}
-                  onPick={(description, entry, leaving) => pickItem(item.id, description, entry, leaving)}
-                  onRemove={() => patch({ items: draft.items.filter((other) => other.id !== item.id) })}
-                />
-              ))}
-            </ul>
-            {vatPayer ? (
-              <p className="field__hint" role="status">
-                {shownHints.reverse}
-              </p>
-            ) : null}
-            {vatPayer ? (
-              <p className="field__hint" role="status">
-                {shownHints.zero}
-              </p>
-            ) : null}
-            <Field
-              label="Sleva z celé faktury (nepovinné)"
-              htmlFor="f-discount"
-              className="items__discount"
-              hint={vatPayer ? PAYER_DISCOUNT_HINT : undefined}
-              error={invoiceDiscountProblem(invoice)}
-            >
-              <DiscountInput
-                id="f-discount"
-                value={draft.discount}
-                kindLabel="Typ slevy z celé faktury"
-                onChange={(discount) => setDraft((current) => withDiscount(current, discount))}
+          {draft.items.map((item, index) => (
+            <section key={item.id} hidden={active !== `item:${item.id}`} aria-label={`Položka ${index + 1}`}>
+              <ItemTray
+                item={item}
+                index={index}
+                vatPayer={vatPayer}
+                removable={draft.items.length > 1}
+                catalog={catalog}
+                discountHint={PAYER_DISCOUNT_HINT}
+                onChange={(changes) => {
+                  if ('vatRate' in changes) setQuestion(item.id, 'answered');
+                  patchItem(item.id, changes);
+                }}
+                onPick={(entry) => {
+                  flushSync(() => pickItem(item.id, entry.description, entry, false));
+                  focusOn(`i-qty-${item.id}`);
+                }}
+                onRemove={() => removeItem(item.id)}
               />
-            </Field>
-            <div className="items__foot">
-              <button
-                type="button"
-                className="btn btn--outline"
-                disabled={draft.items.length >= LIMITS.itemsPerInvoice}
-                onClick={() => patch({ items: [...draft.items, newItem(vatPayer, newRowId)] })}
-              >
-                <IconPlus size={18} />
-                Přidat položku
-              </button>
-              <p
-                id="items-sum"
-                className={`items__sum${problem?.targetId === 'items-sum' ? ' items__sum--error' : ''}`}
-                tabIndex={-1}
-              >
-                Celkem k úhradě <strong>{formatCzk(totals.totalCents)}</strong>
-              </p>
-            </div>
-          </section>
-
-          <section className="card">
-            <h2 className="card__title">Termíny a platba</h2>
-            <div className="grid-2">
-              <Field label="Číslo faktury" htmlFor="f-number" error={errorFor('f-number')}>
-                <input
-                  id="f-number"
-                  className="input"
-                  maxLength={LIMITS.text}
-                  value={draft.number}
-                  onChange={(event) => changeNumber(event.target.value)}
-                />
-              </Field>
-              <Field
-                label="Variabilní symbol"
-                htmlFor="f-vs"
-                hint="Podle něj spáruješ platbu. Nejvýš 10 číslic."
-                error={errorFor('f-vs')}
-              >
-                <input
-                  id="f-vs"
-                  className="input"
-                  inputMode="numeric"
-                  maxLength={10}
-                  value={draft.variableSymbol}
-                  onChange={(event) => patch({ variableSymbol: event.target.value.replace(/\D/g, '').slice(0, 10) })}
-                />
-              </Field>
-              <Field label="Datum vystavení" htmlFor="f-issue" error={errorFor('f-issue')}>
-                <input
-                  id="f-issue"
-                  className="input"
-                  type="date"
-                  value={draft.issueDate}
-                  onChange={(event) => changeIssueDate(event.target.value)}
-                />
-              </Field>
-              <Field label="Datum splatnosti" htmlFor="f-due" error={errorFor('f-due')}>
+            </section>
+          ))}
+          <section hidden={active !== 'due'} id="tray-due" aria-label="Splatnost">
+            <h2>Do kdy má zaplatit?</h2>
+            <div className="terms" role="group" aria-label="Rychlá volba splatnosti">
+              {TERMS.map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  className="term"
+                  aria-pressed={term === days}
+                  onClick={() => patch({ dueDate: addDays(draft.issueDate, days) })}
+                >
+                  <strong>{days} dní</strong>
+                  <span>{formatCzechDate(addDays(draft.issueDate, days))}</span>
+                </button>
+              ))}
+              <Field label="Jiný den" htmlFor="f-due" error={errorFor('f-due')} className="terms__other">
                 <input
                   id="f-due"
                   className="input"
@@ -778,102 +695,220 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                   onChange={(event) => event.target.value && patch({ dueDate: event.target.value })}
                 />
               </Field>
-              {vatPayer ? (
-                <Field
-                  label="Datum zdanitelného plnění (DUZP)"
-                  htmlFor="f-duzp"
-                  error={errorFor('f-duzp')}
-                  className="span-2"
-                  hint="Na daňovém dokladu je povinné. Obvykle je stejné jako datum vystavení."
-                >
-                  <input
-                    id="f-duzp"
-                    className="input"
-                    type="date"
-                    value={draft.taxableSupplyDate}
-                    onChange={(event) => event.target.value && patch({ taxableSupplyDate: event.target.value })}
-                  />
-                </Field>
-              ) : null}
             </div>
-            <div className="terms" role="group" aria-label="Rychlá volba splatnosti">
-              <span>Splatnost za</span>
-              {TERMS.map((days) => (
-                <button
-                  key={days}
-                  type="button"
-                  className="filter"
-                  aria-pressed={term === days}
-                  onClick={() => patch({ dueDate: addDays(draft.issueDate, days) })}
-                >
-                  {days} dní
-                </button>
-              ))}
-            </div>
-            <Toggle
-              checked={draft.showQr}
-              onChange={(showQr) => patch({ showQr })}
-              label="QR platba na faktuře"
-              hint={
-                account ? `Z účtu ${account}, částky a variabilního symbolu.` : 'Nejdřív doplň číslo účtu v nastavení.'
-              }
-            />
           </section>
+          <section hidden={active !== 'done'} aria-label="Hotovo">
+            <h2 className="tray__done">
+              <Eyes size={34} mood={complete ? 'happy' : 'follow'} />
+              {said ? 'Věta je celá' : 'Co chceš změnit?'}
+            </h2>
+            <p>
+              {isNew
+                ? supplierComplete
+                  ? 'Podívej se na fakturu. Když sedí, dej Hotovo.'
+                  : 'Zbývají jen tvoje údaje, vyplníš je jednou provždy.'
+                : 'Klikni na to ve větě nebo přímo na faktuře.'}
+            </p>
+          </section>
+          <div className="tray__foot">
+            {active === 'customer' || active === 'due' ? null : (
+              <button
+                type="button"
+                className="btn btn--light"
+                disabled={draft.items.length >= LIMITS.itemsPerInvoice}
+                onClick={addItem}
+              >
+                <IconPlus size={18} />
+                Přidat položku
+              </button>
+            )}
+            {/* While there is only somebody to pick, the pick itself leads on. */}
+            {active === 'done' || (active === 'customer' && !known && data.customers.length > 0) ? null : (
+              <button
+                type="button"
+                className={`btn tray__next ${said ? 'btn--dark' : 'btn--primary'}`}
+                onClick={() => goOn(active)}
+              >
+                Dál
+              </button>
+            )}
+          </div>
+        </div>
+        {vatPayer ? (
+          <p className="field__hint studio__hint" role="status">
+            {shownHints.reverse}
+          </p>
+        ) : null}
+        {vatPayer ? (
+          <p className="field__hint studio__hint" role="status">
+            {shownHints.zero}
+          </p>
+        ) : null}
+        {account || !supplierComplete ? null : (
+          <p className="notice">
+            Na faktuře chybí číslo účtu. <a href={toHash({ name: 'nastaveni' })}>Doplň ho v nastavení</a>.
+          </p>
+        )}
 
-          <section className="card">
-            <h2 className="card__title">Poznámka</h2>
-            <Field label="Text pod součtem (nepovinné)" htmlFor="f-note" error={errorFor('f-note')}>
-              <textarea
-                id="f-note"
-                className="input textarea"
-                rows={3}
-                maxLength={LIMITS.note}
-                value={draft.note}
-                onChange={(event) => patch({ note: event.target.value })}
+        <More
+          title="Číslo, datum, poznámka a další"
+          note={moreNote(invoice)}
+          openFor={problem && MORE_FIELDS.has(problem.targetId) ? problem : pointed}
+        >
+          <Field label="Poznámka na faktuře (nepovinné)" htmlFor="f-note" error={errorFor('f-note')}>
+            <textarea
+              id="f-note"
+              className="input textarea"
+              rows={3}
+              maxLength={LIMITS.note}
+              value={draft.note}
+              onChange={(event) => patch({ note: event.target.value })}
+            />
+          </Field>
+          <Field
+            label="Sleva z celé faktury (nepovinné)"
+            htmlFor="f-discount"
+            className="items__discount"
+            hint={vatPayer ? PAYER_DISCOUNT_HINT : undefined}
+            error={invoiceDiscountProblem(invoice)}
+          >
+            <DiscountInput
+              id="f-discount"
+              value={draft.discount}
+              kindLabel="Typ slevy z celé faktury"
+              onChange={(discount) => setDraft((current) => withDiscount(current, discount))}
+            />
+          </Field>
+          <div className="grid-2">
+            <Field label="Číslo faktury" htmlFor="f-number" error={errorFor('f-number')}>
+              <input
+                id="f-number"
+                className="input"
+                maxLength={LIMITS.text}
+                value={draft.number}
+                onChange={(event) => changeNumber(event.target.value)}
               />
             </Field>
-          </section>
-
-          <section className="card">
-            <h2 className="card__title">Vzhled faktury</h2>
-            <TemplatePicker
-              name="f-template"
-              legend="Šablona"
-              value={invoice.appearance.template}
-              onChange={(template) =>
-                setDraft((current) => ({ ...current, appearance: { ...current.appearance, template } }))
-              }
-              hint={
-                isNew
-                  ? 'Barvu, logo a patičku vezme faktura z nastavení. Uložená faktura si vzhled pamatuje.'
-                  : 'Barvu, logo a patičku si faktura pamatuje z doby uložení.'
-              }
-            />
-          </section>
-
-          <div className="editor__save">
-            <button type="button" className="btn btn--primary btn--lg" onClick={save}>
-              Uložit fakturu
-            </button>
-            <button type="button" className="btn btn--outline btn--lg" onClick={downloadPdf}>
-              <IconDownload size={18} />
-              Stáhnout PDF
-            </button>
-            <button type="button" className="btn btn--ghost" onClick={discard}>
-              Zahodit změny
-            </button>
-            <p className="field__hint">Stáhnout PDF fakturu uloží a otevře tisk, kde zvolíš Uložit jako PDF.</p>
+            <Field
+              label="Variabilní symbol"
+              htmlFor="f-vs"
+              hint="Podle něj spáruješ platbu. Nejvýš 10 číslic."
+              error={errorFor('f-vs')}
+            >
+              <input
+                id="f-vs"
+                className="input"
+                inputMode="numeric"
+                maxLength={10}
+                value={draft.variableSymbol}
+                onChange={(event) => patch({ variableSymbol: event.target.value.replace(/\D/g, '').slice(0, 10) })}
+              />
+            </Field>
+            <Field label="Datum vystavení" htmlFor="f-issue" error={errorFor('f-issue')}>
+              <input
+                id="f-issue"
+                className="input"
+                type="date"
+                value={draft.issueDate}
+                onChange={(event) => changeIssueDate(event.target.value)}
+              />
+            </Field>
+            {vatPayer ? (
+              <Field
+                label="Datum zdanitelného plnění (DUZP)"
+                htmlFor="f-duzp"
+                error={errorFor('f-duzp')}
+                className="span-2"
+                hint="Na daňovém dokladu je povinné. Obvykle je stejné jako datum vystavení."
+              >
+                <input
+                  id="f-duzp"
+                  className="input"
+                  type="date"
+                  value={draft.taxableSupplyDate}
+                  onChange={(event) => event.target.value && patch({ taxableSupplyDate: event.target.value })}
+                />
+              </Field>
+            ) : null}
           </div>
-        </form>
+          <Toggle
+            checked={draft.showQr}
+            onChange={(showQr) => patch({ showQr })}
+            label="QR platba na faktuře"
+            hint={
+              account ? `Z účtu ${account}, částky a variabilního symbolu.` : 'Nejdřív doplň číslo účtu v nastavení.'
+            }
+          />
+          <TemplatePicker
+            name="f-template"
+            legend="Vzhled"
+            value={invoice.appearance.template}
+            onChange={(template) =>
+              setDraft((current) => ({ ...current, appearance: { ...current.appearance, template } }))
+            }
+            hint={
+              isNew
+                ? 'Barvu, logo a patičku vezme faktura z nastavení. Uložená faktura si vzhled pamatuje.'
+                : 'Barvu, logo a patičku si faktura pamatuje z doby uložení.'
+            }
+          />
+        </More>
 
-        <aside className="editor__preview" aria-label="Náhled faktury">
-          <div className="editor__preview-head">
-            <Eyes size={20} mood="read" variant="outline" />
-            <span>Živý náhled</span>
+        <button type="button" className="btn btn--ghost studio__discard" onClick={discard}>
+          {isNew ? 'Zahodit rozepsanou fakturu' : 'Zahodit změny'}
+        </button>
+        <div className="savebar">
+          <p
+            id="items-sum"
+            className={`savebar__sum${problem?.targetId === 'items-sum' ? ' items__sum--error' : ''}`}
+            tabIndex={-1}
+          >
+            <span>
+              Celkem<span className="savebar__word"> k úhradě</span>
+            </span>{' '}
+            <strong className="money">{formatCzk(totals.totalCents)}</strong>
+          </p>
+          <div className="savebar__actions">
+            <button
+              type="button"
+              className="btn btn--light savebar__look"
+              onClick={() => setMobileView(mobileView === 'form' ? 'preview' : 'form')}
+            >
+              {mobileView === 'form' ? <IconEye size={20} /> : <IconPencil size={20} />}
+              {mobileView === 'form' ? 'Náhled' : 'Zpět'}
+            </button>
+            {printable ? (
+              <button
+                type="button"
+                className="btn btn--light savebar__pdf"
+                onClick={downloadPdf}
+                title="Fakturu uloží a otevře tisk, kde zvolíš Uložit jako PDF."
+              >
+                <IconDownload size={20} />
+                Stáhnout PDF
+              </button>
+            ) : null}
+            {/* One orange button at a time: "Dál" until the sentence is whole, then this one. */}
+            <button
+              id="save"
+              type="button"
+              className={`btn ${complete ? 'btn--primary' : 'btn--light'}`}
+              onClick={save}
+              aria-label="Hotovo, uložit fakturu"
+            >
+              Hotovo
+            </button>
           </div>
+        </div>
+      </form>
+
+      <aside className="studio__desk" aria-label="Náhled faktury">
+        {/* The keyboard has the same places in the sentence and among the options. */}
+        <div className="studio__paper" data-part={paperPart} onClick={openFromPaper}>
           <InvoicePaper invoice={invoice} logo={logoUrl(data.logos, invoice.appearance.logoId)} />
-        </aside>
-      </div>
+        </div>
+        <p className="studio__tip">Klikni na fakturu tam, kde chceš něco změnit.</p>
+      </aside>
 
       <AdSlot />
     </div>
