@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
-import type { Invoice } from './invoice';
+import { emptyParty, type Invoice } from './invoice';
 import { isdocProblem } from './isdocProblem';
 
 const { supplier, customer } = fixtureInvoice();
@@ -10,15 +10,20 @@ describe('isdocProblem', () => {
     [
       'a non-payer without a street',
       fixtureInvoice({ supplier: { ...supplier, party: { ...supplier.party, street: '' } } }),
-      'Faktuře chybí tvoje údaje: název, ulice, město a IČO. ' +
+      'Faktuře chybí tvoje údaje: ulice. ' + 'Doplň je v Nastavení, potom fakturu otevři přes Upravit a ulož.',
+      'settings',
+    ],
+    [
+      'a non-payer with no details at all',
+      fixtureInvoice({ supplier: { ...supplier, party: emptyParty() } }),
+      'Faktuře chybí tvoje údaje: název, ulice, město, IČO. ' +
         'Doplň je v Nastavení, potom fakturu otevři přes Upravit a ulož.',
       'settings',
     ],
     [
       'a VAT payer without a DIČ',
       fixtureInvoice({ supplier: { ...supplier, vatPayer: true } }),
-      'Faktuře chybí tvoje údaje: název, ulice, město a IČO, u plátce DPH i DIČ. ' +
-        'Doplň je v Nastavení, potom fakturu otevři přes Upravit a ulož.',
+      'Faktuře chybí tvoje údaje: DIČ. ' + 'Doplň je v Nastavení, potom fakturu otevři přes Upravit a ulož.',
       'settings',
     ],
     [

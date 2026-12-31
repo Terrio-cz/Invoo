@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { Invoice } from '../../domain/invoice';
 import { isdocFileName, isdocUuid, isdocXml } from '../../domain/isdoc';
-import { isdocPayment } from '../../domain/isdocPayment';
 import { isdocProblem, type IsdocProblem } from '../../domain/isdocProblem';
+import { isdocRemarks, type IsdocRemark } from '../../domain/isdocRemarks';
 import { downloadText } from '../../storage/backupFile';
 import { toHash } from '../router';
 import { IconDownload } from './Icons';
@@ -13,7 +13,7 @@ interface Outcome {
   /** The invoice as it was at the click: what is said about it no longer holds once it changes. */
   invoice: Invoice;
   problem?: Pick<IsdocProblem, 'message'> & Partial<IsdocProblem>;
-  remark?: string | null;
+  remarks?: IsdocRemark[];
 }
 
 /** Downloads the invoice for an accounting program, or says what it lacks and where to fill it in. */
@@ -21,12 +21,12 @@ export function IsdocDownload({ invoice }: { invoice: Invoice }) {
   const toast = useToast();
   const hintId = useId();
   const [last, setLast] = useState<Outcome | null>(null);
-  const { problem, remark } = last?.invoice === invoice ? last : {};
+  const { problem, remarks } = last?.invoice === invoice ? last : {};
   const box = useRef<HTMLDivElement>(null);
   // The button is the last thing in a scrolling panel, so the text under it can appear out of sight.
   useEffect(() => {
-    if (problem || remark) box.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-  }, [problem, remark]);
+    if (problem || remarks?.length) box.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [problem, remarks]);
 
   const download = async () => {
     const found = isdocProblem(invoice);
@@ -37,13 +37,15 @@ export function IsdocDownload({ invoice }: { invoice: Invoice }) {
     try {
       const name = isdocFileName(invoice.number);
       downloadText(isdocXml(invoice, await isdocUuid(invoice)), name, 'application/xml;charset=utf-8');
-      setLast({ invoice, remark: isdocPayment(invoice).remark });
+      setLast({ invoice, remarks: isdocRemarks(invoice) });
       toast(`ISDOC se stahuje jako ${name}.`);
     } catch {
       const message = 'Soubor se nepodařilo vytvořit. Zkus to znovu v aktuálním prohlížeči.';
       setLast({ invoice, problem: { message } });
     }
   };
+
+  const editLink = <a href={toHash({ name: 'upravit', id: invoice.id })}>Upravit fakturu</a>;
 
   return (
     <div className="isdoc-download" ref={box}>
@@ -58,15 +60,18 @@ export function IsdocDownload({ invoice }: { invoice: Invoice }) {
         <div className="isdoc-download__problem" role="alert">
           <p className="field__hint field__hint--error">{problem.message}</p>
           {problem.fixIn === 'settings' ? <a href={toHash({ name: 'nastaveni' })}>Otevřít Nastavení</a> : null}
-          {problem.fixIn === 'invoice' ? (
-            <a href={toHash({ name: 'upravit', id: invoice.id })}>Upravit fakturu</a>
-          ) : null}
+          {problem.fixIn === 'invoice' ? editLink : null}
         </div>
       ) : null}
       {/* Always in the page: a live region that appears together with its text is not announced. */}
-      <p className="field__hint isdoc-download__remark" role="status">
-        {remark}
-      </p>
+      <div className="isdoc-download__remarks" role="status">
+        {remarks?.map(({ message, fixInInvoice }) => (
+          <Fragment key={message}>
+            <p className="field__hint">{message}</p>
+            {fixInInvoice ? editLink : null}
+          </Fragment>
+        ))}
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { Invoice } from './invoice';
+import type { Invoice, Party, SupplierSnapshot } from './invoice';
 import { findInvoiceProblem } from './invoiceValidation';
 
 export interface IsdocProblem {
@@ -7,14 +7,29 @@ export interface IsdocProblem {
   fixIn: 'invoice' | 'settings';
 }
 
+const SUPPLIER_LABELS: [keyof Party, string][] = [
+  ['name', 'název'],
+  ['street', 'ulice'],
+  ['city', 'město'],
+  ['ico', 'IČO'],
+  ['dic', 'DIČ'],
+];
+
+/** What isCompleteSupplier finds empty. */
+function missingDetails({ party, vatPayer }: SupplierSnapshot): string {
+  return SUPPLIER_LABELS.filter(([field]) => party[field].trim() === '' && (field !== 'dic' || vatPayer))
+    .map(([, label]) => label)
+    .join(', ');
+}
+
 /** Why the invoice cannot be exported, or null. Whatever may be saved has everything the format requires. */
 export function isdocProblem(invoice: Invoice): IsdocProblem | null {
   const problem = findInvoiceProblem(invoice);
   if (!problem) return null;
   if (problem.field === 'supplier') {
-    const required = `název, ulice, město a IČO${invoice.supplier.vatPayer ? ', u plátce DPH i DIČ' : ''}`;
+    const missing = missingDetails(invoice.supplier);
     return {
-      message: `Faktuře chybí tvoje údaje: ${required}. Doplň je v Nastavení, potom fakturu otevři přes Upravit a ulož.`,
+      message: `Faktuře chybí tvoje údaje: ${missing}. Doplň je v Nastavení, potom fakturu otevři přes Upravit a ulož.`,
       fixIn: 'settings',
     };
   }
