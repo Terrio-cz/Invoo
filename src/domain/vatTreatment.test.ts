@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureInvoice, fixtureItem as item } from '../test/invoiceFixture';
 import type { InvoiceItem, VatTreatment } from './invoice';
-import { parseVatTreatment, usesReverseCharge, vatLabel } from './vatTreatment';
+import { parseVatTreatment, raisesFilledRate, usesReverseCharge, vatLabel } from './vatTreatment';
 
 describe('vatLabel', () => {
   it.each<[VatTreatment, string]>([
@@ -41,5 +41,11 @@ describe('usesReverseCharge', () => {
     ['a non-payer with a marked item', false, [work], false],
   ])('answers for %s', (_case, vatPayer, items, expected) => {
     expect(usesReverseCharge({ items, supplier: supplier(vatPayer) })).toBe(expected);
+  });
+});
+
+describe('raisesFilledRate', () => {
+  it('finds nothing to tell about in a blank row', () => {
+    expect(raisesFilledRate([item('', '1', 0, 0)], false, true)).toBe(false);
   });
 });
