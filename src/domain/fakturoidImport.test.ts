@@ -198,6 +198,62 @@ describe('planFakturoidImport', () => {
     expect(warning?.numbers).toEqual(['2026-09-001']);
   });
 
+  describe('over invoices saved earlier', () => {
+    // 90000013 passes the IČO check like the two of the fixtures.
+    const saved = (number: string, issueDate: string, ico: string) =>
+      fixtureInvoice({
+        id: number,
+        number,
+        issueDate,
+        supplier: { ...fixtureInvoice().supplier, party: { ...fixtureInvoice().supplier.party, ico } },
+      });
+    const STOP_COUNTING =
+      'Na těchto fakturách, které už v Invoo máš, je jiné tvoje IČO než na nejnovější faktuře ze souboru. Po importu ' +
+      'se přestanou počítat do obratu pro DPH i do příjmů pro daňové přiznání. Nejdřív proto vyplň a ulož své údaje ' +
+      'v Nastavení, ať Invoo ví, které IČO platí.';
+
+    it('warns that the counted ones stop counting when the newest invoice is of another IČO and no details are saved', () => {
+      const invoices = [
+        saved('2025-03-001', '2025-03-10', '00001121'),
+        saved('2025-02-001', '2025-02-10', '00 001 121'),
+        saved('2024-01-001', '2024-01-10', '90000013'),
+      ];
+      expect(plan([{}], { invoices }).warnings).toEqual([
+        { text: STOP_COUNTING, numbers: ['2025-03-001', '2025-02-001'] },
+      ]);
+    });
+
+    it.each([
+      ['the IČO of the file', '90000005'],
+      ['no IČO', ''],
+    ])('says nothing about ones with %s', (_, ico) => {
+      expect(plan([{}], { invoices: [saved('2025-03-001', '2025-03-10', ico)] }).warnings).toEqual([]);
+    });
+
+    it('warns only about the invoice of the file when a saved one is newer', () => {
+      const { warnings } = plan([{}], { invoices: [saved('2026-10-001', '2026-10-05', '00001121')] });
+      expect(warnings.map(({ numbers }) => numbers)).toEqual([['2026-09-001']]);
+      expect(warnings[0]?.text).toContain('než na nejnovější faktuře. Nezapočítají se');
+    });
+
+    it('warns only about the invoice of the file when details are saved, which left the saved one out before', () => {
+      const data = { invoices: [saved('2025-03-001', '2025-03-10', '90000013')], ...profileWith('00001121', true) };
+      const { warnings } = plan([{}], data);
+      expect(warnings.map(({ numbers }) => numbers)).toEqual([['2026-09-001']]);
+      expect(warnings[0]?.text).toContain('než v Nastavení');
+    });
+
+    it('takes the saved invoices of the other IČO out of the turnover, as the warning says', () => {
+      // The saved one is for 8 000 Kč, the one of the file for 1 000 Kč.
+      const invoices = [saved('2026-03-001', '2026-03-10', '00001121')];
+      const added = plan([nonPayerCells('1000,00')], { invoices }).invoices;
+      const data = importInvoices({ ...emptyAppData(), invoices }, added, NOW);
+      const ownIco = createBlankInvoice(data, TODAY, () => 'row').supplier.party.ico;
+      expect(ownIco).toBe('90000005');
+      expect(vatTurnover(data.invoices, ownIco, TODAY).current.cents).toBe(100_000);
+    });
+  });
+
   it('says before the confirmation that the invoices do not fit', () => {
     const invoices = Array.from({ length: 10_000 }, (_, i) => fixtureInvoice({ id: `f-${i}`, number: `f-${i}` }));
     expect(plan([{}], { invoices }).problem).toContain('Tolik faktur se do Invoo nevejde');

@@ -263,6 +263,10 @@ v Excelu už nemusí jít přečíst. Soubor se čte jen v prohlížeči, nikam 
   Má-li faktura se stejným číslem v Invoo jiného odběratele nebo jinou částku, náhled na to upozorní.
 - Uložení odběratelé zůstanou, jak jsou, doplní se jim jen chybějící adresa nebo DIČ. Noví se přidají do seznamu.
 - Přidané faktury se počítají do přehledu a obratu, přeskočené ne. Ty, které už v Invoo máš, se počítají dál.
+- Do obratu pro DPH a do příjmů pro daňové přiznání se počítají jen faktury s tvým IČO. Faktury, na kterých je jiné IČO
+  dodavatele, se do nich nepočítají a náhled na ně upozorní. Nemáš-li v Nastavení uložené údaje, bere Invoo za tvoje IČO
+  z nejnovější faktury: je-li nejnovější faktura ze souboru a má jiné IČO, přestanou se počítat i faktury, které už
+  v Invoo máš. Své údaje si proto v Nastavení ulož ještě před importem.
 - Přidají se všechny faktury z náhledu, nebo žádná: když se do prohlížeče nevejdou, nic se nezmění.
 
 ## Vývoj

@@ -3,7 +3,7 @@ import { fakturoidFlag, fakturoidInvoice, SKIP_ROW, type FakturoidRemark } from 
 import { customerKey } from './customerKey';
 import { cutText } from './importedText';
 import { importLimitProblem, mergeCustomers, type ImportedInvoice } from './importedRecords';
-import type { Invoice, Party, SupplierSnapshot } from './invoice';
+import type { Invoice, SupplierSnapshot } from './invoice';
 import { nextNumber } from './invoiceNumber';
 import { compareInvoiceAge } from './invoiceSort';
 import { invoiceTotals } from './invoiceTotals';
@@ -134,16 +134,39 @@ function guessNote(guess: 'profile' | 'nonPayer', vatPayer: boolean): string {
   return `Na fakturách máš DIČ, ale žádné DPH. Podle Nastavení je přidáme jako faktury ${vatPayer ? 'plátce' : 'neplátce'} DPH.`;
 }
 
-/**
- * The imported invoices the VAT turnover and the income summary will leave out: those of another IČO than the one the
- * app will take for the user's own, saved or of the newest invoice.
- */
-function otherIcoNumbers(invoices: ImportedInvoice[], stored: Invoice[], supplier: SupplierProfile | null): string[] {
-  const all = [...stored, ...invoices.map((invoice) => ({ ...invoice, id: '', savedAt: '' }))];
-  const own = compact(savedProfile({ supplier, invoices: all })?.party.ico ?? '');
-  const isOther = ({ ico }: Party) => own !== '' && ico !== '' && ico !== own;
-  return invoices.filter(({ supplier: { party } }) => isOther(party)).map(({ number }) => shortNumber(number));
+/** The IČO the overviews take for the user's own: the saved one, else that of the newest invoice. */
+function ownIco(supplier: SupplierProfile | null, invoices: Invoice[]): string {
+  return compact(savedProfile({ supplier, invoices })?.party.ico ?? '');
 }
+
+function hasOtherIco(own: string) {
+  return ({ supplier: { party } }: Pick<Invoice, 'supplier'>): boolean => {
+    const ico = compact(party.ico);
+    return own !== '' && ico !== '' && ico !== own;
+  };
+}
+
+/**
+ * The invoices the VAT turnover and the income summary will leave out for another IČO than the one the app will take
+ * for the user's own: the imported ones, and the stored ones that were counted until now. A stored one only drops out
+ * when no details are saved and the newest invoice comes from the file.
+ */
+function otherIcoNumbers(invoices: ImportedInvoice[], stored: Invoice[], supplier: SupplierProfile | null) {
+  const all = [...stored, ...invoices.map((invoice) => ({ ...invoice, id: '', savedAt: '' }))];
+  const isOther = hasOtherIco(ownIco(supplier, all));
+  const wasOther = hasOtherIco(ownIco(supplier, stored));
+  const numbers = (list: { number: string }[]) => list.map(({ number }) => shortNumber(number));
+  return {
+    imported: numbers(invoices.filter(isOther)),
+    stored: numbers(stored.filter((invoice) => isOther(invoice) && !wasOther(invoice))),
+  };
+}
+
+/** The warning about invoices saved earlier that the import would push out of the overviews. */
+export const STORED_LEFT_OUT =
+  'Na těchto fakturách, které už v Invoo máš, je jiné tvoje IČO než na nejnovější faktuře ze souboru. Po importu se ' +
+  'přestanou počítat do obratu pro DPH i do příjmů pro daňové přiznání. Nejdřív proto vyplň a ulož své údaje ' +
+  'v Nastavení, ať Invoo ví, které IČO platí.';
 
 function otherIcoText(profileSaved: boolean): string {
   const leftOut = 'Nezapočítají se do obratu pro DPH ani do příjmů pro daňové přiznání.';
@@ -218,9 +241,9 @@ export function planFakturoidImport(
     if (guess !== null) (guess === 'nonPayer' ? warnings : notes).add(guessNote(guess, vatPayer));
   }
 
-  for (const number of otherIcoNumbers(invoices, data.invoices, profile)) {
-    warnings.add(otherIcoText(profile !== null), number);
-  }
+  const otherIco = otherIcoNumbers(invoices, data.invoices, profile);
+  for (const number of otherIco.imported) warnings.add(otherIcoText(profile !== null), number);
+  for (const number of otherIco.stored) warnings.add(STORED_LEFT_OUT, number);
   const known = [...data.invoices, ...invoices];
   const offered = nextNumber(known, today);
   const free = nextNumber([...known, ...skippedNumbers], today);

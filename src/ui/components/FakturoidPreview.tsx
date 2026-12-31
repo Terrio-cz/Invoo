@@ -1,6 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { formatCzechDate } from '../../domain/dates';
-import { SKIP_IN_FILE, type FakturoidImportPlan, type FakturoidNote } from '../../domain/fakturoidImport';
+import {
+  SKIP_IN_FILE,
+  STORED_LEFT_OUT,
+  type FakturoidImportPlan,
+  type FakturoidNote,
+} from '../../domain/fakturoidImport';
 import { formatCzk } from '../../domain/money';
 import { CUSTOMERS, czechPlural, INVOICES, type PluralForms } from '../czechPlural';
 import { Unbroken } from './Unbroken';
@@ -38,12 +43,16 @@ function leadText({ invoices, firstDate, lastDate, totalCents, skipped, problem 
     : 'V souboru není žádná nová faktura, kterou by Invoo umělo přidat.';
 }
 
-/** An invoice saved earlier counts there as before; one whose number another invoice holds is missing like the rest. */
-function skippedFootnote(skipped: FakturoidNote[]): string | null {
+/**
+ * An invoice saved earlier counts there as before, unless a warning says the saved ones will stop counting; one whose
+ * number another invoice holds is missing like the rest.
+ */
+function skippedFootnote({ skipped, warnings }: FakturoidImportPlan): string | null {
   const inInvoo = skipped.filter(({ text }) => text === SKIP_IN_FILE.stored);
   if (inInvoo.length === skipped.length) return null;
   const missing = 'Přeskočené faktury se nepočítají do přehledu ani do obratu.';
-  return inInvoo.length > 0 ? `${missing} Ty, které už v Invoo máš, se počítají dál.` : missing;
+  const counted = inInvoo.length > 0 && !warnings.some(({ text }) => text === STORED_LEFT_OUT);
+  return counted ? `${missing} Ty, které už v Invoo máš, se počítají dál.` : missing;
 }
 
 function Note({ text, numbers }: FakturoidNote) {
@@ -71,7 +80,7 @@ export function FakturoidPreview({ plan, fileName, error, onConfirm, onCancel }:
   useEffect(() => lead.current?.focus({ preventScroll: true }), []);
   const { invoices, skipped, skippedCount, warnings, notes, supplier, newCustomers, problem } = plan;
   const importable = invoices.length > 0 && problem === null;
-  const footnote = skippedFootnote(skipped);
+  const footnote = skippedFootnote(plan);
 
   return (
     <div className="fakturoid__preview">

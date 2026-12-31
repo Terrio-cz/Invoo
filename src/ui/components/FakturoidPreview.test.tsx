@@ -70,6 +70,11 @@ describe('FakturoidPreview', () => {
     ['only ones missing in Invoo', [{ Currency: 'EUR' }], ['se nepočítají do přehledu']],
     ['only one whose number another invoice holds', [{ Number: 'zkušební' }], ['se nepočítají do přehledu']],
     ['both', [{ Number: 'stará' }, { Currency: 'EUR' }], ['se nepočítají do přehledu', 'se počítají dál']],
+    [
+      'both while the saved ones stop counting for another IČO',
+      [{ Number: 'stará' }, { Currency: 'EUR' }, { Number: '2026-12-001', 'Issued on': '2026-12-01' }],
+      ['se nepočítají do přehledu'],
+    ],
   ])('says which skipped invoices are missing from the overview: %s', (_, rows, said) => {
     const text = textOf(markup(rows));
     expect(['se nepočítají do přehledu', 'se počítají dál'].filter((part) => text.includes(part))).toEqual(said);
