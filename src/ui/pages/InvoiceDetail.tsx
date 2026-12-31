@@ -11,6 +11,7 @@ import { AdSlot } from '../components/AdSlot';
 import { Eyes } from '../components/Eyes';
 import { IconArrowLeft, IconCheck, IconCopy, IconDownload, IconPencil, IconTrash, IconUndo } from '../components/Icons';
 import { InvoicePaper } from '../components/InvoicePaper';
+import { IsdocDownload } from '../components/IsdocDownload';
 import { MarkDate } from '../components/MarkDate';
 import { NotFound } from '../components/NotFound';
 import { ReminderCard } from '../components/ReminderCard';
@@ -199,6 +200,7 @@ export function InvoiceDetail({ id }: { id: string }) {
               </button>
             </div>
             <p className="field__hint">Stáhnout PDF otevře tisk, kde zvolíš Uložit jako PDF.</p>
+            <IsdocDownload invoice={invoice} />
           </section>
 
           {reminder ? (

@@ -1,0 +1,35 @@
+.isdoc-download {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.isdoc-download .btn {
+  width: 100%;
+  font-size: 14px;
+}
+
+.isdoc-download__problem,
+.isdoc-download__remarks {
+  overflow-wrap: anywhere;
+}
+
+.isdoc-download__problem a,
+.isdoc-download__remarks a {
+  display: inline-block;
+  padding: 10px 0;
+  font-weight: 700;
+}
+
+/* Takes back the gap above it; hidden, the live region would not announce its first text. */
+.isdoc-download__remarks:empty {
+  margin-top: -6px;
+}
+
+/* The bar at the bottom of a phone would cover the message scrolled into view. */
+@media (max-width: 760px) {
+  .isdoc-download {
+    scroll-margin-bottom: calc(var(--tabbar-h) + 14px);
+  }
+}

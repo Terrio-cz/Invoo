@@ -57,6 +57,14 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   který by tabulkový program mohl převést na číslo, datum nebo pravdivostní hodnotu (třeba IČO s nulami, číslo faktury
   nebo název začínající číslicí), nese neviditelný tabulátor, text začínající jako vzorec apostrof. V LibreOffice při
   otevření zvol UTF-8, oddělovač středník a nezaškrtávej „Pole v uvozovkách jako text“. Export nenahrazuje zálohu
+- **Stáhnout ISDOC** v detailu faktury: soubor `.isdoc` (formát ISDOC 6.0.2), který si účetní načte do svého programu
+  a nemusí fakturu přepisovat. Vznikne v prohlížeči, nikam se neposílá, a nese stejné částky jako vytištěná faktura,
+  u plátce DPH s rozpisem podle sazeb, u neplátce bez DPH. Sleva z celé faktury je v něm jako samostatné řádky, pro
+  každou sazbu jeden. U položek v PDP chybí kód předmětu plnění, ten doplní účetní. Údaje k platbě nese jen faktura
+  placená převodem s platným českým číslem účtu; jiný způsob úhrady nebo nečitelný účet je v poznámce a Invoo to při
+  stažení řekne. Zaplacená faktura má v poznámce „Zaplaceno“ a datum úhrady, pokud ho Invoo zná. Zemi odběratele
+  soubor uvádí, jen když ji Invoo pozná z DIČ, nebo z IČO a českého PSČ. Na sazbu 0 %, kterou po převodu z Invokitu
+  nikdo nepotvrdil, Invoo při stažení upozorní. Když faktuře něco chybí, řekne místo souboru co a kde to doplnit
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
 - rozepsaná nová faktura přežije zavření stránky
 - data se můžou sama ukládat do souboru, který si připojíš, a při dalším otevření se z něj načíst; ve složce
@@ -275,6 +283,12 @@ vlastní doménu je potřeba nastavit i v Settings → Pages a v DNS.
 
 Písma Baloo 2 a Nunito jsou přibalená z balíčků Fontsource a šíří se pod licencí SIL Open Font License 1.1; plné znění
 je v `public/licenses/`.
+
+## Schéma ISDOC
+
+Soubory ISDOC se v testech ověřují proti oficiálnímu schématu z [isdoc.cz](https://isdoc.cz). Leží beze změny
+v `src/test/isdoc/isdoc-invoice-6.0.2.xsd`, jeho licence (volné použití a šíření se zachovanou hlavičkou) je v hlavičce
+souboru. Slouží jen testům, v sestavené aplikaci není.
 
 ## Instalace a offline
 
