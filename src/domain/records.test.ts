@@ -97,6 +97,12 @@ describe('saveInvoice', () => {
     expect(data.invoices.map((i) => i.number)).toEqual(['2026-09-003', '2026-09-002', '2026-09-001']);
   });
 
+  it('stores 2026-1000 above 2026-999', () => {
+    let data = saveInvoice(emptyAppData(), invoice('2026-1000'), 'a');
+    data = saveInvoice(data, invoice('2026-999'), 'b');
+    expect(data.invoices.map((i) => i.number)).toEqual(['2026-1000', '2026-999']);
+  });
+
   it('stores a copy: a later edit of the draft does not change the saved invoice', () => {
     const draft = invoice('2026-09-001');
     const data = saveInvoice(emptyAppData(), draft, 'a');
