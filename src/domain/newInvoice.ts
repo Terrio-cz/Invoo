@@ -2,6 +2,7 @@ import { addDays, diffDays } from './dates';
 import { emptyParty, type Invoice, type InvoiceItem } from './invoice';
 import { defaultAppearance } from './invoiceAppearance';
 import { nextNumber, uniqueInvoiceId, variableSymbolFor } from './invoiceNumber';
+import { isUncheckedZero } from './uncheckedZero';
 import { savedProfile, snapshotOf, type SupplierProfile } from './supplierProfile';
 import { defaultVatRate, raiseZeroRates } from './vatTreatment';
 
@@ -58,9 +59,11 @@ export function duplicateInvoice(source: Invoice, book: InvoiceBook, today: stri
   const blank = createBlankInvoice(book, today, newId);
   const term = Math.max(0, diffDays(source.issueDate, source.dueDate) || 0);
   const supplier = book.supplier ? blank.supplier : structuredClone(source.supplier);
-  // A copied line is a new line: the migrated rounding of the source does not carry over.
+  // A copied line is a new line: the migrated rounding of the source does not carry over. A payer's copy of a
+  // payer's migrated 0 % keeps the id, so the rate is still asked about.
+  const bothPayers = source.supplier.vatPayer && supplier.vatPayer;
   const items: InvoiceItem[] = source.items.map((item) => ({
-    id: newId(),
+    id: bothPayers && isUncheckedZero(item) ? item.id : newId(),
     description: item.description,
     quantity: item.quantity,
     unit: item.unit,
