@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="http://isdoc.cz/namespace/2013" version="6.0.2">
+  <DocumentType>1</DocumentType>
+  <ID>2026-09-001</ID>
+  <UUID>2ed6657d-e927-568b-95e1-2665a8aea6a2</UUID>
+  <IssuingSystem>Invoo (invoo.cz)</IssuingSystem>
+  <IssueDate>2026-09-02</IssueDate>
+  <VATApplicable>false</VATApplicable>
+  <ElectronicPossibilityAgreementReference/>
+  <LocalCurrencyCode>CZK</LocalCurrencyCode>
+  <CurrRate>1</CurrRate>
+  <RefCurrRate>1</RefCurrRate>
+  <AccountingSupplierParty>
+    <Party>
+      <PartyIdentification>
+        <ID>00001121</ID>
+      </PartyIdentification>
+      <PartyName>
+        <Name>Ukázka s.r.o.</Name>
+      </PartyName>
+      <PostalAddress>
+        <StreetName>Vymyšlená</StreetName>
+        <BuildingNumber>1</BuildingNumber>
+        <CityName>Praha</CityName>
+        <PostalZone>110 00</PostalZone>
+        <Country>
+          <IdentificationCode>CZ</IdentificationCode>
+          <Name>Česká republika</Name>
+        </Country>
+      </PostalAddress>
+    </Party>
+  </AccountingSupplierParty>
+  <AccountingCustomerParty>
+    <Party>
+      <PartyIdentification>
+        <ID/>
+      </PartyIdentification>
+      <PartyName>
+        <Name>Odběratel Test a.s.</Name>
+      </PartyName>
+      <PostalAddress>
+        <StreetName>Testovací</StreetName>
+        <BuildingNumber>5</BuildingNumber>
+        <CityName>Brno</CityName>
+        <PostalZone>602 00</PostalZone>
+        <Country>
+          <IdentificationCode>CZ</IdentificationCode>
+          <Name>Česká republika</Name>
+        </Country>
+      </PostalAddress>
+    </Party>
+  </AccountingCustomerParty>
+  <InvoiceLines>
+    <InvoiceLine>
+      <ID>1</ID>
+      <InvoicedQuantity unitCode="ks">10</InvoicedQuantity>
+      <LineExtensionAmount>8000.00</LineExtensionAmount>
+      <LineExtensionAmountTaxInclusive>8000.00</LineExtensionAmountTaxInclusive>
+      <LineExtensionTaxAmount>0.00</LineExtensionTaxAmount>
+      <UnitPrice>800.00</UnitPrice>
+      <UnitPriceTaxInclusive>800.0000</UnitPriceTaxInclusive>
+      <ClassifiedTaxCategory>
+        <Percent>0</Percent>
+        <VATCalculationMethod>0</VATCalculationMethod>
+        <VATApplicable>false</VATApplicable>
+      </ClassifiedTaxCategory>
+      <Item>
+        <Description>Vývoj</Description>
+      </Item>
+    </InvoiceLine>
+    <InvoiceLine>
+      <ID>2</ID>
+      <InvoicedQuantity>1</InvoicedQuantity>
+      <LineExtensionAmount>-800.00</LineExtensionAmount>
+      <LineExtensionAmountTaxInclusive>-800.00</LineExtensionAmountTaxInclusive>
+      <LineExtensionTaxAmount>0.00</LineExtensionTaxAmount>
+      <UnitPrice>-800.00</UnitPrice>
+      <UnitPriceTaxInclusive>-800.0000</UnitPriceTaxInclusive>
+      <ClassifiedTaxCategory>
+        <Percent>0</Percent>
+        <VATCalculationMethod>0</VATCalculationMethod>
+        <VATApplicable>false</VATApplicable>
+      </ClassifiedTaxCategory>
+      <Item>
+        <Description>Sleva z celé faktury 10 %</Description>
+      </Item>
+    </InvoiceLine>
+  </InvoiceLines>
+  <TaxTotal>
+    <TaxSubTotal>
+      <TaxableAmount>7200.00</TaxableAmount>
+      <TaxAmount>0.00</TaxAmount>
+      <TaxInclusiveAmount>7200.00</TaxInclusiveAmount>
+      <AlreadyClaimedTaxableAmount>0.00</AlreadyClaimedTaxableAmount>
+      <AlreadyClaimedTaxAmount>0.00</AlreadyClaimedTaxAmount>
+      <AlreadyClaimedTaxInclusiveAmount>0.00</AlreadyClaimedTaxInclusiveAmount>
+      <DifferenceTaxableAmount>7200.00</DifferenceTaxableAmount>
+      <DifferenceTaxAmount>0.00</DifferenceTaxAmount>
+      <DifferenceTaxInclusiveAmount>7200.00</DifferenceTaxInclusiveAmount>
+      <TaxCategory>
+        <Percent>0</Percent>
+        <VATApplicable>false</VATApplicable>
+        <LocalReverseChargeFlag>false</LocalReverseChargeFlag>
+      </TaxCategory>
+    </TaxSubTotal>
+    <TaxAmount>0.00</TaxAmount>
+  </TaxTotal>
+  <LegalMonetaryTotal>
+    <TaxExclusiveAmount>7200.00</TaxExclusiveAmount>
+    <TaxInclusiveAmount>7200.00</TaxInclusiveAmount>
+    <AlreadyClaimedTaxExclusiveAmount>0.00</AlreadyClaimedTaxExclusiveAmount>
+    <AlreadyClaimedTaxInclusiveAmount>0.00</AlreadyClaimedTaxInclusiveAmount>
+    <DifferenceTaxExclusiveAmount>7200.00</DifferenceTaxExclusiveAmount>
+    <DifferenceTaxInclusiveAmount>7200.00</DifferenceTaxInclusiveAmount>
+    <PayableRoundingAmount>0.00</PayableRoundingAmount>
+    <PaidDepositsAmount>0.00</PaidDepositsAmount>
+    <PayableAmount>7200.00</PayableAmount>
+  </LegalMonetaryTotal>
+  <PaymentMeans>
+    <Payment>
+      <PaidAmount>7200.00</PaidAmount>
+      <PaymentMeansCode>42</PaymentMeansCode>
+      <Details>
+        <PaymentDueDate>2026-09-16</PaymentDueDate>
+        <ID>19-2000145399</ID>
+        <BankCode>0800</BankCode>
+        <Name/>
+        <IBAN>CZ6508000000192000145399</IBAN>
+        <BIC/>
+        <VariableSymbol>202609001</VariableSymbol>
+      </Details>
+    </Payment>
+  </PaymentMeans>
+</Invoice>
