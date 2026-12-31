@@ -123,6 +123,14 @@ test('marking a late card paid keeps the focus on the board', async ({ page, con
   const cards = listPage.lateCards(page);
   await expect(cards).toHaveCount(2);
 
+  // "Připomenout" opens the invoice where its reminder is written.
+  await cards
+    .first()
+    .getByRole('link', { name: /^Připomenout fakturu/ })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Připomínka platby' })).toBeVisible();
+  await listPage.open(page);
+
   // The next late card takes the place; after the last one the heading says how the money stands.
   await cards
     .first()
