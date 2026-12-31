@@ -283,6 +283,11 @@ describe('zeroRateOrigin', () => {
     ['a payer saved it after a non-payer', [saved('2026-01', false), saved('2026-02', true)], 'payer'],
     ['only an older invoice at another price is left', [saved('2026-01', false, 9_000)], 'unknown'],
     ['no invoice holds it', [], 'unknown'],
+    [
+      "a payer's migrated row holds it",
+      [{ ...saved('2026-01', true), items: [{ ...item('Vývoj', '1', 10_000), id: '1' }] }],
+      'unknown',
+    ],
   ])('answers when %s', (_case, invoices, expected) => {
     expect(zeroRateOrigin(entry, invoices)).toBe(expected);
   });
