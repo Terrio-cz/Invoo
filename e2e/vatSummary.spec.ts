@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import type { Locator, Page } from '@playwright/test';
 import { blobTypes, recordBlobTypes } from './blobTypes';
 import { restoreBackup } from './forms';
@@ -129,6 +130,37 @@ test('the first press of the quarter switch on a page open over a quarter end', 
   await expect(panel.getByRole('heading', { level: 2 })).toHaveText('DPH z vystavených faktur za 3. čtvrtletí 2026');
 });
 
+test('the rounding of an imported invoice is in no base on the screen and in the CSV', async ({ page }) => {
+  const file = largestBackup('invoo', { reverseCharge: true });
+  const data = JSON.parse(file.buffer.toString('utf8')) as { invoices: { items: object[] }[] };
+  // As the import writes them: 1 000,00 at 21 % with 210,00 of VAT, and 0,48 off to match the original total.
+  data.invoices[0]!.items = [
+    { id: 'souhrn', description: 'Vývoj webu', quantity: '1', unit: 'ks', unitPriceCents: 100_000, vatRate: 21 },
+    { id: 'zaokrouhleni', description: 'Zaokrouhlení', quantity: '1', unit: '', unitPriceCents: -48, vatRate: 0 },
+  ];
+  const panel = await openList(page, { ...file, buffer: Buffer.from(JSON.stringify(data)) });
+  const rows = await open(panel);
+  await panel.getByLabel('Období').selectOption({ label: 'září 2026' });
+  await expect(rows).toHaveText([
+    /Sazba.*Základ.*DPH/,
+    /Sazba 21\s%.*1\s000,00\sKč.*210,00\sKč/,
+    /Celkem.*1\s000,00\sKč.*210,00\sKč/,
+  ]);
+  await expect(
+    panel.getByText(/^Zaokrouhlení z Fakturoidu \(-0,48\sKč\) není plnění, do základu ho nepočítáme\.$/),
+  ).toBeVisible();
+  await expect(panel.getByRole('region', { name: 'Započtené faktury' }).getByRole('cell', { name: /Kč$/ })).toHaveText([
+    /^1\s000,00\sKč$/,
+    /^210,00\sKč$/,
+  ]);
+
+  const download = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Stáhnout přehled CSV' }).click();
+  const csv = await readFile(await (await download).path(), 'utf8');
+  expect(csv).toContain(';1000;210;;;;;1000;210;"-0,48";;;\r\n');
+  expect(csv).toContain('\r\nSazba 21 %;1000;210\r\nCelkem;1000;210\r\n"Zaokrouhlení z Fakturoidu (-0,48');
+});
+
 /**
  * The largest backup's invoice with one item: an ordinary one and, each with a 300-character number, one counted, one
  * without a DUZP and one of another IČO.
@@ -147,7 +179,8 @@ function longNames() {
     customer: { ...invoice.customer, name: 'N'.repeat(300) },
     items,
   });
-  // The highest number gives the own IČO, so the one of another supplier sorts below it.
+  // The newest invoice gives the own IČO; with one issue date that is the highest number, so the one of another
+  // supplier sorts below it.
   const invoices = [
     { ...invoice, id: '2026-09-002', number: '2026-09-002', items },
     long('X'),

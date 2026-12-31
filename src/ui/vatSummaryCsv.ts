@@ -5,7 +5,7 @@ import type { SupplierProfile } from '../domain/supplierProfile';
 import { vatPeriodKey, type VatPeriod } from '../domain/vatPeriod';
 import type { VatEntry, VatSummary } from '../domain/vatSummary';
 import { INCOME_ALL_SUPPLIERS, INCOME_UNSAVED_PROFILE } from './texts';
-import { nonPayerText, VAT_NOTE, vatRowLabel, vatSummaryTitle } from './vatSummaryText';
+import { nonPayerText, VAT_NOTE, vatRoundingText, vatRowLabel, vatSummaryTitle } from './vatSummaryText';
 
 const HEADER: CsvCell[] = [
   'DUZP',
@@ -21,6 +21,7 @@ const HEADER: CsvCell[] = [
   'Základ v přenesené daňové povinnosti',
   'Základ celkem',
   'DPH celkem',
+  'Zaokrouhlení',
   'Nezapočtený základ',
   'Nezapočtená DPH',
   'Důvod nezapočtení',
@@ -30,22 +31,25 @@ const UNDATED = 'Bez DUZP';
 const OTHER_SUPPLIER = 'Jiné IČO dodavatele';
 
 /** A base and, except at 0 % and under the reverse charge, a VAT column per treatment; empty where unused. */
-function treatmentCells({ totals }: VatEntry): CsvCell[] {
+function treatmentCells({ totals, rates }: VatEntry): CsvCell[] {
   return VAT_TREATMENTS.flatMap((treatment): CsvCell[] => {
     if (treatment === 'reverseCharge') {
       return [totals.reverseChargeCents === undefined ? '' : { cents: totals.reverseChargeCents }];
     }
-    const rate = totals.rates.find((r) => r.rate === treatment);
+    const rate = rates.find((r) => r.rate === treatment);
     const base: CsvCell = rate ? { cents: rate.baseCents } : '';
     return treatment === 0 ? [base] : [base, rate ? { cents: rate.vatCents } : ''];
   });
 }
 
-/** `excluded` is why the invoice does not count; '' for one that does. */
+/**
+ * `excluded` is why the invoice does not count; '' for one that does. The rounding of an imported invoice is in no
+ * base, so a counted row adds up to the invoice's total only with its own column.
+ */
 function row(entry: VatEntry, excluded: string): CsvCell[] {
-  const { invoice, totals } = entry;
-  const amounts: CsvCell[] = [{ cents: totals.baseCents }, { cents: totals.vatCents }];
-  const counted = [...treatmentCells(entry), ...amounts];
+  const { invoice, totals, baseCents, roundingCents } = entry;
+  const amounts: CsvCell[] = [{ cents: baseCents }, { cents: totals.vatCents }];
+  const counted = [...treatmentCells(entry), ...amounts, roundingCents === 0 ? '' : { cents: roundingCents }];
   return [
     { isoDate: invoice.taxableSupplyDate },
     invoice.number,
@@ -79,6 +83,7 @@ export function vatSummaryCsv(
     figures.push([vatRowLabel(treatment), { cents: baseCents }, vatCents === null ? '' : { cents: vatCents }]);
   }
   figures.push(['Celkem', { cents: counted.baseCents }, { cents: counted.vatCents }]);
+  if (counted.roundingCents !== 0) figures.push([vatRoundingText(counted.roundingCents)]);
   for (const [group, reason] of [
     [undated, UNDATED],
     [otherSupplier, OTHER_SUPPLIER],

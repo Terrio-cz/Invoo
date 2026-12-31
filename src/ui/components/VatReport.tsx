@@ -5,7 +5,14 @@ import type { SupplierProfile } from '../../domain/supplierProfile';
 import type { VatEntry, VatGroup, VatSummary } from '../../domain/vatSummary';
 import { toHash } from '../router';
 import { INCOME_ALL_SUPPLIERS, INCOME_UNSAVED_PROFILE } from '../texts';
-import { nonPayerText, VAT_NOTE, vatPeriodLabel, vatRowLabel, vatSummaryTitle } from '../vatSummaryText';
+import {
+  nonPayerText,
+  VAT_NOTE,
+  vatPeriodLabel,
+  vatRoundingText,
+  vatRowLabel,
+  vatSummaryTitle,
+} from '../vatSummaryText';
 
 // Focusable wrappers so that a keyboard can scroll a table wider than a phone, and explicit table roles because the
 // narrow layout changes `display`, which drops the implicit table semantics.
@@ -88,7 +95,7 @@ function InvoiceTable({ titleId, title, entries }: { titleId: string; title: str
           </tr>
         </thead>
         <tbody role="rowgroup">
-          {entries.map(({ invoice, totals }) => (
+          {entries.map(({ invoice, totals, baseCents }) => (
             <tr key={invoice.id} role="row">
               <td role="cell" className="vat-summary__date">
                 {formatCzechDate(invoice.taxableSupplyDate) || '–'}
@@ -100,7 +107,7 @@ function InvoiceTable({ titleId, title, entries }: { titleId: string; title: str
                 {invoice.customer.name}
               </td>
               <td role="cell" className="num vat-summary__base">
-                {formatCzk(totals.baseCents)}
+                {formatCzk(baseCents)}
               </td>
               <td role="cell" className="num vat-summary__vat">
                 {formatCzk(totals.vatCents)}
@@ -118,7 +125,7 @@ const sums = ({ baseCents, vatCents }: VatGroup) => `základ ${formatCzk(baseCen
 interface VatReportProps {
   summary: VatSummary;
   profile: SupplierProfile | null;
-  /** False when `profile` is only taken from the invoice with the highest number. */
+  /** False when `profile` is only taken from the newest invoice. */
   profileSaved: boolean;
   today: string;
 }
@@ -145,6 +152,7 @@ export function VatReport({ summary, profile, profileSaved, today }: VatReportPr
       {counted.entries.length > 0 ? (
         <>
           <RateTable group={counted} />
+          {counted.roundingCents !== 0 && <p>{vatRoundingText(counted.roundingCents)}</p>}
           <InvoiceTable titleId="vs-counted" title="Započtené faktury" entries={counted.entries} />
         </>
       ) : (

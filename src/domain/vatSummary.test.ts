@@ -96,6 +96,81 @@ describe('vatSummary', () => {
     const invoices = [payer('2026-1000', '2026-10-05'), payer('2026-999', '2026-10-05')];
     expect(numbers(vatSummary(invoices, ICO, OCTOBER).counted.entries)).toEqual(['2026-999', '2026-1000']);
   });
+
+  describe('with the rounding of an imported invoice', () => {
+    // 1 000,00 at 21 % is 210,00 of VAT; the import took 0,48 off to reach the 1 209,52 of the original.
+    const imported = (number: string, roundingCents = -48, overrides: Partial<Invoice> = {}) =>
+      payer(number, '2026-10-05', {
+        items: [
+          fixtureItem('Vývoj webu', '1', 100_000, 21, 'souhrn'),
+          fixtureItem('Zaokrouhlení', '1', roundingCents, 0, 'zaokrouhleni'),
+        ],
+        ...overrides,
+      });
+
+    it('keeps it out of every base and makes no 0 % row of it', () => {
+      const { counted } = vatSummary([imported('1')], ICO, OCTOBER);
+      expect(counted.rows).toEqual([{ treatment: 21, baseCents: 100_000, vatCents: 21_000 }]);
+      expect([counted.baseCents, counted.vatCents, counted.roundingCents]).toEqual([100_000, 21_000, -48]);
+      expect(counted.entries.map((entry) => [entry.baseCents, entry.roundingCents])).toEqual([[100_000, -48]]);
+    });
+
+    it('leaves a real 0 % line alone in the 0 % row', () => {
+      const invoice = imported('1');
+      invoice.items.push(fixtureItem('Poštovné', '1', 20_000, 0));
+      const { counted } = vatSummary([invoice], ICO, OCTOBER);
+      expect(counted.rows).toEqual([
+        { treatment: 21, baseCents: 100_000, vatCents: 21_000 },
+        { treatment: 0, baseCents: 20_000, vatCents: 0 },
+      ]);
+      expect([counted.baseCents, counted.roundingCents]).toEqual([120_000, -48]);
+    });
+
+    it('takes the bases as the invoice prints them once it has an invoice discount', () => {
+      // 100,00 off 999,60 + 0,48 splits 99,95 and 0,05: 899,65 with 188,93 of VAT (188,9265) and 0,43 at 0 %.
+      const invoice = imported('1', 48, {
+        items: [
+          fixtureItem('Vývoj webu', '1', 99_960, 21, 'souhrn'),
+          fixtureItem('Zaokrouhlení', '1', 48, 0, 'zaokrouhleni'),
+        ],
+        discount: { kind: 'amount', cents: 10_000 },
+      });
+      const { counted } = vatSummary([invoice], ICO, OCTOBER);
+      expect(counted.rows).toEqual([
+        { treatment: 21, baseCents: 89_965, vatCents: 18_893 },
+        { treatment: 0, baseCents: 43, vatCents: 0 },
+      ]);
+      expect([counted.baseCents, counted.roundingCents]).toEqual([90_008, 0]);
+    });
+
+    it('makes no 0 % row of two roundings that cancel out', () => {
+      const { counted } = vatSummary([imported('1', -48), imported('2', 48)], ICO, OCTOBER);
+      expect(counted.rows).toEqual([{ treatment: 21, baseCents: 200_000, vatCents: 42_000 }]);
+      expect([counted.baseCents, counted.roundingCents]).toEqual([200_000, 0]);
+    });
+
+    it('keeps it out of the sums of the invoices left out too', () => {
+      const { supplier } = fixtureReverseCharge();
+      const other = { ...supplier, party: { ...supplier.party, ico: '90000005' } };
+      const summary = vatSummary(
+        [imported('undated', -48, { taxableSupplyDate: '' }), imported('other', 48, { supplier: other })],
+        ICO,
+        OCTOBER,
+      );
+      for (const group of [summary.undated, summary.otherSupplier]) {
+        expect(group.rows).toEqual([{ treatment: 21, baseCents: 100_000, vatCents: 21_000 }]);
+        expect([group.baseCents, group.vatCents]).toEqual([100_000, 21_000]);
+      }
+    });
+
+    it('counts a rounding row rewritten into an ordinary line as a supply', () => {
+      const invoice = imported('1');
+      invoice.items[1] = fixtureItem('Poštovné', '1', 48, 0, 'zaokrouhleni');
+      const { counted } = vatSummary([invoice], ICO, OCTOBER);
+      expect(counted.rows).toContainEqual({ treatment: 0, baseCents: 48, vatCents: 0 });
+      expect([counted.baseCents, counted.roundingCents]).toEqual([100_048, 0]);
+    });
+  });
 });
 
 describe('vatPeriods', () => {

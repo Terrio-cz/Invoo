@@ -3,6 +3,7 @@ import type { Invoice } from '../domain/invoice';
 import type { VatPeriod } from '../domain/vatPeriod';
 import { vatSummary } from '../domain/vatSummary';
 import { fixtureInvoice, fixtureItem, fixtureProfile, fixtureReverseCharge } from '../test/invoiceFixture';
+import { accountantCsv } from './accountantExport';
 import { vatSummaryCsv, vatSummaryFileName } from './vatSummaryCsv';
 
 const OCTOBER: VatPeriod = { kind: 'month', year: 2026, month: 10 };
@@ -34,11 +35,11 @@ describe('vatSummaryCsv', () => {
       '\ufeff' +
         [
           'DUZP;Číslo faktury;Datum vystavení;Odběratel;DIČ odběratele;Základ 21 %;DPH 21 %;Základ 12 %;DPH 12 %;' +
-            'Základ 0 %;Základ v přenesené daňové povinnosti;Základ celkem;DPH celkem;Nezapočtený základ;' +
-            'Nezapočtená DPH;Důvod nezapočtení',
-          `2026-10-31;"\t2026-09-001";${tail};6120;"1285,20";225;27;90;1620;8055;"1312,20";;;`,
-          `;"\t2026-09-002";${tail};;;;;;;;;100;21;Bez DUZP`,
-          `2026-10-05;"\t2026-09-003";${tail};;;;;;;;;200;24;Jiné IČO dodavatele`,
+            'Základ 0 %;Základ v přenesené daňové povinnosti;Základ celkem;DPH celkem;Zaokrouhlení;' +
+            'Nezapočtený základ;Nezapočtená DPH;Důvod nezapočtení',
+          `2026-10-31;"\t2026-09-001";${tail};6120;"1285,20";225;27;90;1620;8055;"1312,20";;;;`,
+          `;"\t2026-09-002";${tail};;;;;;;;;;100;21;Bez DUZP`,
+          `2026-10-05;"\t2026-09-003";${tail};;;;;;;;;;200;24;Jiné IČO dodavatele`,
           '',
           'DPH z vystavených faktur za říjen 2026',
           'Od;2026-10-01',
@@ -68,6 +69,68 @@ describe('vatSummaryCsv', () => {
   ])('carries the warning of the screen when %s', (_, ico, saved, warning) => {
     const file = vatSummaryCsv(vatSummary([], ico, OCTOBER), profile, saved, '2026-11-05');
     expect(file).toContain(`\r\nUpozornění;"${warning}`);
+  });
+
+  describe('with the rounding of an imported invoice', () => {
+    // 1 000,00 at 21 % with 210,00 of VAT and a rounding of 0,48 down or up.
+    const imported = (number: string, roundingCents: number, overrides: Partial<Invoice> = {}) =>
+      fixtureReverseCharge({
+        id: number,
+        number,
+        taxableSupplyDate: '2026-10-05',
+        discount: undefined,
+        items: [
+          fixtureItem('Vývoj webu', '1', 100_000, 21, 'souhrn'),
+          fixtureItem('Zaokrouhlení', '1', roundingCents, 0, 'zaokrouhleni'),
+        ],
+        ...overrides,
+      });
+    const tail = '2026-09-02;Odběratel Test a.s.;CZ90000005';
+
+    it('gives it its own column, the bases without it and the sentence of the screen', () => {
+      const lines = csv([imported('1', -48), imported('2', -48, { taxableSupplyDate: '' })]).split('\r\n');
+      expect(lines.slice(1, 3)).toEqual([
+        `2026-10-05;1;${tail};1000;210;;;;;1000;210;"-0,48";;;`,
+        `;2;${tail};;;;;;;;;;1000;210;Bez DUZP`,
+      ]);
+      expect(lines.slice(10, 14)).toEqual([
+        'Sazba 21 %;1000;210',
+        'Celkem;1000;210',
+        '"Zaokrouhlení z Fakturoidu (-0,48\u00a0Kč) není plnění, do základu ho nepočítáme."',
+        'Bez DUZP (nezapočteno);1000;210',
+      ]);
+    });
+
+    it('writes each rounding but no sentence when they cancel out', () => {
+      const file = csv([imported('1', -48), imported('2', 48)]);
+      expect(file).toContain(';2000;420\r\n');
+      expect(file).toContain(';1000;210;"-0,48";;;\r\n');
+      expect(file).toContain(';1000;210;"0,48";;;\r\n');
+      expect(file).not.toContain('Zaokrouhlení z Fakturoidu');
+      expect(file).not.toContain('Sazba 0 %');
+    });
+
+    it('gives the bases and the rounding of the accountant export, invoice by invoice', () => {
+      const withSupply = imported('2', 48);
+      withSupply.items.push(fixtureItem('Poštovné', '1', 20_000, 0));
+      const invoices = [
+        imported('1', -48),
+        withSupply,
+        imported('3', 48, { discount: { kind: 'amount', cents: 10_000 } }),
+        fixtureReverseCharge({ id: '4', number: '4', taxableSupplyDate: '2026-10-05' }),
+      ];
+      const cells = (file: string) =>
+        file
+          .split('\r\n')
+          .slice(1, 1 + invoices.length)
+          .map((line) => line.split(';'));
+      // From "Základ 21 %" to the base under the reverse charge, then "Zaokrouhlení".
+      const ours = cells(csv(invoices)).map((row) => [row[1], ...row.slice(5, 11), row[13]]);
+      const theirs = cells(accountantCsv(invoices, '2026-11-05')).map((row) => [row[0], ...row.slice(7, 13), row[14]]);
+      expect(ours).toEqual(theirs);
+      expect(ours[0]).toEqual(['1', '1000', '210', '', '', '', '', '"-0,48"']);
+      expect(ours[1]).toEqual(['2', '1000', '210', '', '', '200', '', '"0,48"']);
+    });
   });
 
   it('states the number of own non-payer invoices', () => {

@@ -1,4 +1,5 @@
 import type { VatTreatment } from '../domain/invoice';
+import { formatCzk } from '../domain/money';
 import type { VatPeriod } from '../domain/vatPeriod';
 import { czechPlural, INVOICES } from './czechPlural';
 
@@ -23,6 +24,11 @@ export function vatSummaryTitle(period: VatPeriod): string {
 
 export function nonPayerText(count: number): string {
   return `Faktury vystavené jako neplátce DPH se nepočítají, v tomhle období podle data vystavení: ${czechPlural(count, INVOICES)}.`;
+}
+
+/** Why the bases of an imported invoice do not add up to its total. */
+export function vatRoundingText(cents: number): string {
+  return `Zaokrouhlení z Fakturoidu (${formatCzk(cents)}) není plnění, do základu ho nepočítáme.`;
 }
 
 export const VAT_NOTE =

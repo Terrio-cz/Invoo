@@ -1,7 +1,8 @@
 import { isIsoDate } from './dates';
+import { importedRoundingCents, isImportedRounding } from './importedItems';
 import { VAT_TREATMENTS, type Invoice, type VatTreatment } from './invoice';
 import { compareInvoiceNumbers } from './invoiceSort';
-import { invoiceTotals, type Totals } from './invoiceTotals';
+import { filledItems, invoiceTotals, type RateTotal, type Totals } from './invoiceTotals';
 import { hasOwnIco, isOwnSupplier } from './ownSupplier';
 import { periodRange, type DateRange } from './period';
 import { lastFinishedVatPeriod, vatPeriodKey, vatPeriodOf, type VatPeriod, type VatPeriodKind } from './vatPeriod';
@@ -9,6 +10,12 @@ import { lastFinishedVatPeriod, vatPeriodKey, vatPeriodOf, type VatPeriod, type 
 export interface VatEntry {
   invoice: Invoice;
   totals: Totals;
+  /** The rates of the invoice without the rounding an import wrote, which is no supply; no 0 % rate of it alone. */
+  rates: RateTotal[];
+  /** The base of the invoice without that rounding. */
+  baseCents: number;
+  /** 0 also with an invoice discount: it is spread over the rounding, which then stays in the 0 % base. */
+  roundingCents: number;
 }
 
 export interface VatRow {
@@ -25,6 +32,8 @@ export interface VatGroup {
   /** Every base, the 0 % and the reverse charge included. */
   baseCents: number;
   vatCents: number;
+  /** What the imports' roundings left out of the bases add up to. */
+  roundingCents: number;
 }
 
 export interface VatSummary {
@@ -49,7 +58,7 @@ function row(entries: readonly VatEntry[], treatment: VatTreatment): VatRow | nu
     if (bases.length === 0) return null;
     return { treatment, baseCents: bases.reduce((sum, cents) => sum + cents, 0), vatCents: null };
   }
-  const rates = entries.flatMap(({ totals }) => totals.rates.filter(({ rate }) => rate === treatment));
+  const rates = entries.flatMap((entry) => entry.rates.filter(({ rate }) => rate === treatment));
   if (rates.length === 0) return null;
   return {
     treatment,
@@ -62,22 +71,32 @@ function group(entries: VatEntry[]): VatGroup {
   return {
     entries,
     rows: VAT_TREATMENTS.flatMap((treatment) => row(entries, treatment) ?? []),
-    baseCents: entries.reduce((sum, { totals }) => sum + totals.baseCents, 0),
+    baseCents: entries.reduce((sum, { baseCents }) => sum + baseCents, 0),
     vatCents: entries.reduce((sum, { totals }) => sum + totals.vatCents, 0),
+    roundingCents: entries.reduce((sum, { roundingCents }) => sum + roundingCents, 0),
   };
+}
+
+function entry(invoice: Invoice): VatEntry {
+  const totals = invoiceTotals(invoice);
+  const roundingCents = importedRoundingCents(invoice);
+  const rates = totals.rates.flatMap((rate) => {
+    if (rate.rate !== 0 || roundingCents === 0) return rate;
+    const supply = filledItems(invoice.items).some((item) => item.vatRate === 0 && !isImportedRounding(item));
+    return supply ? { ...rate, baseCents: rate.baseCents - roundingCents } : [];
+  });
+  return { invoice, totals, rates, baseCents: totals.baseCents - roundingCents, roundingCents };
 }
 
 /**
  * Output VAT of issued invoices by their DUZP. Every figure is added from what each invoice itself prints, so VAT is
- * never computed from the base of a whole period.
+ * never computed from the base of a whole period. Only the rounding of an imported invoice is kept out of the bases.
  */
 export function vatSummary(invoices: readonly Invoice[], ico: string, period: VatPeriod): VatSummary {
   // Never null for a month or a quarter.
   const range = periodRange(period)!;
   const inRange = (date: string) => isIsoDate(date) && range.from <= date && date <= range.to;
-  const payer = invoices
-    .filter((invoice) => invoice.supplier.vatPayer)
-    .map((invoice) => ({ invoice, totals: invoiceTotals(invoice) }));
+  const payer = invoices.filter((invoice) => invoice.supplier.vatPayer).map(entry);
   const ordered = payer.sort(
     (a, b) =>
       byText(a.invoice.taxableSupplyDate, b.invoice.taxableSupplyDate) ||
