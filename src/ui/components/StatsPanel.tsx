@@ -7,6 +7,7 @@ import { useStore } from '../StoreProvider';
 import { IncomeSummary } from './IncomeSummary';
 import { PaymentStats } from './PaymentStats';
 import { VatTurnover } from './VatTurnover';
+import './statsPanel.css';
 
 const MONTH = new Intl.DateTimeFormat('cs-CZ', { month: 'short' });
 const TOP_CUSTOMERS = 5;
@@ -61,7 +62,7 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
         </ul>
         <PaymentStats invoices={invoices} />
       </section>
-      <IncomeSummary invoices={invoices} profile={profile} today={today} />
+      <IncomeSummary invoices={invoices} profile={profile} profileSaved={data.supplier !== null} today={today} />
     </>
   );
 }

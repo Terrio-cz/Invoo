@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { blobTypes, recordBlobTypes } from './blobTypes';
 import { restoreBackup } from './forms';
 import { largestBackup } from './largestBackup';
-import { expectOneA4Page, pdfPageTexts } from './pdf';
+import { expectOneA4Page, pdfPages } from './pdf';
 import { expect, test } from './test';
 
 test('the income summary prints alone on one page and downloads as CSV', async ({ page }) => {
@@ -57,20 +57,20 @@ test('the income summary prints alone on one page and downloads as CSV', async (
 });
 
 /** The largest backup's invoice repeated, one item each, paid on one day. */
-function manyPaid(count: number, customerName: string) {
+function manyPaid(count: number, customerName: string, firstNumber?: string) {
   const file = largestBackup('invoo', { paidAt: '2026-03-10', customer: { name: customerName, street: 'Zkušební 1' } });
   const data = JSON.parse(file.buffer.toString('utf8')) as { invoices: { items: unknown[] }[] };
   const invoice = data.invoices[0]!;
   const invoices = Array.from({ length: count }, (_, i) => {
-    const number = `2026-${String(i + 1).padStart(4, '0')}`;
-    return { ...invoice, id: number, number, items: invoice.items.slice(0, 1) };
+    const id = `2026-${String(i + 1).padStart(4, '0')}`;
+    return { ...invoice, id, number: (i === 0 && firstNumber) || id, items: invoice.items.slice(0, 1) };
   });
   return { ...file, buffer: Buffer.from(JSON.stringify({ ...data, invoices })) };
 }
 
-async function openList(page: Page, count: number, customerName = 'Odběratel Test a.s.') {
+async function openList(page: Page, count: number, customerName = 'Odběratel Test a.s.', firstNumber?: string) {
   await page.goto('./');
-  await restoreBackup(page, manyPaid(count, customerName));
+  await restoreBackup(page, manyPaid(count, customerName, firstNumber));
   await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
   return page.locator('.income-summary');
 }
@@ -114,7 +114,49 @@ test('a long printed summary repeats the table header on every page of the table
     window.print = () => {};
   });
   await panel.getByRole('button', { name: 'Vytisknout nebo uložit PDF' }).click();
-  const tablePages = (await pdfPageTexts(page)).filter((text) => /2026-\d{4}/.test(text));
+  const tablePages = (await pdfPages(page)).map(({ text }) => text).filter((text) => /2026-\d{4}/.test(text));
   expect(tablePages.length).toBeGreaterThanOrEqual(3);
   expect(tablePages.filter((text) => !/FakturaVystavenoOdběratel/i.test(text))).toEqual([]);
+});
+
+for (const width of [375, 521, 760, 761]) {
+  test(`every amount lies inside the panel at ${width} px next to a long invoice number`, async ({ page }) => {
+    const panel = await openList(page, 2, 'Odběratel Test a.s.', 'X'.repeat(90));
+    await page.setViewportSize({ width, height: 800 });
+    await panel.locator('summary').click();
+    const amounts = panel.getByRole('cell', { name: /Kč$/ });
+    await expect(amounts).toHaveCount(2);
+    const table = (await panel.getByRole('region', { name: 'Započtené faktury' }).boundingBox())!;
+    for (const amount of await amounts.all()) {
+      const cell = (await amount.boundingBox())!;
+      expect(cell.x + cell.width).toBeLessThanOrEqual(table.x + table.width);
+    }
+    // One line of 14 px text: an ordinary number is not broken.
+    expect((await panel.getByRole('link', { name: '2026-0002' }).boundingBox())!.height).toBeLessThan(30);
+  });
+}
+
+test('a printed invoice number of 300 characters neither loses the amount nor shrinks the page', async ({ page }) => {
+  const panel = await openList(page, 2, 'Odběratel Test a.s.', 'X'.repeat(300));
+  await panel.locator('summary').click();
+  await page.evaluate(() => {
+    window.print = () => {};
+  });
+  await panel.getByRole('button', { name: 'Vytisknout nebo uložit PDF' }).click();
+  const pages = await pdfPages(page);
+  // Two rows of 2 000 Kč; the figures above them say 4 000, 2 400 and 1 600.
+  expect(
+    pages
+      .map(({ text }) => text)
+      .join('')
+      .match(/2000,00Kč/g),
+  ).toHaveLength(2);
+  expect(pages[0]!.pointsPerPx).toBeCloseTo(0.75, 3);
+});
+
+test('a long customer name in the statistics does not scroll the page sideways', async ({ page }) => {
+  await openList(page, 1, 'N'.repeat(200));
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expect(page.getByRole('heading', { name: 'Největší odběratelé' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });

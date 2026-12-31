@@ -1,8 +1,9 @@
 import { csvFile, type CsvCell } from '../domain/csv';
 import type { IncomeEntry, IncomeSummary } from '../domain/incomeSummary';
 import { lumpSum, type LumpSumRate } from '../domain/lumpSum';
+import { hasOwnIco } from '../domain/ownSupplier';
 import type { SupplierProfile } from '../domain/supplierProfile';
-import { INCOME_ALL_SUPPLIERS, INCOME_NOTE, INCOME_REFUNDS, LUMP_SUM_ACTIVITY } from './texts';
+import { INCOME_ALL_SUPPLIERS, INCOME_NOTE, INCOME_REFUNDS, INCOME_UNSAVED_PROFILE, LUMP_SUM_ACTIVITY } from './texts';
 
 const HEADER: CsvCell[] = [
   'Zaplaceno dne',
@@ -38,6 +39,7 @@ export function incomeSummaryCsv(
   summary: IncomeSummary,
   rate: LumpSumRate,
   profile: SupplierProfile | null,
+  profileSaved: boolean,
   today: string,
 ): string {
   const { year, counted, undated, otherSupplier } = summary;
@@ -48,8 +50,9 @@ export function incomeSummaryCsv(
     ['Stav k', { isoDate: today }],
   ];
   if (profile?.party.name) figures.push(['Dodavatel', profile.party.name]);
-  if (profile?.party.ico) figures.push(['IČO dodavatele', profile.party.ico]);
+  if (profile && hasOwnIco(profile.party.ico)) figures.push(['IČO dodavatele', profile.party.ico]);
   if (summary.allSuppliers) figures.push(['Upozornění', INCOME_ALL_SUPPLIERS]);
+  else if (!profileSaved) figures.push(['Upozornění', INCOME_UNSAVED_PROFILE]);
   figures.push(['Příjmy celkem', { cents: counted.cents }]);
   figures.push([`Výdaje paušálem ${rate} %: ${LUMP_SUM_ACTIVITY[rate]}`, expenses]);
   if (result) {

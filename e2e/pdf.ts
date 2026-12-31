@@ -1,11 +1,18 @@
 import { inflateSync } from 'node:zlib';
 import { expect, type Page } from '@playwright/test';
 
+export interface PdfPage {
+  /** Without whitespace. */
+  text: string;
+  /** The size of a CSS pixel on paper: 0.75 pt, less when Chromium shrank the content to fit. */
+  pointsPerPx: number;
+}
+
 /**
- * The text of every page as printed with the print CSS, without whitespace. Reads what Chromium writes: plain objects,
- * deflated streams and a ToUnicode map per font.
+ * Every page as printed with the print CSS. Reads what Chromium writes: plain objects, deflated streams and a
+ * ToUnicode map per font.
  */
-export async function pdfPageTexts(page: Page): Promise<string[]> {
+export async function pdfPages(page: Page): Promise<PdfPage[]> {
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
   const objects = new Map(
     [...pdf.matchAll(/(?:^|\n)(\d+) 0 obj\b([\s\S]*?)\bendobj/g)].map((match) => [match[1]!, match[2]!]),
@@ -64,7 +71,15 @@ export async function pdfPageTexts(page: Page): Promise<string[]> {
     const source = object(id);
     const resources = /\/Resources (\d+) 0 R/.exec(source)?.[1];
     const contents = /\/Contents (\d+) 0 R/.exec(source)?.[1] ?? '';
-    return textOf(stream(contents), resources ? object(resources) : source).replace(/\s/g, '');
+    const content = stream(contents);
+    // The page's own transform and the content's inside it.
+    const [pageScale, contentScale] = [...content.matchAll(/([\d.]+) 0 0 -?[\d.]+ -?[\d.]+ -?[\d.]+ cm/g)].map(
+      (match) => Number(match[1]),
+    );
+    return {
+      text: textOf(content, resources ? object(resources) : source).replace(/\s/g, ''),
+      pointsPerPx: pageScale! * contentScale!,
+    };
   });
 }
 

@@ -22,7 +22,7 @@ describe('incomeSummaryCsv', () => {
       fixtureDiscounted({ id: 'b', number: '2026-09-002', paid: true, paidAt: '2026-10-01' }),
       fixtureInvoice({ id: 'c', number: '2026-09-003', paid: true }),
     ];
-    expect(incomeSummaryCsv(incomeSummary(invoices, '00001121', 2026), 60, fixtureProfile(), TODAY)).toBe(
+    expect(incomeSummaryCsv(incomeSummary(invoices, '00001121', 2026), 60, fixtureProfile(), true, TODAY)).toBe(
       '\ufeffZaplaceno dne;Číslo faktury;Datum vystavení;Odběratel;IČO odběratele;Dodavatel plátce DPH;' +
         'Částka na faktuře;Započtený příjem;Nezapočtená částka;Důvod nezapočtení\r\n' +
         '2026-03-01;"\t2026-09-001";2026-09-02;Odběratel Test a.s.;;ne;8000;8000;;\r\n' +
@@ -43,21 +43,21 @@ describe('incomeSummaryCsv', () => {
   });
 
   it('gives no estimate for a year without verified caps', () => {
-    const csv = incomeSummaryCsv(incomeSummary([], '00001121', 2022), 60, fixtureProfile(), TODAY);
+    const csv = incomeSummaryCsv(incomeSummary([], '00001121', 2022), 60, fixtureProfile(), true, TODAY);
     expect(csv).toContain(
       'Výdaje paušálem 60 %: ostatní živnosti;"neznámé, stropy pro rok 2022 Invoo nemá ověřené"\r\nPoznámka;',
     );
   });
 
   it('says that every supplier is counted when the settings have no IČO', () => {
-    const csv = incomeSummaryCsv(incomeSummary([], '  ', 2026), 60, null, TODAY);
+    const csv = incomeSummaryCsv(incomeSummary([], '  ', 2026), 60, null, true, TODAY);
     expect(csv).toContain(
       'Upozornění;"V Nastavení nemáš vyplněné IČO, proto se počítají faktury všech dodavatelů."\r\nPříjmy celkem;0',
     );
   });
 
   it('gives no such warning when the settings have an IČO', () => {
-    const csv = incomeSummaryCsv(incomeSummary([], '00001121', 2026), 60, fixtureProfile(), TODAY);
+    const csv = incomeSummaryCsv(incomeSummary([], '00001121', 2026), 60, fixtureProfile(), true, TODAY);
     expect(csv).not.toContain('Upozornění');
   });
 
@@ -67,7 +67,7 @@ describe('incomeSummaryCsv', () => {
       paidAt: '2026-04-01',
       items: [fixtureItem('Dobropis', '1', -200_000)],
     });
-    const csv = incomeSummaryCsv(incomeSummary([credit], '00001121', 2026), 60, fixtureProfile(), TODAY);
+    const csv = incomeSummaryCsv(incomeSummary([credit], '00001121', 2026), 60, fixtureProfile(), true, TODAY);
     expect(csv).toContain('Upozornění;"Vrácené platby převýšily příjmy, paušál je proto 0 Kč."\r\n');
   });
 
@@ -78,8 +78,29 @@ describe('incomeSummaryCsv', () => {
       paidAt: '2026-03-01',
       supplier: { ...supplier, party: { ...supplier.party, ico: '90000005' } },
     });
-    const csv = incomeSummaryCsv(incomeSummary([foreign], '00001121', 2026), 60, fixtureProfile(), TODAY);
+    const csv = incomeSummaryCsv(incomeSummary([foreign], '00001121', 2026), 60, fixtureProfile(), true, TODAY);
     expect(csv).toContain(';ne;8000;;8000;Jiné IČO dodavatele\r\n');
     expect(csv).toContain('Jiné IČO dodavatele (nezapočteno);8000\r\n');
+  });
+
+  it('writes no IČO row for an IČO of spaces only', () => {
+    const profile = fixtureProfile({ party: { ...fixtureProfile().party, ico: '   ' } });
+    const csv = incomeSummaryCsv(incomeSummary([], '   ', 2026), 60, profile, true, TODAY);
+    expect(csv).not.toContain('IČO dodavatele;');
+  });
+
+  const UNSAVED = 'V Nastavení nemáš uložený profil, za tvoje proto bereme IČO dodavatele z nejnovější faktury.';
+
+  it('says that the IČO comes from the newest invoice when no profile is saved', () => {
+    const csv = incomeSummaryCsv(incomeSummary([], '00001121', 2026), 60, fixtureProfile(), false, TODAY);
+    expect(csv).toContain(`Upozornění;"${UNSAVED}"\r\n`);
+  });
+
+  it.each([
+    ['the profile is saved', '00001121', true],
+    ['there is no IČO to take', '', false],
+  ])('says nothing about the newest invoice when %s', (_, ico, saved) => {
+    const csv = incomeSummaryCsv(incomeSummary([], ico, 2026), 60, fixtureProfile(), saved, TODAY);
+    expect(csv).not.toContain(UNSAVED);
   });
 });

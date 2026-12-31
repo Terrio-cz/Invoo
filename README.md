@@ -67,7 +67,7 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   se stropem 1 600 000, 1 200 000, 800 000 nebo 600 000 Kč a dílčí základ daně před odpočty. Stropy jsou ověřené pro
   roky 2023 až 2027, pro jiný rok se výdaje ani základ nepočítají. Zaplacené bez data úhrady a s jiným IČO dodavatele
   vypíše zvlášť se součtem a nezapočítá; faktury bez IČO dodavatele počítá jako tvoje. Nemáš-li v Nastavení IČO,
-  počítá faktury všech dodavatelů a upozorní na to. Přehled jde vytisknout nebo uložit do PDF a stáhnout jako CSV.
+  počítá faktury všech dodavatelů a upozorní na to. Bez uloženého profilu bere za tvoje IČO dodavatele z nejnovější faktury a také na to upozorní. Přehled jde vytisknout nebo uložit do PDF a stáhnout jako CSV.
   Počítá jen faktury z Invoo: fakturu zaplacenou hotově a označenou jako zaplacenou už obsahuje (nepřičítej ji znovu),
   částečně zaplacenou po označení počítá celou k jednomu datu; chybí v něm přijaté zálohy a příjmy, které v Invoo
   nefakturuješ. Počítá jednou sazbou z celého příjmu, nepočítá daň ani pojistné a není to daňová rada. Datum přijetí a

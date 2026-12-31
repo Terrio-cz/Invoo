@@ -18,11 +18,12 @@ import './incomeSummary.css';
 interface IncomeSummaryProps {
   invoices: Invoice[];
   profile: SupplierProfile | null;
+  profileSaved: boolean;
   today: string;
 }
 
 /** The yearly income for the tax return with the lump-sum estimate, collapsed until asked for. */
-export function IncomeSummary({ invoices, profile, today }: IncomeSummaryProps) {
+export function IncomeSummary({ invoices, profile, profileSaved, today }: IncomeSummaryProps) {
   const toast = useToast();
   const panel = useRef<HTMLDetailsElement>(null);
   const [year, setYear] = useState(() => defaultIncomeYear(today));
@@ -35,7 +36,7 @@ export function IncomeSummary({ invoices, profile, today }: IncomeSummaryProps) 
 
   const download = () => {
     const name = incomeSummaryFileName(year);
-    downloadText(incomeSummaryCsv(summary, rate, profile, today), name, 'text/csv;charset=utf-8');
+    downloadText(incomeSummaryCsv(summary, rate, profile, profileSaved, today), name, 'text/csv;charset=utf-8');
     toast(`Přehled se stahuje jako ${name}.`);
   };
 
@@ -71,7 +72,9 @@ export function IncomeSummary({ invoices, profile, today }: IncomeSummaryProps) 
         Rok {year}: {czechPlural(summary.counted.entries.length, INVOICES)}, {formatCzk(summary.counted.cents)}
       </p>
       {/* A closed panel renders no rows: the list page re-renders it on every search keystroke. */}
-      {open && <IncomeReport summary={summary} rate={rate} profile={profile} today={today} />}
+      {open && (
+        <IncomeReport summary={summary} rate={rate} profile={profile} profileSaved={profileSaved} today={today} />
+      )}
       <div className="income-summary__actions">
         <button
           type="button"

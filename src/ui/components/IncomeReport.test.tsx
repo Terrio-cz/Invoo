@@ -16,6 +16,7 @@ function render(invoices: Invoice[], year = 2026): string {
       summary={incomeSummary(invoices, '00001121', year)}
       rate={60}
       profile={fixtureProfile()}
+      profileSaved
       today="2026-12-31"
     />,
   ).replaceAll('\u00a0', ' ');
@@ -26,9 +27,46 @@ const ALL_SUPPLIERS = 'V Nastavení nemáš vyplněné IČO, proto se počítaj�
 describe('IncomeReport', () => {
   it.each(['', '   '])('says above the figures that every supplier counts when the own IČO is "%s"', (ico) => {
     const html = renderToStaticMarkup(
-      <IncomeReport summary={incomeSummary([], ico, 2026)} rate={60} profile={null} today="2026-12-31" />,
+      <IncomeReport
+        summary={incomeSummary([], ico, 2026)}
+        rate={60}
+        profile={null}
+        profileSaved={false}
+        today="2026-12-31"
+      />,
     );
     expect(html.split('<dl')[0]).toContain(ALL_SUPPLIERS);
+  });
+
+  const UNSAVED = 'V Nastavení nemáš uložený profil, za tvoje proto bereme IČO dodavatele z nejnovější faktury.';
+
+  function renderFor(ico: string, profileSaved: boolean): string {
+    const profile = fixtureProfile({ party: { ...fixtureProfile().party, ico } });
+    return renderToStaticMarkup(
+      <IncomeReport
+        summary={incomeSummary([], ico, 2026)}
+        rate={60}
+        profile={profile}
+        profileSaved={profileSaved}
+        today="2026-12-31"
+      />,
+    );
+  }
+
+  it('prints no empty IČO for an IČO of spaces only', () => {
+    expect(renderFor('   ', true)).not.toContain('IČO    ');
+    expect(renderFor('   ', true)).toContain('Ukázka s.r.o. · Stav k');
+  });
+
+  it('says that the IČO comes from the newest invoice when no profile is saved', () => {
+    expect(renderFor('00001121', false)).toContain(UNSAVED);
+  });
+
+  it.each([
+    ['the profile is saved', '00001121', true],
+    ['there is no IČO to take', '', false],
+  ])('says nothing about the newest invoice when %s', (_, ico, saved) => {
+    expect(renderFor(ico, saved)).not.toContain(UNSAVED);
   });
 
   it('gives no such warning when the own IČO is known', () => {

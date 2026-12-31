@@ -79,13 +79,23 @@
   white-space: nowrap;
 }
 
+.income-summary__number {
+  overflow-wrap: anywhere;
+}
+
+/* The minimum sits on the link: a table cell ignores its own. It keeps an ordinary number on one line. */
+.income-summary__number a {
+  display: inline-block;
+  min-width: 7.5em;
+}
+
 .income-summary__customer {
   min-width: 8em;
   overflow-wrap: anywhere;
 }
 
-/* A phone cannot hold five columns: a row becomes number and amount, the customer, then the dates. */
-@media screen and (max-width: 520px) {
+/* A narrow screen cannot hold five columns: a row becomes number and amount, the customer, then the dates. */
+@media screen and (max-width: 760px) {
   .income-summary table,
   .income-summary tbody {
     display: block;
@@ -122,8 +132,6 @@
 
   .income-summary td.income-summary__number {
     min-width: 0;
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 
   .income-summary__amount {

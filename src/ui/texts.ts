@@ -72,4 +72,7 @@ export const INCOME_NOTE =
 
 export const INCOME_ALL_SUPPLIERS = 'V Nastavení nemáš vyplněné IČO, proto se počítají faktury všech dodavatelů.';
 
+export const INCOME_UNSAVED_PROFILE =
+  'V Nastavení nemáš uložený profil, za tvoje proto bereme IČO dodavatele z nejnovější faktury.';
+
 export const INCOME_REFUNDS = 'Vrácené platby převýšily příjmy, paušál je proto 0 Kč.';
