@@ -6,6 +6,7 @@ import { createBlankInvoice } from './newInvoice';
 import { parseAppData } from '../storage/appDataSchema';
 import { LIMITS } from './limits';
 import {
+  asksAboutSavedZero,
   correctMarkDate,
   deleteCatalogItem,
   deleteCustomer,
@@ -260,6 +261,22 @@ describe('a new invoice next to the saved ones', () => {
     const edited = saveInvoice(second, { ...issued, note: 'úprava' }, 'c', false);
     expect(edited.invoices.map((i) => i.note)).toEqual(['', 'úprava']);
     expect(saveProblem(second, { ...issued, note: 'úprava' }, false)).toBeNull();
+  });
+});
+
+describe('asksAboutSavedZero', () => {
+  const catalog = [{ description: 'Vývoj', unit: 'ks', unitPriceCents: 10_000, vatRate: 0 as const }];
+  const writer = fixtureInvoice({
+    supplier: { ...fixtureInvoice().supplier, vatPayer: true },
+    items: [item('Vývoj', '1', 10_000)],
+  });
+
+  // The row's price was changed after the pick.
+  it.each([
+    ['asks when no invoice says whose 0 % the saved item holds', [], true],
+    ["does not ask about a payer's own 0 %", [writer], false],
+  ])('%s', (_case, invoices, expected) => {
+    expect(asksAboutSavedZero([item('Vývoj', '1', 12_000)], catalog, invoices)).toBe(expected);
   });
 });
 

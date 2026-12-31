@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isValidDic } from '../../czech/dic';
 import { isValidIco } from '../../czech/ico';
 import { addDays, diffDays, formatCzechDate } from '../../domain/dates';
@@ -17,10 +17,10 @@ import {
 import { parseItemPrice, parseItemQuantity } from '../../domain/itemInput';
 import { LIMITS } from '../../domain/limits';
 import { logoUrl } from '../../domain/logos';
-import { asksToCheckZero, withCheckedRows } from '../../domain/migratedRow';
+import { asksToCheckZero, isUncheckedZero, withCheckedRows } from '../../domain/migratedRow';
 import { centsToInput, formatCzk, formatQuantity } from '../../domain/money';
 import { adoptSupplier, createBlankInvoice, newItem, refreshDraft } from '../../domain/newInvoice';
-import { byDescription, byName, saveProblem, zeroRateOrigin } from '../../domain/records';
+import { asksAboutSavedZero, byDescription, byName, saveProblem, zeroRateOrigin } from '../../domain/records';
 import { completeSupplierSnapshot, savedProfile, snapshotOf } from '../../domain/supplierProfile';
 import {
   defaultVatRate,
@@ -285,6 +285,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     raisedInvoices.has(isNew ? NEW_INVOICE_DRAFT : copyKey(initial)),
   );
   const [unknownZero, setUnknownZero] = useState(false);
+  /** Rows whose rate the user chose, or filled from a saved item: nothing asks about their migrated 0 % any more. */
+  const [answered, setAnswered] = useState<ReadonlyMap<string, 'chosen' | 'picked'>>(() => new Map());
   /** The hints under the items as they were, kept while the mouse press that left a field lasts. */
   const [heldHints, setHeldHints] = useState<{ reverse: string | null; zero: string } | null>(null);
   const [mobileView, setMobileView] = useState<'form' | 'preview'>('form');
@@ -298,6 +300,21 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   // Derived, never stored by an effect: a tab in the background must not write the draft when the profile changes.
   const draft = isNew ? adoptSupplier(form, supplier) : form;
   const raising = isNew && raisesFilledRate(form.items, form.supplier.vatPayer, supplier.vatPayer);
+  // A reloaded new invoice has lost `unknownZero`, so the question is also read off its rows. A row that still asks
+  // as migrated, or whose rate the user chose, does not ask a second time.
+  const savedZero = useMemo(() => {
+    if (!isNew || !supplier.vatPayer) return false;
+    const rows = draft.items.filter((item) =>
+      answered.has(item.id) ? answered.get(item.id) === 'picked' : !isUncheckedZero(item),
+    );
+    return asksAboutSavedZero(rows, data.items, data.invoices);
+  }, [isNew, supplier.vatPayer, draft.items, answered, data.items, data.invoices]);
+  const answer = (id: string, how: 'chosen' | 'picked') => setAnswered((before) => new Map(before).set(id, how));
+  // The stored draft cannot keep `answered`; new ids say the same after a reload. The form keeps its ids (row keys).
+  const storeDraft = useCallback(
+    (current: Invoice) => saveDraft({ ...current, items: withCheckedRows(current.items, newRowId, answered) }),
+    [saveDraft, answered],
+  );
   const rememberRaised = () => {
     setRaisedBefore(true);
     if (isNew) raisedInvoices.add(NEW_INVOICE_DRAFT);
@@ -313,8 +330,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   // The unsaved new invoice survives a reload once the user changed something (this visit only while it cannot be
   // written to the browser).
   useEffect(() => {
-    if (isNew && form !== initial) saveDraft(form);
-  }, [isNew, form, initial, saveDraft]);
+    if (isNew && form !== initial) storeDraft(form);
+  }, [isNew, form, initial, storeDraft]);
 
   // A refused save points at its field: marked, announced and focused.
   useEffect(() => {
@@ -367,8 +384,10 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     reverse: reverseCharge ? REVERSE_CHARGE_HINT : null,
     zero: [
       raisedBefore || raising ? RAISED_HINT : null,
-      unknownZero ? UNKNOWN_ZERO_HINT : null,
-      asksToCheckZero(invoice) ? MIGRATED_ZERO_HINT : null,
+      unknownZero || savedZero ? UNKNOWN_ZERO_HINT : null,
+      asksToCheckZero({ ...invoice, items: invoice.items.filter((item) => !answered.has(item.id)) })
+        ? MIGRATED_ZERO_HINT
+        : null,
     ]
       .filter(Boolean)
       .join(' '),
@@ -387,6 +406,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
         setUnknownZero(true);
       }
     }
+    answer(id, 'picked');
     patchItem(id, { description, unit: entry.unit, unitPriceCents: entry.unitPriceCents, vatRate });
   };
 
@@ -426,7 +446,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     // That tab's save also removed the draft all tabs share, so the new invoice is written back as the draft:
     // reloaded before the next keystroke, this tab opens it again.
     const unstorable = (message: string) => {
-      if (isNew) saveDraft(draft);
+      if (isNew) storeDraft(draft);
       // The stored draft has the raised rates, so reopening it cannot tell they were raised.
       if (raising) rememberRaised();
       return refuse({ message, targetId: message.startsWith('Faktura s číslem') ? 'f-number' : 'items-sum' });
@@ -662,7 +682,10 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                   removable={draft.items.length > 1}
                   catalog={catalog}
                   error={errorFor(`i-desc-${item.id}`)}
-                  onChange={(changes) => patchItem(item.id, changes)}
+                  onChange={(changes) => {
+                    if ('vatRate' in changes) answer(item.id, 'chosen');
+                    patchItem(item.id, changes);
+                  }}
                   onPick={(description, entry, leaving) => pickItem(item.id, description, entry, leaving)}
                   onRemove={() => patch({ items: draft.items.filter((other) => other.id !== item.id) })}
                 />

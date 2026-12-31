@@ -19,8 +19,16 @@ export function asksToCheckZero({ items, supplier }: Pick<Invoice, 'items' | 'su
   return supplier.vatPayer && filledItems(items).some(isUncheckedZero);
 }
 
-/** The rows as checked by the user: migrated ids replaced, the same array when there is none. */
-export function withCheckedRows(items: InvoiceItem[], newId: () => string): InvoiceItem[] {
-  if (!items.some((item) => MIGRATED_ID.test(item.id))) return items;
-  return items.map((item) => (MIGRATED_ID.test(item.id) ? { ...item, id: newId() } : item));
+/**
+ * The rows as checked by the user: the migrated ids (of the `checked` rows only, when given) replaced, the same array
+ * when there is none.
+ */
+export function withCheckedRows(
+  items: InvoiceItem[],
+  newId: () => string,
+  checked?: Pick<ReadonlySet<string>, 'has'>,
+): InvoiceItem[] {
+  const replaced = (item: InvoiceItem) => MIGRATED_ID.test(item.id) && (checked?.has(item.id) ?? true);
+  if (!items.some(replaced)) return items;
+  return items.map((item) => (replaced(item) ? { ...item, id: newId() } : item));
 }

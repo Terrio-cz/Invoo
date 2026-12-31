@@ -158,8 +158,8 @@ beze změny.
 
 Sazba 0 % po registraci k DPH: položkám, které vznikly u neplátce, Invoo v kopii, rozepsané faktuře a při výběru
 uložené položky nastaví 21 % a upozorní na to; 0 %, které si zvolil plátce, zůstává. Invokit sazby DPH neznal, takže
-převedené položky mají 0 % i u plátce: sazbu jim Invoo nemění, ale žádá o její zkontrolování, dokud fakturu neuložíš
-v editoru. Vystaveným fakturám se částky nemění.
+převedené položky mají 0 % i u plátce: sazbu jim Invoo nemění, ale žádá o její zkontrolování, dokud u položky sazbu
+nezvolíš (nebo ji nevyplníš z uložené položky) nebo fakturu neuložíš v editoru. Vystaveným fakturám se částky nemění.
 
 ### Připojený soubor
 

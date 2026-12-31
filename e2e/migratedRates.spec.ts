@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { restoreBackup, saveInvoice } from './forms';
+import { fillNewInvoice, restoreBackup, saveInvoice } from './forms';
 import { expect, test } from './test';
 
 const MIGRATED_HINT = /Položky převedené z Invokitu mají sazbu 0 %/;
@@ -10,7 +10,12 @@ const CHECK_HINT = /Uložená položka měla sazbu 0 %/;
 function payerData() {
   const data = JSON.parse(readFileSync(new URL('./fixtures/backup-v1.json', import.meta.url), 'utf8')) as {
     items: object[];
-    invoices: { number: string; vatPayer: boolean; supplier: { dic: string } }[];
+    invoices: {
+      number: string;
+      vatPayer: boolean;
+      supplier: { dic: string };
+      items: object[];
+    }[];
   };
   data.invoices[0]!.vatPayer = true;
   data.invoices[0]!.supplier.dic = 'CZ90000005';
@@ -18,20 +23,21 @@ function payerData() {
   return data;
 }
 
-const payerBackup = () => ({
+const backup = (data: object) => ({
   name: 'zaloha.json',
   mimeType: 'application/json',
-  buffer: Buffer.from(JSON.stringify(payerData())),
+  buffer: Buffer.from(JSON.stringify(data)),
 });
 
 const nav = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name });
 const rate = (page: Page) => page.getByLabel('DPH', { exact: true });
+const description = (page: Page) => page.getByLabel('Popis', { exact: true });
 const duplicate = (page: Page) => page.getByRole('button', { name: 'Duplikovat' }).click();
 
 test('a copy of a migrated invoice asks about its 0 % until it is saved in the editor', async ({ page }) => {
   await page.goto('./');
-  await restoreBackup(page, payerBackup());
+  await restoreBackup(page, backup(payerData()));
   await nav(page, 'Faktury').click();
   await page.getByRole('link', { name: '2025-03-001', exact: true }).click();
   await duplicate(page);
@@ -54,17 +60,20 @@ test('a copy of a migrated invoice asks about its 0 % until it is saved in the e
 
 test('a payer who picks a migrated catalog item is asked to check its 0 %', async ({ page }) => {
   await page.goto('./');
-  await restoreBackup(page, payerBackup());
+  await restoreBackup(page, backup(payerData()));
   await nav(page, 'Nová faktura').click();
-  await page.getByLabel('Popis', { exact: true }).fill('Konzultace');
-  await page.getByLabel('Popis', { exact: true }).press('Tab');
+  await description(page).fill('Konzultace');
+  await description(page).press('Tab');
 
   await expect(rate(page)).toHaveValue('0');
   await expect(page.getByText(CHECK_HINT)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText(CHECK_HINT)).toBeVisible();
 });
 
-test("a payer's unsaved Invokit draft asks about its 0 %", async ({ page }) => {
-  const data = payerData();
+/** An unsaved Invokit draft next to the data it migrates with. */
+async function openWithDraft(page: Page, data: ReturnType<typeof payerData>) {
   const draft = { ...data.invoices[0], number: '2025-03-002' };
   // Before the first load: an empty start writes its own data and no longer migrates.
   await page.addInitScript(
@@ -75,8 +84,69 @@ test("a payer's unsaved Invokit draft asks about its 0 %", async ({ page }) => {
     [JSON.stringify(data), JSON.stringify(draft)],
   );
   await page.goto('./');
+}
+
+test("a payer's unsaved Invokit draft asks about its 0 %", async ({ page }) => {
+  await openWithDraft(page, payerData());
   await nav(page, 'Nová faktura').click();
 
   await expect(page.getByLabel('Číslo faktury')).toHaveValue('2025-03-002');
   await expect(page.getByText(MIGRATED_HINT)).toBeVisible();
+});
+
+test('a refused save keeps the focus on the faulty migrated row and the question', async ({ page }) => {
+  await openWithDraft(page, payerData());
+  await nav(page, 'Nová faktura').click();
+  await page.getByLabel('Typ slevy', { exact: true }).first().selectOption('Kč');
+  const discount = page.getByLabel('Sleva', { exact: true }).first();
+  await discount.fill('99999');
+  await saveInvoice(page);
+
+  await expect(discount).toBeFocused();
+  await expect(page.getByText(MIGRATED_HINT)).toBeVisible();
+});
+
+test('a 0 % chosen on a migrated row is not asked about as the 0 % of a saved item', async ({ page }) => {
+  await openWithDraft(page, payerData());
+  await nav(page, 'Nová faktura').click();
+  await rate(page).first().selectOption('21');
+  await rate(page).first().selectOption('0');
+
+  await expect(page.getByText(MIGRATED_HINT)).toBeVisible();
+  await expect(page.getByText(CHECK_HINT)).toHaveCount(0);
+});
+
+test('a raised migrated row set back to 0 % is not asked about, also after a reload', async ({ page }) => {
+  const data = payerData();
+  data.invoices[0]!.vatPayer = false;
+  await openWithDraft(page, data);
+  await nav(page, 'Nastavení').click();
+  await page.getByRole('button', { name: 'Plátce DPH', exact: true }).click();
+  await page.getByLabel('DIČ', { exact: true }).fill('CZ90000005');
+  await page.getByRole('button', { name: 'Uložit údaje' }).click();
+  await nav(page, 'Nová faktura').click();
+  await expect(rate(page).first()).toHaveValue('21');
+  await rate(page).first().selectOption('0');
+  await expect(page.getByText(MIGRATED_HINT)).toHaveCount(0);
+
+  await page.reload();
+  await expect(rate(page).first()).toHaveValue('0');
+  await expect(page.getByText(MIGRATED_HINT)).toHaveCount(0);
+});
+
+test("a payer's own 0 % item picked into a migrated row is not asked about", async ({ page }) => {
+  const data = payerData();
+  data.invoices[0]!.items.length = 1;
+  await page.goto('./');
+  await restoreBackup(page, backup(data));
+  await fillNewInvoice(page, [{ description: 'Kurz', quantity: '1', price: '100', vatRate: '0' }]);
+  await saveInvoice(page);
+  await nav(page, 'Faktury').click();
+  await page.getByRole('link', { name: 'Upravit fakturu 2025-03-001' }).click();
+  await expect(page.getByText(MIGRATED_HINT)).toBeVisible();
+
+  await description(page).fill('Kurz');
+  await description(page).press('Tab');
+  await expect(page.getByLabel('Cena bez DPH', { exact: true })).toHaveValue('100');
+  await expect(page.getByText(MIGRATED_HINT)).toHaveCount(0);
 });

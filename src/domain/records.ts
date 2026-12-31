@@ -118,6 +118,16 @@ export function zeroRateOrigin(entry: CatalogItem, invoices: Invoice[]): 'payer'
   return isUncheckedZero(item) ? 'unknown' : 'payer';
 }
 
+/** Whether a row holds the 0 % of a saved item of the same name whose origin is unknown. */
+export function asksAboutSavedZero(items: InvoiceItem[], catalog: CatalogItem[], invoices: Invoice[]): boolean {
+  return filledItems(items).some((item) => {
+    if (item.vatRate !== 0) return false;
+    // Description and rate only: the user may have changed the unit or price after picking the item.
+    const entry = catalog.find((c) => c.vatRate === 0 && norm(c.description) === norm(item.description));
+    return entry !== undefined && zeroRateOrigin(entry, invoices) === 'unknown';
+  });
+}
+
 export function deleteInvoice<T extends InvoiceRecords>(data: T, id: string): T {
   return { ...data, invoices: data.invoices.filter((i) => i.id !== id) };
 }
