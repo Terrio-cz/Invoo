@@ -1,6 +1,7 @@
 import { formatCzechAccount, parseCzechAccount } from '../czech/czechIban';
 import { emptyParty, type Invoice, type Party, type SupplierSnapshot } from './invoice';
 import { defaultAppearance, type InvoiceAppearance } from './invoiceAppearance';
+import { compareInvoiceNumbers } from './invoiceSort';
 import { isCompleteSupplier } from './invoiceValidation';
 
 /** The user's own details, edited in Settings and copied into each invoice when it is saved. */
@@ -92,12 +93,12 @@ export function profileFromSnapshot(snapshot: SupplierSnapshot): SupplierProfile
   };
 }
 
-/** The remembered profile, or the one of the newest invoice when none was saved yet. */
+/** The remembered profile, or the one of the invoice with the highest number when none was saved yet. */
 export function savedProfile(data: { supplier: SupplierProfile | null; invoices: Invoice[] }): SupplierProfile | null {
   if (data.supplier) return data.supplier;
-  const newest = data.invoices.reduce<Invoice | null>(
-    (best, i) => (!best || i.number.localeCompare(best.number) > 0 ? i : best),
+  const highest = data.invoices.reduce<Invoice | null>(
+    (best, i) => (!best || compareInvoiceNumbers(i.number, best.number) > 0 ? i : best),
     null,
   );
-  return newest ? profileFromSnapshot(newest.supplier) : null;
+  return highest ? profileFromSnapshot(highest.supplier) : null;
 }

@@ -12,8 +12,8 @@ export function backupText(data: AppData): string {
 }
 
 /** Offers the text as a file to save; it is created in the browser, nothing is uploaded. */
-export function downloadText(text: string, fileName: string): void {
-  const blob = new Blob([text], { type: 'application/json' });
+export function downloadText(text: string, fileName: string, type = 'application/json'): void {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
