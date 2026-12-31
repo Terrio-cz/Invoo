@@ -156,6 +156,11 @@ Přechod z Invokitu (dřívější název aplikace): data ze starého klíče `i
 spuštění nebo při obnově automaticky převedou na aktuální verzi se stejnými částkami; starý klíč zůstává v prohlížeči
 beze změny.
 
+Sazba 0 % po registraci k DPH: položkám, které vznikly u neplátce, Invoo v kopii, rozepsané faktuře a při výběru
+uložené položky nastaví 21 % a upozorní na to; 0 %, které si zvolil plátce, zůstává. Invokit sazby DPH neznal, takže
+převedené položky mají 0 % i u plátce: sazbu jim Invoo nemění, ale žádá o její zkontrolování, dokud fakturu neuložíš
+v editoru. Vystaveným fakturám se částky nemění.
+
 ### Připojený soubor
 
 V nastavení jde připojit soubor, do kterého Invoo samo ukládá všechna data ve stejném formátu jako zálohu. Prohlížeč

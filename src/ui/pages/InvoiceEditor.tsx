@@ -17,6 +17,7 @@ import {
 import { parseItemPrice, parseItemQuantity } from '../../domain/itemInput';
 import { LIMITS } from '../../domain/limits';
 import { logoUrl } from '../../domain/logos';
+import { asksToCheckZero, withCheckedRows } from '../../domain/migratedRow';
 import { centsToInput, formatCzk, formatQuantity } from '../../domain/money';
 import { adoptSupplier, createBlankInvoice, newItem, refreshDraft } from '../../domain/newInvoice';
 import { byDescription, byName, saveProblem, zeroRateOrigin } from '../../domain/records';
@@ -62,6 +63,9 @@ const RAISED_HINT =
   'Některé položky vznikly bez DPH, proto teď mají místo 0 % sazbu 21 %. Zkontroluj sazby i ceny, ceny jsou teď ' +
   'bez DPH.';
 const UNKNOWN_ZERO_HINT = 'Uložená položka měla sazbu 0 %. Zkontroluj, jestli je správná.';
+const MIGRATED_ZERO_HINT =
+  'Položky převedené z Invokitu mají sazbu 0 %, protože Invokit sazby DPH neznal. Zkontroluj sazby i ceny, ceny ' +
+  'jsou bez DPH.';
 const norm = (text: string) => text.trim().toLowerCase();
 const DELETED_ELSEWHERE =
   'Tuhle fakturu mezitím smazala jiná záložka. Co máš ve formuláři, zůstává: když fakturu uložíš, vrátí se mezi uložené.';
@@ -361,7 +365,11 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
 
   const hints = {
     reverse: reverseCharge ? REVERSE_CHARGE_HINT : null,
-    zero: [raisedBefore || raising ? RAISED_HINT : null, unknownZero ? UNKNOWN_ZERO_HINT : null]
+    zero: [
+      raisedBefore || raising ? RAISED_HINT : null,
+      unknownZero ? UNKNOWN_ZERO_HINT : null,
+      asksToCheckZero(invoice) ? MIGRATED_ZERO_HINT : null,
+    ]
       .filter(Boolean)
       .join(' '),
   };
@@ -431,7 +439,10 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     }
     if (found) return refuse({ message: found.message, targetId: problemTarget(found, draft.items[0]?.id ?? '') });
     if (stored) return unstorable(stored);
-    const done = dispatch({ type: 'invoice/save', invoice: toSave, now: new Date().toISOString(), create: isNew });
+    // Saving in the editor answers the question about migrated 0 %. The new row ids go only into the saved invoice:
+    // a refused save keeps the form's, which the problem targets and the draft use.
+    const checked = vatPayer ? { ...toSave, items: withCheckedRows(toSave.items, newRowId) } : toSave;
+    const done = dispatch({ type: 'invoice/save', invoice: checked, now: new Date().toISOString(), create: isNew });
     // Nothing was saved, so the form stays.
     if (done.result === 'rejected') return unstorable(done.reason);
     // An answer during the print dialog would change the form and so store the saved invoice as a draft again.
@@ -442,7 +453,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     }
     // An edited copy is checked now.
     raisedInvoices.delete(copyKey(initial));
-    return { invoice: toSave, stored: done.result === 'stored' };
+    return { invoice: checked, stored: done.result === 'stored' };
   };
 
   const save = () => {

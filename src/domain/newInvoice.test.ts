@@ -77,6 +77,19 @@ describe('duplicateInvoice', () => {
     expect(invoiceTotals(copy).totalCents).toBe(121_000);
   });
 
+  it.each<[string, boolean, string, VatTreatment]>([
+    ["keeps the id that asks about a payer's migrated 0 %", true, '1', 0],
+    ["gives a non-payer's migrated row raised to 21 % a new id", false, 'new', 21],
+  ])('%s', (_case, sourcePays, id, vatRate) => {
+    const source = fixtureInvoice({
+      supplier: { ...fixtureInvoice().supplier, vatPayer: sourcePays },
+      items: [{ ...fixtureItem('Vývoj', '1', 100), id: '1' }],
+    });
+    const data = { invoices: [source], supplier: fixtureProfile({ vatPayer: true }) };
+    const copy = duplicateInvoice(source, data, '2026-10-01', () => 'new');
+    expect(copy.items[0]).toMatchObject({ id, vatRate });
+  });
+
   it('keeps the rates a payer chose, 0 % and the reverse charge included', () => {
     const source = fixtureReverseCharge();
     const data = { invoices: [source], supplier: fixtureProfile({ vatPayer: true }) };
