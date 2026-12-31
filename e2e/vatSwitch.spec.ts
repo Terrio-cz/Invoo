@@ -103,6 +103,65 @@ test("a picked non-payer's item gets 21 % once, and typing on keeps the rate cho
   await expect(rate(page)).toHaveValue('0');
 });
 
+test('a picked item says that its rate was raised when the field is left without a press or a key', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [work]);
+  await saveInvoice(page);
+  await becomePayer(page);
+  await nav(page, 'Nová faktura').click();
+  await description(page).fill('Vývoj');
+  // What the keyboard of a phone does when it is put away: no mouse or key event follows.
+  await description(page).evaluate((input: HTMLInputElement) => input.blur());
+  await expect(rate(page)).toHaveValue('21');
+  await expect(page.getByText(HINT)).toBeVisible();
+});
+
+test('a picked item says that its rate was raised when the press that left the field becomes a drag', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [work]);
+  await saveInvoice(page);
+  await becomePayer(page);
+  await nav(page, 'Nová faktura').click();
+  await description(page).fill('Vývoj');
+  // A dragged link gets no mouseup and no click.
+  await nav(page, 'Faktury').hover();
+  await page.mouse.down();
+  await page.mouse.move(400, 400, { steps: 5 });
+  await page.mouse.up();
+  await expect(rate(page)).toHaveValue('21');
+  await expect(page.getByText(HINT)).toBeVisible();
+});
+
+test('a copy that got the id of the unsaved new invoice does not share the raised hint with it', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [work]);
+  await saveInvoice(page);
+  await becomePayer(page);
+  const note = page.getByLabel('Text pod součtem (nepovinné)');
+  await nav(page, 'Nová faktura').click();
+  await note.fill('Děkujeme.');
+  await nav(page, 'Faktury').click();
+  await page.getByRole('link', { name: '2026-09-001', exact: true }).click();
+  await page.getByRole('button', { name: 'Duplikovat' }).click();
+  await expect(page.getByText(HINT)).toBeVisible();
+
+  await nav(page, 'Nová faktura').click();
+  await expect(note).toHaveValue('Děkujeme.');
+  await expect(page.getByText(HINT)).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Zahodit změny' }).click();
+  await page.getByRole('link', { name: 'Upravit fakturu 2026-09-002' }).click();
+  await expect(total(page)).toContainText('1 210,00 Kč');
+  await expect(page.getByText(HINT)).toBeVisible();
+});
+
 test("a payer's own 0 % is picked as it is, and asks for a check once its invoice is deleted", async ({ page }) => {
   await page.goto('./');
   await saveSupplier(page, { dic: 'CZ90000005' });

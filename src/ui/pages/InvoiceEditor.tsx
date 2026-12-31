@@ -44,7 +44,7 @@ import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
 import { onEnter } from '../onEnter';
 import { printInvoice } from '../printInvoice';
-import { raisedInvoices } from '../raisedInvoices';
+import { NEW_INVOICE_DRAFT, raisedInvoices } from '../raisedInvoices';
 import { navigate, toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
@@ -272,14 +272,14 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     const stored = loadDraft();
     if (stored) return refreshDraft(stored, data, todayIso());
     const blank = createBlankInvoice(data, todayIso(), newRowId);
-    // The id of an earlier draft that is gone can be offered again, and its mark must not come with it.
-    raisedInvoices.delete(blank.id);
+    // Another tab can have saved or discarded the draft this one marked.
+    raisedInvoices.delete(NEW_INVOICE_DRAFT);
     return blank;
   });
   const [form, setForm] = useState(initial);
-  const [raisedBefore, setRaisedBefore] = useState(() => raisedInvoices.has(editId ?? initial.id));
+  const [raisedBefore, setRaisedBefore] = useState(() => raisedInvoices.has(editId ?? NEW_INVOICE_DRAFT));
   const [unknownZero, setUnknownZero] = useState(false);
-  /** The hints under the items as they were, kept while the press that left a field lasts. */
+  /** The hints under the items as they were, kept while the mouse press that left a field lasts. */
   const [heldHints, setHeldHints] = useState<{ reverse: string | null; zero: string } | null>(null);
   const [mobileView, setMobileView] = useState<'form' | 'preview'>('form');
   const [problem, setProblem] = useState<EditorProblem | null>(null);
@@ -294,7 +294,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const raising = isNew && raisesFilledRate(form.items, form.supplier.vatPayer, supplier.vatPayer);
   const rememberRaised = () => {
     setRaisedBefore(true);
-    if (isNew) raisedInvoices.add(form.id);
+    if (isNew) raisedInvoices.add(NEW_INVOICE_DRAFT);
   };
   const setDraft = (change: (current: Invoice) => Invoice) => {
     setProblem(null);
@@ -365,10 +365,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const shownHints = heldHints ?? hints;
 
   const pickItem = (id: string, description: string, entry: CatalogItem, leaving: boolean) => {
-    if (leaving) {
-      setHeldHints(hints);
-      afterPress(() => setHeldHints(null));
-    }
+    if (leaving && afterPress(() => setHeldHints(null))) setHeldHints(hints);
     let { vatRate } = entry;
     if (vatPayer && vatRate === 0) {
       const origin = zeroRateOrigin(entry, data.invoices);
@@ -436,9 +433,11 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     if (done.result === 'rejected') return unstorable(done.reason);
     // An answer during the print dialog would change the form and so store the saved invoice as a draft again.
     ares.reset();
-    if (isNew) saveDraft(null);
-    // A new invoice can be saved under another id than its draft had.
-    raisedInvoices.delete(form.id);
+    if (isNew) {
+      saveDraft(null);
+      raisedInvoices.delete(NEW_INVOICE_DRAFT);
+    }
+    // An edited copy is checked now. A new invoice can take the id of a deleted copy, whose mark must not stay on it.
     raisedInvoices.delete(toSave.id);
     return { invoice: toSave, stored: done.result === 'stored' };
   };
@@ -468,7 +467,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     ares.reset();
     if (isNew) {
       saveDraft(null);
-      raisedInvoices.delete(form.id);
+      raisedInvoices.delete(NEW_INVOICE_DRAFT);
     }
     // An invoice deleted in another tab has no detail to go back to.
     navigate(existing ? { name: 'faktura', id: invoice.id } : { name: 'faktury' });
