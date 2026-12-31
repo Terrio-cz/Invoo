@@ -147,8 +147,8 @@ function hasOtherIco(own: string) {
 }
 
 /**
- * The invoices the VAT turnover and the income summary will leave out for another IČO than the one the app will take
- * for the user's own: the imported ones, and the stored ones that were counted until now. A stored one only drops out
+ * The invoices the VAT turnover, the VAT summary and the income summary will leave out for another IČO than the one
+ * the app will take for the user's own: the imported ones, and the stored ones that were counted until now. A stored one only drops out
  * when no details are saved and the newest invoice comes from the file.
  */
 function otherIcoNumbers(invoices: ImportedInvoice[], stored: Invoice[], supplier: SupplierProfile | null) {
@@ -165,11 +165,11 @@ function otherIcoNumbers(invoices: ImportedInvoice[], stored: Invoice[], supplie
 /** The warning about invoices saved earlier that the import would push out of the overviews. */
 export const STORED_LEFT_OUT =
   'Na těchto fakturách, které už v Invoo máš, je jiné tvoje IČO než na nejnovější faktuře ze souboru. Po importu se ' +
-  'přestanou počítat do obratu pro DPH i do příjmů pro daňové přiznání. Nejdřív proto vyplň a ulož své údaje ' +
+  'přestanou počítat do obratu pro DPH, do přehledu DPH i do příjmů pro daňové přiznání. Nejdřív proto vyplň a ulož své údaje ' +
   'v Nastavení, ať Invoo ví, které IČO platí.';
 
 function otherIcoText(profileSaved: boolean): string {
-  const leftOut = 'Nezapočítají se do obratu pro DPH ani do příjmů pro daňové přiznání.';
+  const leftOut = 'Nezapočítají se do obratu pro DPH, do přehledu DPH ani do příjmů pro daňové přiznání.';
   return profileSaved
     ? `Na těchto fakturách je jiné tvoje IČO než v Nastavení. ${leftOut} Pokud jsou tvoje, zkontroluj IČO v Nastavení.`
     : `Na těchto fakturách je jiné tvoje IČO než na nejnovější faktuře. ${leftOut} Zkontroluj, které IČO platí, a ulož ho v Nastavení.`;
