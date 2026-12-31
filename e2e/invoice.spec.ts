@@ -1,4 +1,5 @@
-import { fillInvoiceDiscount, fillNewInvoice, mixedItems, saveInvoice, saveSupplier } from './forms';
+import { fillInvoiceDiscount, fillNewInvoice, mixedItems, restoreBackup, saveInvoice, saveSupplier } from './forms';
+import { largestBackup } from './largestBackup';
 import { expect, test } from './test';
 
 test('an invoice created and saved survives a reload', async ({ page }) => {
@@ -146,4 +147,49 @@ test('150 typed as a percentage is refused and becomes 150 Kč when the kind is 
   await kind.selectOption('%');
   await expect(discount).toHaveValue('');
   await expect(sum).toContainText('500,00 Kč');
+});
+
+test('a number and a customer name without spaces do not widen the pages or leave their boxes', async ({ page }) => {
+  const long = (letter: string) => letter.repeat(300);
+  const backup = largestBackup('invoo', { discounts: true });
+  const data = JSON.parse(backup.buffer.toString()) as { invoices: { number: string; customer: { name: string } }[] };
+  data.invoices[0]!.number = long('j');
+  data.invoices[0]!.customer.name = long('f');
+  await page.goto('./');
+  await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
+  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+  const open = page.getByRole('link', { name: /^Otevřít fakturu/ });
+  await expect(open).toBeVisible();
+  const listUrl = page.url();
+
+  // Pixels by which the content is wider than its box.
+  const overflow = (selector: string) =>
+    page.locator(selector).evaluate((element) => element.scrollWidth - element.clientWidth);
+
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(listUrl);
+    await expect(page.locator('.invoice-row__number')).toBeVisible();
+    // Not the whole list page: the statistics panel beside it is INV-38's.
+    await expect.poll(() => overflow('.invoice-row__number'), `list number at ${width}`).toBe(0);
+
+    await open.click();
+    await expect(page.getByRole('heading', { level: 1, name: `Faktura ${long('j')}` })).toBeVisible();
+    await expect.poll(() => overflow('html'), `detail at ${width}`).toBe(0);
+
+    // The checkbox is drawn by the label around it, so the user's click lands on the label text.
+    await page.getByText('Odesláno', { exact: true }).click();
+    const toast = page
+      .locator('.toast')
+      .filter({ hasText: long('j') })
+      .last();
+    await expect(toast).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() => toast.evaluate((element) => element.scrollWidth - element.clientWidth), `toast at ${width}`)
+      .toBe(0);
+
+    await page.getByRole('link', { name: 'Upravit' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(long('j'));
+    await expect.poll(() => overflow('html'), `editor at ${width}`).toBe(0);
+  }
 });

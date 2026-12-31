@@ -531,7 +531,9 @@ select.sort {
   pointer-events: none;
 }
 
+/* Imported text may have no space: unlike break-word, anywhere also narrows the flex and grid items around it. */
 .toast {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -962,6 +964,7 @@ select.sort {
 }
 
 .page__head h1 {
+  overflow-wrap: anywhere;
   font-size: clamp(32px, 4.4vw, 48px);
 }
 
@@ -1125,6 +1128,7 @@ select.sort {
 }
 
 .invoice-row__number {
+  overflow-wrap: anywhere;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -1362,10 +1366,12 @@ select.sort {
 }
 
 .detail__summary h1 {
+  overflow-wrap: anywhere;
   font-size: 28px;
 }
 
 .detail__customer {
+  overflow-wrap: anywhere;
   color: var(--text-2);
 }
 
