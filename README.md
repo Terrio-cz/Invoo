@@ -224,6 +224,24 @@ Co je dobré vědět:
   souboru se uloží při dalším otevření.
 - Rozepsaná nová faktura se do souboru neukládá, stejně jako do zálohy.
 
+## Import z Fakturoidu
+
+V nastavení jde do Invoo přenést starší faktury a odběratele z Fakturoidu. Stáhni si ve Fakturoidu export faktur (soubor
+CSV), v kartě **Import z Fakturoidu** ho vyber, zkontroluj náhled a potvrď. Soubor vybírej tak, jak se stáhl: po uložení
+v Excelu už nemusí jít přečíst. Soubor se čte jen v prohlížeči, nikam se neposílá (nejvýš 10 MB a 20 000 řádků).
+
+- Export neobsahuje položky, proto má každá faktura jeden řádek s předmětem faktury a celkovým základem, případně druhý
+  řádek **Zaokrouhlení**. Původní faktury si nech.
+- Částka v Invoo je vždy stejná jako ve Fakturoidu. Fakturu, u které by se lišila třeba o haléř, Invoo přeskočí.
+- Přenáší se datum vystavení, zdanitelného plnění, splatnosti, odeslání, upomínky a zaplacení, variabilní symbol, účet,
+  způsob platby a tvoje údaje, jak byly na faktuře. Nepřenáší se e-mail, telefon, dodací adresa ani číslo objednávky.
+- Přeskočí se zálohové a stornované faktury, dobropisy, faktury v cizí měně, s více sazbami DPH, se starší sazbou
+  (15 nebo 10 %) a s cenami zadanými včetně DPH, u kterých by se daň lišila o haléře. Náhled je vypíše i s důvodem.
+- Faktura, jejíž číslo už v Invoo je, se nepřidá ani nepřepíše. Stejný soubor jde proto vybrat znovu.
+- Uložení odběratelé zůstanou, jak jsou, doplní se jim jen chybějící adresa nebo DIČ. Noví se přidají do seznamu.
+- Přidané faktury se počítají do přehledu a obratu, přeskočené ne.
+- Přidají se všechny faktury z náhledu, nebo žádná: když se do prohlížeče nevejdou, nic se nezmění.
+
 ## Vývoj
 
 ```bash
