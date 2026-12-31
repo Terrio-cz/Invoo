@@ -171,6 +171,13 @@ describe('planFakturoidImport', () => {
     expect(notes).toEqual([]);
   });
 
+  it('knows a payer from the first import when the second one has no VAT and no details are saved', () => {
+    const first = importInvoices(emptyAppData(), plan([{ Number: '2026-08-001' }]).invoices, NOW);
+    const { invoices, warnings } = plan([{ ...EXEMPT, Number: '2026-09-001' }], first);
+    expect(invoices.map(({ supplier }) => supplier.vatPayer)).toEqual([true]);
+    expect(warnings).toEqual([]);
+  });
+
   it('warns that invoices of another IČO than the saved one are left out', () => {
     const [warning] = plan([{}], profileWith('00001121', true)).warnings;
     expect(warning?.text).toContain('obratu pro DPH ani do příjmů pro daňové přiznání');

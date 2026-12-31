@@ -4,6 +4,7 @@ import { addDays, isIsoDate } from './dates';
 import { fakturoidAmounts, SKIP_AMOUNT } from './fakturoidAmounts';
 import type { FakturoidColumn, FakturoidRow } from './fakturoidExport';
 import { cutText } from './importedText';
+import { IMPORTED_ITEM_ID } from './importedItems';
 import type { ImportedInvoice } from './importedRecords';
 import type { InvoiceItem, Party } from './invoice';
 import { defaultAppearance } from './invoiceAppearance';
@@ -207,8 +208,9 @@ export function fakturoidInvoice(row: FakturoidRow, context: FakturoidContext): 
     unitPriceCents,
     vatRate,
   });
-  const items = [line('souhrn', description, amounts.baseCents, amounts.vatRate)];
-  if (amounts.roundingCents !== 0) items.push(line('zaokrouhleni', 'Zaokrouhlení', amounts.roundingCents, 0));
+  const items = [line(IMPORTED_ITEM_ID.summary, description, amounts.baseCents, amounts.vatRate)];
+  if (amounts.roundingCents !== 0)
+    items.push(line(IMPORTED_ITEM_ID.rounding, 'Zaokrouhlení', amounts.roundingCents, 0));
 
   const symbol = compact(row.read('variable symbol'));
   const variableSymbol = /^\d{0,10}$/.test(symbol) ? symbol : '';

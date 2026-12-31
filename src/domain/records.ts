@@ -1,3 +1,4 @@
+import { customerKey } from './customerKey';
 import type { CatalogItem, Invoice, InvoiceItem, Party } from './invoice';
 import { compareInvoiceNumbers } from './invoiceSort';
 import { markDateProblem, type InvoiceMark } from './invoiceMark';
@@ -19,8 +20,7 @@ const norm = (text: string) => text.trim().toLowerCase();
 
 /** Customers are the same when their IČO matches, or their name when neither has an IČO. */
 export function sameParty(a: Party, b: Party): boolean {
-  if (a.ico.trim() || b.ico.trim()) return a.ico.trim() === b.ico.trim();
-  return norm(a.name) === norm(b.name);
+  return customerKey(a) === customerKey(b);
 }
 
 /** Said when a new invoice got the id of one saved meanwhile under another number; saving again gives it a free id. */

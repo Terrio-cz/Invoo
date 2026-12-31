@@ -1,4 +1,5 @@
 import { addDays, diffDays } from './dates';
+import { IMPORTED_ITEM_ID, isImportedInvoice } from './importedItems';
 import { emptyParty, type Invoice, type InvoiceItem } from './invoice';
 import { defaultAppearance } from './invoiceAppearance';
 import { nextNumber, uniqueInvoiceId, variableSymbolFor } from './invoiceNumber';
@@ -53,7 +54,8 @@ export function createBlankInvoice(book: InvoiceBook, today: string, newId: () =
 
 /**
  * A copy dated today with a new number, the same payment term and template, and the current supplier profile with
- * its accent, logo and footer; unpaid, not sent and not reminded.
+ * its accent, logo and footer; unpaid, not sent and not reminded. What an import derived from that one document, its
+ * rounding and the QR payment switched off, is not copied.
  */
 export function duplicateInvoice(source: Invoice, book: InvoiceBook, today: string, newId: () => string): Invoice {
   const blank = createBlankInvoice(book, today, newId);
@@ -62,7 +64,8 @@ export function duplicateInvoice(source: Invoice, book: InvoiceBook, today: stri
   // A copied line is a new line: the migrated rounding of the source does not carry over. A payer's copy of a
   // payer's migrated 0 % keeps the id, so the rate is still asked about.
   const bothPayers = source.supplier.vatPayer && supplier.vatPayer;
-  const items: InvoiceItem[] = source.items.map((item) => ({
+  const copied = source.items.filter((item) => item.id !== IMPORTED_ITEM_ID.rounding);
+  const items: InvoiceItem[] = copied.map((item) => ({
     id: bothPayers && isUncheckedZero(item) ? item.id : newId(),
     description: item.description,
     quantity: item.quantity,
@@ -81,7 +84,7 @@ export function duplicateInvoice(source: Invoice, book: InvoiceBook, today: stri
     ...(source.discount ? { discount: { ...source.discount } } : {}),
     note: source.note,
     paymentMethod: source.paymentMethod,
-    showQr: source.showQr,
+    showQr: isImportedInvoice(source) ? blank.showQr : source.showQr,
   };
 }
 

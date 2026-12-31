@@ -110,10 +110,15 @@ function showsVat(row: FakturoidRow): boolean {
 
 /**
  * The VAT status of a row's supplier. Czech non-payers often have a DIČ too, so one that never comes with VAT does not
- * make a payer; the saved profile with the same IČO decides, else it is a non-payer.
+ * make a payer: VAT in the file or a stored invoice of a payer with that DIČ does. Otherwise the saved profile with the
+ * same IČO decides, else it is a non-payer.
  */
-function vatStatusReader(rows: readonly FakturoidRow[], profile: SupplierProfile | null) {
-  const taxed = new Set(rows.filter(showsVat).map((row) => compact(row.read('your vat no'))));
+function vatStatusReader(rows: readonly FakturoidRow[], stored: Invoice[], profile: SupplierProfile | null) {
+  const payers = stored.filter(({ supplier }) => supplier.vatPayer);
+  const taxed = new Set([
+    ...rows.filter(showsVat).map((row) => compact(row.read('your vat no'))),
+    ...payers.map(({ supplier }) => compact(supplier.party.dic)),
+  ]);
   return (row: FakturoidRow): { vatPayer: boolean; guess: 'profile' | 'nonPayer' | null } => {
     const dic = compact(row.read('your vat no'));
     if (dic === '') return { vatPayer: false, guess: null };
@@ -164,7 +169,7 @@ export function planFakturoidImport(
   // Only what the user saved: details taken from older invoices would repeat an earlier guess as a fact.
   const profile = data.supplier;
   const whole = rows.filter((row) => row.whole);
-  const vatStatus = vatStatusReader(whole, profile);
+  const vatStatus = vatStatusReader(whole, data.invoices, profile);
   const stored = new Map(data.invoices.map((invoice) => [invoice.number.trim(), invoice]));
   const seen = new Set<string>();
   const invoices: ImportedInvoice[] = [];
