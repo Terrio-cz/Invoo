@@ -89,9 +89,9 @@ describe('incomeSummaryCsv', () => {
     expect(csv).not.toContain('IČO dodavatele;');
   });
 
-  const UNSAVED = 'V Nastavení nemáš uložené údaje, za tvoje proto bereme IČO dodavatele z faktury s nejvyšším číslem.';
+  const UNSAVED = 'V Nastavení nemáš uložené údaje, za tvoje proto bereme IČO dodavatele z nejnovější faktury.';
 
-  it('says that the IČO comes from the highest-numbered invoice when no details are saved', () => {
+  it('says that the IČO comes from the newest invoice when no details are saved', () => {
     const csv = incomeSummaryCsv(incomeSummary([], '00001121', 2026), 60, fixtureProfile(), false, TODAY);
     expect(csv).toContain(`Upozornění;"${UNSAVED}"\r\n`);
   });
@@ -99,7 +99,7 @@ describe('incomeSummaryCsv', () => {
   it.each([
     ['the details are saved', '00001121', true],
     ['there is no IČO to take', '', false],
-  ])('says nothing about the highest-numbered invoice when %s', (_, ico, saved) => {
+  ])('says nothing about the newest invoice when %s', (_, ico, saved) => {
     const csv = incomeSummaryCsv(incomeSummary([], ico, 2026), 60, fixtureProfile(), saved, TODAY);
     expect(csv).not.toContain(UNSAVED);
   });

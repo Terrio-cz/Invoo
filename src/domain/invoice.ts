@@ -67,9 +67,9 @@ export interface Invoice {
   paymentMethod: string;
   showQr: boolean;
   paid: boolean;
-  /** Known only when marked paid in Invoo; invoices migrated as paid carry null. */
+  /** The day it was marked paid in Invoo, or the one an import gave; null for a paid invoice when it is not known. */
   paidAt: string | null;
-  /** The day the user marked it as sent, and as reminded; null when not. Nothing but the user's switch sets them. */
+  /** The day it was sent, and the customer reminded; null when not. Only the user's switch or an import sets them. */
   sentAt: string | null;
   remindedAt: string | null;
   savedAt: string;

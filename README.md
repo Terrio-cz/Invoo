@@ -51,12 +51,22 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   programu (může to být i webová pošta) až po kliknutí na odkaz, adresu doplníš a e-mail odešleš tam
 - **Export pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo
   DUZP (faktury neplátce se řadí vždy podle data vystavení); sloupce jsou číslo, data vystavení, DUZP a splatnosti,
-  odběratel s IČO a DIČ, základ a DPH podle sazeb, základ v přenesené daňové povinnosti, částka neplátce, celkem, datum
-  úhrady a stav; částky jsou v Kč s desetinnou čárkou, stav platí ke dni exportu, u faktury zaplacené bez data
-  zůstane datum úhrady prázdné; faktury bez data se do exportu nedostanou a panel vyjmenuje nejvýš pět z nich. Text,
+  odběratel s IČO a DIČ, základ a DPH podle sazeb, základ v přenesené daňové povinnosti, částka neplátce, zaokrouhlení,
+  celkem, datum úhrady a stav; ve sloupci Zaokrouhlení je zaokrouhlení faktury plátce DPH přenesené z Fakturoidu, které
+  nepatří do základu 0 % (u faktury se slevou na celou fakturu zůstává v základu 0 %); částky jsou v Kč s desetinnou
+  čárkou, stav platí ke dni exportu, u faktury zaplacené bez data zůstane datum úhrady prázdné; faktury bez data se do
+  exportu nedostanou a panel vyjmenuje nejvýš pět z nich. Text,
   který by tabulkový program mohl převést na číslo, datum nebo pravdivostní hodnotu (třeba IČO s nulami, číslo faktury
   nebo název začínající číslicí), nese neviditelný tabulátor, text začínající jako vzorec apostrof. V LibreOffice při
   otevření zvol UTF-8, oddělovač středník a nezaškrtávej „Pole v uvozovkách jako text“. Export nenahrazuje zálohu
+- **Stáhnout ISDOC** v detailu faktury: soubor `.isdoc` (formát ISDOC 6.0.2), který si účetní načte do svého programu
+  a nemusí fakturu přepisovat. Vznikne v prohlížeči, nikam se neposílá, a nese stejné částky jako vytištěná faktura,
+  u plátce DPH s rozpisem podle sazeb, u neplátce bez DPH. Sleva z celé faktury je v něm jako samostatné řádky, pro
+  každou sazbu jeden. U položek v PDP chybí kód předmětu plnění, ten doplní účetní. Údaje k platbě nese jen faktura
+  placená převodem s platným českým číslem účtu; jiný způsob úhrady nebo nečitelný účet je v poznámce a Invoo to při
+  stažení řekne. Zaplacená faktura má v poznámce „Zaplaceno“ a datum úhrady, pokud ho Invoo zná. Zemi odběratele
+  soubor uvádí, jen když ji Invoo pozná z DIČ, nebo z IČO a českého PSČ. Na sazbu 0 %, kterou po převodu z Invokitu
+  nikdo nepotvrdil, Invoo při stažení upozorní. Když faktuře něco chybí, řekne místo souboru co a kde to doplnit
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
 - rozepsaná nová faktura přežije zavření stránky
 - data se můžou sama ukládat do souboru, který si připojíš, a při dalším otevření se z něj načíst; ve složce
@@ -64,15 +74,16 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   [Připojený soubor](#připojený-soubor))
 - neplátci DPH ukáže obrat za kalendářní rok proti limitu 2 000 000 Kč, upozorní od 80 % (1 600 000 Kč), po překročení
   limitu i nad 2 536 500 Kč, kdy se plátcem stává hned následující den (§ 4a, § 6 a lhůta pro přihlášku podle § 94
-  odst. 1 zákona č. 235/2004 Sb.); překročený limit z loňska zůstane zobrazený i v novém roce; počítá jen faktury
-  vystavené v Invoo podle data vystavení, faktury s jiným IČO dodavatele vynechá, není to daňová rada
+  odst. 1 zákona č. 235/2004 Sb.); překročený limit z loňska zůstane zobrazený i v novém roce; počítá jen faktury,
+  které v Invoo máš (i ty přenesené z Fakturoidu), podle data vystavení, faktury s jiným IČO dodavatele vynechá, není to
+  daňová rada
 - **Příjmy pro daňové přiznání** v přehledu faktur: za vybraný rok sečte faktury označené jako zaplacené podle data
   úhrady (ne vystavení), u faktur plátce DPH bez DPH, u neplátce celé, a odhadne výdaje paušálem 80, 60, 40 nebo 30 % se
   stropem 1 600 000, 1 200 000, 800 000 nebo 600 000 Kč a dílčí základ daně před odpočty. Stropy jsou ověřené pro roky
   2023 až 2027, pro jiný rok se výdaje ani základ nepočítají. Zaplacené bez data úhrady a s jiným IČO dodavatele vypíše
   zvlášť se součtem a nezapočítá; faktury bez IČO dodavatele počítá jako tvoje. Nemáš-li v Nastavení IČO, počítá faktury
-  všech dodavatelů a upozorní na to. Nemáš-li v Nastavení uložené údaje, bere za tvoje IČO dodavatele z faktury s
-  nejvyšším číslem a upozorní na to. Přehled jde vytisknout nebo uložit do PDF a stáhnout jako CSV. Počítá jen faktury z
+  všech dodavatelů a upozorní na to. Nemáš-li v Nastavení uložené údaje, bere za tvoje IČO dodavatele z nejnovější
+  faktury a upozorní na to. Přehled jde vytisknout nebo uložit do PDF a stáhnout jako CSV. Počítá jen faktury z
   Invoo: fakturu zaplacenou hotově a označenou jako zaplacenou už obsahuje (nepřičítej ji znovu), částečně zaplacenou po
   označení počítá celou k jednomu datu; chybí v něm přijaté zálohy a příjmy, které v Invoo nefakturuješ. Počítá jednou
   sazbou z celého příjmu, nepočítá daň ani pojistné a není to daňová rada. Datum přijetí a paušál vycházejí z § 5
@@ -246,6 +257,29 @@ Co je dobré vědět:
   souboru se uloží při dalším otevření.
 - Rozepsaná nová faktura se do souboru neukládá, stejně jako do zálohy.
 
+## Import z Fakturoidu
+
+V nastavení jde do Invoo přenést starší faktury a odběratele z Fakturoidu. Stáhni si ve Fakturoidu export faktur (soubor
+CSV), v kartě **Import z Fakturoidu** ho vyber, zkontroluj náhled a potvrď. Soubor vybírej tak, jak se stáhl: po uložení
+v Excelu už nemusí jít přečíst. Soubor se čte jen v prohlížeči, nikam se neposílá (nejvýš 10 MB a 20 000 řádků).
+
+- Export neobsahuje položky, proto má každá faktura jeden řádek s předmětem faktury a celkovým základem, případně druhý
+  řádek **Zaokrouhlení**. Původní faktury si nech.
+- Částka v Invoo je vždy stejná jako ve Fakturoidu. Fakturu, u které by se lišila třeba o haléř, Invoo přeskočí.
+- Přenáší se datum vystavení, zdanitelného plnění, splatnosti, odeslání, upomínky a zaplacení, variabilní symbol, účet,
+  způsob platby a tvoje údaje, jak byly na faktuře. Nepřenáší se e-mail, telefon, dodací adresa ani číslo objednávky.
+- Přeskočí se zálohové a stornované faktury, dobropisy, faktury v cizí měně, s více sazbami DPH, se starší sazbou
+  (15 nebo 10 %) a s cenami zadanými včetně DPH, u kterých by se daň lišila o haléře. Náhled je vypíše i s důvodem.
+- Faktura, jejíž číslo už v Invoo je, se nepřidá ani nepřepíše. Stejný soubor jde proto vybrat znovu.
+  Má-li faktura se stejným číslem v Invoo jiného odběratele nebo jinou částku, náhled na to upozorní.
+- Uložení odběratelé zůstanou, jak jsou, doplní se jim jen chybějící adresa nebo DIČ. Noví se přidají do seznamu.
+- Přidané faktury najdeš v přehledu faktur a počítají se do statistik, přeskočené ne. Do obratu pro DPH a do příjmů pro
+  daňové přiznání se počítají jen faktury s tvým IČO; na ty s jiným IČO dodavatele náhled upozorní. Faktury, které už
+  v Invoo máš, se importem nemění a počítají se jako dosud, s jednou výjimkou: nemáš-li v Nastavení uložené údaje, bere
+  Invoo za tvoje IČO z nejnovější faktury, a když je nejnovější faktura ze souboru a má jiné IČO, přestanou se do obratu
+  a příjmů počítat. Náhled na to upozorní; své údaje si proto v Nastavení ulož ještě před importem.
+- Přidají se všechny faktury z náhledu, nebo žádná: když se do prohlížeče nevejdou, nic se nezmění.
+
 ## Vývoj
 
 ```bash
@@ -275,6 +309,12 @@ vlastní doménu je potřeba nastavit i v Settings → Pages a v DNS.
 
 Písma Baloo 2 a Nunito jsou přibalená z balíčků Fontsource a šíří se pod licencí SIL Open Font License 1.1; plné znění
 je v `public/licenses/`.
+
+## Schéma ISDOC
+
+Soubory ISDOC se v testech ověřují proti oficiálnímu schématu z [isdoc.cz](https://isdoc.cz). Leží beze změny
+v `src/test/isdoc/isdoc-invoice-6.0.2.xsd`, jeho licence (volné použití a šíření se zachovanou hlavičkou) je v hlavičce
+souboru. Slouží jen testům, v sestavené aplikaci není.
 
 ## Instalace a offline
 

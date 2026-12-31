@@ -89,7 +89,7 @@ describe('migrateV1', () => {
     expect(invoice.supplier).toMatchObject({ bankAccount: '19-2000145399/0800', registryNote: 'Smyšlený zápis.' });
   });
 
-  it('takes the profile from v1, else from the invoice with the highest number', () => {
+  it('takes the profile from v1, else from the newest invoice', () => {
     const withProfile = migrateV1(
       dataV1([], {
         supplier: {
@@ -113,7 +113,7 @@ describe('migrateV1', () => {
     expect(migrateV1(dataV1([higher, lower])).supplier?.party.ico).toBe('00001121');
   });
 
-  it('keeps the saved v1 supplier over the one of the highest number', () => {
+  it('keeps the saved v1 supplier over the one of the newest invoice', () => {
     const invoice = invoiceV1('2026-1000', [], { supplier: { ...supplierV1, ico: '90000005' } });
     const profile = { supplier: supplierV1, vatPayer: false, registryNote: '', bankAccount: '', paymentMethod: '' };
     expect(migrateV1(dataV1([invoice], { supplier: profile })).supplier?.party.ico).toBe('00001121');
