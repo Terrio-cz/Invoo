@@ -11,6 +11,7 @@ function storeIn(state: UpdateState): UpdateStore {
     getSnapshot: () => state,
     apply: () => undefined,
     dismiss: () => undefined,
+    openNewest: () => Promise.resolve(false),
   };
 }
 

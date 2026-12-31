@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { browserStorage } from '../browserStorage';
 import { closeDriveOffer, isDriveOfferClosed } from '../driveOfferClosed';
 import { DRIVE_CONNECT, DRIVE_OFFER } from '../driveText';
-import { useLinkedFile } from '../LinkedFileProvider';
+import { useLinkedFile } from '../linkedFileContext';
 import { useStore } from '../StoreProvider';
 import { useDriveActions } from '../useDriveActions';
 import { DrivePrivacyLink } from './DrivePrivacyLink';

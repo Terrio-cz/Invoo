@@ -151,6 +151,11 @@ export class FakeBrowser {
     return result;
   };
 
+  /** The page is gone, and the browser takes back the lock it held. */
+  releaseLock(): void {
+    this.queue = Promise.resolve();
+  }
+
   readonly holds: LoadHolds = {
     hold: () => {
       this.forms += 1;

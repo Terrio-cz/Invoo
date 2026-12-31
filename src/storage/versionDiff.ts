@@ -33,15 +33,24 @@ export function versionDiff(localData: AppData, fileData: AppData): VersionDiff 
   };
 }
 
+/** A version comparison reads both versions whole, and a page may render the same pair again with every key typed. */
+let last: { local: AppData; file: AppData; diff: VersionDiff } | null = null;
+
+export function lastVersionDiff(local: AppData, file: AppData): VersionDiff {
+  if (last?.local !== local || last.file !== file) last = { local, file, diff: versionDiff(local, file) };
+  return last.diff;
+}
+
 /**
  * The version to offer first when the user has to choose: the one that keeps more. A side without any data loses to
- * the other; then a side with all invoices of the other wins, then the one with the invoice saved last. The other
- * computers have the version of the file already, so it wins a tie.
+ * the other; then the side wins whose choice gives fewer invoices up, and with the same ones on both sides the invoice
+ * saved last decides. The other computers have the version of the file already, so it wins a tie.
  */
 export function recommendedVersion(local: AppData, file: AppData): ReplacedCopy['source'] {
   if (isBlank(local) !== isBlank(file)) return isBlank(local) ? 'file' : 'browser';
-  const { onlyLocal, onlyFile } = versionDiff(local, file);
-  if ((onlyLocal.length === 0) !== (onlyFile.length === 0)) return onlyFile.length === 0 ? 'browser' : 'file';
+  const { onlyLocal, onlyFile } = lastVersionDiff(local, file);
+  if (onlyLocal.length !== onlyFile.length) return onlyLocal.length > onlyFile.length ? 'browser' : 'file';
+  if (onlyLocal.length > 0) return 'file';
   const lastSaved = ({ invoices }: AppData) =>
     invoices.reduce((last, { savedAt }) => (savedAt > last ? savedAt : last), '');
   return lastSaved(local) > lastSaved(file) ? 'browser' : 'file';

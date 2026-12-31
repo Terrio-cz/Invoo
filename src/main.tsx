@@ -12,12 +12,11 @@ import './pwa/updatePrompt.css';
 import { UpdatePrompt } from './pwa/UpdatePrompt';
 import { startServiceWorker } from './pwa/updateStore';
 import { takeReturn } from './storage/driveSignIn';
+import { leavePage } from './storage/leavingPage';
 import { browserStorage } from './ui/browserStorage';
 import { DriveLeaving } from './ui/components/DriveLeaving';
 import { driveOpening } from './ui/driveOpening';
-
-// A browser that did not leave after all, or came back to the page as it was, gets the app.
-const LEAVING_MS = 10_000;
+import { driveServices } from './ui/driveServices';
 
 const element = document.getElementById('root');
 if (element) {
@@ -30,10 +29,10 @@ if (element) {
     root.render(
       <StrictMode>
         {updates && <UpdatePrompt store={updates} />}
-        <App returned={returned} />
+        <App returned={returned} updates={updates} />
       </StrictMode>,
     );
-  const opening = returned === null ? driveOpening(() => root.render(<DriveLeaving />)) : null;
+  const opening = returned === null ? driveOpening(() => root.render(<DriveLeaving connecting={false} />)) : null;
   if (opening === null) open();
   else {
     void opening.then((url) => {
@@ -41,9 +40,10 @@ if (element) {
         open();
         return;
       }
-      window.addEventListener('pageshow', (event) => event.persisted && open(), { once: true });
-      setTimeout(open, LEAVING_MS);
-      window.location.assign(url);
+      leavePage(window, url, () => {
+        driveServices().automatic.gaveUp(url);
+        open();
+      });
     });
   }
 }

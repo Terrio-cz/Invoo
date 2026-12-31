@@ -8,6 +8,7 @@ import {
   isOlder,
   type DriveApi,
   type DriveEntry,
+  type DriveFileState,
   type DriveTokenSource,
 } from './driveApi';
 import { remoteContent } from './linkedFile';
@@ -44,15 +45,16 @@ async function makeFile(api: DriveApi, accountId: string): Promise<DriveEntry> {
 
 /** Reaches the file on Google Drive for the engine. Unlike with a file on the disk, a failed read is an error. */
 export function driveFileAccess(api: DriveApi, tokens: DriveTokenSource): FileAccess<DriveFile> {
-  /** The content of the last revision read or written. */
-  let known: { fileId: string; revision: string; text: string } | null = null;
+  /** The content of the last version read or written. */
+  let known: { fileId: string; version: string; text: string } | null = null;
   /** The file this page already compared with the others. */
   let settled: string | null = null;
 
-  async function contentAt({ accountId, fileId }: DriveFile, revision: string | null): Promise<string | null> {
-    if (known !== null && known.fileId === fileId && known.revision === revision) return known.text;
-    const text = await api.content(accountId, fileId);
-    known = text !== null && revision !== null ? { fileId, revision, text } : null;
+  async function contentAt(file: DriveFile, { version, size }: DriveFileState): Promise<string | null> {
+    const { accountId, fileId } = file;
+    if (known !== null && known.fileId === fileId && known.version === version) return known.text;
+    const text = await api.content(accountId, fileId, size);
+    known = text !== null && version !== null ? { fileId, version, text } : null;
     return text;
   }
 
@@ -66,7 +68,7 @@ export function driveFileAccess(api: DriveApi, tokens: DriveTokenSource): FileAc
         settled = null;
         return { kind: 'missing' };
       }
-      const text = state.size > LIMITS.fileBytes ? null : await contentAt(file, state.revision);
+      const text = state.size > LIMITS.fileBytes ? null : await contentAt(file, state);
       return text === null ? { kind: 'tooLarge' } : remoteContent(text);
     },
 
@@ -78,10 +80,10 @@ export function driveFileAccess(api: DriveApi, tokens: DriveTokenSource): FileAc
       const { accountId, fileId } = file;
       const state = await api.state(accountId, fileId);
       if (state === null) throw new DriveError('missing');
-      if ((await contentAt(file, state.revision)) !== expected) return 'changed';
+      if ((await contentAt(file, state)) !== expected) return 'changed';
       known = null;
-      const revision = await api.replace(accountId, fileId, text);
-      known = revision === null ? null : { fileId, revision, text };
+      const version = await api.replace(accountId, fileId, text);
+      known = version === null ? null : { fileId, version, text };
       return 'written';
     },
 

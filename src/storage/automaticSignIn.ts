@@ -73,7 +73,20 @@ export class AutomaticSignIn {
   /** Google sent the browser back. Only a sign-in by the user switches the automatic one on again. */
   returned(back: Exclude<SignInReturn, { kind: 'foreign' }>): void {
     if (back.kind === 'refused' && back.mode === 'auto') this.remember({ refusedAt: this.deps.now() });
-    if (back.kind === 'token' && back.mode === 'click') this.remember(FRESH);
+    if (back.kind === 'token' && back.mode === 'click') this.switchOn();
+  }
+
+  /** The browser did not get to the address of that attempt after all; another one may be under way by now. */
+  gaveUp(url: string): void {
+    const pending = readPendingSignIn(this.deps.storage);
+    if (pending === null || pending.state !== new URL(url).searchParams.get('state')) return;
+    if (pending.mode === 'auto') this.switchOff();
+    dropPendingSignIn(this.deps.storage);
+  }
+
+  /** The user confirmed the account by hand. */
+  switchOn(): void {
+    this.remember(FRESH);
   }
 
   switchOff(): void {

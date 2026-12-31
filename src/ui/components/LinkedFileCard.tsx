@@ -30,7 +30,9 @@ export function LinkedFileCard({ support, sync, link, replaced, place = null }: 
           <IconFile />
           Připojený soubor
         </h2>
-        <p className="linked-file__text">Faktury se ukládají na Google Disk. Nejdřív odpoj Google Disk.</p>
+        <p className="linked-file__text">
+          Faktury se ukládají na Google Disk. Kdybys je chtěl ukládat radši do souboru, nejdřív Google Disk odpoj.
+        </p>
       </section>
     );
   }
@@ -56,7 +58,7 @@ export function LinkedFileCard({ support, sync, link, replaced, place = null }: 
           Odpojit soubor
         </button>
       ) : null}
-      {replaced && sync ? <ReplacedVersion title="Nahrazená verze dat" at={replaced.at} sync={sync} /> : null}
+      {replaced && sync ? <ReplacedVersion place="file" at={replaced.at} sync={sync} /> : null}
     </section>
   );
 }

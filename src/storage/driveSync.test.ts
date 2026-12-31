@@ -187,6 +187,15 @@ describe('the file on Google Drive', () => {
     expect(here.tab.state).toMatchObject({ kind: 'problem', problem: 'tooLarge' });
   });
 
+  it('is read again when only its checksum has changed', async () => {
+    const { file, here, there } = await connected(2);
+    here.tab.change(saveInvoice('002'));
+    await passTime(2_000);
+    file.revision -= 1;
+    await there.tab.sync.retry();
+    expect(numbersOf(there)).toEqual(['002', '001']);
+  });
+
   it('is found again after it was renamed or moved, by what only Invoo sees', async () => {
     const { drive, file } = await connected();
     file.name = 'Faktury 2026';
@@ -270,6 +279,16 @@ describe('a write whose reply was lost', () => {
     await passTime(1_500);
     expect(here.tab.state.kind).toBe('saved');
     expect(numbersIn(file.content)).toEqual(['003', '002', '001']);
+  });
+
+  it('asks nothing when another browser has gone on from it', async () => {
+    const { here, there } = await lost();
+    await there.tab.sync.retry();
+    there.tab.change(saveInvoice('009'));
+    await passTime(1_500);
+    await here.tab.sync.retry();
+    expect(here.tab.state.kind).toBe('saved');
+    expect(numbersOf(here)).toEqual(['009', '002', '001']);
   });
 
   it('asks nothing after the next change on the next visit', async () => {

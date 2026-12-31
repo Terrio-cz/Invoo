@@ -35,7 +35,7 @@ export interface DriveEntry {
 export interface DriveFileState extends DriveEntry {
   size: number;
   /** Changes with every new content; null when Google does not say. */
-  revision: string | null;
+  version: string | null;
 }
 
 export const DRIVE_FILE_NAME = 'Invoo – data faktur.json';
@@ -47,10 +47,14 @@ const OURS = "appProperties has { key='invoo' and value='data' } and trashed=fal
 const JSON_TYPE = 'application/json; charset=UTF-8';
 const READ_MS = 30_000;
 const WRITE_MS = 60_000;
+// The slowest connection worth waiting for, 32 kB/s: a transfer cut short starts from the beginning.
+const BYTES_PER_MS = 32;
 const REPLY_BYTES = 256 * 1024;
 // Above it Google wants an upload in two steps.
 const SIMPLE_UPLOAD_BYTES = 5 * 1024 * 1024;
 const FILE_ID = /^[\w-]{1,200}$/;
+// A content is read again unless both say that it is the same.
+const VERSION_FIELDS = 'headRevisionId,md5Checksum';
 const FULL = new Set(['storageQuotaExceeded', 'teamDriveFileLimitExceeded']);
 
 interface Reply {
@@ -94,6 +98,13 @@ function readEntry(value: unknown): DriveEntry {
   return { id, createdTime };
 }
 
+function readVersion(value: unknown): string | null {
+  const [revision, checksum] = [text(value, 'headRevisionId'), text(value, 'md5Checksum')];
+  return revision !== null && checksum !== null ? `${revision} ${checksum}` : null;
+}
+
+const timeFor = (bytes: number, least: number): number => Math.max(least, bytes / BYTES_PER_MS);
+
 /** Two files made in the same moment are told apart by their id, the same way in every browser. */
 export function isOlder(one: DriveEntry, other: DriveEntry): boolean {
   if (one.createdTime !== other.createdTime) return one.createdTime < other.createdTime;
@@ -128,15 +139,12 @@ export class DriveApi {
     const about = { name: DRIVE_FILE_NAME, mimeType: 'application/json', appProperties: { invoo: 'data' } };
     const edge = `invoo-${crypto.randomUUID()}`;
     const part = (body: string) => `--${edge}\r\nContent-Type: ${JSON_TYPE}\r\n\r\n${body}\r\n`;
+    const body = new Blob([part(JSON.stringify(about)), part(content), `--${edge}--`]);
     const reply = await this.send(
       accountId,
       `${UPLOAD}?uploadType=multipart&fields=id,createdTime`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': `multipart/related; boundary=${edge}` },
-        body: `${part(JSON.stringify(about))}${part(content)}--${edge}--`,
-      },
-      WRITE_MS,
+      { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${edge}` }, body },
+      timeFor(body.size, WRITE_MS),
     );
     return readEntry(parse(reply.body));
   }
@@ -145,7 +153,7 @@ export class DriveApi {
   async state(accountId: string, fileId: string): Promise<DriveFileState | null> {
     let reply: unknown;
     try {
-      const fields = 'fields=id,createdTime,trashed,size,headRevisionId';
+      const fields = `fields=id,createdTime,trashed,size,${VERSION_FIELDS}`;
       reply = parse((await this.send(accountId, `${FILES}/${fileId}?${fields}`, {})).body);
     } catch (error) {
       if (error instanceof DriveError && error.reason === 'missing') return null;
@@ -153,34 +161,36 @@ export class DriveApi {
     }
     const entry = readEntry(reply);
     if (isRecord(reply) && own(reply, 'trashed') === true) return null;
-    return { ...entry, size: Number(text(reply, 'size') ?? 0), revision: text(reply, 'headRevisionId') };
+    return { ...entry, size: Number(text(reply, 'size') ?? 0), version: readVersion(reply) };
   }
 
-  /** The content; null when it is over the size limit. */
-  async content(accountId: string, fileId: string): Promise<string | null> {
-    const { body } = await this.send(accountId, `${FILES}/${fileId}?alt=media`, {}, READ_MS, LIMITS.fileBytes);
+  /** The content of about `size` bytes; null when it is over the size limit. */
+  async content(accountId: string, fileId: string, size: number): Promise<string | null> {
+    const limit = timeFor(size, READ_MS);
+    const { body } = await this.send(accountId, `${FILES}/${fileId}?alt=media`, {}, limit, LIMITS.fileBytes);
     return body && new TextDecoder().decode(body);
   }
 
-  /** Replaces the content, whatever it is by now; the result is the revision it became, when Google says. */
+  /** Replaces the content, whatever it is by now; the result is the version it became, when Google says. */
   async replace(accountId: string, fileId: string, content: string): Promise<string | null> {
     const body = new Blob([content], { type: JSON_TYPE });
     const session = body.size > SIMPLE_UPLOAD_BYTES ? await this.openUpload(accountId, fileId) : null;
     const headers = { 'Content-Type': JSON_TYPE };
+    const limit = timeFor(body.size, WRITE_MS);
     const reply = session
-      ? await this.send(accountId, session, { method: 'PUT', headers, body }, WRITE_MS)
+      ? await this.send(accountId, session, { method: 'PUT', headers, body }, limit)
       : await this.send(
           accountId,
-          `${UPLOAD}/${fileId}?uploadType=media&fields=headRevisionId`,
+          `${UPLOAD}/${fileId}?uploadType=media&fields=${VERSION_FIELDS}`,
           { method: 'PATCH', headers, body },
-          WRITE_MS,
+          limit,
         );
-    return text(parse(reply.body), 'headRevisionId');
+    return readVersion(parse(reply.body));
   }
 
   /** Where to send a large content; null when Google does not say, and then it is sent as a small one. */
   private async openUpload(accountId: string, fileId: string): Promise<string | null> {
-    const url = `${UPLOAD}/${fileId}?uploadType=resumable&fields=headRevisionId`;
+    const url = `${UPLOAD}/${fileId}?uploadType=resumable&fields=${VERSION_FIELDS}`;
     const init = { method: 'PATCH', headers: { 'Content-Type': JSON_TYPE }, body: '{}' };
     const location = (await this.send(accountId, url, init)).headers.get('Location');
     return location?.startsWith(`${UPLOAD}/`) || location?.startsWith(`${UPLOAD}?`) ? location : null;

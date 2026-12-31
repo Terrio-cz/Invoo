@@ -1,7 +1,8 @@
-import { useLinkedFile, type DriveUi } from '../LinkedFileProvider';
+import { useLinkedFile, type DriveUi } from '../linkedFileContext';
 import { DRIVE_CONNECT, DRIVE_FINISHING, DRIVE_FORGOTTEN, driveText, isDriveNoticed } from '../driveText';
 import { useDriveActions } from '../useDriveActions';
 import { useFocusAfterRemoval } from '../useFocusAfterRemoval';
+import { useLinkFile } from '../useLinkFile';
 import { DriveStateActions } from './DriveStateActions';
 import { IconAlert } from './Icons';
 import './drive.css';
@@ -14,8 +15,9 @@ interface DriveNoticeProps {
 
 /** Says on every page that Google Drive needs the user, or is just being connected. Never printed, as any banner. */
 export function DriveNotice({ drive, onClose }: DriveNoticeProps) {
-  const { link, savedAt, email, place } = useLinkedFile();
+  const { link, savedAt, email, place, sync } = useLinkedFile();
   const actions = useDriveActions();
+  const linkFile = useLinkFile(sync);
   const onClick = useFocusAfterRemoval(onClose);
   const { state, online } = drive;
   const connecting = state.phase === 'finishing' && place !== 'drive';
@@ -37,6 +39,12 @@ export function DriveNotice({ drive, onClose }: DriveNoticeProps) {
             <button type="button" className="btn btn--primary btn--sm" onClick={actions.connect}>
               {DRIVE_CONNECT}
             </button>
+            {/* The browser no longer knows which of the two it was. */}
+            {sync ? (
+              <button type="button" className="btn btn--outline btn--sm" onClick={() => void linkFile('existing')}>
+                Připojit existující soubor
+              </button>
+            ) : null}
           </div>
         ) : (
           <DriveStateActions link={link} state={state} />

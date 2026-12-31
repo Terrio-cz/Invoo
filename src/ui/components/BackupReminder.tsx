@@ -8,7 +8,7 @@ import { browserStorage } from '../browserStorage';
 import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
 import { DRIVE_CONNECT } from '../driveText';
-import { useLinkedFile } from '../LinkedFileProvider';
+import { useLinkedFile } from '../linkedFileContext';
 import { useStore } from '../StoreProvider';
 import { useDriveActions } from '../useDriveActions';
 import '../styles/backupReminder.css';
@@ -61,7 +61,6 @@ export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
   };
 
   const toDrive = file.place === null ? drive : null;
-  const kept = toDrive ? 'Nech si faktury ukládat na Google Disk.' : 'Zálohu si ulož do souboru.';
 
   return (
     <section className="container banner" aria-label="Připomenutí zálohy">
@@ -70,8 +69,9 @@ export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
         <p>
           {data.lastBackupAt === null
             ? `Máš tu ${czechPlural(data.invoices.length, INVOICES)} a zatím žádnou zálohu. Kdyby se smazala data ` +
-              `prohlížeče, přijdeš o ně. ${kept}`
-            : `Poslední záloha je z ${formatCzechDate(data.lastBackupAt)}. Stáhni si novou, ať o nic nepřijdeš, ` +
+              `prohlížeče, přijdeš o ně. ${toDrive ? 'Nech si faktury ukládat na Google Disk.' : 'Zálohu si ulož do souboru.'}`
+            : `Poslední záloha je z ${formatCzechDate(data.lastBackupAt)}. ` +
+              `${toDrive ? 'Nech si faktury ukládat na Google Disk' : 'Stáhni si novou'}, ať o nic nepřijdeš, ` +
               'kdyby se smazala data prohlížeče.'}
         </p>
         <div className="banner__actions">

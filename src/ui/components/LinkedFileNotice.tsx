@@ -1,4 +1,4 @@
-import { useLinkedFile } from '../LinkedFileProvider';
+import { useLinkedFile } from '../linkedFileContext';
 import { isNoticed, linkText } from '../linkedFileText';
 import { DriveNotice } from './DriveNotice';
 import { IconAlert } from './Icons';

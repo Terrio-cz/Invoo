@@ -4,7 +4,7 @@ import type { LinkedFileSync } from '../../storage/linkedFileSync';
 import type { LinkTarget } from '../../storage/linkTarget';
 import type { VersionSource } from '../../storage/syncChoice';
 import { recommendedVersion } from '../../storage/versionDiff';
-import { driveChoiceText, driveDifference, invoicesSummary } from '../driveText';
+import { choiceLoss, driveChoiceText, driveDifference, invoicesSummary } from '../driveText';
 import { useToast } from './Toast';
 import { Unbroken } from './Unbroken';
 
@@ -25,6 +25,7 @@ export function DriveQuestion({ local, onDrive, sync }: DriveQuestionProps) {
   const id = useId();
   const [later, setLater] = useState(false);
   const recommended = recommendedVersion(local, onDrive);
+  const difference = driveDifference(local, onDrive);
   const order: VersionSource[] = recommended === 'file' ? ['file', 'browser'] : ['browser', 'file'];
 
   const keep = async (choice: VersionSource) => {
@@ -53,10 +54,14 @@ export function DriveQuestion({ local, onDrive, sync }: DriveQuestionProps) {
             <p className="drive-choice__summary">
               <Unbroken text={invoicesSummary(source === 'file' ? onDrive : local)} />
             </p>
+            <p id={`${id}-${source}-loss`} className="drive-choice__summary">
+              <Unbroken text={choiceLoss(source, local, onDrive)} />
+            </p>
             <button
               type="button"
               id={`${id}-${source}-keep`}
               aria-labelledby={`${id}-${source}-keep ${id}-${source}`}
+              aria-describedby={`${id}-${source}-loss`}
               className={`btn ${source === recommended ? 'btn--primary' : 'btn--outline'} btn--sm`}
               onClick={() => void keep(source)}
             >
@@ -65,9 +70,11 @@ export function DriveQuestion({ local, onDrive, sync }: DriveQuestionProps) {
           </li>
         ))}
       </ul>
-      <p className="drive-choice__summary">
-        <strong>V čem se liší:</strong> <Unbroken text={driveDifference(local, onDrive)} />
-      </p>
+      {difference === '' ? null : (
+        <p className="drive-choice__summary">
+          <strong>Liší se taky:</strong> <Unbroken text={difference} />
+        </p>
+      )}
       <button type="button" className="btn btn--ghost btn--sm" onClick={() => setLater(true)}>
         Rozhodnout později
       </button>

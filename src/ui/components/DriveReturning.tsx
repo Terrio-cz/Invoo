@@ -1,5 +1,5 @@
 import { isBlank } from '../../storage/syncDecision';
-import { useLinkedFile } from '../LinkedFileProvider';
+import { useLinkedFile } from '../linkedFileContext';
 import { useStore } from '../StoreProvider';
 import { useDriveActions } from '../useDriveActions';
 import './drive.css';

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { DRIVE_CONNECT, DRIVE_OFFER, driveText, isDriveNoticed } from '../driveText';
-import { useLinkedFile } from '../LinkedFileProvider';
+import { useLinkedFile } from '../linkedFileContext';
 import { useDriveActions } from '../useDriveActions';
 import { useFocusAfterRemoval } from '../useFocusAfterRemoval';
 import { DrivePrivacyLink } from './DrivePrivacyLink';
@@ -54,7 +54,7 @@ export function DriveCard() {
           Odpojit Google Disk
         </button>
       ) : null}
-      {connected && replaced ? <ReplacedVersion title="Nahrazené faktury" at={replaced.at} sync={engine} /> : null}
+      {connected && replaced ? <ReplacedVersion place="drive" at={replaced.at} sync={engine} /> : null}
     </section>
   );
 }

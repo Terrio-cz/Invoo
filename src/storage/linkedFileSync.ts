@@ -206,17 +206,23 @@ export class LinkedFileSync<H extends Linkable> {
     }
   }
 
-  /** Forgets the file; the file and the data here both stay. */
-  async unlink(): Promise<void> {
-    await this.deps.lock(async () => {
+  /**
+   * Forgets the file; the file and the data here both stay. `only`: whether the file linked by the time its turn comes
+   * is still the one to forget. False when the browser refused.
+   */
+  unlink(only: (handle: H) => boolean = () => true): Promise<boolean> {
+    return this.deps.lock(async () => {
       try {
+        const record = await this.deps.records.readLink();
+        if (record && !only(record.handle)) return true;
         await this.deps.records.writeLink(null);
       } catch {
         this.show({ kind: 'unavailable', linked: true });
-        return;
+        return false;
       }
       this.deps.marker.remove();
       this.publish({ ...this.snapshot, link: { kind: 'off' }, ...NOWHERE });
+      return true;
     });
   }
 

@@ -12,10 +12,12 @@ export interface PendingSignIn {
   at: number;
   /** The hash of the page left. */
   returnTo: string;
+  /** The e-mail of the account the user chose to go on with, though the data is in another one. */
+  switchTo: string | null;
 }
 
 export type SignInReturn =
-  | { kind: 'token'; mode: SignInMode; token: string; expiresAt: number }
+  | { kind: 'token'; mode: SignInMode; token: string; expiresAt: number; switchTo: string | null }
   /** The user gave up, Google refused, or the return came too late. */
   | { kind: 'refused'; mode: SignInMode }
   /** Not asked for by this browser. */
@@ -47,25 +49,41 @@ export function randomState(): string {
 export function readPendingSignIn(storage: Storage): PendingSignIn | null {
   const stored = readStoredRecord(storage, KEY);
   if (!stored) return null;
-  const [state, mode, at, returnTo] = ['state', 'mode', 'at', 'returnTo'].map((key) => own(stored, key));
+  const [state, mode, at, returnTo, switchTo] = ['state', 'mode', 'at', 'returnTo', 'switchTo'].map((key) =>
+    own(stored, key),
+  );
   if (typeof state !== 'string' || state === '' || typeof at !== 'number') return null;
   if (mode !== 'click' && mode !== 'auto') return null;
-  return { state, mode, at, returnTo: typeof returnTo === 'string' && RETURN_TO.test(returnTo) ? returnTo : '' };
+  return {
+    state,
+    mode,
+    at,
+    returnTo: typeof returnTo === 'string' && RETURN_TO.test(returnTo) ? returnTo : '',
+    switchTo: typeof switchTo === 'string' ? switchTo : null,
+  };
 }
 
 export function dropPendingSignIn(storage: Storage): void {
   removeStored(storage, KEY);
 }
 
+export interface SignInRequest {
+  mode: SignInMode;
+  returnTo: string;
+  /** The account to sign in to; null lets the user pick one. */
+  email: string | null;
+  switchTo?: string | null;
+}
+
 /**
- * Where to send the browser to sign in; it comes back to the app with the access in the hash (takeReturn). `email`
- * names the account connected before. Null when the browser refuses to note the attempt.
+ * Where to send the browser to sign in; it comes back to the app with the access in the hash (takeReturn).
+ * Null when the browser refuses to note the attempt.
  */
 export function beginSignIn(
   deps: SignInDeps,
-  { mode, returnTo, email }: { mode: SignInMode; returnTo: string; email: string | null },
+  { mode, returnTo, email, switchTo = null }: SignInRequest,
 ): string | null {
-  const pending: PendingSignIn = { state: deps.newState(), mode, at: deps.now(), returnTo };
+  const pending: PendingSignIn = { state: deps.newState(), mode, at: deps.now(), returnTo, switchTo };
   if (!writeStoredRecord(deps.storage, KEY, pending)) return null;
   const again = email === null ? 'consent select_account' : 'consent';
   const query = new URLSearchParams({
@@ -80,7 +98,7 @@ export function beginSignIn(
   return `${SIGN_IN_URL}?${query}`;
 }
 
-function readReturn(hash: URLSearchParams, { mode, at }: PendingSignIn, now: number): SignInReturn {
+function readReturn(hash: URLSearchParams, { mode, at, switchTo }: PendingSignIn, now: number): SignInReturn {
   const token = hash.get('access_token') ?? '';
   const seconds = Number(hash.get('expires_in'));
   // Google leaves the scope out only when it is the one asked for.
@@ -88,7 +106,7 @@ function readReturn(hash: URLSearchParams, { mode, at }: PendingSignIn, now: num
   const inTime = now - at < VALID_MS;
   if (hash.has('error') || !TOKEN.test(token) || !(seconds > 0) || !granted || !inTime)
     return { kind: 'refused', mode };
-  return { kind: 'token', mode, token, expiresAt: now + Math.min(seconds, MAX_SECONDS) * 1_000 };
+  return { kind: 'token', mode, token, expiresAt: now + Math.min(seconds, MAX_SECONDS) * 1_000, switchTo };
 }
 
 /**

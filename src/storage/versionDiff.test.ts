@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
 import { emptyAppData, type AppData } from './appData';
-import { recommendedVersion } from './versionDiff';
+import { lastVersionDiff, recommendedVersion } from './versionDiff';
 
 const EARLY = '2026-09-02T08:00:00.000Z';
 const LATE = '2026-09-02T09:00:00.000Z';
@@ -17,11 +17,31 @@ describe('recommendedVersion', () => {
     ['nothing there', data(['001', EARLY]), emptyAppData(), 'browser'],
     ['one more invoice here', data(['001', EARLY], ['002', EARLY]), data(['001', LATE]), 'browser'],
     ['one more invoice there', data(['001', LATE]), data(['001', EARLY], ['002', EARLY]), 'file'],
-    ['other invoices on both sides, the last saved here', data(['001', LATE]), data(['002', EARLY]), 'browser'],
-    ['other invoices on both sides, the last saved there', data(['001', EARLY]), data(['002', LATE]), 'file'],
+    [
+      'one new invoice here and all the older ones there',
+      data(['009', LATE]),
+      data(['001', EARLY], ['002', EARLY], ['003', EARLY]),
+      'file',
+    ],
+    [
+      'more invoices here than the one there',
+      data(['001', EARLY], ['002', EARLY], ['003', EARLY]),
+      data(['009', LATE]),
+      'browser',
+    ],
+    ['as many other invoices on both sides, the last saved here', data(['001', LATE]), data(['002', EARLY]), 'file'],
     ['the same invoices, the last saved here', data(['001', LATE]), data(['001', EARLY]), 'browser'],
     ['the same invoices saved in the same moment', data(['001', EARLY]), data(['001', EARLY]), 'file'],
   ])('with %s', (_case, local, file, expected) => {
     expect(recommendedVersion(local, file)).toBe(expected);
+  });
+});
+
+describe('lastVersionDiff', () => {
+  it('compares the same pair once, and another pair anew', () => {
+    const [local, file] = [data(['001', EARLY]), data(['002', EARLY])];
+    const first = lastVersionDiff(local, file);
+    expect(lastVersionDiff(local, file)).toBe(first);
+    expect(lastVersionDiff(file, local).onlyLocal).toEqual(['002']);
   });
 });

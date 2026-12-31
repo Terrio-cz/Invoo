@@ -1,6 +1,7 @@
 import type { LinkState } from '../../storage/linkedFileState';
-import { driveChoiceText } from '../driveText';
-import { useLinkedFile, type DriveUi } from '../LinkedFileProvider';
+import { useNewestVersion } from '../../pwa/updates';
+import { driveChoiceText, NO_NEWER_VERSION } from '../driveText';
+import { useLinkedFile, type DriveUi } from '../linkedFileContext';
 import { useDriveActions } from '../useDriveActions';
 import { DriveQuestion } from './DriveQuestion';
 import { useToast } from './Toast';
@@ -15,6 +16,7 @@ export function DriveStateActions({ link, state }: DriveStateActionsProps) {
   const { engine } = useLinkedFile();
   const actions = useDriveActions();
   const toast = useToast();
+  const openNewest = useNewestVersion();
   if (!actions || !engine || state.phase !== 'idle') return null;
 
   const primary = (text: string, onClick: () => void) => (
@@ -25,6 +27,12 @@ export function DriveStateActions({ link, state }: DriveStateActionsProps) {
   const replaceDamaged = async () => {
     const outcome = await engine.resolve('browser');
     if (outcome) toast(driveChoiceText(outcome, 'browser'), outcome.result === 'applied' ? 'happy' : 'watch');
+  };
+
+  const update = async () => {
+    // The new version opens the page anew.
+    if (engine.isHeld()) toast('Nejdřív ulož, co máš rozepsané, a pak to zkus znovu.', 'watch');
+    else if (!(await openNewest())) toast(NO_NEWER_VERSION, 'watch');
   };
 
   if (state.other) {
@@ -52,7 +60,7 @@ export function DriveStateActions({ link, state }: DriveStateActionsProps) {
     case 'invalid':
       return <div className="linked-file__actions">{primary('Uložit je tam znovu', () => void replaceDamaged())}</div>;
     case 'newer':
-      return <div className="linked-file__actions">{primary('Obnovit stránku', () => window.location.reload())}</div>;
+      return <div className="linked-file__actions">{primary('Načíst novou verzi', () => void update())}</div>;
     case 'full':
       return <div className="linked-file__actions">{primary('Zkusit znovu', () => void engine.retry())}</div>;
     default:

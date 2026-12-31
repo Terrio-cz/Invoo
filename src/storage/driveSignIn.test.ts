@@ -65,7 +65,13 @@ describe('beginSignIn', () => {
 describe('takeReturn', () => {
   it('reads the access and puts the page left back into the address', () => {
     expect(opened(begun().storage, answer())).toEqual({
-      returned: { kind: 'token', mode: 'click', token: 'secret', expiresAt: NOW + MINUTE + 3_599_000 },
+      returned: {
+        kind: 'token',
+        mode: 'click',
+        token: 'secret',
+        expiresAt: NOW + MINUTE + 3_599_000,
+        switchTo: null,
+      },
       address: '/Invoo/#faktury',
     });
   });

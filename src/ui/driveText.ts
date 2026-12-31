@@ -4,7 +4,7 @@ import type { ConnectOutcome, DriveConnectionState } from '../storage/driveConne
 import type { LinkedFileSnapshot, LinkState } from '../storage/linkedFileState';
 import type { ChoiceOutcome, VersionSource } from '../storage/syncChoice';
 import { isBlank } from '../storage/syncDecision';
-import { versionDiff } from '../storage/versionDiff';
+import { lastVersionDiff } from '../storage/versionDiff';
 import { czechPlural, INVOICES } from './czechPlural';
 import { dayOf, someNumbers, timeOf } from './linkedFileText';
 
@@ -17,6 +17,10 @@ export const DRIVE_CONNECT = 'Zálohovat na Google Disk';
 export const DRIVE_FINISHING = 'Připojuju Google Disk…';
 export const DRIVE_DISCONNECTED =
   'Odpojeno. Faktury zůstaly tady i na Disku. Přístup zrušíš úplně ve svém účtu Google.';
+export const DRIVE_NOT_DISCONNECTED =
+  'Prohlížeč teď nedovolil odpojení dokončit. Na Google Disk už nic neposílám, zkus to prosím znovu.';
+export const DRIVE_DISCONNECTING = 'Odpojuju Google Disk…';
+export const NO_NEWER_VERSION = 'Novější Invoo se teď nepodařilo načíst. Zkus to za chvíli znovu.';
 export const DRIVE_LOADED = 'Načetl jsem novější faktury z Google Disku.';
 export const DRIVE_FORGOTTEN = 'Prohlížeč zapomněl, kam se mají faktury ukládat. Připoj to prosím znovu.';
 
@@ -39,7 +43,7 @@ function problemText({ problem }: LinkState & { kind: 'problem' }): string {
     case 'invalid':
       return 'Faktury na Google Disku se poškodily a nejdou přečíst. Tady je pořád máš.';
     case 'newer':
-      return 'Faktury na Google Disku uložilo novější Invoo. Obnov stránku, ať se načte.';
+      return 'Faktury na Google Disku uložilo novější Invoo. Načti novou verzi a uvidíš je i tady.';
     case 'tooLarge':
       return 'Faktury na Google Disku jsou moc velké a nejdou načíst. Tady je pořád máš.';
     case 'unreadable':
@@ -51,11 +55,12 @@ function problemText({ problem }: LinkState & { kind: 'problem' }): string {
 function questionText(link: LinkState & { kind: 'conflict' }): string {
   if (isBlank(link.file)) return 'Na Google Disku žádné faktury nejsou, tady ano. Co chceš nechat?';
   if (isBlank(link.local)) return 'Tady žádné faktury nejsou, na Google Disku ano. Co chceš nechat?';
-  return 'Na Google Disku jsou jiné faktury než tady. Které chceš nechat? O ty druhé nepřijdeš, stáhnu ti je do počítače.';
+  return 'Na Google Disku jsou jiné faktury než tady. Které chceš nechat? Ty druhé z Invoo zmizí, ale stáhnu ti je do počítače.';
 }
 
 /** How it is with the invoices on the connected Google Drive, in one or two sentences. */
 export function driveText({ link, savedAt, email, state, online }: DriveView): string {
+  if (state.phase === 'disconnecting') return DRIVE_DISCONNECTING;
   if (state.phase !== 'idle') return DRIVE_FINISHING;
   if (state.other) {
     const signedIn = state.other.signedIn === null ? '' : ` (${state.other.signedIn})`;
@@ -108,7 +113,10 @@ export function isDriveNoticed({ link, state }: Pick<DriveView, 'link' | 'state'
 }
 
 /** What to say after a sign-in or a connection; null when the page shows it, or is being left. */
-export function connectText(outcome: ConnectOutcome): string | null {
+export function connectText(
+  outcome: ConnectOutcome,
+  view: Pick<LinkedFileSnapshot, 'link' | 'place'> & Pick<DriveView, 'state'>,
+): string | null {
   switch (outcome) {
     case 'connected':
       return 'Hotovo. Faktury se teď samy ukládají na tvůj Google Disk.';
@@ -124,8 +132,12 @@ export function connectText(outcome: ConnectOutcome): string | null {
       return 'Na Google Disku už není místo. Uvolni ho a zkus to znovu.';
     case 'failed':
       return 'Google Disk teď neodpovídá. Nic se nezměnilo, zkus to za chvíli znovu.';
-    case 'left':
+    case 'unknown':
+      return 'Přihlášení ke Googlu se tady nedokončilo. Zkus to prosím znovu v tomhle okně.';
     case 'unsettled':
+      if (view.place !== 'drive') return 'Prohlížeč nedovolil Invoo zapamatovat si Google Disk, proto se nepřipojil.';
+      return isDriveNoticed(view) ? null : 'Google Disk je připojený. Faktury tam pošlu, jakmile to půjde.';
+    case 'left':
     case 'otherAccount':
       return null;
   }
@@ -139,20 +151,27 @@ export function invoicesSummary({ invoices }: AppData): string {
   return `${czechPlural(invoices.length, INVOICES)}, poslední ${last.number} z ${formatCzechDate(last.issueDate)}`;
 }
 
-/** What the two choices differ in, as "faktura jen tady: 001; tvoje údaje". */
+/** What choosing this side takes away, as "Zmizí 2 faktury: 001, 002." */
+export function choiceLoss(kept: VersionSource, local: AppData, onDrive: AppData): string {
+  const { onlyLocal, onlyFile } = lastVersionDiff(local, onDrive);
+  const lost = kept === 'file' ? onlyLocal : onlyFile;
+  if (lost.length === 0) return 'Žádná faktura nezmizí.';
+  return `Zmizí ${czechPlural(lost.length, INVOICES)}: ${someNumbers(lost)}.`;
+}
+
+/** What else the two choices differ in, as "obsah faktury 001; tvoje údaje"; empty when nothing the user would know. */
 export function driveDifference(local: AppData, onDrive: AppData): string {
-  const diff = versionDiff(local, onDrive);
-  const named = (numbers: string[], what: string) => numbers.length > 0 && `${what}: ${someNumbers(numbers)}`;
+  const diff = lastVersionDiff(local, onDrive);
+  const { changedInvoices } = diff;
   const parts = [
-    named(diff.onlyLocal, 'jen tady'),
-    named(diff.onlyFile, 'jen na Disku'),
-    named(diff.changedInvoices, 'jiný obsah'),
+    changedInvoices.length > 0 &&
+      `obsah ${changedInvoices.length === 1 ? 'faktury' : 'faktur'} ${someNumbers(changedInvoices)}`,
     diff.supplier && 'tvoje údaje',
     diff.customers && 'uložení odběratelé',
     diff.items && 'uložené položky',
     diff.logos && 'loga',
   ].filter((part) => part !== false);
-  return parts.length > 0 ? parts.join('; ') : 'pořadí faktur';
+  return parts.join('; ');
 }
 
 /** Said after the user chose. The download may be blocked, so it names the copy kept here too. */

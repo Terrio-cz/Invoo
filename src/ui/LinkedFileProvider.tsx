@@ -1,13 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { downloadText } from '../storage/backupFile';
 import { DriveConnection, type ConnectOutcome, type DriveConnectionState } from '../storage/driveConnection';
 import { DRIVE_ACCESS_KEY } from '../storage/driveAccess';
@@ -19,7 +10,6 @@ import {
   filePermission,
   pickExistingFile,
   pickNewFile,
-  type FileAccessSupport,
 } from '../storage/fileSystemAccess';
 import { storedState, type AppStore } from '../storage/appStore';
 import { fileProblem, readLinkedFile, replaceLinkedFile } from '../storage/linkedFile';
@@ -34,32 +24,16 @@ import { browserStorage } from './browserStorage';
 import { todayIso } from './clock';
 import { DriveLeaving } from './components/DriveLeaving';
 import { useToast } from './components/Toast';
+import { mayLeavePage } from './driveLeave';
+import { closeDriveOffer } from './driveOfferClosed';
 import { driveServices } from './driveServices';
 import { connectText, DRIVE_LOADED, driveVersionFileName } from './driveText';
 import { versionFileName } from './linkedFileText';
+import { LinkedFileContext, type LinkedFileContextValue, type Sync } from './linkedFileContext';
 import { useHashRoute } from './router';
 import { useStore } from './StoreProvider';
 
-type Sync = LinkedFileSync<LinkTarget>;
-
-/** Google Drive as the page shows it. */
-export interface DriveUi {
-  connection: DriveConnection;
-  state: DriveConnectionState;
-  online: boolean;
-}
-
-interface LinkedFileContextValue extends LinkedFileSnapshot {
-  support: FileAccessSupport;
-  /** Null where a file on the disk cannot be linked. */
-  sync: Sync | null;
-  /** Null where Google Drive cannot be connected. */
-  drive: DriveUi | null;
-  /** What keeps the data and the file the same, wherever that is; null where neither can be linked. */
-  engine: Sync | null;
-}
-
-const LinkedFileContext = createContext<LinkedFileContextValue | null>(null);
+export { useLinkedFile, useLoadHold } from './linkedFileContext';
 
 const NOT_LINKED: LinkedFileSnapshot = {
   link: { kind: 'off' },
@@ -148,17 +122,18 @@ export function LinkedFileProvider({ returned, children }: LinkedFileProviderPro
   const [connection] = useState<DriveConnection | null>(() => {
     const { offered, ...services } = driveServices();
     if (!offered || !engine) return null;
-    return new DriveConnection({
+    const made: DriveConnection = new DriveConnection({
       ...services,
       sync: engine,
       isOnline: () => navigator.onLine,
       isStored: () => storedState(browserStorage().storage, latest()) === 'stored',
-      leave: (url) => window.location.assign(url),
+      page: window,
       onReturned: (outcome: ConnectOutcome) => {
-        const text = connectText(outcome);
+        const text = connectText(outcome, { ...engine.getState(), state: made.getState() });
         if (text !== null) toast(text, outcome === 'connected' ? 'happy' : 'watch');
       },
     });
+    return made;
   });
   const snapshot = useSyncExternalStore(
     engine?.subscribe ?? subscribeToNothing,
@@ -199,15 +174,17 @@ export function LinkedFileProvider({ returned, children }: LinkedFileProviderPro
   const look = useCallback(
     (mayLeave: boolean) => {
       if (!connection || !engine) return;
-      // Leaving for Google and back opens the page anew: nothing typed, asked or under way may be lost by it.
       const isSafe = () =>
         mayLeave &&
-        document.visibilityState === 'visible' &&
-        !printing.current &&
-        !engine.isHeld() &&
-        !/^#(nova-faktura|upravit-)/.test(window.location.hash) &&
-        !['conflict', 'saving'].includes(engine.getState().link.kind) &&
-        storedState(browserStorage().storage, latest()) === 'stored';
+        mayLeavePage({
+          hash: window.location.hash,
+          visible: document.visibilityState === 'visible',
+          printing: printing.current,
+          held: engine.isHeld(),
+          typing: document.activeElement?.matches('input, select, textarea') ?? false,
+          link: engine.getState().link.kind,
+          stored: storedState(browserStorage().storage, latest()) === 'stored',
+        });
       void connection.look(isSafe, window.location.hash);
     },
     [connection, engine, latest],
@@ -233,9 +210,6 @@ export function LinkedFileProvider({ returned, children }: LinkedFileProviderPro
       look(true);
     };
     const onPageHide = () => engine.flush();
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) connection?.stayed();
-    };
     const onOnline = () => {
       void engine.retry();
       look(false);
@@ -248,18 +222,23 @@ export function LinkedFileProvider({ returned, children }: LinkedFileProviderPro
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
-    window.addEventListener('pageshow', onPageShow);
     window.addEventListener('online', onOnline);
     window.addEventListener('storage', onStorage);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
-      window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('storage', onStorage);
     };
   }, [connection, engine, look]);
 
+  // Whoever has connected it knows about it, and is not offered it again after disconnecting.
+  const { place } = snapshot;
+  useEffect(() => {
+    if (place === 'drive') closeDriveOffer(browserStorage().storage);
+  }, [place]);
+
+  const leaving = state.phase === 'leaving' || state.phase === 'renewing';
   const value: LinkedFileContextValue = {
     support,
     sync: support === 'ok' ? engine : null,
@@ -269,19 +248,7 @@ export function LinkedFileProvider({ returned, children }: LinkedFileProviderPro
   };
   return (
     <LinkedFileContext.Provider value={value}>
-      {state.phase === 'leaving' ? <DriveLeaving /> : children}
+      {leaving ? <DriveLeaving connecting={state.phase === 'leaving'} /> : children}
     </LinkedFileContext.Provider>
   );
-}
-
-export function useLinkedFile(): LinkedFileContextValue {
-  const file = useContext(LinkedFileContext);
-  if (!file) throw new Error('useLinkedFile needs a LinkedFileProvider.');
-  return file;
-}
-
-/** While `active`, a form holds unsaved changes of the current data, so newer data from the file waits. */
-export function useLoadHold(active: boolean): void {
-  const { engine } = useLinkedFile();
-  useEffect(() => (active ? engine?.holdLoad() : undefined), [active, engine]);
 }

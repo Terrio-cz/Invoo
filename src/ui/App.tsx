@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { Shell } from './components/Shell';
 import { ToastProvider } from './components/Toast';
+import { UpdatesContext } from '../pwa/updates';
+import type { UpdateStore } from '../pwa/updateStore';
 import type { SignInReturn } from '../storage/driveSignIn';
 import { LinkedFileProvider } from './LinkedFileProvider';
 import { InvoiceDetail } from './pages/InvoiceDetail';
@@ -45,18 +47,21 @@ function Routed() {
 }
 
 interface AppProps {
+  updates: UpdateStore | null;
   /** What Google sent the browser back with, when that is how the page was opened. */
   returned: SignInReturn | null;
 }
 
-export function App({ returned }: AppProps) {
+export function App({ returned, updates }: AppProps) {
   return (
-    <ToastProvider>
-      <StoreProvider>
-        <LinkedFileProvider returned={returned}>
-          <Routed />
-        </LinkedFileProvider>
-      </StoreProvider>
-    </ToastProvider>
+    <UpdatesContext value={updates}>
+      <ToastProvider>
+        <StoreProvider>
+          <LinkedFileProvider returned={returned}>
+            <Routed />
+          </LinkedFileProvider>
+        </StoreProvider>
+      </ToastProvider>
+    </UpdatesContext>
   );
 }

@@ -1,4 +1,5 @@
 import type { AppData } from './appData';
+import { parseAppData } from './appDataSchema';
 import { backupText } from './backupFile';
 import type { FileProblem } from './linkedFile';
 import {
@@ -11,7 +12,7 @@ import type { LinkState } from './linkedFileState';
 import type { LoadHolds } from './loadHolds';
 import type { RemoteContent } from './syncDecision';
 import type { SyncMarker } from './syncMarker';
-import { isSharedWriter, join, linkedFileText, nextVector, readVector } from './syncVector';
+import { covers, isSharedWriter, join, linkedFileText, nextVector, readVector } from './syncVector';
 
 /** The data of this browser, always as its storage holds it at the moment of the call. */
 export interface LocalData {
@@ -134,9 +135,9 @@ export async function writeFile<H>(
 }
 
 /**
- * The record after a write that did reach the file although its reply was lost: the file holds exactly the text that
- * was sent, and the data here still follows from it. Then that text is the base, whatever changed here since. Null
- * when nothing like that happened.
+ * The record after a write that did reach the file although its reply was lost: the file holds the text that was sent,
+ * or a version another browser made after it, and the data here still follows from it. Then what was sent is the
+ * base, whatever changed here since. Null when nothing like that happened.
  */
 export async function confirmSent<H>(
   deps: SyncDeps<H>,
@@ -144,9 +145,12 @@ export async function confirmSent<H>(
   remote: RemoteContent,
 ): Promise<LinkedFileRecord<H> | null> {
   const { sent } = record;
-  if (!sent || remote.kind !== 'data' || remote.text !== sent.text || deps.marker.readSent() !== sent.id) return null;
+  if (!sent || remote.kind !== 'data' || deps.marker.readSent() !== sent.id) return null;
   const { writer, counter } = record;
-  return agree(deps, record, remote.data, { writer, counter, seen: readVector(sent.text) ?? {} });
+  const [seen, now] = [readVector(sent.text), readVector(remote.text)];
+  const later = seen !== null && now !== null && covers(now, seen) && !covers(seen, now);
+  if (remote.text !== sent.text && !later) return null;
+  return agree(deps, record, parseAppData(sent.text), { writer, counter, seen: seen ?? {} });
 }
 
 /**

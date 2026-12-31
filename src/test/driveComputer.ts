@@ -5,7 +5,9 @@ import { DriveAccess } from '../storage/driveAccess';
 import { DriveApi } from '../storage/driveApi';
 import { DriveConnection, type ConnectOutcome } from '../storage/driveConnection';
 import { driveFileAccess } from '../storage/driveFile';
+import { Disconnecting } from '../storage/disconnecting';
 import { DRIVE_SCOPE, takeReturn, type SignInReturn } from '../storage/driveSignIn';
+import type { LeavingPage } from '../storage/leavingPage';
 import { MemoryStorage } from '../storage/memoryStorage';
 import { FakeBrowser, FakeTab, passTime } from './fakeLinkedFile';
 import type { FakeDrive } from './fakeDrive';
@@ -16,6 +18,7 @@ export const APP_URL = 'https://app.example.test/Invoo/';
 export class DriveComputer {
   readonly storage = new MemoryStorage();
   readonly browser = new FakeBrowser(this.storage);
+  readonly disconnecting = new Disconnecting(this.storage);
   online = true;
   /** What the page says about the last sign-in. */
   readonly said: ConnectOutcome[] = [];
@@ -25,7 +28,12 @@ export class DriveComputer {
   connection!: DriveConnection;
   access!: DriveAccess;
   automatic!: AutomaticSignIn;
+  /** Google does not answer: the page left lives on. */
+  silent = false;
+  /** How many times the page stopped what was loading. */
+  stops = 0;
   private states = 0;
+  private page: EventTarget | null = null;
 
   private constructor(readonly drive: FakeDrive) {}
 
@@ -40,6 +48,8 @@ export class DriveComputer {
   /** Closes the page and opens it again. */
   async visit(returned: SignInReturn | null = null): Promise<void> {
     this.tab?.close();
+    this.browser.releaseLock();
+    this.page = new EventTarget();
     const now = () => Date.now();
     const isOnline = () => this.online;
     const send = (url: string, init: RequestInit) =>
@@ -58,11 +68,30 @@ export class DriveComputer {
       sync: this.tab.sync,
       isOnline,
       isStored: () => true,
-      leave: (url) => this.left.push(url),
+      page: this.leavingPage(this.page),
+      disconnecting: this.disconnecting,
       onReturned: (outcome) => this.said.push(outcome),
     });
     await this.connection.start(returned);
     await passTime(1_000);
+  }
+
+  /** The user presses Back at Google, and the browser shows the page as it was. */
+  goBack(): void {
+    this.page?.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+  }
+
+  private leavingPage(page: EventTarget): LeavingPage {
+    // The timers of a page that was left stop with it.
+    const lives = () => this.silent && this.page === page;
+    return {
+      location: { assign: (url: string | URL) => void this.left.push(String(url)) },
+      stop: () => void (this.stops += 1),
+      setTimeout: (task: () => void, delay: number) => setTimeout(() => lives() && task(), delay),
+      clearTimeout: (timer: ReturnType<typeof setTimeout>) => clearTimeout(timer),
+      addEventListener: page.addEventListener.bind(page),
+      removeEventListener: page.removeEventListener.bind(page),
+    } as unknown as LeavingPage;
   }
 
   /** Google answers the last sign-in, and the browser opens the app with the answer. */

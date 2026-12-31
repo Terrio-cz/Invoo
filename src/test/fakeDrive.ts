@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 const FILES = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 
@@ -28,7 +30,7 @@ export class FakeDrive {
   readonly files: FakeDriveFile[] = [];
   readonly requests: { kind: DriveRequestKind; method: string; url: string; body: string }[] = [];
   /** Asked before every request is worked on; it may change the files as another computer would. */
-  onRequest: ((kind: DriveRequestKind) => DriveFault) | null = null;
+  onRequest: ((kind: DriveRequestKind) => DriveFault | Promise<DriveFault>) | null = null;
   private readonly tokens = new Map<string, string>();
   private made = 0;
 
@@ -63,7 +65,7 @@ export class FakeDrive {
     const kind = kindOf(method, url);
     const body = init.body === undefined || init.body === null ? '' : await new Response(init.body).text();
     this.requests.push({ kind, method, url, body });
-    const fault = this.onRequest?.(kind) ?? null;
+    const fault = (await this.onRequest?.(kind)) ?? null;
     if (fault === 'offline') throw new TypeError('Failed to fetch');
     if (fault instanceof Response) return fault;
     const answer = this.answer(kind, url, init, body);
@@ -98,6 +100,7 @@ export class FakeDrive {
       trashed: file.trashed,
       size: String(file.size ?? new TextEncoder().encode(file.content).length),
       headRevisionId: `revision-${file.revision}`,
+      md5Checksum: createHash('md5').update(file.content).digest('hex'),
     });
   }
 }

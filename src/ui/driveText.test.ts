@@ -3,7 +3,7 @@ import { emptyAppData, type AppData } from '../storage/appData';
 import type { DriveConnectionState } from '../storage/driveConnection';
 import type { LinkState } from '../storage/linkedFileState';
 import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
-import { driveDifference, driveText, invoicesSummary, isDriveNoticed } from './driveText';
+import { choiceLoss, connectText, driveDifference, driveText, invoicesSummary, isDriveNoticed } from './driveText';
 
 const IDLE: DriveConnectionState = { phase: 'idle', needsUser: false, other: null };
 const permission: LinkState = { kind: 'permission', name: 'x', permission: 'prompt' };
@@ -84,8 +84,41 @@ describe('the invoices to choose from', () => {
     expect(invoicesSummary(emptyAppData())).toBe('žádné faktury');
   });
 
-  it('are compared by number', () => {
+  it('say what each choice takes away', () => {
+    const [local, onDrive] = [withInvoices('009'), withInvoices('001', '002', '003', '004', '005')];
+    expect(choiceLoss('file', local, onDrive)).toBe('Zmizí 1 faktura: 009.');
+    expect(choiceLoss('browser', local, onDrive)).toBe('Zmizí 5 faktur: 001, 002, 003 a další 2.');
+    expect(choiceLoss('file', withInvoices('001'), onDrive)).toBe('Žádná faktura nezmizí.');
+  });
+
+  it('name what else differs', () => {
     const local = { ...withInvoices('001', '002'), supplier: fixtureProfile() };
-    expect(driveDifference(local, withInvoices('001', '003'))).toBe('jen tady: 002; jen na Disku: 003; tvoje údaje');
+    const onDrive = { ...emptyAppData(), invoices: [fixtureInvoice({ id: '001', number: '001', note: 'jinak' })] };
+    expect(driveDifference(local, onDrive)).toBe('obsah faktury 001; tvoje údaje');
+    expect(driveDifference(withInvoices('001'), withInvoices('002'))).toBe('');
+  });
+});
+
+describe('connectText', () => {
+  const offline = problem('offline');
+  it.each<[string, Parameters<typeof connectText>, string | null]>([
+    [
+      'Google that could not be reached after the connection',
+      ['unsettled', { link: offline, place: 'drive', state: IDLE }],
+      'Google Disk je připojený. Faktury tam pošlu, jakmile to půjde.',
+    ],
+    [
+      'a browser that does not remember the link',
+      ['unsettled', { link: { kind: 'unavailable', linked: false }, place: null, state: IDLE }],
+      'Prohlížeč nedovolil Invoo zapamatovat si Google Disk, proto se nepřipojil.',
+    ],
+    ['what the notice says already', ['unsettled', { link: problem('full'), place: 'drive', state: IDLE }], null],
+    [
+      'a sign-in begun elsewhere',
+      ['unknown', { link: { kind: 'off' }, place: null, state: IDLE }],
+      'Přihlášení ke Googlu se tady nedokončilo. Zkus to prosím znovu v tomhle okně.',
+    ],
+  ])('for %s', (_case, args, text) => {
+    expect(connectText(...args)).toBe(text);
   });
 });
