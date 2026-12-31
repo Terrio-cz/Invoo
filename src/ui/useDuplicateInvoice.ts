@@ -2,8 +2,10 @@ import type { Invoice } from '../domain/invoice';
 import { invoiceProblem } from '../domain/invoiceValidation';
 import { duplicateInvoice } from '../domain/newInvoice';
 import { saveProblem } from '../domain/records';
+import { raisesFilledRate } from '../domain/vatTreatment';
 import { newRowId, todayIso } from './clock';
 import { useToast } from './components/Toast';
+import { raisedInvoices } from './raisedInvoices';
 import { navigate } from './router';
 import { useStore } from './StoreProvider';
 import { notStored } from './texts';
@@ -22,9 +24,13 @@ export function useDuplicateInvoice(): (source: Invoice) => void {
     if (problem) return refuse(problem);
     const done = dispatch({ type: 'invoice/save', invoice: copy, now: new Date().toISOString(), create: true });
     if (done.result === 'rejected') return refuse(done.reason);
+    const raised = raisesFilledRate(source.items, source.supplier.vatPayer, copy.supplier.vatPayer);
+    // A deleted copy's id can be taken again, so an older mark must not stay.
+    if (raised) raisedInvoices.add(copy.id);
+    else raisedInvoices.delete(copy.id);
     toast(
       done.result === 'stored'
-        ? `Kopie je uložená jako ${copy.number}. Můžeš ji rovnou upravit.`
+        ? `Kopie je uložená jako ${copy.number}. ${raised ? 'Zkontroluj sazby DPH a ceny.' : 'Můžeš ji rovnou upravit.'}`
         : notStored(`kopie ${copy.number} zůstane`),
     );
     navigate({ name: 'upravit', id: copy.id });

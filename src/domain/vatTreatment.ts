@@ -24,6 +24,25 @@ export function usesReverseCharge({ items, supplier }: Pick<Invoice, 'items' | '
   return supplier.vatPayer && filledItems(items).some((item) => item.vatRate === 'reverseCharge');
 }
 
+/** The rate a new row starts with. */
+export function defaultVatRate(vatPayer: boolean): VatTreatment {
+  return vatPayer ? 21 : 0;
+}
+
+/**
+ * A non-payer's 0 % only means "no VAT", so it becomes 21 % once the supplier pays VAT. A payer's 0 % is a choice and
+ * stays. Returns the same array when nothing changes.
+ */
+export function raiseZeroRates(items: InvoiceItem[], wasPayer: boolean, isPayer: boolean): InvoiceItem[] {
+  if (wasPayer || !isPayer || !items.some((item) => item.vatRate === 0)) return items;
+  return items.map((item) => (item.vatRate === 0 ? { ...item, vatRate: defaultVatRate(true) } : item));
+}
+
+/** Whether raiseZeroRates changes a row the user filled in: an empty one is nothing to tell them about. */
+export function raisesFilledRate(items: InvoiceItem[], wasPayer: boolean, isPayer: boolean): boolean {
+  return !wasPayer && isPayer && filledItems(items).some((item) => item.vatRate === 0);
+}
+
 /** The items as a non-payer has them, who cannot use the reverse charge. */
 export function withoutReverseCharge(items: InvoiceItem[]): InvoiceItem[] {
   return items.map((item) => (item.vatRate === 'reverseCharge' ? { ...item, vatRate: 0 } : item));

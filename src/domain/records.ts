@@ -99,6 +99,22 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
   };
 }
 
+/**
+ * Whose supplier gave a catalog entry its 0 %, judged by the invoice saved last with this description. 'unknown' when
+ * there is none, or its item is not the one the entry holds (the invoice that wrote it is gone or was changed).
+ */
+export function zeroRateOrigin(entry: CatalogItem, invoices: Invoice[]): 'payer' | 'nonPayer' | 'unknown' {
+  const sameDescription = (item: InvoiceItem) => norm(item.description) === norm(entry.description);
+  const latest = invoices
+    .filter((invoice) => invoice.items.some(sameDescription))
+    .reduce<Invoice | undefined>((best, next) => (best && best.savedAt >= next.savedAt ? best : next), undefined);
+  const item = latest?.items.find(sameDescription);
+  const written =
+    item?.unit === entry.unit && item.unitPriceCents === entry.unitPriceCents && item.vatRate === entry.vatRate;
+  if (!latest || !written) return 'unknown';
+  return latest.supplier.vatPayer ? 'payer' : 'nonPayer';
+}
+
 export function deleteInvoice<T extends InvoiceRecords>(data: T, id: string): T {
   return { ...data, invoices: data.invoices.filter((i) => i.id !== id) };
 }
