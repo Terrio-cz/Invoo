@@ -108,6 +108,23 @@ describe('storedWhere', () => {
   });
 });
 
+describe('where the data is stored with Google Drive connected', () => {
+  const saved: LinkState = { kind: 'saved', name: 'Invoo – data faktur.json', savedAt: null };
+  const offline: LinkState = { kind: 'problem', name: 'Invoo – data faktur.json', problem: 'offline', text: null };
+
+  it('names Google Drive, not a file', () => {
+    expect(storedWhere(saved, true, 'drive')).toBe('Všechno je uložené v tomhle prohlížeči a na tvém Google Disku');
+    expect(afterClearing(saved, true, 'drive')).toBe('Když smažeš data prohlížeče, zůstanou na Google Disku.');
+  });
+
+  it('does not promise what is not there yet', () => {
+    expect(storedWhere(offline, true, 'drive')).toBe('Všechno je uložené v tomhle prohlížeči');
+    expect(afterClearing(offline, true, 'drive')).toBe(
+      'Na Google Disk se teď neukládají. Když smažeš data prohlížeče, zmizí, co tam ještě není.',
+    );
+  });
+});
+
 describe('afterClearing', () => {
   const STAYS = 'Když smažeš data prohlížeče, zůstanou v připojeném souboru.';
   const LOST = 'Když smažeš data prohlížeče, zmizí. Zálohuj si je do souboru.';

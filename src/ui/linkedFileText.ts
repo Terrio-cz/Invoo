@@ -1,7 +1,7 @@
 import { formatCzechDate, toIsoDate } from '../domain/dates';
 import type { AppData } from '../storage/appData';
 import type { FileAccessSupport } from '../storage/fileSystemAccess';
-import type { LinkState } from '../storage/linkedFileState';
+import type { LinkPlace, LinkState } from '../storage/linkedFileState';
 import type { ChoiceOutcome, VersionSource } from '../storage/syncChoice';
 import { isBlank } from '../storage/syncDecision';
 import { versionDiff } from '../storage/versionDiff';
@@ -99,7 +99,7 @@ export function linkText(link: LinkState, support: FileAccessSupport): string {
         ? `Připojený soubor: ${link.name}.`
         : `Připojený soubor: ${link.name}. Naposledy uloženo ${dayOf(link.savedAt)} v ${timeOf(link.savedAt)}.`;
     case 'waiting':
-      return `V souboru ${link.name} jsou novější data. Načtu je, jakmile zavřeš rozepsanou úpravu, tady nebo v jiné záložce.`;
+      return `V souboru ${link.name} jsou novější data. Načtu je, jakmile dokončíš, co máš rozepsané, tady nebo v jiné záložce.`;
     case 'paused':
       if (link.gone) {
         return (
@@ -130,19 +130,26 @@ export function linkText(link: LinkState, support: FileAccessSupport): string {
  * Where the data is stored, to be followed by what it is. `storing`: the browser storage takes this page's changes.
  * While the linked file is paused, the storage lost the data or does not hold what the page shows.
  */
-export function storedWhere(link: LinkState, storing: boolean): string {
+export function storedWhere(link: LinkState, storing: boolean, place: LinkPlace | null = null): string {
   if (!storing) return 'Teď se nic neukládá';
   if (link.kind === 'paused') return 'V tomhle prohlížeči teď uložené nejsou';
-  if (link.kind === 'saved') return `Všechno je uložené v tomhle prohlížeči a v souboru ${link.name}`;
+  if (link.kind === 'saved') {
+    const second = place === 'drive' ? 'na tvém Google Disku' : `v souboru ${link.name}`;
+    return `Všechno je uložené v tomhle prohlížeči a ${second}`;
+  }
   return link.kind === 'off' ? 'Všechno je uložené jen v tomhle prohlížeči' : 'Všechno je uložené v tomhle prohlížeči';
 }
 
 /** What clearing the browser data would do to the data, said after where it is stored. */
-export function afterClearing(link: LinkState, storing: boolean): string {
+export function afterClearing(link: LinkState, storing: boolean, place: LinkPlace | null = null): string {
   // The storage does not hold what the page shows, so there is nothing in it to lose: the page is the only copy.
   if (!storing || link.kind === 'paused') return 'Stáhni si zálohu, než stránku zavřeš.';
-  return link.kind === 'saved'
-    ? 'Když smažeš data prohlížeče, zůstanou v připojeném souboru.'
+  const onDrive = place === 'drive';
+  if (link.kind === 'saved') {
+    return `Když smažeš data prohlížeče, zůstanou ${onDrive ? 'na Google Disku' : 'v připojeném souboru'}.`;
+  }
+  return onDrive
+    ? 'Na Google Disk se teď neukládají. Když smažeš data prohlížeče, zmizí, co tam ještě není.'
     : 'Když smažeš data prohlížeče, zmizí. Zálohuj si je do souboru.';
 }
 
@@ -194,7 +201,7 @@ export function choiceText(outcome: ChoiceOutcome, choice: VersionSource): strin
     case 'changed':
       return 'Data se mezitím změnila, nic jsem nepřepsal. Podívej se na ně znovu.';
     case 'held':
-      return 'Nejdřív ulož nebo zavři rozepsanou úpravu, tady nebo v jiné záložce, pak data ze souboru načtu.';
+      return 'Nejdřív dokonči, co máš rozepsané, tady nebo v jiné záložce, pak data ze souboru načtu.';
     case 'notKept':
       return 'Druhou verzi se nepodařilo uschovat, proto jsem nic nepřepsal. Stáhni si ji a zkus to znovu.';
     case 'failed':

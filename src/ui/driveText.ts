@@ -85,7 +85,7 @@ export function driveText({ link, savedAt, email, state, online }: DriveView): s
     case 'saving':
       return 'Ukládám faktury na Google Disk…';
     case 'waiting':
-      return 'Na Google Disku jsou novější faktury. Načtu je, jakmile zavřeš rozepsanou úpravu, tady nebo v jiné záložce.';
+      return 'Na Google Disku jsou novější faktury. Načtu je, jakmile dokončíš, co máš rozepsané, tady nebo v jiné záložce.';
     case 'permission':
       if (!online) return OFFLINE;
       return state.needsUser
@@ -196,7 +196,7 @@ export function driveChoiceText(outcome: ChoiceOutcome, choice: VersionSource): 
     case 'changed':
       return 'Faktury se mezitím změnily, nic jsem nepřepsal. Podívej se na ně znovu.';
     case 'held':
-      return 'Nejdřív ulož nebo zavři rozepsanou úpravu, tady nebo v jiné záložce, a pak to zkus znovu.';
+      return 'Nejdřív dokonči, co máš rozepsané, tady nebo v jiné záložce, a pak to zkus znovu.';
     case 'notKept':
       return 'Ty druhé faktury se nepodařilo uschovat, proto jsem nic nepřepsal. Zkus to za chvíli znovu.';
     case 'failed':

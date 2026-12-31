@@ -19,6 +19,8 @@ import { DriveOffer } from './DriveOffer';
 import { DriveReturning } from './DriveReturning';
 import { LinkedFileCard } from './LinkedFileCard';
 import { LinkedFileNotice } from './LinkedFileNotice';
+import { LinkedFileOption } from './LinkedFileOption';
+import { PrivacyNote } from './PrivacyNote';
 
 const storage = new MemoryStorage();
 let computer: DriveComputer;
@@ -47,20 +49,21 @@ interface Shown extends Partial<LinkedFileSnapshot> {
   online?: boolean;
   /** Where files on the disk cannot be linked, as in Firefox and Safari. */
   noFiles?: boolean;
+  /** Where Google Drive cannot be connected: no client id is configured. */
+  noDrive?: boolean;
 }
 
-function show(element: ReactNode, { state, data, online = true, noFiles = false, ...snapshot }: Shown): string {
+function show(element: ReactNode, shown: Shown): string {
+  const { state, data, online = true, noFiles = false, noDrive = false, ...snapshot } = shown;
   if (data) storage.setItem(DATA_KEY, JSON.stringify(data));
   const { connection, tab } = computer;
   const value = {
     support: noFiles ? ('unsupported' as const) : ('ok' as const),
     sync: noFiles ? null : tab.sync,
     engine: tab.sync,
-    drive: {
-      connection,
-      state: { phase: 'idle' as const, needsUser: false, other: null, ...state },
-      online,
-    },
+    drive: noDrive
+      ? null
+      : { connection, state: { phase: 'idle' as const, needsUser: false, other: null, ...state }, online },
     link: { kind: 'off' as const },
     place: null,
     email: null,
@@ -192,6 +195,69 @@ describe('DriveOffer', () => {
   it('does not come to a linked file', () => {
     const link: LinkState = { kind: 'saved', name: 'data.json', savedAt: null };
     expect(show(offer, { data: withInvoices('001'), link, place: 'file' })).toBe('');
+  });
+
+  it('leaves the word to the backup reminder once that one is due, so the two never stand together', () => {
+    const data = withInvoices('001', '002', '003');
+    expect(show(offer, { data })).toBe('');
+    expect(buttons(show(<BackupReminder hidden={false} onClose={() => {}} />, { data }))[0]).toBe(
+      'Zálohovat na Google Disk',
+    );
+    // Put off for a week, the reminder is silent, and the offer does not take its place.
+    storage.setItem('invoo.backupReminder.v1', new Date().toISOString().slice(0, 10));
+    expect(show(<BackupReminder hidden={false} onClose={() => {}} />, { data })).toBe('');
+    expect(show(offer, { data })).toBe('');
+  });
+
+  it('is not there where Google Drive cannot be connected', () => {
+    expect(show(offer, { data: withInvoices('001'), noDrive: true })).toBe('');
+    expect(show(<DriveReturning />, { data: emptyAppData(), noDrive: true })).toBe('');
+  });
+});
+
+describe('the file on the disk in Settings', () => {
+  const saved: LinkState = { kind: 'saved', name: 'data.json', savedAt: null };
+  const opened = (shown: Shown) => /<details[^>]*>/.exec(show(<LinkedFileOption />, shown))?.[0];
+
+  it('steps aside under "Další možnosti" where Google Drive can be connected', () => {
+    const html = show(<LinkedFileOption />, {});
+    expect(opened({})).toBe('<details class="drive-more">');
+    expect(html).toContain('<summary>Další možnosti</summary>');
+    expect(html).toContain('Připojený soubor');
+  });
+
+  it.each<[string, Shown]>([
+    ['a file is linked', { link: saved, place: 'file' }],
+    ['the browser forgot the link', { link: { kind: 'forgotten' } }],
+    ['invoices replaced earlier are kept', { replaced: { source: 'file', at: '2026-09-02T08:00:00.000Z' } }],
+  ])('is shown right away while %s', (_case, shown) => {
+    expect(opened(shown)).toBe('<details class="drive-more" open="">');
+  });
+
+  it('stays aside with Google Drive connected', () => {
+    expect(opened(onDrive({ kind: 'saved', name: NAME, savedAt: null }))).toBe('<details class="drive-more">');
+  });
+
+  it('is where it was where Google Drive cannot be connected', () => {
+    const html = show(<LinkedFileOption />, { noDrive: true });
+    expect(html).not.toContain('<details');
+    expect(html).toContain('Připojený soubor');
+  });
+});
+
+describe('the sentence about what leaves the browser', () => {
+  it('names Google Drive and leads to the privacy page where it can be connected', () => {
+    const html = show(<PrivacyNote />, {});
+    expect(html).toContain('Faktury odcházejí jen na tvůj Google Disk, když si ho sám připojíš');
+    expect(html).toContain('href="./soukromi.html"');
+    expect(html).not.toContain('nikam neposílá');
+  });
+
+  it('says nothing about Google where it cannot', () => {
+    const html = show(<PrivacyNote />, { noDrive: true });
+    expect(html).toBe(
+      'Invoo nemá server a faktury nikam neposílá. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.',
+    );
   });
 });
 
