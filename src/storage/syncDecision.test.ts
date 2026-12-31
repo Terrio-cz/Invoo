@@ -23,6 +23,8 @@ const THIRD = 'cccccccc';
 /** The version the base is in these tests, and a file written by a computer that had it. */
 const SEEN: SyncVector = { [HERE]: 2, [THERE]: 1 };
 const LATER: SyncVector = { [HERE]: 2, [THERE]: 2 };
+/** This link wrote the second write of HERE last. */
+const OWN = { writer: HERE, counter: 2 };
 
 const text = (data: AppData) => JSON.stringify(data);
 const plain = (data: AppData): RemoteContent => ({ kind: 'data', data, text: text(data) });
@@ -57,7 +59,7 @@ describe('decideSync', () => {
     ['11: both changed', text(A), B, holds(C), false, 'ask'],
   ])('row %s', (_row, base, local, remote, created, expected) => {
     const seen = base === null ? {} : SEEN;
-    expect(decideSync({ base, seen, local, remote, created, pending: false }).action).toBe(expected);
+    expect(decideSync({ base, seen, ...OWN, local, remote, created, pending: false }).action).toBe(expected);
   });
 
   it.each([
@@ -67,11 +69,19 @@ describe('decideSync', () => {
     ['an invoice added here since', text(A), B, holds(A)],
     ['an invoice added in the file since', text(A), A, holds(AB)],
   ])('while a question is not answered asks again, with %s', (_case, base, local, remote) => {
-    expect(decideSync({ base, seen: SEEN, local, remote, created: false, pending: true }).action).toBe('ask');
+    expect(decideSync({ base, seen: SEEN, ...OWN, local, remote, created: false, pending: true }).action).toBe('ask');
   });
 
   it('drops the question once both hold the same', () => {
-    const input = { base: text(A), seen: SEEN, local: A, remote: holds(A, SEEN), created: false, pending: true };
+    const input = {
+      base: text(A),
+      seen: SEEN,
+      ...OWN,
+      local: A,
+      remote: holds(A, SEEN),
+      created: false,
+      pending: true,
+    };
     expect(decideSync(input)).toEqual({ action: 'settle', advance: true, seen: SEEN });
   });
 
@@ -79,7 +89,7 @@ describe('decideSync', () => {
     const older = olderAppData(A, version);
     const migrated = parseAppData(older);
     const remote: RemoteContent = { kind: 'data', data: parseAppData(older), text: older };
-    const input = { base: older, seen: SEEN, local: migrated, remote, created: false, pending: false };
+    const input = { base: older, seen: SEEN, ...OWN, local: migrated, remote, created: false, pending: false };
     expect(decideSync(input)).toEqual({ action: 'settle', advance: false, seen: SEEN });
   });
 
@@ -88,6 +98,7 @@ describe('decideSync', () => {
     const input = {
       base: text(A),
       seen: SEEN,
+      ...OWN,
       local: exported,
       remote: holds(A, SEEN),
       created: false,
@@ -99,7 +110,7 @@ describe('decideSync', () => {
 
 describe('decideSync, when only the file changed', () => {
   const decide = (remote: RemoteContent) =>
-    decideSync({ base: text(A), seen: SEEN, local: A, remote, created: false, pending: false });
+    decideSync({ base: text(A), seen: SEEN, ...OWN, local: A, remote, created: false, pending: false });
 
   it.each<[string, SyncVector]>([
     ['written by a computer that had the version here', LATER],
@@ -113,6 +124,10 @@ describe('decideSync, when only the file changed', () => {
     ['an earlier upload of this browser the cloud brought back', holds(AB, { [HERE]: 1, [THERE]: 1 })],
     ['written by a computer that had not got the last write made here', holds(AB, { [HERE]: 1, [THERE]: 2 })],
     ['written by a third computer that had neither', holds(AB, { [THIRD]: 5 })],
+    [
+      'that names a later write under the id of this browser, which it never made',
+      holds(AB, { [HERE]: 3, [THERE]: 1 }),
+    ],
     ['put in its place as a plain backup', plain(AB)],
     ['whose vector is not valid', { kind: 'data', data: AB, text: JSON.stringify({ sync: { [HERE]: -1 }, ...AB }) }],
   ])('asks about a file %s', (_case, remote) => {
@@ -120,14 +135,14 @@ describe('decideSync, when only the file changed', () => {
   });
 
   it('does not call a file foreign when the browser changed too', () => {
-    const input = { base: text(A), seen: SEEN, local: B, remote: holds(C), created: false, pending: false };
+    const input = { base: text(A), seen: SEEN, ...OWN, local: B, remote: holds(C), created: false, pending: false };
     expect(decideSync(input)).toMatchObject({ action: 'ask', foreign: false });
   });
 });
 
 describe('decideSync, when both hold the same', () => {
   const settle = (base: string | null, seen: SyncVector, remote: RemoteContent) =>
-    decideSync({ base, seen, local: A, remote, created: false, pending: false });
+    decideSync({ base, seen, ...OWN, local: A, remote, created: false, pending: false });
 
   it('records what the file contains beyond the version here', () => {
     const vector = { [HERE]: 1, [THERE]: 3 };
@@ -148,14 +163,38 @@ describe('decideSync, when both hold the same', () => {
 
   it('stands at the same version as any browser that takes over the same file without a vector', () => {
     const one = settle(null, {}, plain(A));
-    const loaded = decideSync({ base: null, seen: {}, local: blank, remote: plain(A), created: false, pending: false });
+    const loaded = decideSync({
+      base: null,
+      seen: {},
+      ...OWN,
+      local: blank,
+      remote: plain(A),
+      created: false,
+      pending: false,
+    });
     expect(one).toMatchObject({ action: 'settle', advance: true });
     expect(loaded).toMatchObject({ action: 'load', seen: (one as { seen: SyncVector }).seen });
   });
 
   it('stands at another version than a browser that took over another file without a vector', () => {
-    const one = decideSync({ base: null, seen: {}, local: A, remote: plain(A), created: false, pending: false });
-    const other = decideSync({ base: null, seen: {}, local: B, remote: plain(B), created: false, pending: false });
+    const one = decideSync({
+      base: null,
+      seen: {},
+      ...OWN,
+      local: A,
+      remote: plain(A),
+      created: false,
+      pending: false,
+    });
+    const other = decideSync({
+      base: null,
+      seen: {},
+      ...OWN,
+      local: B,
+      remote: plain(B),
+      created: false,
+      pending: false,
+    });
     expect((one as { seen: SyncVector }).seen).not.toEqual((other as { seen: SyncVector }).seen);
   });
 });

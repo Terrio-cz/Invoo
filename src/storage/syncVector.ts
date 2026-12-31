@@ -14,7 +14,7 @@ const MAX_WRITERS = 500;
 const WRITER = /^[0-9a-f-]{8,36}$/;
 
 const isCount = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < Number.MAX_SAFE_INTEGER;
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value < Number.MAX_SAFE_INTEGER;
 
 /** The vector in the text of a linked file, read as untrusted input; null when it has none or not a valid one. */
 export function readVector(text: string): SyncVector | null {
@@ -41,6 +41,14 @@ export function linkedFileText(data: AppData, vector: SyncVector): string {
 /** `vector` contains every write `seen` does. */
 export function covers(vector: SyncVector, seen: SyncVector): boolean {
   return Object.entries(seen).every(([writer, count]) => (vector[writer] ?? 0) >= count);
+}
+
+/**
+ * A write of `writer` above the last number it took (`counter`) was made by another holder of its id: a browser
+ * profile that was copied, or put back from an older copy. What that holder wrote is not known here.
+ */
+export function isSharedWriter(vector: SyncVector | null, writer: string, counter: number): boolean {
+  return (vector?.[writer] ?? 0) > counter;
 }
 
 /** What contains both versions. */

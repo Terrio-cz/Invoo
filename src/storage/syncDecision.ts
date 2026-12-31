@@ -1,6 +1,6 @@
 import type { AppData } from './appData';
 import { parseAppData } from './appDataSchema';
-import { covers, join, readVector, versionOf, type SyncVector } from './syncVector';
+import { covers, isSharedWriter, join, readVector, versionOf, type SyncVector } from './syncVector';
 
 /** What the linked file holds now; `text` is its raw content, compared again right before the file is replaced. */
 export type RemoteContent =
@@ -28,6 +28,9 @@ export interface SyncInput {
   base: string | null;
   /** The version of the file the base is; empty when the base is not known. */
   seen: SyncVector;
+  /** The writer id of this link and the number of its last write. */
+  writer: string;
+  counter: number;
   local: AppData;
   remote: RemoteContent;
   /** The file was made by the save picker for this link, so being empty is expected. */
@@ -67,7 +70,7 @@ export function isBlank(data: AppData): boolean {
  * What to do with the linked file. It saves or loads only when one side alone has changed since the base, and loads
  * only a file that follows the version here (syncVector.ts).
  */
-export function decideSync({ base, seen, local, remote, created, pending }: SyncInput): SyncDecision {
+export function decideSync({ base, seen, writer, counter, local, remote, created, pending }: SyncInput): SyncDecision {
   if (remote.kind === 'empty' && created) return { action: 'save', expected: remote.text };
   if (remote.kind !== 'data') {
     return { action: 'problem', problem: remote.kind, text: 'text' in remote ? remote.text : null };
@@ -91,9 +94,11 @@ export function decideSync({ base, seen, local, remote, created, pending }: Sync
   }
   if (here === before) {
     if (isBlank(file)) return { ...ask, remember: true };
-    // Equal vectors with another content, a file behind, beside, or without a vector: not a later version.
+    // Equal vectors with another content, a file behind, beside, or without a vector: not a later version. Nor is
+    // one that only seems to follow, because another browser writes under the id of this one.
     const follows = vector !== null && covers(vector, seen) && !covers(seen, vector);
-    return follows ? { action: 'load', file, seen: vector } : { ...ask, foreign: true };
+    const loads = follows && !isSharedWriter(vector, writer, counter);
+    return loads ? { action: 'load', file, seen: vector } : { ...ask, foreign: true };
   }
   if (there === before) return isBlank(local) ? { ...ask, remember: true } : save;
   return ask;

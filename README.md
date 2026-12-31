@@ -198,8 +198,11 @@ Dokud je soubor uložený, Invoo nepřipomíná zálohu. **Odpojit soubor** jen 
 v prohlížeči zůstanou.
 
 Aby Invoo poznalo, který soubor navazuje na který, zapisuje do něj navíc klíč `sync`: ke každému prohlížeči, který do
-souboru zapsal, náhodný technický identifikátor a počet jeho zápisů. O tobě ani o zařízení v něm nic není. Soubor jde
-dál obnovit jako každou zálohu, při obnově se klíč přeskočí; záloha stažená z Invoo ho neobsahuje.
+souboru zapsal, náhodný technický identifikátor a počet jeho zápisů. Soubor, který Invoo převezme bez tohoto klíče
+(třeba zálohu), si místo toho označí krátkým otiskem spočítaným z jeho dat. O tobě ani o zařízení v klíči nic není.
+Soubor jde dál obnovit jako každou zálohu, při obnově se klíč přeskočí. Záloha stažená z Invoo ho neobsahuje;
+**Stáhnout verzi ze souboru** a uchovaná nahrazená verze ze souboru jsou ale přesný obsah souboru, tedy i s klíčem
+`sync`.
 
 Propojení, identifikátor tohohle prohlížeče, poslední společná verze dat a nahrazená verze jsou v IndexedDB (databáze
 `invoo`), značka, ke které verzi patří data v prohlížeči, v `localStorage` pod klíčem `invoo.linkedFile.v1`. Ani jedno
@@ -210,7 +213,12 @@ Co je dobré vědět:
 - Když uložíš na dvou počítačích dřív, než cloud soubor přenese, Invoo se zeptá na tom, ke kterému dorazí soubor toho
   druhého. Synchronizační služba si k tomu může vytvořit vlastní kopii souboru s konfliktem; tu Invoo nevidí, jde ale
   obnovit jako záloha.
-- Když v otázce vybereš data ze souboru, soubor se nezmění. Další počítač, který tu verzi neměl, se proto zeptá taky.
+- Po volbě v otázce Invoo soubor zapíše znovu, i když platí data ze souboru: ostatní počítače tak vybranou verzi
+  převezmou bez další otázky. Nepodaří-li se ten zápis, volba platí dál a další počítač se může zeptat ještě jednou.
+- Zkopíruješ-li celý profil prohlížeče na jiný počítač nebo ho obnovíš ze starší kopie, mají dva prohlížeče stejný
+  identifikátor. Invoo to pozná, jakmile jeden z nich dostane soubor s vyšším počtem zápisů, než sám udělal: zeptá se
+  a dál zapisuje pod novým identifikátorem. Když ale takový prohlížeč uloží změnu dřív, než ten soubor uvidí, může se
+  jeho verze na jiném počítači načíst bez otázky místo novější.
 - Zavřeš-li stránku dřív, než se zápis do souboru dokončí, zůstane v souboru předchozí obsah. Změna je v prohlížeči a do
   souboru se uloží při dalším otevření.
 - Rozepsaná nová faktura se do souboru neukládá, stejně jako do zálohy.

@@ -11,7 +11,7 @@ import type { LinkState } from './linkedFileState';
 import type { LoadHolds } from './loadHolds';
 import type { RemoteContent } from './syncDecision';
 import type { SyncMarker } from './syncMarker';
-import { linkedFileText, nextVector, readVector } from './syncVector';
+import { isSharedWriter, join, linkedFileText, nextVector, readVector } from './syncVector';
 
 /** The data of this browser, always as its storage holds it at the moment of the call. */
 export interface LocalData {
@@ -107,11 +107,15 @@ export function knownBase<H>(deps: SyncDeps<H>, record: LinkedFileRecord<H>): Kn
 export async function writeFile<H>(
   deps: SyncDeps<H>,
   record: LinkedFileRecord<H>,
-  { writer, counter, seen }: LinkVersion,
+  known: LinkVersion,
   data: AppData,
   replaced: string,
 ): Promise<LinkVersion | 'changed'> {
-  const version = { writer, counter: counter + 1, seen: nextVector(seen, readVector(replaced), writer, counter) };
+  const over = readVector(replaced);
+  // Another browser writes under the id of this one: its numbers are not this one's to count on.
+  const shared = isSharedWriter(join(known.seen, over), known.writer, known.counter);
+  const { writer, counter } = shared ? { writer: deps.newId(), counter: 0 } : known;
+  const version = { writer, counter: counter + 1, seen: nextVector(known.seen, over, writer, counter) };
   // The number is taken first: a page that dies right after the write must not give it to another content later.
   await deps.records.writeLink({ ...record, writer, counter: version.counter });
   const outcome = await deps.file.replace(record.handle, linkedFileText(data, version.seen), replaced);

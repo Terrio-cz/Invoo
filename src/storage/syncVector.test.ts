@@ -52,6 +52,7 @@ describe('readVector', () => {
     ['a writer with a short name', fileWith({ abc: 1 })],
     ['a writer with a name of 37 characters', fileWith({ [`${UUID}0`]: 1 })],
     ['a negative count', fileWith({ [HERE]: -1 })],
+    ['a count of no write at all', fileWith({ [HERE]: 0 })],
     ['a fraction', fileWith({ [HERE]: 1.5 })],
     ['a count as text', fileWith({ [HERE]: '1' })],
     ['a count with no room to count on', fileWith({ [HERE]: Number.MAX_SAFE_INTEGER })],

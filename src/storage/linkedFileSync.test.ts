@@ -84,6 +84,17 @@ async function computers(count: number): Promise<Computer[]> {
   return made;
 }
 
+/** A computer made by copying the browser profile of another one: its data, and its record of the link. */
+async function copyOf(original: Computer): Promise<Computer> {
+  const storage = new MemoryStorage();
+  for (const key of [DATA_KEY, SYNC_MARKER_KEY]) storage.setItem(key, original.browser.storage.getItem(key) ?? '');
+  const browser = new FakeBrowser(storage);
+  const file = new FakeFileHandle(original.file.name, original.file.content);
+  const link = await original.browser.records.readLink();
+  await browser.records.writeLink(link && { ...link, handle: file.asHandle() });
+  return { browser, file, tab: await nextVisit(browser) };
+}
+
 /** The folder keeps whichever file came last: the copy of one computer replaces the copy of the other. */
 async function deliver(from: Computer, to: Computer): Promise<void> {
   to.file.content = from.file.content;
@@ -602,10 +613,144 @@ describe('two computers after a question was answered on one of them', () => {
   it('for the file: what the other one changes next is loaded here without a question', async () => {
     const { here, there } = await asked();
     await here.tab.sync.resolve('file');
+    await deliver(here, there);
     await change(there, bankCode('0800'));
     await deliver(there, here);
     expect(here.tab.state.kind).toBe('saved');
     expect(bankOf(here)).toBe('0800');
+  });
+});
+
+describe('a version of the file chosen on one of three computers', () => {
+  it('is loaded without a question by the computer whose change was given up', async () => {
+    const [first, second, third] = await computers(3);
+    await change(first!, issued(first!.tab, 'A'));
+    await deliver(first!, second!);
+    await deliver(first!, third!);
+    await change(second!, paid);
+    await deliver(second!, first!);
+    await change(third!, sent);
+    await deliver(third!, first!);
+    await first!.tab.sync.resolve('file');
+    await deliver(first!, second!);
+    expect(second!.tab.state.kind).toBe('saved');
+    expect(second!.tab.data.invoices.map((invoice) => [invoice.paid, invoice.sentAt])).toEqual([[false, '2026-09-02']]);
+  });
+});
+
+describe('the version of the file, chosen in a conflict', () => {
+  it.each<[string, (linked: Awaited<ReturnType<typeof conflict>>) => Promise<FakeTab>]>([
+    [
+      'stays chosen in this tab',
+      async ({ tab }) => {
+        await passTime(30_000);
+        return tab;
+      },
+    ],
+    [
+      'stays chosen on the next visit, when the page was closed at that moment',
+      ({ browser, tab }) => {
+        tab.close();
+        return nextVisit(browser);
+      },
+    ],
+  ])('%s when the file refuses to be written', async (_case, later) => {
+    const linked = await conflict();
+    linked.file.failWrite = new DOMException('', 'NoModificationAllowedError');
+    expect(await linked.tab.sync.resolve('file')).toEqual({ result: 'applied', kept: true });
+    linked.file.failWrite = null;
+    const tab = await later(linked);
+    expect(tab.state.kind).toBe('saved');
+    expect(numbersOf(tab.data)).toEqual(['001', '009']);
+    expect(numbersIn(linked.browser.records.replaced?.text ?? null)).toEqual(['002', '001']);
+  });
+
+  it('stays chosen when the page is closed right after the file was written', async () => {
+    const { browser, file, tab } = await conflict();
+    file.duringWrite = () => (browser.records.refused = true);
+    await tab.sync.resolve('file');
+    tab.close();
+    browser.records.refused = false;
+    const next = await nextVisit(browser);
+    expect(next.state.kind).toBe('saved');
+    expect(numbersOf(next.data)).toEqual(['001', '009']);
+    expect(numbersIn(file.content)).toEqual(['001', '009']);
+  });
+
+  /** Both sides changed, and the file changes once more while the choice of its version is being written. */
+  async function overtaken(write: (file: FakeFileHandle) => void) {
+    const { file, tab } = await linkedTab();
+    elsewhere(file, withInvoices('001', '009'));
+    tab.change(saveInvoice('002'));
+    await passTime(1_500);
+    file.duringWrite = () => write(file);
+    const outcome = await tab.sync.resolve('file');
+    await tab.sync.retry();
+    return { outcome, tab };
+  }
+
+  it('is followed by what a computer that had it wrote into the file at that very moment', async () => {
+    const { outcome, tab } = await overtaken((file) => elsewhere(file, withInvoices('001', '009', '010')));
+    expect(outcome).toEqual({ result: 'applied', kept: true });
+    expect(tab.state.kind).toBe('saved');
+    expect(numbersOf(tab.data)).toEqual(['001', '009', '010']);
+  });
+
+  it('is not replaced by what a computer that had not got it wrote into the file at that very moment', async () => {
+    const behind = linkedFileText(withInvoices('001', '010'), { [ELSEWHERE]: 1, dddddddd: 1 });
+    const { tab } = await overtaken((file) => (file.content = behind));
+    expect(tab.state).toMatchObject({ kind: 'conflict', foreign: true });
+    expect(numbersOf(tab.data)).toEqual(['001', '009']);
+  });
+});
+
+describe('a browser profile copied to another computer', () => {
+  async function copied() {
+    const [original] = await computers(1);
+    await change(original!, issued(original!.tab, 'A'));
+    const copy = await copyOf(original!);
+    await change(copy, paid);
+    await change(original!, bankCode('0300'));
+    await change(original!, bankCode('2010'));
+    await deliver(original!, copy);
+    return { original: original!, copy };
+  }
+
+  it('is asked before a file of the original replaces what the copy saved', async () => {
+    const { copy } = await copied();
+    expect(copy.tab.state).toMatchObject({ kind: 'conflict', foreign: true });
+    expect(copy.tab.data.invoices.map((invoice) => invoice.paid)).toEqual([true]);
+  });
+
+  it('writes on under an id of its own, so the two follow each other again', async () => {
+    const { original, copy } = await copied();
+    await copy.tab.sync.resolve('browser');
+    await deliver(copy, original);
+    await change(original, bankCode('0800'));
+    await deliver(original, copy);
+    expect([original.tab.state.kind, copy.tab.state.kind]).toEqual(['saved', 'saved']);
+    expect([bankOf(original), bankOf(copy)]).toEqual(['0800', '0800']);
+    expect(copy.tab.data.invoices.map((invoice) => invoice.paid)).toEqual([true]);
+  });
+});
+
+describe('a copied browser profile whose record alone names a later write of the original', () => {
+  it('writes on under an id of its own', async () => {
+    const [original] = await computers(1);
+    await change(original!, issued(original!.tab, 'A'));
+    const copy = await copyOf(original!);
+    const earlier = original!.file.content;
+    await change(original!, paid);
+    copy.tab.change(paid);
+    await deliver(original!, copy);
+    copy.file.content = earlier;
+    await copy.tab.sync.retry();
+    await copy.tab.sync.resolve('browser');
+    await deliver(copy, original!);
+    await change(original!, bankCode('0800'));
+    await deliver(original!, copy);
+    expect(copy.tab.state.kind).toBe('saved');
+    expect(bankOf(copy)).toBe('0800');
   });
 });
 

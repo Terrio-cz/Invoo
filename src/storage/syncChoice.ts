@@ -86,20 +86,26 @@ export async function applyChoice<H>(
     if (losing !== null) download(losing, source);
     const known = knownBase(deps, record);
     const applied = (): ChoiceOutcome => ({ result: 'applied', kept: losing !== null });
-    if (choice === 'file' && remote.kind === 'data') {
-      if (!deps.local.restore(withLaterBackupDate(remote.data, local.data))) {
+    const taken = choice === 'file' && remote.kind === 'data' ? remote.data : null;
+    if (taken) {
+      if (!deps.local.restore(withLaterBackupDate(taken, local.data))) {
         return pausedState(deps, record.name, 'unsaved');
       }
+      // Loaded: the choice holds, whatever the write below ends in.
       outcome = applied();
-      // The data here now is the file's, whatever was seen before.
-      const seen = versionOf(readVector(remote.text), canonicalText(remote.data));
-      return advanceBase(deps, record, remote.data, { ...known, seen });
     }
-    // Chosen over the file, so the new version follows that one too.
-    const version = await writeFile(deps, record, known, local.data, remote.text);
-    if (version === 'changed') return stop('changed');
-    outcome = applied();
-    return advanceBase(deps, record, local.data, version);
+    // The chosen version goes into the file as the one after both, also when it is the file's own: a computer whose
+    // version was given up here then takes it without a question.
+    const chosen = taken ?? local.data;
+    const version = await writeFile(deps, record, known, chosen, remote.text);
+    if (version !== 'changed') {
+      outcome = applied();
+      return advanceBase(deps, record, chosen, version);
+    }
+    if (!taken) return stop('changed');
+    // The file moved on meanwhile. The data here are the version of the file that was chosen; the next look decides.
+    const seen = versionOf(readVector(remote.text), canonicalText(taken));
+    return advanceBase(deps, record, taken, { ...known, seen });
   }
 
   const link = await withLinkedFile(deps, async (record) =>
