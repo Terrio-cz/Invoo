@@ -531,7 +531,9 @@ select.sort {
   pointer-events: none;
 }
 
+/* Imported text may have no space: unlike break-word, anywhere also narrows the flex and grid items around it. */
 .toast {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -962,6 +964,7 @@ select.sort {
 }
 
 .page__head h1 {
+  overflow-wrap: anywhere;
   font-size: clamp(32px, 4.4vw, 48px);
 }
 
@@ -1104,7 +1107,7 @@ select.sort {
 .invoices__head,
 .invoice-row {
   display: grid;
-  grid-template-columns: 104px minmax(140px, 1fr) 150px 124px 148px 196px;
+  grid-template-columns: 112px minmax(140px, 1fr) 150px 124px 148px 188px;
   gap: 12px;
   align-items: center;
   padding: 14px 20px;
@@ -1125,6 +1128,7 @@ select.sort {
 }
 
 .invoice-row__number {
+  overflow-wrap: anywhere;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -1354,6 +1358,11 @@ select.sort {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  max-height: calc(100vh - var(--header-h) - 24px);
+  max-height: calc(100dvh - var(--header-h) - 24px);
+  overflow-y: auto;
+  /* Room for the focus outline, which the edge of the scrolling panel would cut. */
+  scroll-padding-block: 12px;
 }
 
 .detail__summary {
@@ -1362,10 +1371,12 @@ select.sort {
 }
 
 .detail__summary h1 {
+  overflow-wrap: anywhere;
   font-size: 28px;
 }
 
 .detail__customer {
+  overflow-wrap: anywhere;
   color: var(--text-2);
 }
 
@@ -1375,6 +1386,11 @@ select.sort {
   font-size: 36px;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+}
+
+/* An amount never breaks, so a very long one gets smaller: the longest one then fits the card of a 320px screen. */
+.detail__total--long {
+  font-size: 22px;
 }
 
 .detail__due {
@@ -1409,6 +1425,8 @@ select.sort {
 /* With the reminder the side is taller than most screens: it scrolls with the page, so its end is reachable. */
 .detail__side:has(.detail__reminder) {
   position: static;
+  max-height: none;
+  overflow: visible;
 }
 
 .detail__actions {
