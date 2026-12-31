@@ -290,6 +290,33 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
   });
 }
 
+for (const template of ['invoo', 'klasik', 'minimal'] as const) {
+  test(`an item without a unit keeps its quantity at the column edge: ${template}`, async ({ page }) => {
+    const backup = largestBackup(template);
+    const data = JSON.parse(backup.buffer.toString()) as { invoices: { items: { unit: string }[] }[] };
+    data.invoices[0]!.items = [{ ...data.invoices[0]!.items[0]!, unit: '' }];
+    await page.goto('./');
+    await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
+    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+    await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+
+    const quantity = page.getByRole('article', { name: 'Faktura 2026-09-001' }).locator('.paper__items tbody td.num');
+    await expect(quantity.first()).toHaveText('2');
+    // How far the digits end from the inner edge of their right-aligned cell.
+    const gap = () =>
+      quantity.first().evaluate((cell) => {
+        const digits = document.createRange();
+        digits.selectNodeContents(cell.firstChild!);
+        const edge = cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight);
+        return Math.abs(edge - digits.getBoundingClientRect().right);
+      });
+    expect(await gap()).toBeLessThan(0.5);
+
+    await page.emulateMedia({ media: 'print' });
+    expect(await gap()).toBeLessThan(0.5);
+  });
+}
+
 test('printing Nastavení gives one A4 page with the look preview instead of the form', async ({ page }) => {
   await page.goto('./');
   await saveSupplier(page);

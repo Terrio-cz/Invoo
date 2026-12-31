@@ -134,6 +134,65 @@ describe('InvoicePaper', () => {
     expect(printedText(invoice)).toContain('Platba převodemÚčet 19-2000145399/0800');
   });
 
+  it('prints the unit after the quantity', () => {
+    const markup = renderToStaticMarkup(<InvoicePaper invoice={fixtureInvoice()} logo={null} />);
+    expect(markup).toContain('<td class="num">10 <span class="paper__unit">ks</span></td>');
+  });
+
+  it.each(['', '   '])('ends the quantity cell with the quantity for a unit "%s"', (unit) => {
+    const items = [{ ...fixtureItem('Vývoj', '10', 80_000), unit }];
+    const markup = renderToStaticMarkup(<InvoicePaper invoice={fixtureInvoice({ items })} logo={null} />);
+    expect(markup).toContain('<td class="num">10</td>');
+    expect(markup).not.toContain('paper__unit');
+  });
+
+  it.each([
+    ['supplier', 'ico', 'IČO'],
+    ['supplier', 'dic', 'DIČ'],
+    ['customer', 'ico', 'IČO'],
+    ['customer', 'dic', 'DIČ'],
+  ] as const)('prints no bare label for the %s %s of only whitespace', (who, field, label) => {
+    const base = fixtureReverseCharge();
+    const parties = { supplier: { ...base.supplier.party }, customer: { ...base.customer, ico: '00001121' } };
+    parties[who][field] = '   ';
+    const invoice = { ...base, supplier: { ...base.supplier, party: parties.supplier }, customer: parties.customer };
+    const text = textOf(invoice);
+    expect(text).not.toMatch(new RegExp(`\\|${label} *\\|`));
+    // The other party keeps its own.
+    expect(text.split(`|${label} `)).toHaveLength(2);
+  });
+
+  it('prints an IČO and a DIČ without the spaces around them', () => {
+    const base = fixtureReverseCharge();
+    const supplier = { ...base.supplier, party: { ...base.supplier.party, ico: ' 00001121 ', dic: ' CZ00001121 ' } };
+    const customer = { ...base.customer, ico: ' 00001121 ', dic: ' CZ90000005 ' };
+    const text = textOf({ ...base, supplier, customer });
+    expect(text).toContain('|IČO 00001121|DIČ CZ00001121|');
+    expect(text).toContain('|IČO 00001121|DIČ CZ90000005|');
+  });
+
+  it('prints no bare label for a number of only whitespace', () => {
+    const invoice = fixtureInvoice({ number: '   ' });
+    expect(printedText(invoice)).not.toContain('Číslo dokladu');
+    expect(textOf(invoice)).toContain('|Číslo dokladu|…|');
+  });
+
+  it('prints no empty paragraph for a note of only whitespace', () => {
+    const markup = renderToStaticMarkup(<InvoicePaper invoice={fixtureInvoice({ note: ' \n ' })} logo={null} />);
+    expect(markup).not.toContain('paper__note');
+  });
+
+  it('keeps the screen hints for a supplier name and an item description of only whitespace', () => {
+    const { supplier } = fixtureInvoice();
+    const invoice = fixtureInvoice({
+      supplier: { ...supplier, party: { ...supplier.party, name: '   ' } },
+      items: [fixtureItem('   ', '10', 80_000)],
+    });
+    const text = textOf(invoice);
+    expect(text).toContain('|Dodavatel|Doplň své údaje v nastavení|');
+    expect(text).toContain('|Položka bez názvu|');
+  });
+
   it('keeps the placeholders of the missing values on screen', () => {
     const markup = renderToStaticMarkup(<InvoicePaper invoice={transfer('', '')} logo={null} />);
     expect(markup.replace(/<[^>]*>/g, '')).toContain('Účet …, variabilní symbol …');

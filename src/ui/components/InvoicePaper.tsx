@@ -55,8 +55,15 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
   const account = supplier.bankAccount.trim();
   const symbol = invoice.variableSymbol;
   const method = invoice.paymentMethod.trim();
+  const number = invoice.number.trim();
+  const note = invoice.note.trim();
+  const supplierIco = supplier.party.ico.trim();
+  const supplierDic = supplier.party.dic.trim();
+  const customerIco = customer.ico.trim();
+  const customerDic = customer.dic.trim();
   const items = filledItems(invoice.items);
   const hasItemDiscount = items.some((item) => item.discount);
+  const hasSupplier = supplier.party.name.trim() !== '';
   const hasCustomer = customer.name.trim() !== '';
   const zipCity = (zip: string, city: string) => `${zip} ${city}`.trim();
 
@@ -76,22 +83,22 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
               <p className="paper__kind">{payer ? 'Daňový doklad' : 'Neplátce DPH'}</p>
             </div>
           </div>
-          <div className="paper__number">
+          <div className={number ? 'paper__number' : 'paper__number screen-only'}>
             <span>Číslo dokladu</span>
-            <strong>{invoice.number || <Placeholder text="…" />}</strong>
+            <strong>{number || <Placeholder text="…" />}</strong>
           </div>
         </header>
 
         <section className="paper__parties">
-          <div className={supplier.party.name ? '' : 'is-empty'}>
+          <div className={hasSupplier ? '' : 'is-empty'}>
             <h3>Dodavatel</h3>
-            <strong>{supplier.party.name || <Placeholder text="Doplň své údaje v nastavení" />}</strong>
+            <strong>{hasSupplier ? supplier.party.name : <Placeholder text="Doplň své údaje v nastavení" />}</strong>
             {supplier.party.street ? <span>{supplier.party.street}</span> : null}
             {zipCity(supplier.party.zip, supplier.party.city) ? (
               <span>{zipCity(supplier.party.zip, supplier.party.city)}</span>
             ) : null}
-            {supplier.party.ico ? <span>IČO {supplier.party.ico}</span> : null}
-            {payer && supplier.party.dic ? <span>DIČ {supplier.party.dic}</span> : null}
+            {supplierIco ? <span>IČO {supplierIco}</span> : null}
+            {payer && supplierDic ? <span>DIČ {supplierDic}</span> : null}
             {supplier.email ? <span>{supplier.email}</span> : null}
           </div>
           <div className={hasCustomer ? '' : 'is-empty'}>
@@ -101,8 +108,8 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
             <span>
               {zipCity(customer.zip, customer.city) || (hasCustomer ? '' : <Placeholder text="PSČ a město" />)}
             </span>
-            {customer.ico ? <span>IČO {customer.ico}</span> : null}
-            {customer.dic ? <span>DIČ {customer.dic}</span> : null}
+            {customerIco ? <span>IČO {customerIco}</span> : null}
+            {customerDic ? <span>DIČ {customerDic}</span> : null}
           </div>
         </section>
 
@@ -133,9 +140,16 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
             ) : (
               items.map((item) => (
                 <tr key={item.id}>
-                  <td>{item.description || <Placeholder text="Položka bez názvu" />}</td>
+                  <td>{item.description.trim() || <Placeholder text="Položka bez názvu" />}</td>
                   <td className="num">
-                    {formatQuantity(item.quantity)} <span className="paper__unit">{item.unit}</span>
+                    {formatQuantity(item.quantity)}
+                    {/* No unit, no space: before an empty box it would keep the quantity off the column edge. */}
+                    {item.unit.trim() ? (
+                      <>
+                        {' '}
+                        <span className="paper__unit">{item.unit.trim()}</span>
+                      </>
+                    ) : null}
                   </td>
                   <td className="num">{formatCzk(item.unitPriceCents)}</td>
                   {payer ? <td className="num">{vatLabel(item.vatRate)}</td> : null}
@@ -232,7 +246,7 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
                 </div>
               </div>
             )}
-            {invoice.note ? <p className="paper__note">{invoice.note}</p> : null}
+            {note ? <p className="paper__note">{note}</p> : null}
           </section>
 
           <footer className="paper__foot">
