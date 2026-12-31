@@ -18,10 +18,16 @@ import { parseItemPrice, parseItemQuantity } from '../../domain/itemInput';
 import { LIMITS } from '../../domain/limits';
 import { logoUrl } from '../../domain/logos';
 import { centsToInput, formatCzk, formatQuantity } from '../../domain/money';
-import { createBlankInvoice, newItem, refreshDraft } from '../../domain/newInvoice';
-import { byDescription, byName, saveProblem } from '../../domain/records';
+import { adoptSupplier, createBlankInvoice, newItem, refreshDraft } from '../../domain/newInvoice';
+import { byDescription, byName, saveProblem, zeroRateOrigin } from '../../domain/records';
 import { completeSupplierSnapshot, savedProfile, snapshotOf } from '../../domain/supplierProfile';
-import { parseVatTreatment, usesReverseCharge, vatLabel } from '../../domain/vatTreatment';
+import {
+  defaultVatRate,
+  parseVatTreatment,
+  raisesFilledRate,
+  usesReverseCharge,
+  vatLabel,
+} from '../../domain/vatTreatment';
 import { newRowId, todayIso } from '../clock';
 import { AdSlot } from '../components/AdSlot';
 import { AresLookup } from '../components/AresLookup';
@@ -37,6 +43,7 @@ import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
 import { onEnter } from '../onEnter';
 import { printInvoice } from '../printInvoice';
+import { raisedCopies } from '../raisedCopies';
 import { navigate, toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
@@ -50,6 +57,10 @@ const REVERSE_CHARGE_HINT =
   'Přenesená daňová povinnost (PDP): fakturuješ bez DPH a daň odvede zákazník. Platí jen mezi plátci DPH v Česku ' +
   'a jen pro plnění podle § 92b až 92f zákona o DPH, třeba stavební a montážní práce. Jestli sem tvoje plnění patří, ' +
   'ověř s účetní.';
+const RAISED_HINT =
+  'Některé položky vznikly bez DPH, proto teď mají místo 0 % sazbu 21 %. Zkontroluj sazby i ceny, ceny jsou teď ' +
+  'bez DPH.';
+const UNKNOWN_ZERO_HINT = 'Uložená položka měla sazbu 0 %. Zkontroluj, jestli je správná.';
 const norm = (text: string) => text.trim().toLowerCase();
 const DELETED_ELSEWHERE =
   'Tuhle fakturu mezitím smazala jiná záložka. Co máš ve formuláři, zůstává: když fakturu uložíš, vrátí se mezi uložené.';
@@ -61,19 +72,22 @@ interface ItemRowProps {
   removable: boolean;
   catalog: CatalogItem[];
   onChange: (changes: Partial<InvoiceItem>) => void;
+  /** The typed description named another catalog item. */
+  onPick: (description: string, entry: CatalogItem) => void;
   onRemove: () => void;
   /** A save problem of this row, shown under its description. */
   error: string | null;
 }
 
-function ItemRow({ item, index, vatPayer, removable, catalog, onChange, onRemove, error }: ItemRowProps) {
+function ItemRow({ item, index, vatPayer, removable, catalog, onChange, onPick, onRemove, error }: ItemRowProps) {
   const changeDescription = (description: string) => {
-    const picked = catalog.find((entry) => norm(entry.description) === norm(description));
-    onChange(
-      picked
-        ? { description, unit: picked.unit, unitPriceCents: picked.unitPriceCents, vatRate: picked.vatRate }
-        : { description },
-    );
+    // Typing that leaves the name as it was (a space, a capital) must not undo the row's rate and price.
+    const picked =
+      norm(description) === norm(item.description)
+        ? undefined
+        : catalog.find((entry) => norm(entry.description) === norm(description));
+    if (picked) onPick(description, picked);
+    else onChange({ description });
   };
 
   const changeVat = (value: string) => {
@@ -241,14 +255,24 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     const stored = loadDraft();
     return stored ? refreshDraft(stored, data, todayIso()) : createBlankInvoice(data, todayIso(), newRowId);
   });
-  const [draft, setDraftState] = useState(initial);
+  const [form, setForm] = useState(initial);
+  const [raisedBefore, setRaisedBefore] = useState(() => editId !== undefined && raisedCopies.has(editId));
+  const [unknownZero, setUnknownZero] = useState(false);
   const [mobileView, setMobileView] = useState<'form' | 'preview'>('form');
   const [problem, setProblem] = useState<EditorProblem | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const ares = useAresLookup();
-  const setDraft: typeof setDraftState = (next) => {
+  // A new invoice takes the supplier profile as it is now. An issued one keeps its own snapshot (VAT status, bank
+  // account, notes); only the details it lacks to name its supplier are filled in from the profile.
+  const profile = savedProfile(data);
+  const supplier = isNew ? snapshotOf(profile) : completeSupplierSnapshot(form.supplier, profile);
+  // Derived, never stored by an effect: a tab in the background must not write the draft when the profile changes.
+  const draft = isNew ? adoptSupplier(form, supplier) : form;
+  const raising = isNew && raisesFilledRate(form.items, form.supplier.vatPayer, supplier.vatPayer);
+  const setDraft = (change: (current: Invoice) => Invoice) => {
     setProblem(null);
-    setDraftState(next);
+    if (raising) setRaisedBefore(true);
+    setForm((current) => change(isNew ? adoptSupplier(current, supplier) : current));
   };
   const heading = isNew ? 'Nová faktura' : `Úprava faktury ${existing?.number ?? draft.number}`;
   useDocumentTitle(missing ? 'Faktura nenalezena' : heading);
@@ -256,8 +280,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   // The unsaved new invoice survives a reload once the user changed something (this visit only while it cannot be
   // written to the browser).
   useEffect(() => {
-    if (isNew && draft !== initial) saveDraft(draft);
-  }, [isNew, draft, initial, saveDraft]);
+    if (isNew && form !== initial) saveDraft(form);
+  }, [isNew, form, initial, saveDraft]);
 
   // A refused save points at its field: marked, announced and focused.
   useEffect(() => {
@@ -266,10 +290,6 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
 
   if (missing) return <NotFound />;
 
-  // A new invoice takes the supplier profile as it is now. An issued one keeps its own snapshot (VAT status, bank
-  // account, notes); only the details it lacks to name its supplier are filled in from the profile.
-  const profile = savedProfile(data);
-  const supplier = isNew ? snapshotOf(profile) : completeSupplierSnapshot(draft.supplier, profile);
   const supplierFilledIn = !isNew && supplier !== draft.supplier;
   // Likewise the look: a new invoice takes accent, logo and footer from the profile and only its template from the
   // editor; an issued one keeps its own look, of which only the template can be changed here.
@@ -297,13 +317,31 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const lookUpCustomer = () =>
     ares.start(customer.ico, {
       showsDic: true,
-      fill: (party) => setDraft((current) => ({ ...current, customer: party })),
+      // This closure can hold the supplier from before the lookup: adopting it would flip the VAT status back.
+      fill: (party) => {
+        setProblem(null);
+        setForm((current) => ({ ...current, customer: party }));
+      },
     });
   const patchItem = (id: string, changes: Partial<InvoiceItem>) =>
     setDraft((current) => ({
       ...current,
       items: current.items.map((item) => (item.id === id ? changedItem(item, changes) : item)),
     }));
+
+  const pickItem = (id: string, description: string, entry: CatalogItem) => {
+    let { vatRate } = entry;
+    if (vatPayer && vatRate === 0) {
+      const origin = zeroRateOrigin(entry, data.invoices);
+      if (origin === 'nonPayer') {
+        vatRate = defaultVatRate(true);
+        setRaisedBefore(true);
+      } else if (origin === 'unknown') {
+        setUnknownZero(true);
+      }
+    }
+    patchItem(id, { description, unit: entry.unit, unitPriceCents: entry.unitPriceCents, vatRate });
+  };
 
   const changeNumber = (number: string) => {
     // The variable symbol follows the number until the user types their own.
@@ -358,6 +396,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     // An answer during the print dialog would change the form and so store the saved invoice as a draft again.
     ares.reset();
     if (isNew) saveDraft(null);
+    raisedCopies.delete(toSave.id);
     return { invoice: toSave, stored: done.result === 'stored' };
   };
 
@@ -565,6 +604,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                   catalog={catalog}
                   error={errorFor(`i-desc-${item.id}`)}
                   onChange={(changes) => patchItem(item.id, changes)}
+                  onPick={(description, entry) => pickItem(item.id, description, entry)}
                   onRemove={() => patch({ items: draft.items.filter((other) => other.id !== item.id) })}
                 />
               ))}
@@ -572,6 +612,13 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
             {vatPayer ? (
               <p className="field__hint" role="status">
                 {reverseCharge ? REVERSE_CHARGE_HINT : null}
+              </p>
+            ) : null}
+            {vatPayer ? (
+              <p className="field__hint" role="status">
+                {[raisedBefore || raising ? RAISED_HINT : null, unknownZero ? UNKNOWN_ZERO_HINT : null]
+                  .filter(Boolean)
+                  .join(' ')}
               </p>
             ) : null}
             <Field

@@ -15,6 +15,7 @@ import {
   saveProblem,
   setPaid,
   setSent,
+  zeroRateOrigin,
 } from './records';
 
 const invoice = (number: string, customer = 'Odběratel Test a.s.', ico = '00001121') =>
@@ -259,5 +260,24 @@ describe('a new invoice next to the saved ones', () => {
     const edited = saveInvoice(second, { ...issued, note: 'úprava' }, 'c', false);
     expect(edited.invoices.map((i) => i.note)).toEqual(['', 'úprava']);
     expect(saveProblem(second, { ...issued, note: 'úprava' }, false)).toBeNull();
+  });
+});
+
+describe('zeroRateOrigin', () => {
+  const entry = { description: 'Vývoj', unit: 'ks', unitPriceCents: 10_000, vatRate: 0 as const };
+  const saved = (savedAt: string, vatPayer: boolean, unitPriceCents = 10_000) =>
+    fixtureInvoice({
+      savedAt,
+      supplier: { ...fixtureInvoice().supplier, vatPayer },
+      items: [item(' vývoj ', '1', unitPriceCents)],
+    });
+
+  it.each([
+    ['the newest writer is a non-payer', [saved('2026-02', false), saved('2026-01', true)], 'nonPayer'],
+    ['a payer saved it after a non-payer', [saved('2026-01', false), saved('2026-02', true)], 'payer'],
+    ['only an older invoice at another price is left', [saved('2026-01', false, 9_000)], 'unknown'],
+    ['no invoice holds it', [], 'unknown'],
+  ])('answers when %s', (_case, invoices, expected) => {
+    expect(zeroRateOrigin(entry, invoices)).toBe(expected);
   });
 });
