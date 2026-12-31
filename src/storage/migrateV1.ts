@@ -5,6 +5,7 @@ import { defaultAppearance } from '../domain/invoiceAppearance';
 import type { CatalogItem, Invoice, InvoiceItem, Party } from '../domain/invoice';
 import { uniqueInvoiceId } from '../domain/invoiceNumber';
 import { LIMITS } from '../domain/limits';
+import { uncheckedRowId } from '../domain/uncheckedZero';
 import { lineTotalCents, parseQuantity } from '../domain/money';
 import { savedProfile, type SupplierProfile } from '../domain/supplierProfile';
 import { CURRENT_VERSION, type AppData } from './appData';
@@ -44,7 +45,7 @@ function migrateItem(item: InvoiceItemV1, index: number): InvoiceItem {
     quantityNumber === null ? '0' : (parseQuantity(item.quantity) ?? parseQuantity(quantityNumber.toFixed(6)) ?? '0');
   const v1Line = quantityNumber === null ? 0 : Math.round(quantityNumber * unitPriceCents);
   const migrated: InvoiceItem = {
-    id: String(index + 1),
+    id: uncheckedRowId(index),
     description: clip(item.description),
     quantity,
     unit: clip(item.unit),

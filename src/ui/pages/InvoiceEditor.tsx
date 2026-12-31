@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isValidDic } from '../../czech/dic';
 import { isValidIco } from '../../czech/ico';
 import { addDays, diffDays, formatCzechDate } from '../../domain/dates';
@@ -21,6 +21,7 @@ import { centsToInput, formatCzk, formatQuantity } from '../../domain/money';
 import { adoptSupplier, createBlankInvoice, newItem, refreshDraft } from '../../domain/newInvoice';
 import { byDescription, byName, saveProblem, zeroRateOrigin } from '../../domain/records';
 import { completeSupplierSnapshot, savedProfile, snapshotOf } from '../../domain/supplierProfile';
+import { asksToCheckZero, withCheckedRows, withQuestionsInIds, type RateQuestions } from '../../domain/uncheckedZero';
 import {
   defaultVatRate,
   parseVatTreatment,
@@ -61,7 +62,10 @@ const REVERSE_CHARGE_HINT =
 const RAISED_HINT =
   'Některé položky vznikly bez DPH, proto teď mají místo 0 % sazbu 21 %. Zkontroluj sazby i ceny, ceny jsou teď ' +
   'bez DPH.';
-const UNKNOWN_ZERO_HINT = 'Uložená položka měla sazbu 0 %. Zkontroluj, jestli je správná.';
+// One text for both origins: after a reload the row id says that the question is open, not where the 0 % came from.
+const UNCHECKED_ZERO_HINT =
+  'Sazbu 0 % u některých položek Invoo převzalo z Invokitu nebo z uložené položky. Zkontroluj sazby i ceny, ceny ' +
+  'jsou bez DPH.';
 const norm = (text: string) => text.trim().toLowerCase();
 const DELETED_ELSEWHERE =
   'Tuhle fakturu mezitím smazala jiná záložka. Co máš ve formuláři, zůstává: když fakturu uložíš, vrátí se mezi uložené.';
@@ -280,7 +284,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const [raisedBefore, setRaisedBefore] = useState(() =>
     raisedInvoices.has(isNew ? NEW_INVOICE_DRAFT : copyKey(initial)),
   );
-  const [unknownZero, setUnknownZero] = useState(false);
+  /** The question about the 0 % of the rows picked or given a rate in this visit; any other row is read by its id. */
+  const [questions, setQuestions] = useState<RateQuestions>(() => new Map());
   /** The hints under the items as they were, kept while the mouse press that left a field lasts. */
   const [heldHints, setHeldHints] = useState<{ reverse: string | null; zero: string } | null>(null);
   const [mobileView, setMobileView] = useState<'form' | 'preview'>('form');
@@ -294,6 +299,20 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   // Derived, never stored by an effect: a tab in the background must not write the draft when the profile changes.
   const draft = isNew ? adoptSupplier(form, supplier) : form;
   const raising = isNew && raisesFilledRate(form.items, form.supplier.vatPayer, supplier.vatPayer);
+  const setQuestion = (id: string, state: 'open' | 'answered') =>
+    setQuestions((before) => new Map(before).set(id, state));
+  // The stored draft cannot keep `questions`; its row ids say the same after a reload. The form keeps its ids (row
+  // keys). A non-payer is asked nothing, so their rows stay as they are. The supplier is the stored one, never the
+  // profile: a tab in the background must not write the draft when the profile changes.
+  const storeDraft = useCallback(
+    (current: Invoice) =>
+      saveDraft(
+        current.supplier.vatPayer
+          ? { ...current, items: withQuestionsInIds(current.items, questions, newRowId) }
+          : current,
+      ),
+    [saveDraft, questions],
+  );
   const rememberRaised = () => {
     setRaisedBefore(true);
     if (isNew) raisedInvoices.add(NEW_INVOICE_DRAFT);
@@ -309,8 +328,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   // The unsaved new invoice survives a reload once the user changed something (this visit only while it cannot be
   // written to the browser).
   useEffect(() => {
-    if (isNew && form !== initial) saveDraft(form);
-  }, [isNew, form, initial, saveDraft]);
+    if (isNew && form !== initial) storeDraft(form);
+  }, [isNew, form, initial, storeDraft]);
 
   // A refused save points at its field: marked, announced and focused.
   useEffect(() => {
@@ -333,6 +352,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const errorFor = (targetId: string) => (problem?.targetId === targetId ? problem.message : null);
   const vatPayer = invoice.supplier.vatPayer;
   const reverseCharge = usesReverseCharge(invoice);
+  const account = invoice.supplier.bankAccount.trim();
   const totals = invoiceTotals(invoice);
   const term = diffDays(invoice.issueDate, invoice.dueDate);
   const { customer } = invoice;
@@ -360,7 +380,10 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
 
   const hints = {
     reverse: reverseCharge ? REVERSE_CHARGE_HINT : null,
-    zero: [raisedBefore || raising ? RAISED_HINT : null, unknownZero ? UNKNOWN_ZERO_HINT : null]
+    zero: [
+      raisedBefore || raising ? RAISED_HINT : null,
+      asksToCheckZero(invoice, questions) ? UNCHECKED_ZERO_HINT : null,
+    ]
       .filter(Boolean)
       .join(' '),
   };
@@ -369,15 +392,18 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const pickItem = (id: string, description: string, entry: CatalogItem, leaving: boolean) => {
     if (leaving && afterPress(() => setHeldHints(null))) setHeldHints(hints);
     let { vatRate } = entry;
+    // Only a 0 % nobody confirmed leaves the question open; any other pick answers it for this row.
+    let question: 'open' | 'answered' = 'answered';
     if (vatPayer && vatRate === 0) {
       const origin = zeroRateOrigin(entry, data.invoices);
       if (origin === 'nonPayer') {
         vatRate = defaultVatRate(true);
         rememberRaised();
       } else if (origin === 'unknown') {
-        setUnknownZero(true);
+        question = 'open';
       }
     }
+    setQuestion(id, question);
     patchItem(id, { description, unit: entry.unit, unitPriceCents: entry.unitPriceCents, vatRate });
   };
 
@@ -417,7 +443,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     // That tab's save also removed the draft all tabs share, so the new invoice is written back as the draft:
     // reloaded before the next keystroke, this tab opens it again.
     const unstorable = (message: string) => {
-      if (isNew) saveDraft(draft);
+      if (isNew) storeDraft(draft);
       // The stored draft has the raised rates, so reopening it cannot tell they were raised.
       if (raising) rememberRaised();
       return refuse({ message, targetId: message.startsWith('Faktura s číslem') ? 'f-number' : 'items-sum' });
@@ -430,7 +456,10 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     }
     if (found) return refuse({ message: found.message, targetId: problemTarget(found, draft.items[0]?.id ?? '') });
     if (stored) return unstorable(stored);
-    const done = dispatch({ type: 'invoice/save', invoice: toSave, now: new Date().toISOString(), create: isNew });
+    // Saving in the editor answers every open question about a 0 %. The new row ids go only into the saved invoice:
+    // a refused save keeps the form's, which the problem targets and the draft use.
+    const checked = vatPayer ? { ...toSave, items: withCheckedRows(toSave.items, newRowId) } : toSave;
+    const done = dispatch({ type: 'invoice/save', invoice: checked, now: new Date().toISOString(), create: isNew });
     // Nothing was saved, so the form stays.
     if (done.result === 'rejected') return unstorable(done.reason);
     // An answer during the print dialog would change the form and so store the saved invoice as a draft again.
@@ -441,7 +470,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     }
     // An edited copy is checked now.
     raisedInvoices.delete(copyKey(initial));
-    return { invoice: toSave, stored: done.result === 'stored' };
+    return { invoice: checked, stored: done.result === 'stored' };
   };
 
   const save = () => {
@@ -650,7 +679,10 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                   removable={draft.items.length > 1}
                   catalog={catalog}
                   error={errorFor(`i-desc-${item.id}`)}
-                  onChange={(changes) => patchItem(item.id, changes)}
+                  onChange={(changes) => {
+                    if ('vatRate' in changes) setQuestion(item.id, 'answered');
+                    patchItem(item.id, changes);
+                  }}
                   onPick={(description, entry, leaving) => pickItem(item.id, description, entry, leaving)}
                   onRemove={() => patch({ items: draft.items.filter((other) => other.id !== item.id) })}
                 />
@@ -783,9 +815,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
               onChange={(showQr) => patch({ showQr })}
               label="QR platba na faktuře"
               hint={
-                invoice.supplier.bankAccount
-                  ? `Z účtu ${invoice.supplier.bankAccount}, částky a variabilního symbolu.`
-                  : 'Nejdřív doplň číslo účtu v nastavení.'
+                account ? `Z účtu ${account}, částky a variabilního symbolu.` : 'Nejdřív doplň číslo účtu v nastavení.'
               }
             />
           </section>
