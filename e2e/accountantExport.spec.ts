@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { blobTypes, recordBlobTypes } from './blobTypes';
 import { fillNewInvoice, saveInvoice, saveSupplier } from './forms';
 import { expect, test } from './test';
 
@@ -29,6 +30,7 @@ test('the accountant export downloads the chosen month, whatever the list is sea
   await month.selectOption({ label: 'Září' });
   await expect(page.getByRole('status').filter({ hasText: 'V souboru' })).toHaveText('V souboru bude: 1 faktura');
 
+  await recordBlobTypes(page);
   const download = page.waitForEvent('download');
   await button.click();
   const file = await download;
@@ -40,6 +42,7 @@ test('the accountant export downloads the chosen month, whatever the list is sea
     '"\t2026-09-001";2026-09-02;2026-09-02;2026-09-16;"Novák; syn ""A""";"\t00001121";;"3703,50";"777,74";' +
     '100;12;200;;;"4793,24";;Čeká na platbu\r\n';
   expect(await readFile(await file.path())).toEqual(Buffer.from(expected, 'utf8'));
+  expect(await blobTypes(page)).toEqual(['text/csv;charset=utf-8']);
 
   await page.getByLabel('Období').selectOption({ label: 'Vlastní' });
   const from = page.getByLabel('Od', { exact: true });

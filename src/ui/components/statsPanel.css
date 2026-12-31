@@ -1,0 +1,9 @@
+/* A long unbroken customer name wraps instead of widening the page. */
+.stats-panel__customers li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stats-panel__customers li > .num {
+  white-space: nowrap;
+}
