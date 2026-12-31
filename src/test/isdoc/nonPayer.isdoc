@@ -44,8 +44,8 @@
         <CityName>Brno</CityName>
         <PostalZone>602 00</PostalZone>
         <Country>
-          <IdentificationCode>CZ</IdentificationCode>
-          <Name>Česká republika</Name>
+          <IdentificationCode/>
+          <Name/>
         </Country>
       </PostalAddress>
     </Party>

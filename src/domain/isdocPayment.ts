@@ -10,34 +10,44 @@ export interface IsdocPayment {
   remark: string | null;
 }
 
-const NOT_BY_TRANSFER = /\b(?:hotov|kart|dobirk|inkas|zapoc|sek(?:em|y)?\b)/;
-const BY_TRANSFER = /prevod|\bna ucet\b|\bqr\b/;
+const ALREADY_PAID = /\b(?:uhrazen|(?:za|pred)?placen|zaloh|vyrovnan|preveden)/;
+const TRANSFER = /\bprevod/;
+/** Someone else takes the money or passes it on, even when the text also names the account or a QR code. */
+const COLLECTED = /\b(?:kart|karet|inkas|dobirk)/;
+const TO_ACCOUNT = /\b(?:prikaz|na ucet\b|bezhotov|bank(?!omat|ovk)|qr\b|transfer)/;
 const PLAIN_TRANSFER = /^(?:bankovnim )?prevodem$/;
 
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+/** Without diacritics and in lower case. */
+function isTransfer(method: string): boolean {
+  if (method === '') return true;
+  if (ALREADY_PAID.test(method)) return false;
+  return TRANSFER.test(method) || (!COLLECTED.test(method) && TO_ACCOUNT.test(method));
+}
+
 /**
- * ISDOC reads a missing payment order as "pay nothing", so only a method that surely is not a transfer (cash, card…)
- * goes without one; the paper prints the account in every other case.
+ * An accounting program pays what the payment order says, so only a method that clearly is a bank transfer still to be
+ * made, or none at all, gets one. Any other text goes to the note and the user is told: nobody then pays twice, or by
+ * transfer what was agreed otherwise.
  */
 export function isdocPayment({ paymentMethod, supplier }: Invoice): IsdocPayment {
   const method = paymentMethod.trim();
   const folded = fold(method);
   const notes = method === '' || PLAIN_TRANSFER.test(folded) ? [] : [`Způsob úhrady: ${method}`];
-  if (NOT_BY_TRANSFER.test(folded) && !BY_TRANSFER.test(folded)) return { account: null, notes, remark: null };
+  if (!isTransfer(folded)) {
+    const remark = 'V souboru nejsou údaje k platbě kvůli způsobu úhrady na faktuře. Ten je jen v poznámce.';
+    return { account: null, notes, remark };
+  }
   const typed = supplier.bankAccount.trim();
   if (typed === '') {
     return { account: null, notes, remark: 'Na faktuře chybí číslo účtu, proto není ani v souboru.' };
   }
-  const iban = czechAccountToIban(typed);
+  const unreadable = (remark: string) => ({ account: null, notes: [...notes, `Účet: ${typed}`], remark });
   const parts = parseCzechAccount(typed);
-  if (!iban || !parts) {
-    return {
-      account: null,
-      notes: [...notes, `Účet: ${typed}`],
-      remark: 'Číslo účtu na faktuře není platné české číslo, v souboru je jen v poznámce.',
-    };
-  }
+  if (!parts) return unreadable('Účet na faktuře není ve tvaru 123456789/0800, v souboru je jen v poznámce.');
+  const iban = czechAccountToIban(typed);
+  if (!iban) return unreadable('V čísle účtu na faktuře je nejspíš překlep, v souboru je jen v poznámce.');
   const id = parts.prefix ? `${parts.prefix}-${parts.number}` : parts.number;
   return { account: { id, bankCode: parts.bankCode, iban }, notes, remark: null };
 }

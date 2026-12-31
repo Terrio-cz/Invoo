@@ -1,3 +1,4 @@
+import { formatCzechDate } from './dates';
 import type { Invoice, VatTreatment } from './invoice';
 import { invoiceSlug } from './invoiceNumber';
 import { invoiceTotals } from './invoiceTotals';
@@ -92,11 +93,19 @@ function paymentElement(invoice: Invoice, totalCents: number): XmlElement | null
   ]);
 }
 
+/** The stamp of the paper; ISDOC has no element for it. */
+function paidNote({ paid, paidAt }: Invoice): string {
+  if (!paid) return '';
+  return paidAt ? `Zaplaceno ${formatCzechDate(paidAt)}` : 'Zaplaceno';
+}
+
 /** The ISDOC file of an invoice isdocProblem has nothing against; its amounts are those of invoiceTotals. */
 export function isdocXml(invoice: Invoice, uuid: string): string {
   const { vatPayer } = invoice.supplier;
   const { baseCents, vatCents, totalCents } = invoiceTotals(invoice);
-  const note = [invoice.note.trim(), ...isdocPayment(invoice).notes].filter((text) => text !== '').join('\n');
+  const note = [invoice.note.trim(), ...isdocPayment(invoice).notes, paidNote(invoice)]
+    .filter((text) => text !== '')
+    .join('\n');
   return xmlDocument(
     element(
       'Invoice',

@@ -1,3 +1,4 @@
+import { isValidIco } from '../czech/ico';
 import type { Party, SupplierSnapshot } from './invoice';
 import { element, type XmlElement } from './xml';
 
@@ -15,12 +16,15 @@ function splitStreet(text: string): { street: string; building: string } {
   return match ? { street: match[1] ?? '', building: match[2] ?? '' } : { street, building: '' };
 }
 
-/** Invoo stores no country: the DIČ says it, without one a PSČ of the Czech form; anything else stays unknown. */
-function customerCountry({ dic, zip }: Party): Country | null {
+/**
+ * Invoo stores no country. The DIČ says it; without one it takes both a valid IČO, which Slovak companies share, and a
+ * PSČ of the Czech form, which Berlin and Paris share. Anything else stays unknown.
+ */
+function customerCountry({ dic, ico, zip }: Party): Country | null {
   const taxId = compact(dic);
   if (taxId.startsWith('CZ')) return 'CZ';
   if (taxId.startsWith('SK')) return 'SK';
-  return taxId === '' && /^[1-7]\d{4}$/.test(compact(zip)) ? 'CZ' : null;
+  return taxId === '' && isValidIco(ico) && /^[1-7]\d{4}$/.test(compact(zip)) ? 'CZ' : null;
 }
 
 function partyElement(party: Party, country: Country | null, details: (XmlElement | null)[]): XmlElement {

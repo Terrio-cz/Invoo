@@ -94,14 +94,17 @@ describe('isdocXml', () => {
   });
 
   it.each([
-    ['a Czech DIČ', 'cz 90000005', '', '<IdentificationCode>CZ</IdentificationCode>'],
-    ['a Slovak DIČ', 'SK2020000005', '602 00', '<IdentificationCode>SK</IdentificationCode>'],
-    ['another DIČ with a PSČ like a Czech one', 'DE123456789', '10115', '<IdentificationCode/>'],
-    ['only a Czech PSČ', '', '60200', '<IdentificationCode>CZ</IdentificationCode>'],
-    ['only a Slovak PSČ', '', '811 01', '<IdentificationCode/>'],
-    ['nothing', '', '', '<IdentificationCode/>'],
-  ])('takes the country of the customer from %s', async (_what, dic, zip, code) => {
-    const xml = await validXml(fixtureInvoice({ customer: { ...fixtureInvoice().customer, dic, zip } }));
+    ['a Czech DIČ', 'cz 90000005', '', '', '<IdentificationCode>CZ</IdentificationCode>'],
+    ['a Slovak DIČ', 'SK2020000005', '00001121', '602 00', '<IdentificationCode>SK</IdentificationCode>'],
+    ['another DIČ with a PSČ like a Czech one', 'DE123456789', '', '10115', '<IdentificationCode/>'],
+    ['a valid IČO with a Czech PSČ', '', '000 01 121', '60200', '<IdentificationCode>CZ</IdentificationCode>'],
+    ['a valid IČO with a Slovak PSČ', '', '00001121', '811 01', '<IdentificationCode/>'],
+    ['an invalid IČO with a Czech PSČ', '', '00001122', '602 00', '<IdentificationCode/>'],
+    ['the PSČ of Berlin', '', '', '10115', '<IdentificationCode/>'],
+    ['the PSČ of Paris', '', '', '75001', '<IdentificationCode/>'],
+    ['nothing', '', '', '', '<IdentificationCode/>'],
+  ])('takes the country of the customer from %s', async (_what, dic, ico, zip, code) => {
+    const xml = await validXml(fixtureInvoice({ customer: { ...fixtureInvoice().customer, dic, ico, zip } }));
     const customer = xml.slice(xml.indexOf('<AccountingCustomerParty>'));
     expect(customer.match(/<IdentificationCode.*/)?.[0]).toBe(code);
   });
@@ -117,6 +120,15 @@ describe('isdocXml', () => {
     expect(xml).not.toContain('PaymentMeans');
     expect(xml).toContain('<Note>Děkujeme.\nZpůsob úhrady: Hotově</Note>');
   });
+
+  it.each([
+    ['the date', '2026-09-10', 'Zaplaceno 10. 09. 2026'],
+    ['no date', null, 'Zaplaceno'],
+  ])('notes that an invoice is paid, with %s, as the paper stamps it', async (_what, paidAt, stamp) => {
+    const xml = await validXml(fixtureInvoice({ note: 'Děkujeme.', paid: true, paidAt }));
+    expect(xml).toContain(`<Note>Děkujeme.\n${stamp}</Note>`);
+    expect(xml).toContain(TRANSFER);
+  });
 });
 
 describe('isdocPayment', () => {
@@ -131,7 +143,20 @@ describe('isdocPayment', () => {
     ['Šekem', false, ['Způsob úhrady: Šekem']],
     ['Hotově nebo převodem', true, ['Způsob úhrady: Hotově nebo převodem']],
     ['Bezhotovostně', true, ['Způsob úhrady: Bezhotovostně']],
-    ['Dle dohody', true, ['Způsob úhrady: Dle dohody']],
+    ['Bankovní převod', true, ['Způsob úhrady: Bankovní převod']],
+    ['Příkazem k úhradě', true, ['Způsob úhrady: Příkazem k úhradě']],
+    ['Na účet', true, ['Způsob úhrady: Na účet']],
+    ['QR platba', true, ['Způsob úhrady: QR platba']],
+    ['Dle dohody', false, ['Způsob úhrady: Dle dohody']],
+    ['PayPal', false, ['Způsob úhrady: PayPal']],
+    ['Barter', false, ['Způsob úhrady: Barter']],
+    ['Složenkou', false, ['Způsob úhrady: Složenkou']],
+    ['Bankovní kartou', false, ['Způsob úhrady: Bankovní kartou']],
+    ['Platba kartou přes QR', false, ['Způsob úhrady: Platba kartou přes QR']],
+    ['Inkasem na účet', false, ['Způsob úhrady: Inkasem na účet']],
+    ['Již zaplaceno', false, ['Způsob úhrady: Již zaplaceno']],
+    ['Uhrazeno zálohou', false, ['Způsob úhrady: Uhrazeno zálohou']],
+    ['Uhrazeno převodem', false, ['Způsob úhrady: Uhrazeno převodem']],
   ])('for the method "%s" has an account to pay to: %s', (paymentMethod, transfer, notes) => {
     const payment = isdocPayment(fixtureInvoice({ paymentMethod }));
     expect(payment.account?.iban).toBe(transfer ? 'CZ6508000000192000145399' : undefined);
@@ -140,12 +165,16 @@ describe('isdocPayment', () => {
 
   it.each([
     ['', [], 'Na faktuře chybí číslo účtu, proto není ani v souboru.'],
-    ['Fio 123', ['Účet: Fio 123'], 'Číslo účtu na faktuře není platné české číslo, v souboru je jen v poznámce.'],
+    [
+      'CZ65 0800 0000 1920 0014 5399',
+      ['Účet: CZ65 0800 0000 1920 0014 5399'],
+      'Účet na faktuře není ve tvaru 123456789/0800, v souboru je jen v poznámce.',
+    ],
     // The last digit breaks the mod-11 check.
     [
       '19-2000145398/0800',
       ['Účet: 19-2000145398/0800'],
-      'Číslo účtu na faktuře není platné české číslo, v souboru je jen v poznámce.',
+      'V čísle účtu na faktuře je nejspíš překlep, v souboru je jen v poznámce.',
     ],
   ])('for the account "%s" says that the payment data lack it', (bankAccount, notes, remark) => {
     expect(isdocPayment(invoiceOf({ bankAccount }))).toEqual({ account: null, notes, remark });
