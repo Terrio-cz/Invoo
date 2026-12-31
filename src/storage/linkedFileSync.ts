@@ -1,10 +1,12 @@
-import type { LinkedFileSnapshot, LinkState } from './linkedFileState';
+import type { LinkedFileRecord } from './linkedFileRecords';
+import type { LinkedFileSnapshot, LinkPlace, LinkState } from './linkedFileState';
 import { applyChoice, openQuestion, type ChoiceOutcome, type VersionSource } from './syncChoice';
 import { runCycle } from './syncCycle';
-import type { FileAccess, SyncDeps } from './syncSteps';
+import { newLink, type FileAccess, type SyncDeps } from './syncSteps';
 
 const DEBOUNCE_MS = 1_500;
-const RETRY_MS = 30_000;
+// After the first failure, the second, and so on; the last one repeats.
+const RETRY_MS = [30_000, 60_000, 120_000, 300_000];
 const RECHECK_MS = 1_000;
 
 export type LinkKind = 'existing' | 'new';
@@ -25,13 +27,33 @@ export interface LinkedFileSyncDeps<H> extends SyncDeps<H> {
   onLoaded: (name: string) => void;
 }
 
+/** Problems that pass without the user, so the file is tried again. */
+const PASSING: ReadonlySet<string> = new Set(['write', 'unreadable', 'offline', 'full']);
+
+interface Linkable {
+  name: string;
+  kind: string;
+  email?: string | null;
+}
+
+const placeOf = (handle: Linkable): { place: LinkPlace; email: string | null } => ({
+  place: handle.kind === 'drive' ? 'drive' : 'file',
+  email: handle.email ?? null,
+});
+const NOWHERE = { place: null, email: null, savedAt: null };
+
 /**
- * Keeps the linked file and the browser data the same. Every look at the file runs under one lock and starts from what
+ * Keeps the linked file and the browser data the same. The file may be on the disk or on Google Drive: the engine
+ * only knows how to reach it (FileAccess). Every look at the file runs under one lock and starts from what
  * the file, the browser storage and the records hold at that moment, so tabs need no agreement and an interrupted run
  * is simply repeated. What it may do is decided by decideSync alone.
  */
-export class LinkedFileSync<H extends { name: string }> {
-  private snapshot: LinkedFileSnapshot = { link: { kind: 'starting', name: null }, replaced: null };
+export class LinkedFileSync<H extends Linkable> {
+  private snapshot: LinkedFileSnapshot = {
+    link: { kind: 'starting', name: null },
+    ...NOWHERE,
+    replaced: null,
+  };
   private readonly listeners = new Set<() => void>();
   private active = false;
   private running = false;
@@ -42,6 +64,7 @@ export class LinkedFileSync<H extends { name: string }> {
   private createdId: string | null = null;
   private dataLost: boolean;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private failures = 0;
 
   constructor(private readonly deps: LinkedFileSyncDeps<H>) {
     this.dataLost = deps.dataLost;
@@ -98,6 +121,11 @@ export class LinkedFileSync<H extends { name: string }> {
     };
   }
 
+  /** A form opened on the current data in this tab holds loads back. */
+  isHeld(): boolean {
+    return this.holding > 0;
+  }
+
   /** Links a file the user picks. `failed`: the picker could not be opened. */
   async link(kind: LinkKind): Promise<'linked' | 'cancelled' | 'failed'> {
     let handle: H | null;
@@ -107,20 +135,15 @@ export class LinkedFileSync<H extends { name: string }> {
       return 'failed';
     }
     if (handle === null) return 'cancelled';
-    const picked = handle;
     // Refused or not possible any more: the cycle finds out and the state offers to ask again.
-    await this.deps.file.ask(picked).catch(() => undefined);
-    const record = {
-      id: this.deps.newId(),
-      handle: picked,
-      name: picked.name,
-      base: null,
-      savedAt: null,
-      pending: false,
-      writer: this.deps.newId(),
-      counter: 0,
-      seen: {},
-    };
+    await this.deps.file.ask(handle).catch(() => undefined);
+    await this.connect(handle, kind === 'new');
+    return 'linked';
+  }
+
+  /** Links this file, in place of any linked before; `created`: it was made for this link, so it may be empty. */
+  async connect(handle: H, created: boolean): Promise<void> {
+    const record = newLink(handle, this.deps.newId);
     const remembered = await this.deps.lock(async () => {
       try {
         await this.deps.records.writeLink(record);
@@ -129,12 +152,23 @@ export class LinkedFileSync<H extends { name: string }> {
         return false;
       }
       this.deps.marker.remove();
-      this.createdId = kind === 'new' ? record.id : null;
-      this.show({ kind: 'starting', name: record.name });
+      this.createdId = created ? record.id : null;
+      this.failures = 0;
+      this.publish({
+        ...this.snapshot,
+        link: { kind: 'starting', name: record.name },
+        ...placeOf(handle),
+        savedAt: null,
+      });
       return true;
     });
     if (remembered) await this.run();
-    return 'linked';
+  }
+
+  /** The file linked now; null when none is, or the browser does not say. */
+  async linked(): Promise<H | null> {
+    const record = await this.deps.records.readLink().catch(() => null);
+    return record?.handle ?? null;
   }
 
   /** Asks for the permission again; call it from a click. */
@@ -182,7 +216,7 @@ export class LinkedFileSync<H extends { name: string }> {
         return;
       }
       this.deps.marker.remove();
-      this.show({ kind: 'off' });
+      this.publish({ ...this.snapshot, link: { kind: 'off' }, ...NOWHERE });
     });
   }
 
@@ -244,12 +278,30 @@ export class LinkedFileSync<H extends { name: string }> {
 
   /** Shows the state a cycle or a choice ended in, with the version it may have left behind. */
   private async settle(link: LinkState): Promise<void> {
-    const copy = await this.deps.records.readReplaced().catch(() => null);
-    this.publish({ link, replaced: copy && { source: copy.source, at: copy.at } });
-    const passing = link.kind === 'problem' && (link.problem === 'write' || link.problem === 'unreadable');
+    const { records } = this.deps;
+    const copy = await records.readReplaced().catch(() => null);
+    this.publish({ link, ...(await this.linkedPlace()), replaced: copy && { source: copy.source, at: copy.at } });
+    const [first = 0] = RETRY_MS;
+    if (link.kind === 'problem' && PASSING.has(link.problem)) {
+      this.schedule(RETRY_MS[Math.min(this.failures, RETRY_MS.length - 1)] ?? first);
+      this.failures += 1;
+      return;
+    }
+    this.failures = 0;
     // A tab holding the load back may be closed, and then nothing here is told.
-    const heldElsewhere = link.kind === 'waiting' && this.holding === 0;
-    if (passing || heldElsewhere) this.schedule(RETRY_MS);
+    if (link.kind === 'waiting' && this.holding === 0) this.schedule(first);
+  }
+
+  /** Where the linked file is, and when it last held the data here; as shown before when the browser does not say. */
+  private async linkedPlace(): Promise<Pick<LinkedFileSnapshot, 'place' | 'email' | 'savedAt'>> {
+    let record: LinkedFileRecord<H> | null;
+    try {
+      record = await this.deps.records.readLink();
+    } catch {
+      const { place, email, savedAt } = this.snapshot;
+      return { place, email, savedAt };
+    }
+    return record ? { ...placeOf(record.handle), savedAt: record.savedAt } : NOWHERE;
   }
 
   private schedule(delay: number): void {

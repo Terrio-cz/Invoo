@@ -1,0 +1,71 @@
+.drive-leaving {
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
+  padding: 24px;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.drive-privacy {
+  align-self: flex-start;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.drive-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drive-choice {
+  display: flex;
+  flex: 1 1 230px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--r-m);
+  background: var(--surface);
+}
+
+.drive-choice .btn {
+  margin-top: auto;
+}
+
+.drive-choice__title {
+  font-weight: 800;
+}
+
+.drive-choice__mark {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.drive-choice__summary {
+  font-size: 14px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.drive-returning__button {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}

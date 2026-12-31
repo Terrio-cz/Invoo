@@ -1,0 +1,181 @@
+import { formatCzechDate } from '../domain/dates';
+import type { AppData } from '../storage/appData';
+import type { ConnectOutcome, DriveConnectionState } from '../storage/driveConnection';
+import type { LinkedFileSnapshot, LinkState } from '../storage/linkedFileState';
+import type { ChoiceOutcome, VersionSource } from '../storage/syncChoice';
+import { isBlank } from '../storage/syncDecision';
+import { versionDiff } from '../storage/versionDiff';
+import { czechPlural, INVOICES } from './czechPlural';
+import { dayOf, someNumbers, timeOf } from './linkedFileText';
+
+// These texts are for people who never heard of synchronization, files or versions: they name only invoices, this
+// device and Google Drive.
+
+export const DRIVE_OFFER =
+  'Přihlásíš se ke Googlu a faktury se pak ukládají samy. Najdeš je i na jiném počítači nebo v telefonu.';
+export const DRIVE_CONNECT = 'Zálohovat na Google Disk';
+export const DRIVE_FINISHING = 'Připojuju Google Disk…';
+export const DRIVE_DISCONNECTED =
+  'Odpojeno. Faktury zůstaly tady i na Disku. Přístup zrušíš úplně ve svém účtu Google.';
+export const DRIVE_LOADED = 'Načetl jsem novější faktury z Google Disku.';
+export const DRIVE_FORGOTTEN = 'Prohlížeč zapomněl, kam se mají faktury ukládat. Připoj to prosím znovu.';
+
+const OFFLINE = 'Jsi bez internetu. Faktury jsou uložené tady a na Disk je pošlu, až se připojíš.';
+
+export interface DriveView extends Pick<LinkedFileSnapshot, 'link' | 'savedAt' | 'email'> {
+  state: DriveConnectionState;
+  online: boolean;
+}
+
+function problemText({ problem }: LinkState & { kind: 'problem' }): string {
+  switch (problem) {
+    case 'offline':
+      return OFFLINE;
+    case 'full':
+      return 'Na Google Disku už není místo. Faktury jsou uložené tady. Uvolni místo a uložím je.';
+    case 'missing':
+      return 'Faktury na Google Disku někdo smazal. Tady je pořád máš.';
+    case 'empty':
+    case 'invalid':
+      return 'Faktury na Google Disku se poškodily a nejdou přečíst. Tady je pořád máš.';
+    case 'newer':
+      return 'Faktury na Google Disku uložilo novější Invoo. Obnov stránku, ať se načte.';
+    case 'tooLarge':
+      return 'Faktury na Google Disku jsou moc velké a nejdou načíst. Tady je pořád máš.';
+    case 'unreadable':
+    case 'write':
+      return 'Google Disk teď neodpovídá. Faktury jsou uložené tady, zkusím to za chvíli znovu.';
+  }
+}
+
+function questionText(link: LinkState & { kind: 'conflict' }): string {
+  if (isBlank(link.file)) return 'Na Google Disku žádné faktury nejsou, tady ano. Co chceš nechat?';
+  if (isBlank(link.local)) return 'Tady žádné faktury nejsou, na Google Disku ano. Co chceš nechat?';
+  return 'Na Google Disku jsou jiné faktury než tady. Které chceš nechat? O ty druhé nepřijdeš, stáhnu ti je do počítače.';
+}
+
+/** How it is with the invoices on the connected Google Drive, in one or two sentences. */
+export function driveText({ link, savedAt, email, state, online }: DriveView): string {
+  if (state.phase !== 'idle') return DRIVE_FINISHING;
+  if (state.other) {
+    const signedIn = state.other.signedIn === null ? '' : ` (${state.other.signedIn})`;
+    const linked = state.other.linked === null ? 'v jiném účtu' : `v účtu ${state.other.linked}`;
+    return `Tohle je jiný účet Google${signedIn}. Faktury máš ${linked}.`;
+  }
+  switch (link.kind) {
+    case 'saved': {
+      const parts = ['Tvoje faktury se samy ukládají na tvůj Google Disk.'];
+      if (savedAt !== null) parts.push(`Naposledy uloženo ${dayOf(savedAt)} v ${timeOf(savedAt)}.`);
+      if (email !== null) parts.push(`Účet ${email}.`);
+      return parts.join(' ');
+    }
+    case 'starting':
+      return 'Dívám se na Google Disk…';
+    case 'saving':
+      return 'Ukládám faktury na Google Disk…';
+    case 'waiting':
+      return 'Na Google Disku jsou novější faktury. Načtu je, jakmile zavřeš rozepsanou úpravu, tady nebo v jiné záložce.';
+    case 'permission':
+      if (!online) return OFFLINE;
+      return state.needsUser
+        ? 'Google chce, aby ses znovu přihlásil. Faktury zatím ukládám jen tady.'
+        : 'Faktury jsou uložené tady, na Disk je pošlu za chvíli.';
+    case 'paused':
+      return link.gone
+        ? 'Faktury z tohohle prohlížeče zmizely, proto teď na Google Disk nic neukládám. Obnov stránku a načtu je z Disku.'
+        : 'Na Google Disk teď neukládám. Nejdřív vyřeš upozornění na ukládání v prohlížeči.';
+    case 'conflict':
+      return questionText(link);
+    case 'problem':
+      return problemText(link);
+    case 'unavailable':
+      return 'Prohlížeč teď nepustil Invoo ke Google Disku. Faktury zatím ukládám jen tady.';
+    case 'forgotten':
+      return DRIVE_FORGOTTEN;
+    case 'off':
+      return DRIVE_OFFER;
+  }
+}
+
+/** The states said on every page, because only the user can help. Being offline or waiting is none of them. */
+export function isDriveNoticed({ link, state }: Pick<DriveView, 'link' | 'state'>): boolean {
+  if (state.phase !== 'idle') return false;
+  if (state.other) return true;
+  if (link.kind === 'permission') return state.needsUser;
+  if (link.kind === 'problem') return link.problem !== 'offline';
+  if (link.kind === 'paused') return link.gone;
+  return link.kind === 'conflict' || link.kind === 'waiting' || link.kind === 'unavailable';
+}
+
+/** What to say after a sign-in or a connection; null when the page shows it, or is being left. */
+export function connectText(outcome: ConnectOutcome): string | null {
+  switch (outcome) {
+    case 'connected':
+      return 'Hotovo. Faktury se teď samy ukládají na tvůj Google Disk.';
+    case 'cancelled':
+      return 'Google Disk se nepřipojil. Nic se nezměnilo.';
+    case 'held':
+      return 'Nejdřív ulož, co máš rozepsané, a pak to zkus znovu.';
+    case 'notStored':
+      return 'Prohlížeč teď nic neukládá. Nejdřív vyřeš upozornění na ukládání a pak to zkus znovu.';
+    case 'offline':
+      return 'Jsi bez internetu. Zkus to, až se připojíš.';
+    case 'full':
+      return 'Na Google Disku už není místo. Uvolni ho a zkus to znovu.';
+    case 'failed':
+      return 'Google Disk teď neodpovídá. Nic se nezměnilo, zkus to za chvíli znovu.';
+    case 'left':
+    case 'unsettled':
+    case 'otherAccount':
+      return null;
+  }
+}
+
+/** "3 faktury, poslední 2026-09-003 z 02. 09. 2026" */
+export function invoicesSummary({ invoices }: AppData): string {
+  const [first, ...rest] = invoices;
+  if (!first) return 'žádné faktury';
+  const last = rest.reduce((best, invoice) => (invoice.issueDate > best.issueDate ? invoice : best), first);
+  return `${czechPlural(invoices.length, INVOICES)}, poslední ${last.number} z ${formatCzechDate(last.issueDate)}`;
+}
+
+/** What the two choices differ in, as "faktura jen tady: 001; tvoje údaje". */
+export function driveDifference(local: AppData, onDrive: AppData): string {
+  const diff = versionDiff(local, onDrive);
+  const named = (numbers: string[], what: string) => numbers.length > 0 && `${what}: ${someNumbers(numbers)}`;
+  const parts = [
+    named(diff.onlyLocal, 'jen tady'),
+    named(diff.onlyFile, 'jen na Disku'),
+    named(diff.changedInvoices, 'jiný obsah'),
+    diff.supplier && 'tvoje údaje',
+    diff.customers && 'uložení odběratelé',
+    diff.items && 'uložené položky',
+    diff.logos && 'loga',
+  ].filter((part) => part !== false);
+  return parts.length > 0 ? parts.join('; ') : 'pořadí faktur';
+}
+
+/** Said after the user chose. The download may be blocked, so it names the copy kept here too. */
+export function driveChoiceText(outcome: ChoiceOutcome, choice: VersionSource): string {
+  switch (outcome.result) {
+    case 'applied': {
+      const done = choice === 'browser' ? 'Platí faktury z tohohle zařízení.' : 'Platí faktury z Google Disku.';
+      return outcome.kept ? `${done} Ty druhé se stahují a najdeš je i v nastavení.` : done;
+    }
+    case 'changed':
+      return 'Faktury se mezitím změnily, nic jsem nepřepsal. Podívej se na ně znovu.';
+    case 'held':
+      return 'Nejdřív ulož nebo zavři rozepsanou úpravu, tady nebo v jiné záložce, a pak to zkus znovu.';
+    case 'notKept':
+      return 'Ty druhé faktury se nepodařilo uschovat, proto jsem nic nepřepsal. Zkus to za chvíli znovu.';
+    case 'failed':
+      return 'Nepodařilo se to dokončit. Zkus to za chvíli znovu.';
+  }
+}
+
+/** The file the invoices that were not chosen are offered as. */
+export function driveVersionFileName(source: VersionSource, today: string): string {
+  return source === 'browser'
+    ? `invoo-faktury-z-tohohle-zarizeni-${today}.json`
+    : `invoo-faktury-z-google-disku-${today}.json`;
+}

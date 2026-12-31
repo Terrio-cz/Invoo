@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Shell } from './components/Shell';
 import { ToastProvider } from './components/Toast';
+import type { SignInReturn } from '../storage/driveSignIn';
 import { LinkedFileProvider } from './LinkedFileProvider';
 import { InvoiceDetail } from './pages/InvoiceDetail';
 import { InvoiceEditor } from './pages/InvoiceEditor';
@@ -43,11 +44,16 @@ function Routed() {
   );
 }
 
-export function App() {
+interface AppProps {
+  /** What Google sent the browser back with, when that is how the page was opened. */
+  returned: SignInReturn | null;
+}
+
+export function App({ returned }: AppProps) {
   return (
     <ToastProvider>
       <StoreProvider>
-        <LinkedFileProvider>
+        <LinkedFileProvider returned={returned}>
           <Routed />
         </LinkedFileProvider>
       </StoreProvider>

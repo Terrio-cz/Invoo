@@ -3,6 +3,7 @@ import type { AppData } from '../../storage/appData';
 import { backupText, downloadText } from '../../storage/backupFile';
 import type { LinkState } from '../../storage/linkedFileState';
 import type { LinkedFileSync, LinkKind } from '../../storage/linkedFileSync';
+import type { LinkTarget } from '../../storage/linkTarget';
 import type { VersionSource } from '../../storage/syncChoice';
 import { todayIso } from '../clock';
 import { choiceText, versionDifference, versionFileName, versionSummary } from '../linkedFileText';
@@ -12,7 +13,7 @@ import './linkedFile.css';
 
 interface LinkedFileActionsProps {
   link: LinkState;
-  sync: LinkedFileSync<FileSystemFileHandle>;
+  sync: LinkedFileSync<LinkTarget>;
   /** The class of the less important buttons, which depends on the background. */
   plain: string;
 }

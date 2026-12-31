@@ -1,5 +1,6 @@
 import { useLinkedFile } from '../LinkedFileProvider';
 import { isNoticed, linkText } from '../linkedFileText';
+import { DriveNotice } from './DriveNotice';
 import { IconAlert } from './Icons';
 import { useFocusAfterRemoval } from '../useFocusAfterRemoval';
 import { LinkedFileActions } from './LinkedFileActions';
@@ -12,10 +13,14 @@ interface LinkedFileNoticeProps {
 
 /** Says on every page that the linked file needs the user. The banner is never printed. */
 export function LinkedFileNotice({ onClose }: LinkedFileNoticeProps) {
-  const { support, sync, link } = useLinkedFile();
+  const { support, sync, link, place, drive } = useLinkedFile();
   const onClick = useFocusAfterRemoval(onClose);
   const { kind } = link;
 
+  // Where Google Drive can be connected, a forgotten link may have been either.
+  if (drive && (place === 'drive' || link.kind === 'forgotten' || drive.state.phase === 'finishing')) {
+    return <DriveNotice drive={drive} onClose={onClose} />;
+  }
   if (!sync || !isNoticed(link)) return null;
   const urgent = kind !== 'permission' && kind !== 'waiting';
   return (

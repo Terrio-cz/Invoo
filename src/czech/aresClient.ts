@@ -1,3 +1,4 @@
+import { readLimitedBody } from '../storage/limitedBody';
 import { isRecord, own } from '../storage/untrustedJson';
 import { parseAresCompany, type AresCompany } from './aresCompany';
 import { isValidIco } from './ico';
@@ -22,30 +23,6 @@ const browserDeps: AresDeps = {
   isOnline: () => navigator.onLine,
 };
 
-/** The body, or null when it is over the limit. ARES sends no Content-Length, so the bytes are counted on arrival. */
-async function readBody(response: Response, signal: AbortSignal): Promise<Uint8Array | null> {
-  if (!response.body) return new Uint8Array();
-  const reader = response.body.getReader();
-  const cancel = () => void reader.cancel().catch(() => undefined);
-  signal.addEventListener('abort', cancel, { once: true });
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (let next = await reader.read(); !next.done; next = await reader.read()) {
-    size += next.value.byteLength;
-    if (size > MAX_BYTES) return null;
-    chunks.push(next.value);
-  }
-  // A cancelled reader ends like a complete body.
-  signal.throwIfAborted();
-  const body = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return body;
-}
-
 function parseJson(body: Uint8Array | null): unknown {
   if (!body) return undefined;
   try {
@@ -57,18 +34,18 @@ function parseJson(body: Uint8Array | null): unknown {
 
 async function readResult(response: Response, ico: string, signal: AbortSignal): Promise<AresResult> {
   if (response.status === 404) {
-    const json = parseJson(await readBody(response, signal));
+    const json = parseJson(await readLimitedBody(response, MAX_BYTES, signal));
     // Any other 404 means that the service moved, not that the company does not exist.
     return { kind: isRecord(json) && own(json, 'kod') === 'NENALEZENO' ? 'notFound' : 'unavailable' };
   }
   if (response.status !== 200) return { kind: 'unavailable' };
-  const company = parseAresCompany(parseJson(await readBody(response, signal)), ico);
+  const company = parseAresCompany(parseJson(await readLimitedBody(response, MAX_BYTES, signal)), ico);
   return company ? { kind: 'found', company } : { kind: 'invalidResponse' };
 }
 
 /**
- * The only request Invoo sends off its origin. The IČO is checked here, so no caller can send anything else.
- * Every failure is a result; the promise never rejects.
+ * The only request Invoo sends off its origin, apart from those to a connected Google Drive (driveApi.ts). The IČO is
+ * checked here, so no caller can send anything else. Every failure is a result; the promise never rejects.
  */
 export async function fetchAresCompany(
   icoText: string,

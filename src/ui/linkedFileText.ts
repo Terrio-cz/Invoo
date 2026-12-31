@@ -27,7 +27,7 @@ export function dayOf(isoTime: string): string {
   return formatCzechDate(toIsoDate(new Date(isoTime)));
 }
 
-function timeOf(isoTime: string): string {
+export function timeOf(isoTime: string): string {
   const date = new Date(isoTime);
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
@@ -35,7 +35,7 @@ function timeOf(isoTime: string): string {
 const NAMED = 3;
 
 /** "001, 002, 003 a další 2" */
-function someNumbers(numbers: string[]): string {
+export function someNumbers(numbers: string[]): string {
   const named = numbers.slice(0, NAMED).join(', ');
   return numbers.length > NAMED ? `${named} a další ${numbers.length - NAMED}` : named;
 }
@@ -67,6 +67,9 @@ function problemText({ name, problem }: LinkState & { kind: 'problem' }): string
       return `Soubor ${name} je příliš velký (nejvýš 10 MB).`;
     case 'unreadable':
       return `Soubor ${name} teď nejde přečíst. Možná ho drží synchronizace. Data jsou v prohlížeči, zkusím to znovu.`;
+    // Only Google Drive tells these two apart, with texts of its own (driveText.ts).
+    case 'offline':
+    case 'full':
     case 'write':
       return (
         `Do souboru ${name} se nepodařilo uložit. Možná ho drží synchronizace nebo je plný disk. Data jsou ` +

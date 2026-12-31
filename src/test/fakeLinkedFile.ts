@@ -18,7 +18,10 @@ import {
   type ReplacedCopy,
 } from '../storage/linkedFileRecords';
 import { LinkedFileSync } from '../storage/linkedFileSync';
+import { linkTargetAccess, type LinkTarget } from '../storage/linkTarget';
 import type { LoadHolds } from '../storage/loadHolds';
+import type { DriveFile } from '../storage/driveFile';
+import type { FileAccess } from '../storage/syncSteps';
 import type { MemoryStorage } from '../storage/memoryStorage';
 import type { VersionSource } from '../storage/syncChoice';
 import { syncMarker } from '../storage/syncMarker';
@@ -99,8 +102,8 @@ export class FakeFileHandle {
 }
 
 /** The records of one browser profile, kept in memory and shared by its tabs. */
-export class FakeRecords implements LinkedFileRecords<FileSystemFileHandle> {
-  link: LinkedFileRecord<FileSystemFileHandle> | null = null;
+export class FakeRecords implements LinkedFileRecords<LinkTarget> {
+  link: LinkedFileRecord<LinkTarget> | null = null;
   replaced: ReplacedCopy | null = null;
   /** Rejects everything, as a browser with IndexedDB refused does. */
   refused = false;
@@ -116,7 +119,7 @@ export class FakeRecords implements LinkedFileRecords<FileSystemFileHandle> {
     return this.done(() => this.link);
   }
 
-  writeLink(record: LinkedFileRecord<FileSystemFileHandle> | null) {
+  writeLink(record: LinkedFileRecord<LinkTarget> | null) {
     return this.done(() => {
       this.link = record;
     });
@@ -160,22 +163,25 @@ export class FakeBrowser {
   };
 }
 
+const disk = { permission: filePermission, read: readLinkedFile, replace: replaceLinkedFile, problem: fileProblem };
+
 /** A tab of that browser: the real store on the shared storage, and the engine under test. */
 export class FakeTab {
   readonly downloads: { text: string; source: VersionSource }[] = [];
   readonly loadedFrom: string[] = [];
   /** What the picker returns; null: the user closes it. */
   picks: FakeFileHandle | null = null;
-  readonly sync: LinkedFileSync<FileSystemFileHandle>;
+  readonly sync: LinkedFileSync<LinkTarget>;
   private readonly storage: MemoryStorage;
   private store;
   private stop: (() => void) | null = null;
 
-  constructor(browser: FakeBrowser) {
+  /** `drive`: how this page reaches Google Drive, where a test needs it. */
+  constructor(browser: FakeBrowser, drive: FileAccess<DriveFile> | null = null) {
     this.storage = browser.storage;
     const loaded = loadAppData(browser.storage);
     this.store = openAppStore(loaded);
-    this.sync = new LinkedFileSync<FileSystemFileHandle>({
+    this.sync = new LinkedFileSync<LinkTarget>({
       local: {
         read: () => {
           this.store = syncAppStore(this.storage, this.store);
@@ -184,12 +190,9 @@ export class FakeTab {
         restore: (data) => this.dispatch({ type: 'backup/restore', data }) === 'stored',
       },
       file: {
-        permission: filePermission,
-        ask: askFilePermission,
+        ...(drive ? linkTargetAccess(disk, drive) : (disk as FileAccess<LinkTarget>)),
+        ask: (target) => askFilePermission(target as FileSystemFileHandle),
         pick: () => Promise.resolve(this.picks?.asHandle() ?? null),
-        read: readLinkedFile,
-        replace: replaceLinkedFile,
-        problem: fileProblem,
       },
       records: browser.records,
       marker: syncMarker(browser.storage),

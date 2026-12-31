@@ -1,33 +1,39 @@
 import { useRef } from 'react';
 import type { FileAccessSupport } from '../../storage/fileSystemAccess';
-import type { LinkedFileSnapshot } from '../../storage/linkedFileState';
+import type { LinkedFileSnapshot, LinkPlace } from '../../storage/linkedFileState';
 import type { LinkedFileSync } from '../../storage/linkedFileSync';
-import { dayOf, isNoticed, linkText } from '../linkedFileText';
+import type { LinkTarget } from '../../storage/linkTarget';
+import { isNoticed, linkText } from '../linkedFileText';
 import { useFocusAfterRemoval } from '../useFocusAfterRemoval';
 import { IconFile } from './Icons';
 import { LinkedFileActions } from './LinkedFileActions';
-import { useToast } from './Toast';
+import { ReplacedVersion } from './ReplacedVersion';
 import { Unbroken } from './Unbroken';
 
-interface LinkedFileCardProps extends LinkedFileSnapshot {
+interface LinkedFileCardProps extends Pick<LinkedFileSnapshot, 'link' | 'replaced'> {
   support: FileAccessSupport;
-  sync: LinkedFileSync<FileSystemFileHandle> | null;
+  sync: LinkedFileSync<LinkTarget> | null;
+  /** With Google Drive connected there is nothing to link here. */
+  place?: LinkPlace | null;
 }
 
 /** The linked file in Settings: linking, its state, and the version the last load or choice replaced. */
-export function LinkedFileCard({ support, sync, link, replaced }: LinkedFileCardProps) {
-  const toast = useToast();
+export function LinkedFileCard({ support, sync, link, replaced, place = null }: LinkedFileCardProps) {
   const title = useRef<HTMLHeadingElement>(null);
   const onClick = useFocusAfterRemoval(() => title.current?.focus({ preventScroll: true }));
   const linked = link.kind === 'forgotten' || ('name' in link && link.name !== null);
 
-  const download = async () => {
-    if (!(await sync?.downloadReplaced())) toast('Nahrazená verze už v prohlížeči není.');
-  };
-  const drop = async () => {
-    if (!window.confirm('Odstranit nahrazenou verzi dat z tohoto prohlížeče?')) return;
-    if (!(await sync?.dropReplaced())) toast('Nahrazenou verzi se nepodařilo odstranit. Zkus to znovu.');
-  };
+  if (place === 'drive') {
+    return (
+      <section className="card linked-file" aria-labelledby="linked-file-title">
+        <h2 className="card__title" id="linked-file-title">
+          <IconFile />
+          Připojený soubor
+        </h2>
+        <p className="linked-file__text">Faktury se ukládají na Google Disk. Nejdřív odpoj Google Disk.</p>
+      </section>
+    );
+  }
 
   return (
     <section className="card linked-file" aria-labelledby="linked-file-title" onClick={onClick}>
@@ -50,19 +56,7 @@ export function LinkedFileCard({ support, sync, link, replaced }: LinkedFileCard
           Odpojit soubor
         </button>
       ) : null}
-      {replaced ? (
-        <div className="linked-file__replaced">
-          <p>Nahrazená verze dat z {dayOf(replaced.at)}</p>
-          <div className="linked-file__actions">
-            <button type="button" className="btn btn--outline btn--sm" onClick={() => void download()}>
-              Stáhnout
-            </button>
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => void drop()}>
-              Odstranit z prohlížeče
-            </button>
-          </div>
-        </div>
-      ) : null}
+      {replaced && sync ? <ReplacedVersion title="Nahrazená verze dat" at={replaced.at} sync={sync} /> : null}
     </section>
   );
 }
