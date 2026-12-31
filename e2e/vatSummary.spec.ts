@@ -1,0 +1,157 @@
+import type { Locator, Page } from '@playwright/test';
+import { blobTypes, recordBlobTypes } from './blobTypes';
+import { restoreBackup } from './forms';
+import { largestBackup } from './largestBackup';
+import { expectOneA4Page, pdfPages } from './pdf';
+import { expect, test } from './test';
+
+// The clock stands at 2. 9. 2026, so the panel opens on August, while the invoices are of September.
+
+async function openList(page: Page, file = largestBackup('invoo', { reverseCharge: true })) {
+  await page.goto('./');
+  await restoreBackup(page, file);
+  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+  return page.locator('.vat-summary');
+}
+
+async function open(panel: Locator) {
+  await panel.getByText('DPH za měsíc nebo čtvrtletí').click();
+  return panel.getByRole('region', { name: 'Součty podle sazeb' }).getByRole('row');
+}
+
+// 15 items of 2 000 Kč taking turns: four at each rate and three under the reverse charge.
+const RATE_ROWS = [
+  /Sazba.*Základ.*DPH/,
+  /Sazba 21\s%.*8\s000,00\sKč.*1\s680,00\sKč/,
+  /Sazba 12\s%.*8\s000,00\sKč.*960,00\sKč/,
+  /Sazba 0\s%.*8\s000,00\sKč.*0,00\sKč/,
+  /Přenesená.*6\s000,00\sKč.*–/,
+  /Celkem.*30\s000,00\sKč.*2\s640,00\sKč/,
+];
+
+test('a payer reads the sums of a month and of a quarter and downloads them', async ({ page }) => {
+  const panel = await openList(page);
+  const rows = await open(panel);
+  const period = panel.getByLabel('Období');
+  await expect(period.locator('option:checked')).toHaveText('srpen 2026');
+  await expect(panel.getByText('Za srpen 2026 tu není žádná faktura s DPH.')).toBeVisible();
+  await period.selectOption({ label: 'září 2026' });
+  await expect(rows).toHaveText(RATE_ROWS);
+
+  const quarterly = panel.getByRole('button', { name: 'Čtvrtletně' });
+  await quarterly.press('Enter');
+  await expect(quarterly).toBeFocused();
+  await expect(quarterly).toHaveAttribute('aria-pressed', 'true');
+  await expect(period.locator('option:checked')).toHaveText('2. čtvrtletí 2026');
+  await period.selectOption({ label: '3. čtvrtletí 2026' });
+  await expect(rows).toHaveText(RATE_ROWS);
+  await expect(panel.getByRole('status')).toHaveText(/3\. čtvrtletí 2026: 1 faktura, DPH 2\s640,00\sKč/);
+
+  await recordBlobTypes(page);
+  const download = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Stáhnout přehled CSV' }).click();
+  expect((await download).suggestedFilename()).toBe('invoo-dph-2026-Q3.csv');
+  expect(await blobTypes(page)).toEqual(['text/csv;charset=utf-8']);
+});
+
+test('each summary prints alone, whichever was printed before without an afterprint', async ({ page }) => {
+  const panel = await openList(page, largestBackup('invoo', { reverseCharge: true, paidAt: '2026-03-10' }));
+  await open(panel);
+  await panel.getByLabel('Období').selectOption({ label: 'září 2026' });
+  const income = page.locator('.income-summary');
+  await income.getByText('Příjmy pro daňové přiznání').click();
+  await page.evaluate(() => {
+    window.print = () => {};
+  });
+  const print = async (of: Locator, shown: Locator, hidden: Locator) => {
+    await page.emulateMedia({ media: null });
+    await of.getByRole('button', { name: 'Vytisknout nebo uložit PDF' }).click();
+    await page.emulateMedia({ media: 'print' });
+    await expect(shown).toBeVisible();
+    await expect(hidden).toBeHidden();
+  };
+
+  await print(panel, panel, income);
+  for (const selector of [
+    '.page__head',
+    '.stats',
+    '.accountant-export',
+    '.list-main',
+    '.stats-panel',
+    '.vat-summary__controls',
+    '.vat-summary__actions',
+  ]) {
+    await expect(page.locator(selector)).toBeHidden();
+  }
+  await expect(page).toHaveTitle('DPH září 2026');
+  await expectOneA4Page(page);
+
+  await print(income, income, panel);
+  await print(panel, panel, income);
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Seznam faktur' })).toBeVisible();
+
+  // The other order, from a page without any mark.
+  await print(income, income, panel);
+  await print(panel, panel, income);
+});
+
+/** The largest backup's invoice twice with one item: an ordinary one and one with a 300-character number and name. */
+function longNames() {
+  const file = largestBackup('invoo', { reverseCharge: true });
+  const data = JSON.parse(file.buffer.toString('utf8')) as { invoices: { items: unknown[]; customer: object }[] };
+  const invoice = data.invoices[0]!;
+  const items = invoice.items.slice(0, 1);
+  const invoices = [
+    { ...invoice, id: '2026-09-002', number: '2026-09-002', items },
+    {
+      ...invoice,
+      id: 'long',
+      number: 'X'.repeat(300),
+      customer: { ...invoice.customer, name: 'N'.repeat(300) },
+      items,
+    },
+  ];
+  return { ...file, buffer: Buffer.from(JSON.stringify({ ...data, invoices })) };
+}
+
+for (const width of [320, 360, 521, 760, 761]) {
+  test(`every amount is readable at ${width} px next to a long number and name`, async ({ page }) => {
+    const panel = await openList(page, longNames());
+    // Narrowed only now: the helpers use the desktop navigation.
+    await page.setViewportSize({ width, height: 800 });
+    await open(panel);
+    await panel.getByLabel('Období').selectOption({ label: 'září 2026' });
+    for (const name of ['Součty podle sazeb', 'Započtené faktury']) {
+      const region = panel.getByRole('region', { name });
+      const box = (await region.boundingBox())!;
+      for (const amount of await region.getByRole('cell', { name: /Kč$/ }).all()) {
+        const cell = (await amount.boundingBox())!;
+        expect(cell.x).toBeGreaterThanOrEqual(box.x);
+        expect(cell.x + cell.width).toBeLessThanOrEqual(box.x + box.width);
+      }
+      await expect(region.getByRole('cell', { name: /Kč$/ })).toHaveCount(4);
+    }
+    // One line of 14 px text: an ordinary number is not broken.
+    expect((await panel.getByRole('link', { name: '2026-09-002' }).boundingBox())!.height).toBeLessThan(30);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+test('a printed invoice number of 300 characters neither loses an amount nor shrinks the page', async ({ page }) => {
+  const panel = await openList(page, longNames());
+  await open(panel);
+  await panel.getByLabel('Období').selectOption({ label: 'září 2026' });
+  await page.evaluate(() => {
+    window.print = () => {};
+  });
+  await panel.getByRole('button', { name: 'Vytisknout nebo uložit PDF' }).click();
+  const pages = await pdfPages(page);
+  const text = pages.map((p) => p.text).join('');
+  // Two invoices of 2 000,00 with 420,00 VAT each; the rate table and its total say 4 000,00 and 840,00.
+  expect(text.match(/2000,00Kč/g)).toHaveLength(2);
+  expect(text.match(/420,00Kč/g)).toHaveLength(2);
+  expect(text.match(/4000,00Kč/g)).toHaveLength(2);
+  expect(pages[0]!.pointsPerPx).toBeCloseTo(0.75, 3);
+});

@@ -1,0 +1,42 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { Invoice } from '../../domain/invoice';
+import { vatSummary } from '../../domain/vatSummary';
+import { fixtureProfile, fixtureReverseCharge } from '../../test/invoiceFixture';
+import { VatReport } from './VatReport';
+
+/** Text as read: the Czech number formats use non-breaking spaces. */
+function render(invoices: Invoice[], ico = '00001121', profileSaved = true): string {
+  return renderToStaticMarkup(
+    <VatReport
+      summary={vatSummary(invoices, ico, { kind: 'month', year: 2026, month: 9 })}
+      profile={fixtureProfile({ vatPayer: true })}
+      profileSaved={profileSaved}
+      today="2026-10-01"
+    />,
+  ).replaceAll('\u00a0', ' ');
+}
+
+describe('VatReport', () => {
+  it('gives the reverse charge a row without VAT, apart from the 0 % row', () => {
+    const rows = render([fixtureReverseCharge()])
+      .split('</tr>')
+      .map((row) => row.replace(/<[^>]*>/g, '|').replace(/\|+/g, '|'));
+    expect(rows).toContainEqual(expect.stringContaining('|Sazba 0 %|90,00 Kč|0,00 Kč|'));
+    expect(rows).toContainEqual(
+      expect.stringContaining('|Přenesená daňová povinnost (daň přizná odběratel)|1 620,00 Kč|–|'),
+    );
+  });
+
+  it('warns that every supplier counts without an own IČO', () => {
+    expect(render([], '')).toContain('V Nastavení nemáš vyplněné IČO');
+  });
+
+  it('warns that the details are not saved', () => {
+    expect(render([], '00001121', false)).toContain('V Nastavení nemáš uložené údaje');
+  });
+
+  it('says that a period has no invoice with VAT', () => {
+    expect(render([])).toContain('Za září 2026 tu není žádná faktura s DPH.');
+  });
+});

@@ -6,6 +6,7 @@ import { czechPlural, INVOICES } from '../czechPlural';
 import { useStore } from '../StoreProvider';
 import { IncomeSummary } from './IncomeSummary';
 import { PaymentStats } from './PaymentStats';
+import { VatSummary } from './VatSummary';
 import { VatTurnover } from './VatTurnover';
 import './statsPanel.css';
 
@@ -62,6 +63,7 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
         </ul>
         <PaymentStats invoices={invoices} />
       </section>
+      <VatSummary invoices={invoices} profile={profile} profileSaved={data.supplier !== null} today={today} />
       <IncomeSummary invoices={invoices} profile={profile} profileSaved={data.supplier !== null} today={today} />
     </>
   );
