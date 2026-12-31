@@ -1361,6 +1361,8 @@ select.sort {
   max-height: calc(100vh - var(--header-h) - 24px);
   max-height: calc(100dvh - var(--header-h) - 24px);
   overflow-y: auto;
+  /* Room for the focus outline, which the edge of the scrolling panel would cut. */
+  scroll-padding-block: 12px;
 }
 
 .detail__summary {
