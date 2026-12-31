@@ -173,9 +173,10 @@ převedené položky mají 0 % i u plátce: sazbu jim Invoo nemění, ale plátc
 zkontroloval. Ptá se kvůli vyplněnému řádku s 0 %, který pochází z převedené faktury (při její úpravě, v její kopii a
 v rozepsané faktuře z Invokitu), a kvůli řádku, do kterého vybereš uloženou položku s 0 %, u které Invoo neví, kdo
 sazbu zvolil: převedenou z Invokitu, nebo takovou, jejíž faktura už není uložená nebo ji má jinak. U řádku se ptát
-přestane, jakmile mu v nabídce DPH zvolíš sazbu (i znovu 0 %) nebo do něj vybereš uloženou položku, u které sazbu
-zná; u celé faktury, jakmile ji uložíš v editoru. Přepsání popisu, obnovení stránky ani odchod z rozepsané faktury
-otázku neukončí. Vystaveným fakturám se částky nemění.
+přestane, jakmile mu v nabídce DPH změníš sazbu (i když se pak vrátíš na 0 %) nebo do něj vybereš uloženou položku, u
+které sazbu zná. U celé faktury se přestane ptát, jakmile ji uložíš v editoru; tím potvrdíš i 0 %, která je správně.
+Přepsání popisu, obnovení stránky ani odchod z rozepsané faktury otázku neukončí. Vystaveným fakturám se částky
+nemění.
 
 ### Připojený soubor
 
