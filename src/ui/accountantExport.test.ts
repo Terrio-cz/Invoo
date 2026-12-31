@@ -52,7 +52,7 @@ describe('accountantCsv', () => {
   it('gives the reverse charge its own base, so the columns add up to the total', () => {
     // 6 120,00 + 1 285,20 + 225,00 + 27,00 + 90,00 + 1 620,00 = 9 367,20.
     const [header = ''] = accountantCsv([], '2026-09-02').split('\r\n');
-    expect(header.split(';').slice(11, 13)).toEqual(['Základ 0 %', 'Základ přenesená daňová povinnost']);
+    expect(header.split(';').slice(11, 13)).toEqual(['Základ 0 %', 'Základ v přenesené daňové povinnosti']);
     expect(amounts(fixtureReverseCharge())).toEqual(['6120', '"1285,20"', '225', '27', '90', '1620', '', '"9367,20"']);
   });
 

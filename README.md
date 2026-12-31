@@ -51,11 +51,11 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
 - **Export pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo
   DUZP (faktury neplátce se řadí vždy podle data vystavení); sloupce jsou číslo, data vystavení, DUZP a splatnosti,
   odběratel s IČO a DIČ, základ a DPH podle sazeb, základ v přenesené daňové povinnosti, částka neplátce, celkem, datum
-  úhrady a stav; částky jsou v Kč s desetinnou čárkou, stav platí ke dni exportu, u faktury zaplacené bez data zůstane datum úhrady prázdné;
-  faktury bez data se do exportu nedostanou a panel vyjmenuje nejvýš pět z nich. Text, který by tabulkový program mohl
-  převést na číslo, datum nebo pravdivostní hodnotu (třeba IČO s nulami, číslo faktury nebo název začínající číslicí),
-  nese neviditelný tabulátor, text začínající jako vzorec apostrof. V LibreOffice při otevření zvol UTF-8, oddělovač
-  středník a nezaškrtávej „Pole v uvozovkách jako text“. Export nenahrazuje zálohu
+  úhrady a stav; částky jsou v Kč s desetinnou čárkou, stav platí ke dni exportu, u faktury zaplacené bez data
+  zůstane datum úhrady prázdné; faktury bez data se do exportu nedostanou a panel vyjmenuje nejvýš pět z nich. Text,
+  který by tabulkový program mohl převést na číslo, datum nebo pravdivostní hodnotu (třeba IČO s nulami, číslo faktury
+  nebo název začínající číslicí), nese neviditelný tabulátor, text začínající jako vzorec apostrof. V LibreOffice při
+  otevření zvol UTF-8, oddělovač středník a nezaškrtávej „Pole v uvozovkách jako text“. Export nenahrazuje zálohu
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
 - rozepsaná nová faktura přežije zavření stránky
 - neplátci DPH ukáže obrat za kalendářní rok proti limitu 2 000 000 Kč, upozorní od 80 % (1 600 000 Kč), po překročení
@@ -108,8 +108,9 @@ načtou dál a dostanou vzhled Invoo bez barvy a loga, s patičkou.
 
 Data verzí 4 až 6 zůstávají pod klíčem `invoo.data.v3` (rozepsaná faktura `invoo.draft.v3`), klíč si jméno z verze 3
 nechal. Data verzí 3 až 5 se pod ním jen přečtou, jako verze 6 se zapíšou až s první změnou. Záložka s verzí Invoo,
-která zná jen data verze 3, 4 nebo 5, pak pozná novější data, přestane ukládat a požádá o obnovení stránky, takže nová
-pole nesmaže.
+která zná jen data verze 3, 4 nebo 5, pak pozná novější data, přestane ukládat a požádá o obnovení stránky, takže
+uložená data nepřepíše. Rozepsanou fakturu s PDP by ale psaním ve svém prázdném formuláři nahradit mohla, proto záložky
+se starším Invoo obnov dřív, než ji začneš psát.
 
 Dřívější data z klíče `invoo.data.v2` se jen přečtou; při první uložené změně se zapíšou pod nový klíč a teprve potom
 se starý klíč odstraní (nevejdou-li se obě kopie vedle sebe, uvolní starý klíč místo předem a při neúspěchu se vrátí
@@ -167,8 +168,8 @@ v `e2e/` nad produkčním sestavením. Poprvé stáhni prohlížeč (`pnpm exec 
 Formát uložených dat má číslo verze (`version`, teď 6). Každá změna, kterou by už vydaná verze Invoo neuměla přečíst,
 musí číslo zvýšit: vyšší verzi starší Invoo pozná a nechá být, kdežto data, která jen nedokáže přečíst, otevřená
 záložka ignoruje a při dalším uložení přepíše. Číslo zvyšuje i každý přidaný údaj, který by starší verze při svém dalším
-uložení zahodila (proto vznikly verze 4 a 5). Verze 6 přidala přenesenou daňovou povinnost jako
-další hodnotu `vatRate`, kterou by starší verze odmítla přečíst.
+uložení zahodila (proto vznikly verze 4 a 5). Verze 6 přidala přenesenou daňovou povinnost jako další hodnotu
+`vatRate`, kterou by starší verze odmítla přečíst.
 
 Push do `main` nasadí aplikaci na GitHub Pages (`.github/workflows/pages.yml`). `public/CNAME` nese doménu `invoo.cz`;
 vlastní doménu je potřeba nastavit i v Settings → Pages a v DNS.

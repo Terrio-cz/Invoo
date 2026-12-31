@@ -48,8 +48,8 @@ const sumLines = (items: InvoiceItem[]) => items.reduce((sum, item) => sum + ite
 export type TotalsSource = Pick<Invoice, 'items' | 'discount'> & { supplier: Pick<SupplierSnapshot, 'vatPayer'> };
 
 /**
- * The invoice discount is split between the VAT rates and the reverse charge base; VAT is computed once per rate from the rate's discounted base
- * (not per line) and rounded half away from zero.
+ * The invoice discount is split between the VAT rates and the reverse charge base; VAT is computed once per rate from
+ * the rate's discounted base (not per line) and rounded half away from zero.
  */
 export function invoiceTotals({ items, discount, supplier }: TotalsSource): Totals {
   const lines = filledItems(items);

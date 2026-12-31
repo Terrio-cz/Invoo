@@ -3,7 +3,8 @@ import { filledItems } from './invoiceTotals';
 
 // The domestic reverse charge (přenesená daňová povinnost, PDP), Act 235/2004 Sb., read in the versions valid in 2026
 // and from 1. 1. 2027 at https://www.zakonyprolidi.cz/cs/2004-235:
-// - § 92a: between VAT payers, for a supply in the Czech Republic listed in § 92b to 92f; the customer declares the tax.
+// - § 92a: between VAT payers, for a supply in the Czech Republic listed in § 92b to 92f; the customer declares the
+//   tax.
 // - § 29(1)(d): the document carries the customer's DIČ.
 // - § 29(2)(c): it says "daň odvede zákazník".
 // - § 29(3)(e): the VAT rate and the VAT amount may be left out, so Invoo prints neither.

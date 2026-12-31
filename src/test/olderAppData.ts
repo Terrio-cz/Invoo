@@ -16,8 +16,8 @@ interface Raw {
 }
 
 /**
- * The text an older Invoo stores for this data: version 5 has no reverse charge, version 4 no discounts either, version 3 no sent and reminded dates
- * either, version 2 no looks and logos either.
+ * The text an older Invoo stores for this data: version 5 has no reverse charge, version 4 no discounts either,
+ * version 3 no sent and reminded dates either, version 2 no looks and logos either.
  */
 export function olderAppData(data: AppData, version: 2 | 3 | 4 | 5 = 2): string {
   const raw = JSON.parse(JSON.stringify(data)) as Raw;

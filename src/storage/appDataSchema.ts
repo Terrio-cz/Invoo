@@ -291,8 +291,8 @@ function parseJson(text: string): unknown {
 /**
  * Reads stored data or a backup file as version 6: version 6 as is, version 5 without the reverse charge, version 4
  * also without discounts, version 3 also with no invoice sent or reminded, version 2 also with the default look (Invoo,
- * no accent, no logo, footer on), version 1 migrated (and then checked as version 6). Throws a Czech message for anything else, its own one for a newer version;
- * the caller keeps its current data.
+ * no accent, no logo, footer on), version 1 migrated (and then checked as version 6). Throws a Czech message for
+ * anything else, its own one for a newer version; the caller keeps its current data.
  */
 export function parseAppData(text: string): AppData {
   const value = parseJson(text);

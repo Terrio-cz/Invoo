@@ -5,7 +5,8 @@ import type { SupplierProfile } from '../domain/supplierProfile';
 // A change of the stored shape that an Invoo already released would refuse to read has to raise this number: a
 // higher version is recognised and left alone, while text that is merely unreadable is ignored by an open tab and
 // replaced by its next save. An added field raises it too: an older version would read the data without that field
-// and drop it with its next save (the reason for versions 4 and 5). Version 6 added the reverse charge as a value of an item's `vatRate`.
+// and drop it with its next save (the reason for versions 4 and 5). Version 6 added the reverse charge as a value of
+// an item's `vatRate`.
 export const CURRENT_VERSION = 6;
 
 /** Everything Invoo keeps, as stored under `invoo.data.v3` (the key kept its name) and written to a backup file. */

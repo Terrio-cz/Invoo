@@ -37,7 +37,7 @@ const HEADER: CsvCell[] = [
   'IČO',
   'DIČ',
   ...VAT_RATES.flatMap((rate) => [`Základ ${rate} %`, ...(rate > 0 ? [`DPH ${rate} %`] : [])]),
-  'Základ přenesená daňová povinnost',
+  'Základ v přenesené daňové povinnosti',
   'Částka neplátce DPH',
   'Celkem',
   'Zaplaceno dne',
