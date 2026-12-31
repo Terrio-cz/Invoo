@@ -12,8 +12,8 @@ export interface IsdocPayment {
 
 const ALREADY_PAID = /\b(?:uhrazen|(?:za|pred)?placen|zaloh|vyrovnan|preveden)/;
 const TRANSFER = /\bprevod/;
-/** Someone else takes the money or passes it on, even when the text also names the account or a QR code. */
-const COLLECTED = /\b(?:kart|karet|inkas|dobirk)/;
+/** Paid in another way, even when the text also names a bank, the account or a QR code. */
+const OTHER_WAY = /\b(?:kart|karet|inkas|dobirk|zapoc|sek(?:em|y)?\b|paypal)/;
 const TO_ACCOUNT = /\b(?:prikaz|na ucet\b|bezhotov|bank(?!omat|ovk)|qr\b|transfer)/;
 const PLAIN_TRANSFER = /^(?:bankovnim )?prevodem$/;
 
@@ -23,7 +23,7 @@ const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLo
 function isTransfer(method: string): boolean {
   if (method === '') return true;
   if (ALREADY_PAID.test(method)) return false;
-  return TRANSFER.test(method) || (!COLLECTED.test(method) && TO_ACCOUNT.test(method));
+  return TRANSFER.test(method) || (!OTHER_WAY.test(method) && TO_ACCOUNT.test(method));
 }
 
 /**
