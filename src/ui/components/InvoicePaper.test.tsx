@@ -13,6 +13,21 @@ const textOf = (invoice: Invoice) =>
 
 const payer = () => ({ ...fixtureInvoice().supplier, vatPayer: true });
 
+/** What print keeps of the paper: no `screen-only` element (none nests one of its own tag), tags removed. */
+const printedText = (invoice: Invoice) =>
+  renderToStaticMarkup(<InvoicePaper invoice={invoice} logo={null} />)
+    .replace(/<(\w+) class="[^"]*screen-only[^"]*">.*?<\/\1>/g, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\u00a0/g, ' ');
+
+/** An invoice paid by transfer without the QR block, so the paper prints its payment line. */
+const transfer = (bankAccount: string, variableSymbol: string) =>
+  fixtureInvoice({
+    supplier: { ...fixtureInvoice().supplier, bankAccount },
+    variableSymbol,
+    showQr: false,
+  });
+
 describe('InvoicePaper', () => {
   it.each([
     ['non-payer', fixtureInvoice(), '|Položka|Množství|Cena za j.|Celkem|Vývoj|'],
@@ -61,5 +76,125 @@ describe('InvoicePaper', () => {
     const text = textOf(fixtureInvoice({ discount: { kind: 'amount', cents: 50_000 } }));
     expect(text).toContain('|Cena za j.|Celkem|');
     expect(text).toContain('|Součet položek|8 000,00 Kč|Sleva|-500,00 Kč|');
+  });
+
+  it('prints the account and the variable symbol in the header and the payment line', () => {
+    const text = printedText(transfer('19-2000145399/0800', '202609001'));
+    expect(text).toContain('Účet 19-2000145399/0800, variabilní symbol 202609001');
+    expect(text).toContain('Variabilní symbol202609001Účet19-2000145399/0800');
+  });
+
+  it('prints only the variable symbol when there is no account', () => {
+    const text = printedText(transfer('', '202609001'));
+    expect(text).toContain('variabilní symbol 202609001');
+    expect(text).not.toContain('Účet');
+    expect(text).not.toContain(', variabilní');
+  });
+
+  it('prints only the account when there is no variable symbol', () => {
+    const text = printedText(transfer('19-2000145399/0800', ''));
+    expect(text).toContain('Účet 19-2000145399/0800');
+    expect(text).not.toContain('ariabilní symbol');
+    expect(text).not.toContain('0800,');
+  });
+
+  it.each(['', '   '])('prints neither label when both values are missing, account "%s"', (account) => {
+    const text = printedText(transfer(account, ''));
+    expect(text).toContain('Převodem');
+    expect(text).not.toContain('Účet');
+    expect(text).not.toContain('ariabilní symbol');
+  });
+
+  it('prints no empty variable symbol cell next to the QR payment', () => {
+    const text = printedText(fixtureInvoice({ variableSymbol: '' }));
+    expect(text).toContain('QR platba');
+    expect(text).not.toContain('ariabilní symbol');
+  });
+
+  it.each([
+    ['issueDate', 'Vystaveno'],
+    ['taxableSupplyDate', 'DUZP'],
+    ['dueDate', 'Splatnost'],
+  ] as const)('prints no bare header label for an empty %s', (field, label) => {
+    // The brand footer says "Vystaveno v Invoo".
+    const appearance = { ...fixtureInvoice().appearance, brandFooter: false };
+    const invoice = fixtureInvoice({ supplier: payer(), appearance, [field]: '' });
+    expect(printedText(invoice)).not.toContain(label);
+    expect(textOf(invoice)).toContain(`|${label}|…|`);
+  });
+
+  it('prints no payment method of only whitespace next to the QR payment', () => {
+    const text = printedText(fixtureInvoice({ paymentMethod: '   ' }));
+    expect(text).toContain('QR platba');
+    expect(text).not.toContain('Způsob úhrady');
+  });
+
+  it('heads the payment line as a transfer for a payment method of only whitespace', () => {
+    const invoice = { ...transfer('19-2000145399/0800', '202609001'), paymentMethod: '   ' };
+    expect(printedText(invoice)).toContain('Platba převodemÚčet 19-2000145399/0800');
+  });
+
+  it('prints the unit after the quantity', () => {
+    const markup = renderToStaticMarkup(<InvoicePaper invoice={fixtureInvoice()} logo={null} />);
+    expect(markup).toContain('<td class="num">10 <span class="paper__unit">ks</span></td>');
+  });
+
+  it.each(['', '   '])('ends the quantity cell with the quantity for a unit "%s"', (unit) => {
+    const items = [{ ...fixtureItem('Vývoj', '10', 80_000), unit }];
+    const markup = renderToStaticMarkup(<InvoicePaper invoice={fixtureInvoice({ items })} logo={null} />);
+    expect(markup).toContain('<td class="num">10</td>');
+    expect(markup).not.toContain('paper__unit');
+  });
+
+  it.each([
+    ['supplier', 'ico', 'IČO'],
+    ['supplier', 'dic', 'DIČ'],
+    ['customer', 'ico', 'IČO'],
+    ['customer', 'dic', 'DIČ'],
+  ] as const)('prints no bare label for the %s %s of only whitespace', (who, field, label) => {
+    const base = fixtureReverseCharge();
+    const parties = { supplier: { ...base.supplier.party }, customer: { ...base.customer, ico: '00001121' } };
+    parties[who][field] = '   ';
+    const invoice = { ...base, supplier: { ...base.supplier, party: parties.supplier }, customer: parties.customer };
+    const text = textOf(invoice);
+    expect(text).not.toMatch(new RegExp(`\\|${label} *\\|`));
+    // The other party keeps its own.
+    expect(text.split(`|${label} `)).toHaveLength(2);
+  });
+
+  it('prints an IČO and a DIČ without the spaces around them', () => {
+    const base = fixtureReverseCharge();
+    const supplier = { ...base.supplier, party: { ...base.supplier.party, ico: ' 00001121 ', dic: ' CZ00001121 ' } };
+    const customer = { ...base.customer, ico: ' 00001121 ', dic: ' CZ90000005 ' };
+    const text = textOf({ ...base, supplier, customer });
+    expect(text).toContain('|IČO 00001121|DIČ CZ00001121|');
+    expect(text).toContain('|IČO 00001121|DIČ CZ90000005|');
+  });
+
+  it('prints no bare label for a number of only whitespace', () => {
+    const invoice = fixtureInvoice({ number: '   ' });
+    expect(printedText(invoice)).not.toContain('Číslo dokladu');
+    expect(textOf(invoice)).toContain('|Číslo dokladu|…|');
+  });
+
+  it('prints no empty paragraph for a note of only whitespace', () => {
+    const markup = renderToStaticMarkup(<InvoicePaper invoice={fixtureInvoice({ note: ' \n ' })} logo={null} />);
+    expect(markup).not.toContain('paper__note');
+  });
+
+  it('keeps the screen hints for a supplier name and an item description of only whitespace', () => {
+    const { supplier } = fixtureInvoice();
+    const invoice = fixtureInvoice({
+      supplier: { ...supplier, party: { ...supplier.party, name: '   ' } },
+      items: [fixtureItem('   ', '10', 80_000)],
+    });
+    const text = textOf(invoice);
+    expect(text).toContain('|Dodavatel|Doplň své údaje v nastavení|');
+    expect(text).toContain('|Položka bez názvu|');
+  });
+
+  it('keeps the placeholders of the missing values on screen', () => {
+    const markup = renderToStaticMarkup(<InvoicePaper invoice={transfer('', '')} logo={null} />);
+    expect(markup.replace(/<[^>]*>/g, '')).toContain('Účet …, variabilní symbol …');
   });
 });

@@ -206,6 +206,117 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
   });
 }
 
+for (const template of ['invoo', 'klasik', 'minimal'] as const) {
+  test(`an invoice without a bank account prints no empty account label: ${template}`, async ({ page }) => {
+    const backup = largestBackup(template);
+    const data = JSON.parse(backup.buffer.toString()) as { invoices: { supplier: { bankAccount: string } }[] };
+    data.invoices[0]!.supplier.bankAccount = '';
+    await page.goto('./');
+    await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
+    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+    await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+
+    const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+    const labels = [paper.getByText('Účet', { exact: true }), paper.getByText(/^Pro QR platbu/)];
+    // Seen on screen first: a locator that matches nothing would pass toBeHidden in print.
+    for (const element of labels) await expect(element).toBeVisible();
+
+    await page.emulateMedia({ media: 'print' });
+    for (const element of labels) await expect(element).toBeHidden();
+    const line = paper.locator('.paper__vs-first');
+    await expect(line).toHaveText(/^Variabilní symbol 202609001$/, { useInnerText: true });
+    await expectOneA4Page(page);
+  });
+}
+
+for (const template of ['invoo', 'klasik', 'minimal'] as const) {
+  test(`long text without spaces stays inside the paper: ${template}`, async ({ page }) => {
+    const long = (letter: string) => letter.repeat(300);
+    const backup = largestBackup(template, { discounts: true });
+    const data = JSON.parse(backup.buffer.toString()) as {
+      invoices: {
+        number: string;
+        supplier: { party: { name: string; street: string }; email: string; registryNote: string; bankAccount: string };
+        customer: { name: string };
+        items: { description: string; unit: string }[];
+        note: string;
+        paymentMethod: string;
+      }[];
+    };
+    const invoice = data.invoices[0]!;
+    invoice.supplier.party.name = long('a');
+    invoice.supplier.party.street = long('b');
+    invoice.supplier.email = long('c');
+    invoice.supplier.registryNote = long('d');
+    invoice.supplier.bankAccount = long('e');
+    invoice.customer.name = long('f');
+    invoice.items = [{ ...invoice.items[0]!, description: long('g'), unit: long('k') }];
+    invoice.note = long('h');
+    invoice.paymentMethod = long('i');
+    invoice.number = long('j');
+    await page.goto('./');
+    await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
+    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+    await page.getByRole('link', { name: /^Otevřít fakturu/ }).click();
+
+    const paper = page.getByRole('article', { name: /^Faktura/ });
+    await expect(paper).toContainText(long('i'));
+    // The paper's own overflow, then every text box against the paper: a box that grew past it counts too.
+    const overflow = () =>
+      paper.evaluate((root) => {
+        const edge = root.getBoundingClientRect().right;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const outside: string[] = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          if ([...range.getClientRects()].some((line) => line.right > edge + 1)) {
+            outside.push(node.textContent!.slice(0, 20));
+          }
+        }
+        const title = root.querySelector('.paper__title')!.getBoundingClientRect();
+        const number = root.querySelector('.paper__number strong')!.getBoundingClientRect();
+        if (number.left < title.right) outside.push('number over the title');
+        return { scroll: Math.max(0, root.scrollWidth - root.clientWidth), outside };
+      });
+    expect(await overflow()).toEqual({ scroll: 0, outside: [] });
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    expect(await overflow()).toEqual({ scroll: 0, outside: [] });
+
+    await page.emulateMedia({ media: 'print' });
+    await page.setViewportSize({ width: 703, height: 1047 });
+    expect(await overflow()).toEqual({ scroll: 0, outside: [] });
+  });
+}
+
+for (const template of ['invoo', 'klasik', 'minimal'] as const) {
+  test(`an item without a unit keeps its quantity at the column edge: ${template}`, async ({ page }) => {
+    const backup = largestBackup(template);
+    const data = JSON.parse(backup.buffer.toString()) as { invoices: { items: { unit: string }[] }[] };
+    data.invoices[0]!.items = [{ ...data.invoices[0]!.items[0]!, unit: '' }];
+    await page.goto('./');
+    await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
+    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+    await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+
+    const quantity = page.getByRole('article', { name: 'Faktura 2026-09-001' }).locator('.paper__items tbody td.num');
+    await expect(quantity.first()).toHaveText('2');
+    // How far the digits end from the inner edge of their right-aligned cell.
+    const gap = () =>
+      quantity.first().evaluate((cell) => {
+        const digits = document.createRange();
+        digits.selectNodeContents(cell.firstChild!);
+        const edge = cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight);
+        return Math.abs(edge - digits.getBoundingClientRect().right);
+      });
+    expect(await gap()).toBeLessThan(0.5);
+
+    await page.emulateMedia({ media: 'print' });
+    expect(await gap()).toBeLessThan(0.5);
+  });
+}
+
 test('printing Nastavení gives one A4 page with the look preview instead of the form', async ({ page }) => {
   await page.goto('./');
   await saveSupplier(page);
