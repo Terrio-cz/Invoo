@@ -52,6 +52,11 @@
   vertical-align: top;
 }
 
+/* The report's `overflow-wrap: anywhere` would let a long number squeeze a header into one letter per line. */
+.vat-summary th {
+  white-space: nowrap;
+}
+
 .vat-summary th.num,
 .vat-summary td.num {
   text-align: right;

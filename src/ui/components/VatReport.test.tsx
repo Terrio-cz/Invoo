@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../../domain/invoice';
 import { vatSummary } from '../../domain/vatSummary';
-import { fixtureProfile, fixtureReverseCharge } from '../../test/invoiceFixture';
+import { fixtureInvoice, fixtureProfile, fixtureReverseCharge } from '../../test/invoiceFixture';
 import { VatReport } from './VatReport';
 
 /** Text as read: the Czech number formats use non-breaking spaces. */
@@ -34,6 +34,21 @@ describe('VatReport', () => {
 
   it('warns that the details are not saved', () => {
     expect(render([], '00001121', false)).toContain('V Nastavení nemáš uložené údaje');
+  });
+
+  it('lists the invoices left out with their totals and states the number of non-payer ones', () => {
+    const { supplier } = fixtureReverseCharge();
+    const other = { ...supplier, party: { ...supplier.party, ico: '90000005' } };
+    const html = render([
+      fixtureReverseCharge({ id: 'undated', taxableSupplyDate: '' }),
+      fixtureReverseCharge({ id: 'other', supplier: other }),
+      fixtureInvoice(),
+    ]);
+    expect(html).toContain('Faktury bez DUZP (nezapočteno)');
+    expect(html).toContain('Celkem bez DUZP: základ 8 055,00 Kč, DPH 1 312,20 Kč.');
+    expect(html).toContain('Faktury s jiným IČO dodavatele (nezapočteno)');
+    expect(html).toContain('Celkem s jiným IČO dodavatele: základ 8 055,00 Kč, DPH 1 312,20 Kč.');
+    expect(html).toContain('v tomhle období podle data vystavení: 1 faktura.');
   });
 
   it('says that a period has no invoice with VAT', () => {

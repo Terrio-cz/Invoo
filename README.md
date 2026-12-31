@@ -77,13 +77,15 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   označení počítá celou k jednomu datu; chybí v něm přijaté zálohy a příjmy, které v Invoo nefakturuješ. Počítá jednou
   sazbou z celého příjmu, nepočítá daň ani pojistné a není to daňová rada. Datum přijetí a paušál vycházejí z § 5
   odst. 1 a § 7 odst. 7 a 8 zákona č. 586/1992 Sb.
-- **DPH za měsíc nebo čtvrtletí** v přehledu faktur, jen pro dodavatele uloženého jako plátce DPH: podle DUZP sečte
-  základ a daň po sazbách z faktur vystavených jako plátce, vypíše je a ukáže poslední skončený měsíc, po přepnutí
-  poslední skončené čtvrtletí. Přenesená daňová povinnost má vlastní řádek bez daně, oddělený od sazby 0 %. Faktury
-  plátce bez DUZP nebo s jiným IČO dodavatele vypíše zvlášť se součtem a nezapočítá, u vlastních faktur vystavených jako
-  neplátce uvede jen jejich počet. Přehled jde vytisknout nebo uložit do PDF a stáhnout jako CSV. Chybí v něm přijaté
-  faktury a odpočet, přijaté zálohy a co v Invoo nefakturuješ; není to přiznání k DPH ani daňová rada. Po přepnutí na
-  neplátce panel zmizí a poslední období jde dostat přes Export pro účetní podle DUZP.
+- **DPH za měsíc nebo čtvrtletí** v přehledu faktur, jen pro plátce DPH: podle DUZP sečte základ a daň po sazbách z
+  faktur vystavených jako plátce, vypíše je a ukáže poslední skončený měsíc, po přepnutí poslední skončené čtvrtletí.
+  Přenesená daňová povinnost má vlastní řádek bez daně, oddělený od sazby 0 %. Faktury plátce bez DUZP nebo s jiným IČO
+  dodavatele vypíše zvlášť se součtem a nezapočítá, u vlastních faktur vystavených jako neplátce uvede jen jejich počet
+  podle data vystavení. Nemáš-li v Nastavení nic uloženého, vychází z údajů dodavatele na tvých fakturách a upozorní na
+  to. Nemá-li uložený dodavatel IČO, počítá faktury všech dodavatelů a upozorní na to. Přehled jde vytisknout nebo
+  uložit do PDF a stáhnout jako CSV. Chybí v něm přijaté faktury a odpočet, přijaté zálohy a co v Invoo nefakturuješ;
+  není to přiznání k DPH ani daňová rada. Po přepnutí na neplátce panel zmizí a poslední období jde dostat přes Export
+  pro účetní podle DUZP.
 
 ## Soukromí
 

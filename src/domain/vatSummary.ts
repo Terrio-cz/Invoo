@@ -1,6 +1,6 @@
 import { isIsoDate } from './dates';
 import { VAT_TREATMENTS, type Invoice, type VatTreatment } from './invoice';
-import { sortInvoices } from './invoiceSort';
+import { compareInvoiceNumbers } from './invoiceSort';
 import { invoiceTotals, type Totals } from './invoiceTotals';
 import { hasOwnIco, isOwnSupplier } from './ownSupplier';
 import { periodRange, type DateRange } from './period';
@@ -9,8 +9,6 @@ import { lastFinishedVatPeriod, vatPeriodKey, vatPeriodOf, type VatPeriod, type 
 export interface VatEntry {
   invoice: Invoice;
   totals: Totals;
-  /** What the invoice says to pay. */
-  total: number;
 }
 
 export interface VatRow {
@@ -79,12 +77,11 @@ export function vatSummary(invoices: readonly Invoice[], ico: string, period: Va
   const inRange = (date: string) => isIsoDate(date) && range.from <= date && date <= range.to;
   const payer = invoices
     .filter((invoice) => invoice.supplier.vatPayer)
-    .map((invoice) => {
-      const totals = invoiceTotals(invoice);
-      return { invoice, totals, total: totals.totalCents };
-    });
-  const ordered = sortInvoices(payer, { key: 'number', direction: 'asc' }).sort((a, b) =>
-    byText(a.invoice.taxableSupplyDate, b.invoice.taxableSupplyDate),
+    .map((invoice) => ({ invoice, totals: invoiceTotals(invoice) }));
+  const ordered = payer.sort(
+    (a, b) =>
+      byText(a.invoice.taxableSupplyDate, b.invoice.taxableSupplyDate) ||
+      compareInvoiceNumbers(a.invoice.number, b.invoice.number),
   );
   const inPeriod = ({ invoice }: VatEntry) => inRange(invoice.taxableSupplyDate);
   const isUndated = ({ invoice }: VatEntry) => !isIsoDate(invoice.taxableSupplyDate);
@@ -104,10 +101,13 @@ export function vatSummary(invoices: readonly Invoice[], ico: string, period: Va
   };
 }
 
-/** The current period, the last finished one and every one with an own VAT payer's invoice, newest first. */
-export function vatPeriods(invoices: readonly Invoice[], ico: string, kind: VatPeriodKind, today: string): VatPeriod[] {
+/**
+ * The current period, the last finished one and every one with a VAT payer's invoice, newest first. Another IČO counts
+ * too: its invoices are listed as left out.
+ */
+export function vatPeriods(invoices: readonly Invoice[], kind: VatPeriodKind, today: string): VatPeriod[] {
   const used = invoices
-    .filter((i) => i.supplier.vatPayer && isOwnSupplier(i, ico) && isIsoDate(i.taxableSupplyDate))
+    .filter((i) => i.supplier.vatPayer && isIsoDate(i.taxableSupplyDate))
     .map((i) => vatPeriodOf(i.taxableSupplyDate, kind));
   const all = [vatPeriodOf(today, kind), lastFinishedVatPeriod(today, kind), ...used];
   const unique = new Map(all.map((period) => [vatPeriodKey(period), period]));

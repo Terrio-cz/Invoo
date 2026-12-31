@@ -35,13 +35,13 @@ interface BodyProps extends VatSummaryProps {
   onPeriod: (period: VatPeriod) => void;
 }
 
-/** Rendered only in an open panel, so that a closed one costs nothing on every search keystroke of the list. */
+/** Rendered only in an open panel: a closed one neither sums the invoices nor puts their rows on the page. */
 function Body({ invoices, profile, profileSaved, today, panel, kind, onKind, period, onPeriod }: BodyProps) {
   const toast = useToast();
   const ico = profile?.party.ico ?? '';
   const summary = useMemo(() => vatSummary(invoices, ico, period), [invoices, ico, period]);
   // The chosen period stays on offer when its last invoice disappears.
-  const offered = new Map([...vatPeriods(invoices, ico, kind, today), period].map((p) => [vatPeriodKey(p), p]));
+  const offered = new Map([...vatPeriods(invoices, kind, today), period].map((p) => [vatPeriodKey(p), p]));
   const options = [...offered].sort(([a], [b]) => (a < b ? 1 : -1));
 
   // A browser that skips `afterprint` leaves the other panel's mark behind, and two marked panels print nothing.
@@ -110,10 +110,8 @@ export function VatSummary(props: VatSummaryProps) {
   const panel = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<VatPeriodKind>('month');
-  const [chosen, setChosen] = useState<Record<VatPeriodKind, VatPeriod>>(() => ({
-    month: lastFinishedVatPeriod(props.today, 'month'),
-    quarter: lastFinishedVatPeriod(props.today, 'quarter'),
-  }));
+  // Only what the user picked: an untouched period moves on with the day.
+  const [chosen, setChosen] = useState<Partial<Record<VatPeriodKind, VatPeriod>>>({});
   if (!props.profile?.vatPayer) return null;
 
   return (
@@ -125,7 +123,7 @@ export function VatSummary(props: VatSummaryProps) {
           panel={panel}
           kind={kind}
           onKind={setKind}
-          period={chosen[kind]}
+          period={chosen[kind] ?? lastFinishedVatPeriod(props.today, kind)}
           onPeriod={(period) => setChosen({ ...chosen, [kind]: period })}
         />
       )}

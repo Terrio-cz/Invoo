@@ -22,7 +22,7 @@ export function vatSummaryTitle(period: VatPeriod): string {
 }
 
 export function nonPayerText(count: number): string {
-  return `Faktury vystavené jako neplátce DPH se nepočítají, v tomhle období: ${czechPlural(count, INVOICES)}.`;
+  return `Faktury vystavené jako neplátce DPH se nepočítají, v tomhle období podle data vystavení: ${czechPlural(count, INVOICES)}.`;
 }
 
 export const VAT_NOTE =

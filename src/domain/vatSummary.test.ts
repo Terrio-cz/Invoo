@@ -101,10 +101,21 @@ describe('vatSummary', () => {
 describe('vatPeriods', () => {
   it('offers the current, the last finished and every used period once, newest first', () => {
     const invoices = [payer('1', '2025-03-05'), payer('2', '2026-10-05'), payer('3', '2026-10-06')];
-    expect(vatPeriods(invoices, ICO, 'month', '2026-11-10')).toEqual([
+    expect(vatPeriods(invoices, 'month', '2026-11-10')).toEqual([
       { kind: 'month', year: 2026, month: 11 },
       { kind: 'month', year: 2026, month: 10 },
       { kind: 'month', year: 2025, month: 3 },
     ]);
+  });
+
+  it('offers a period that holds only invoices of another IČO, where they are listed as left out', () => {
+    const { supplier } = fixtureReverseCharge();
+    const invoices = [
+      payer('other', '2026-03-05', { supplier: { ...supplier, party: { ...supplier.party, ico: '90000005' } } }),
+    ];
+    const march: VatPeriod = { kind: 'month', year: 2026, month: 3 };
+    expect(vatPeriods(invoices, 'month', '2026-12-31')).toContainEqual(march);
+    expect(vatPeriods(invoices, 'quarter', '2026-12-31')).toContainEqual({ kind: 'quarter', year: 2026, quarter: 1 });
+    expect(numbers(vatSummary(invoices, ICO, march).otherSupplier.entries)).toEqual(['other']);
   });
 });

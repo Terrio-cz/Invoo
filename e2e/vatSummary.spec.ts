@@ -97,33 +97,71 @@ test('each summary prints alone, whichever was printed before without an afterpr
   await print(panel, panel, income);
 });
 
-/** The largest backup's invoice twice with one item: an ordinary one and one with a 300-character number and name. */
+test('an untouched period moves on with the day, a chosen one stays', async ({ page, context }) => {
+  const panel = await openList(page);
+  await open(panel);
+  const chosen = panel.getByLabel('Období').locator('option:checked');
+  await expect(chosen).toHaveText('srpen 2026');
+  // The list page takes the new day when its view changes.
+  const filters = page.getByRole('group', { name: 'Filtr podle stavu' }).getByRole('button');
+  await context.clock.setFixedTime(new Date('2026-10-02T10:00:00+02:00'));
+  await filters.nth(1).click();
+  await expect(chosen).toHaveText('září 2026');
+  await panel.getByLabel('Období').selectOption({ label: 'říjen 2026' });
+  await context.clock.setFixedTime(new Date('2026-12-02T10:00:00+01:00'));
+  await filters.nth(0).click();
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('DPH z vystavených faktur za říjen 2026');
+  await expect(chosen).toHaveText('říjen 2026');
+});
+
+/**
+ * The largest backup's invoice with one item: an ordinary one and, each with a 300-character number, one counted, one
+ * without a DUZP and one of another IČO.
+ */
 function longNames() {
   const file = largestBackup('invoo', { reverseCharge: true });
-  const data = JSON.parse(file.buffer.toString('utf8')) as { invoices: { items: unknown[]; customer: object }[] };
+  const data = JSON.parse(file.buffer.toString('utf8')) as {
+    invoices: { items: unknown[]; customer: object; supplier: { party: object } }[];
+  };
   const invoice = data.invoices[0]!;
   const items = invoice.items.slice(0, 1);
+  const long = (letter: string) => ({
+    ...invoice,
+    id: letter,
+    number: letter.repeat(300),
+    customer: { ...invoice.customer, name: 'N'.repeat(300) },
+    items,
+  });
+  // The highest number gives the own IČO, so the one of another supplier sorts below it.
   const invoices = [
     { ...invoice, id: '2026-09-002', number: '2026-09-002', items },
-    {
-      ...invoice,
-      id: 'long',
-      number: 'X'.repeat(300),
-      customer: { ...invoice.customer, name: 'N'.repeat(300) },
-      items,
-    },
+    long('X'),
+    { ...long('B'), taxableSupplyDate: '' },
+    { ...long('A'), supplier: { ...invoice.supplier, party: { ...invoice.supplier.party, ico: '00001121' } } },
   ];
   return { ...file, buffer: Buffer.from(JSON.stringify({ ...data, invoices })) };
 }
 
-for (const width of [320, 360, 521, 760, 761]) {
+/** A header broken into letters makes its cells several lines tall. */
+async function expectOneLineHeader(region: Locator) {
+  for (const header of await region.getByRole('columnheader').all()) {
+    expect((await header.boundingBox())!.height).toBeLessThan(45);
+  }
+}
+
+for (const width of [320, 360, 521, 760, 761, 1280]) {
   test(`every amount is readable at ${width} px next to a long number and name`, async ({ page }) => {
     const panel = await openList(page, longNames());
     // Narrowed only now: the helpers use the desktop navigation.
     await page.setViewportSize({ width, height: 800 });
     await open(panel);
     await panel.getByLabel('Období').selectOption({ label: 'září 2026' });
-    for (const name of ['Součty podle sazeb', 'Započtené faktury']) {
+    for (const [name, amounts] of [
+      ['Součty podle sazeb', 4],
+      ['Započtené faktury', 4],
+      ['Faktury bez DUZP (nezapočteno)', 2],
+      ['Faktury s jiným IČO dodavatele (nezapočteno)', 2],
+    ] as const) {
       const region = panel.getByRole('region', { name });
       const box = (await region.boundingBox())!;
       for (const amount of await region.getByRole('cell', { name: /Kč$/ }).all()) {
@@ -131,7 +169,9 @@ for (const width of [320, 360, 521, 760, 761]) {
         expect(cell.x).toBeGreaterThanOrEqual(box.x);
         expect(cell.x + cell.width).toBeLessThanOrEqual(box.x + box.width);
       }
-      await expect(region.getByRole('cell', { name: /Kč$/ })).toHaveCount(4);
+      await expect(region.getByRole('cell', { name: /Kč$/ })).toHaveCount(amounts);
+      // Up to 760 px the header is only read out.
+      if (width > 760) await expectOneLineHeader(region);
     }
     // One line of 14 px text: an ordinary number is not broken.
     expect((await panel.getByRole('link', { name: '2026-09-002' }).boundingBox())!.height).toBeLessThan(30);
@@ -149,9 +189,15 @@ test('a printed invoice number of 300 characters neither loses an amount nor shr
   await panel.getByRole('button', { name: 'Vytisknout nebo uložit PDF' }).click();
   const pages = await pdfPages(page);
   const text = pages.map((p) => p.text).join('');
-  // Two invoices of 2 000,00 with 420,00 VAT each; the rate table and its total say 4 000,00 and 840,00.
-  expect(text.match(/2000,00Kč/g)).toHaveLength(2);
-  expect(text.match(/420,00Kč/g)).toHaveLength(2);
+  // Four invoices of 2 000,00 with 420,00 VAT each, two of them left out and summed below their tables; the rate table
+  // and its total say 4 000,00 and 840,00.
+  expect(text.match(/2000,00Kč/g)).toHaveLength(6);
+  expect(text.match(/420,00Kč/g)).toHaveLength(6);
   expect(text.match(/4000,00Kč/g)).toHaveLength(2);
   expect(pages[0]!.pointsPerPx).toBeCloseTo(0.75, 3);
+
+  // A4 without its margins.
+  await page.setViewportSize({ width: 718, height: 1047 });
+  await page.emulateMedia({ media: 'print' });
+  for (const region of await panel.getByRole('region').all()) await expectOneLineHeader(region);
 });

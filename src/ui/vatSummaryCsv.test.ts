@@ -62,6 +62,20 @@ describe('vatSummaryCsv', () => {
     );
   });
 
+  it.each([
+    ['the details are not saved', '00001121', false, 'V Nastavení nemáš uložené údaje'],
+    ['there is no own IČO', '', true, 'V Nastavení nemáš vyplněné IČO'],
+  ])('carries the warning of the screen when %s', (_, ico, saved, warning) => {
+    const file = vatSummaryCsv(vatSummary([], ico, OCTOBER), profile, saved, '2026-11-05');
+    expect(file).toContain(`\r\nUpozornění;"${warning}`);
+  });
+
+  it('states the number of own non-payer invoices', () => {
+    expect(csv([fixtureInvoice({ issueDate: '2026-10-05' })])).toContain(
+      '\r\n"Faktury vystavené jako neplátce DPH se nepočítají, v tomhle období podle data vystavení: 1 faktura."\r\n',
+    );
+  });
+
   it('writes a customer name that starts like a formula as text', () => {
     const invoice = fixtureInvoice({
       taxableSupplyDate: '2026-10-05',
