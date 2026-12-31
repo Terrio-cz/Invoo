@@ -1107,7 +1107,7 @@ select.sort {
 .invoices__head,
 .invoice-row {
   display: grid;
-  grid-template-columns: 112px minmax(140px, 1fr) 150px 124px 148px 196px;
+  grid-template-columns: 112px minmax(140px, 1fr) 150px 124px 148px 188px;
   gap: 12px;
   align-items: center;
   padding: 14px 20px;
