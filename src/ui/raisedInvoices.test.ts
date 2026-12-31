@@ -11,8 +11,10 @@ describe('copyKey', () => {
     expect(copyKey(loaded)).not.toBe(copyKey(copy));
   });
 
-  it('fits the copy again when it is reopened', () => {
-    const copy = fixtureInvoice({ id: '2026-09-002', items: [row('3f2a9c1e')] });
-    expect(copyKey(structuredClone(copy))).toBe(copyKey(copy));
+  it('fits the copy as it was saved, without the empty row it began with', () => {
+    const empty = fixtureItem('', '1', 0, 0, '77aa01bc');
+    const copy = fixtureInvoice({ id: '2026-09-002', items: [empty, row('3f2a9c1e')] });
+    const saved = fixtureInvoice({ id: '2026-09-002', items: [row('3f2a9c1e')] });
+    expect(copyKey(saved)).toBe(copyKey(copy));
   });
 });
