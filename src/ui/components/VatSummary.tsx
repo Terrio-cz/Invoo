@@ -5,6 +5,7 @@ import type { SupplierProfile } from '../../domain/supplierProfile';
 import { lastFinishedVatPeriod, vatPeriodKey, type VatPeriod, type VatPeriodKind } from '../../domain/vatPeriod';
 import { vatPeriods, vatSummary } from '../../domain/vatSummary';
 import { downloadText } from '../../storage/backupFile';
+import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
 import { printElement } from '../printElement';
 import { vatSummaryCsv, vatSummaryFileName } from '../vatSummaryCsv';
@@ -24,10 +25,10 @@ interface VatSummaryProps {
   invoices: Invoice[];
   profile: SupplierProfile | null;
   profileSaved: boolean;
-  today: string;
 }
 
 interface BodyProps extends VatSummaryProps {
+  today: string;
   panel: RefObject<HTMLDetailsElement | null>;
   kind: VatPeriodKind;
   onKind: (kind: VatPeriodKind) => void;
@@ -113,6 +114,9 @@ export function VatSummary(props: VatSummaryProps) {
   // Only what the user picked: an untouched period moves on with the day.
   const [chosen, setChosen] = useState<Partial<Record<VatPeriodKind, VatPeriod>>>({});
   if (!props.profile?.vatPayer) return null;
+  // Read here, not handed down: the switch, the select and opening the panel render only this component, and the list
+  // page's day is as old as its last own render.
+  const today = todayIso();
 
   return (
     <details className="card vat-summary" ref={panel} onToggle={(event) => setOpen(event.currentTarget.open)}>
@@ -120,10 +124,11 @@ export function VatSummary(props: VatSummaryProps) {
       {open && (
         <Body
           {...props}
+          today={today}
           panel={panel}
           kind={kind}
           onKind={setKind}
-          period={chosen[kind] ?? lastFinishedVatPeriod(props.today, kind)}
+          period={chosen[kind] ?? lastFinishedVatPeriod(today, kind)}
           onPeriod={(period) => setChosen({ ...chosen, [kind]: period })}
         />
       )}

@@ -5,12 +5,7 @@ import { VatSummary } from './VatSummary';
 
 function render(vatPayer: boolean): string {
   return renderToStaticMarkup(
-    <VatSummary
-      invoices={[fixtureReverseCharge()]}
-      profile={fixtureProfile({ vatPayer })}
-      profileSaved
-      today="2026-10-01"
-    />,
+    <VatSummary invoices={[fixtureReverseCharge()]} profile={fixtureProfile({ vatPayer })} profileSaved />,
   );
 }
 

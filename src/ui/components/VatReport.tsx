@@ -148,7 +148,7 @@ export function VatReport({ summary, profile, profileSaved, today }: VatReportPr
           <InvoiceTable titleId="vs-counted" title="Započtené faktury" entries={counted.entries} />
         </>
       ) : (
-        <p>Za {vatPeriodLabel(period)} tu není žádná faktura s DPH.</p>
+        <p>Za {vatPeriodLabel(period)} se nepočítá žádná faktura.</p>
       )}
       {undated.entries.length > 0 && (
         <>

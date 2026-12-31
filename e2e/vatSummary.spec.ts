@@ -34,7 +34,7 @@ test('a payer reads the sums of a month and of a quarter and downloads them', as
   const rows = await open(panel);
   const period = panel.getByLabel('Období');
   await expect(period.locator('option:checked')).toHaveText('srpen 2026');
-  await expect(panel.getByText('Za srpen 2026 tu není žádná faktura s DPH.')).toBeVisible();
+  await expect(panel.getByText('Za srpen 2026 se nepočítá žádná faktura.')).toBeVisible();
   await period.selectOption({ label: 'září 2026' });
   await expect(rows).toHaveText(RATE_ROWS);
 
@@ -84,8 +84,9 @@ test('each summary prints alone, whichever was printed before without an afterpr
     await expect(page.locator(selector)).toBeHidden();
   }
   await expect(page).toHaveTitle('DPH září 2026');
-  await expectOneA4Page(page);
 
+  // No PDF before this: making one ends in `afterprint`, and the income panel must win over a mark left behind.
+  await expect(panel).toHaveAttribute('data-printing', '');
   await print(income, income, panel);
   await print(panel, panel, income);
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
@@ -95,6 +96,7 @@ test('each summary prints alone, whichever was printed before without an afterpr
   // The other order, from a page without any mark.
   await print(income, income, panel);
   await print(panel, panel, income);
+  await expectOneA4Page(page);
 });
 
 test('an untouched period moves on with the day, a chosen one stays', async ({ page, context }) => {
@@ -112,6 +114,19 @@ test('an untouched period moves on with the day, a chosen one stays', async ({ p
   await filters.nth(0).click();
   await expect(panel.getByRole('heading', { level: 2 })).toHaveText('DPH z vystavených faktur za říjen 2026');
   await expect(chosen).toHaveText('říjen 2026');
+});
+
+test('the first press of the quarter switch on a page open over a quarter end', async ({ page, context }) => {
+  await context.clock.setFixedTime(new Date('2026-09-30T10:00:00+02:00'));
+  const panel = await openList(page);
+  await open(panel);
+  const chosen = panel.getByLabel('Období').locator('option:checked');
+  await expect(chosen).toHaveText('srpen 2026');
+  // Nothing renders the list page in between: the panel takes the day itself.
+  await context.clock.setFixedTime(new Date('2026-10-01T10:00:00+02:00'));
+  await panel.getByRole('button', { name: 'Čtvrtletně' }).click();
+  await expect(chosen).toHaveText('3. čtvrtletí 2026');
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('DPH z vystavených faktur za 3. čtvrtletí 2026');
 });
 
 /**
@@ -144,7 +159,10 @@ function longNames() {
 
 /** A header broken into letters makes its cells several lines tall. */
 async function expectOneLineHeader(region: Locator) {
-  for (const header of await region.getByRole('columnheader').all()) {
+  const headers = region.getByRole('columnheader');
+  // A hidden table has none, and a loop over nothing would pass.
+  await expect(headers).not.toHaveCount(0);
+  for (const header of await headers.all()) {
     expect((await header.boundingBox())!.height).toBeLessThan(45);
   }
 }
@@ -187,6 +205,15 @@ test('a printed invoice number of 300 characters neither loses an amount nor shr
     window.print = () => {};
   });
   await panel.getByRole('button', { name: 'Vytisknout nebo uložit PDF' }).click();
+
+  // Before the PDF: making it ends in `afterprint`, which takes the panel off the paper again. The printable width of
+  // A4 with the margins of the print CSS (186 mm).
+  await page.setViewportSize({ width: 703, height: 1047 });
+  await page.emulateMedia({ media: 'print' });
+  const regions = panel.getByRole('region');
+  await expect(regions).toHaveCount(4);
+  for (const region of await regions.all()) await expectOneLineHeader(region);
+
   const pages = await pdfPages(page);
   const text = pages.map((p) => p.text).join('');
   // Four invoices of 2 000,00 with 420,00 VAT each, two of them left out and summed below their tables; the rate table
@@ -195,9 +222,4 @@ test('a printed invoice number of 300 characters neither loses an amount nor shr
   expect(text.match(/420,00Kč/g)).toHaveLength(6);
   expect(text.match(/4000,00Kč/g)).toHaveLength(2);
   expect(pages[0]!.pointsPerPx).toBeCloseTo(0.75, 3);
-
-  // A4 without its margins.
-  await page.setViewportSize({ width: 718, height: 1047 });
-  await page.emulateMedia({ media: 'print' });
-  for (const region of await panel.getByRole('region').all()) await expectOneLineHeader(region);
 });

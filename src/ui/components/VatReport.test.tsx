@@ -51,7 +51,15 @@ describe('VatReport', () => {
     expect(html).toContain('v tomhle období podle data vystavení: 1 faktura.');
   });
 
-  it('says that a period has no invoice with VAT', () => {
-    expect(render([])).toContain('Za září 2026 tu není žádná faktura s DPH.');
+  it('says that nothing is counted for an empty period', () => {
+    expect(render([])).toContain('Za září 2026 se nepočítá žádná faktura.');
+  });
+
+  it('does not deny the invoices with VAT that it lists as left out', () => {
+    const html = render([fixtureReverseCharge({ id: 'undated', taxableSupplyDate: '' })]);
+    expect(html).toContain('Za září 2026 se nepočítá žádná faktura.');
+    expect(html).toContain('Faktury bez DUZP (nezapočteno)');
+    expect(html).not.toContain('není žádná faktura s DPH');
+    expect(html).not.toContain('Součty podle sazeb');
   });
 });
