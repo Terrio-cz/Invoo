@@ -1107,7 +1107,7 @@ select.sort {
 .invoices__head,
 .invoice-row {
   display: grid;
-  grid-template-columns: 104px minmax(140px, 1fr) 150px 124px 148px 196px;
+  grid-template-columns: 112px minmax(140px, 1fr) 150px 124px 148px 196px;
   gap: 12px;
   align-items: center;
   padding: 14px 20px;
@@ -1383,6 +1383,11 @@ select.sort {
   font-variant-numeric: tabular-nums;
 }
 
+/* An amount never breaks, so a very long one gets smaller: the longest one then fits the card of a 320px screen. */
+.detail__total--long {
+  font-size: 22px;
+}
+
 .detail__due {
   display: flex;
   align-items: center;
@@ -1412,8 +1417,10 @@ select.sort {
   line-height: 1.45;
 }
 
-/* With the reminder the side is taller than most screens: it scrolls with the page, so its end is reachable. */
-.detail__side:has(.detail__reminder) {
+/* With the reminder or very long names the side is taller than most screens: it scrolls with the page, so its end is
+   reachable. */
+.detail__side:has(.detail__reminder),
+.detail__side--tall {
   position: static;
 }
 

@@ -149,12 +149,25 @@ test('150 typed as a percentage is refused and becomes 150 Kč when the kind is 
   await expect(sum).toContainText('500,00 Kč');
 });
 
-test('a number and a customer name without spaces do not widen the pages or leave their boxes', async ({ page }) => {
+test('long names without spaces and the largest total do not widen the pages or leave their boxes', async ({
+  page,
+}) => {
   const long = (letter: string) => letter.repeat(300);
-  const backup = largestBackup('invoo', { discounts: true });
-  const data = JSON.parse(backup.buffer.toString()) as { invoices: { number: string; customer: { name: string } }[] };
-  data.invoices[0]!.number = long('j');
-  data.invoices[0]!.customer.name = long('f');
+  const backup = largestBackup('invoo');
+  const data = JSON.parse(backup.buffer.toString()) as {
+    invoices: { number: string; customer: { name: string }; items: object[] }[];
+  };
+  const invoice = data.invoices[0]!;
+  invoice.number = long('j');
+  invoice.customer.name = long('f');
+  // The largest total the limits allow: 200 lines of 10 000 000 000,00 Kč and 21 % VAT.
+  invoice.items = Array.from({ length: 200 }, (_, i) => ({
+    ...invoice.items[0]!,
+    id: `item-${i + 1}`,
+    quantity: '10000',
+    unitPriceCents: 100_000_000,
+    vatRate: 21,
+  }));
   await page.goto('./');
   await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
   await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
@@ -175,7 +188,11 @@ test('a number and a customer name without spaces do not widen the pages or leav
 
     await open.click();
     await expect(page.getByRole('heading', { level: 1, name: `Faktura ${long('j')}` })).toBeVisible();
+    await expect(page.locator('.detail__total')).toHaveText(/^2\s420\s000\s000\s000,00\sKč$/);
     await expect.poll(() => overflow('html'), `detail at ${width}`).toBe(0);
+    await expect.poll(() => overflow('.detail__summary'), `summary card at ${width}`).toBe(0);
+    // A panel taller than the screen must scroll with the page, or its last buttons wait for the page end.
+    await expect(page.locator('.detail__side')).toHaveCSS('position', 'static');
 
     // The checkbox is drawn by the label around it, so the user's click lands on the label text.
     await page.getByText('Odesláno', { exact: true }).click();
@@ -192,4 +209,22 @@ test('a number and a customer name without spaces do not widen the pages or leav
     await expect(page.getByRole('heading', { level: 1 })).toContainText(long('j'));
     await expect.poll(() => overflow('html'), `editor at ${width}`).toBe(0);
   }
+});
+
+test('an ordinary eleven character number stays on one line in the list', async ({ page }) => {
+  const backup = largestBackup('invoo');
+  const data = JSON.parse(backup.buffer.toString()) as { invoices: { number: string }[] };
+  data.invoices[0]!.number = 'VF260100012';
+  await page.goto('./');
+  await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
+  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+  const number = page.getByRole('link', { name: 'VF260100012', exact: true });
+  await expect(number).toBeVisible();
+  const lines = () =>
+    number.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    });
+  await expect.poll(lines).toBe(1);
 });
