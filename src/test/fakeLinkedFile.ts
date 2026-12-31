@@ -27,8 +27,11 @@ import type { VersionSource } from '../storage/syncChoice';
 import { syncMarker } from '../storage/syncMarker';
 
 let ids = 0;
-/** Ids of the shape the app makes, yet the same in every run. */
-const nextId = () => `${String((ids += 1)).padStart(8, '0')}-0000-4000-8000-000000000000`;
+/** Ids of the shape the app makes, each with another end as there, yet the same in every run. */
+const nextId = () => {
+  ids += 1;
+  return `${String(ids).padStart(8, '0')}-0000-4000-8000-${String(ids).padStart(12, '0')}`;
+};
 
 /** A file on the disk as a browser hands it out; content null: deleted. Tests change it as another computer would. */
 export class FakeFileHandle {

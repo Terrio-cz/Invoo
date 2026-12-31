@@ -281,14 +281,15 @@ describe('a write whose reply was lost', () => {
     expect(numbersIn(file.content)).toEqual(['003', '002', '001']);
   });
 
-  it('asks nothing when another browser has gone on from it', async () => {
+  // A write that never arrived looks the same once a copy of the profile has written under its number.
+  it('is asked about when another browser has gone on from it, and nothing here is replaced', async () => {
     const { here, there } = await lost();
     await there.tab.sync.retry();
     there.tab.change(saveInvoice('009'));
     await passTime(1_500);
     await here.tab.sync.retry();
-    expect(here.tab.state.kind).toBe('saved');
-    expect(numbersOf(here)).toEqual(['009', '002', '001']);
+    expect(here.tab.state.kind).toBe('conflict');
+    expect(numbersOf(here)).toEqual(['002', '001']);
   });
 
   it('asks nothing after the next change on the next visit', async () => {
@@ -319,6 +320,74 @@ describe('a write whose reply was lost', () => {
     await passTime(1_500);
     expect(here.tab.state.kind).toBe('conflict');
     expect(numbersIn(file.content)).toEqual(['009', '002', '001']);
+  });
+});
+
+describe('a copy of the browser profile, which writes under the same id', () => {
+  const noteOf = ({ tab }: DriveComputer, number: string) =>
+    tab.data.invoices.find((invoice) => invoice.number === number)?.note;
+  const saveNoted = (number: string, note: string): AppAction => ({
+    type: 'invoice/save',
+    invoice: fixtureInvoice({ id: number, number, note }),
+    now: new Date().toISOString(),
+    create: true,
+  });
+  /** One more browser that takes over what the Drive holds and adds an invoice. */
+  async function third(drive: FakeDrive) {
+    const other = await DriveComputer.open(drive);
+    await other.connect();
+    other.tab.change(saveInvoice('009'));
+    await passTime(1_500);
+    return other;
+  }
+
+  it('never replaces the invoice of a write that did not arrive here', async () => {
+    const { drive, file, here } = await connected();
+    const copy = await here.copy();
+    drive.onRequest = always('write', () => refusal(503, 'backendError'));
+    here.tab.change(saveNoted('002', 'tady'));
+    await passTime(1_500);
+    here.tab.close();
+    drive.onRequest = null;
+    await passTime(20 * 60_000);
+    copy.tab.change(saveNoted('002', 'v kopii'));
+    await passTime(1_500);
+    await third(drive);
+    expect(numbersIn(file.content)).toEqual(['009', '002', '001']);
+
+    await here.visit();
+    expect(here.tab.state.kind).toBe('conflict');
+    expect(noteOf(here, '002')).toBe('tady');
+    expect(numbersOf(here)).toEqual(['002', '001']);
+  });
+
+  it('never replaces the invoice it wrote over in the same moment', async () => {
+    const { drive, file, here } = await connected();
+    const copy = await here.copy();
+    // Both look at the file before either writes; Google takes both writes, the one of the copy last.
+    let writes = 0;
+    let arrive = () => {};
+    const copyWrites = new Promise<void>((resolve) => (arrive = resolve));
+    drive.onRequest = async (kind) => {
+      if (kind !== 'write') return null;
+      const write = (writes += 1);
+      if (write === 1) await copyWrites;
+      if (write !== 2) return null;
+      const before = file.revision;
+      arrive();
+      for (let turn = 0; turn < 50 && file.revision === before; turn += 1) await Promise.resolve();
+      return null;
+    };
+    here.tab.change(saveNoted('002', 'tady'));
+    copy.tab.change(saveNoted('002', 'v kopii'));
+    await passTime(1_500);
+    expect([here.tab.state.kind, copy.tab.state.kind]).toEqual(['saved', 'saved']);
+    expect(file.content).toContain('v kopii');
+    await third(drive);
+
+    await here.tab.sync.retry();
+    expect(here.tab.state.kind).toBe('conflict');
+    expect(noteOf(here, '002')).toBe('tady');
   });
 });
 

@@ -12,7 +12,7 @@ import type { LinkState } from './linkedFileState';
 import type { LoadHolds } from './loadHolds';
 import type { RemoteContent } from './syncDecision';
 import type { SyncMarker } from './syncMarker';
-import { covers, isSharedWriter, join, linkedFileText, nextVector, readVector } from './syncVector';
+import { isSharedWriter, join, linkedFileText, nextCount, nextVector, readVector } from './syncVector';
 
 /** The data of this browser, always as its storage holds it at the moment of the call. */
 export interface LocalData {
@@ -125,8 +125,10 @@ export async function writeFile<H>(
   // Another browser writes under the id of this one: its numbers are not this one's to count on.
   const shared = isSharedWriter(join(known.seen, over), known.writer, known.counter);
   const { writer, counter } = shared ? { writer: deps.newId(), counter: 0 } : known;
-  const version = { writer, counter: counter + 1, seen: nextVector(known.seen, over, writer, counter) };
-  const sent = { id: deps.newId(), text: linkedFileText(data, version.seen) };
+  const id = deps.newId();
+  const count = nextCount(counter, id);
+  const version = { writer, counter: count, seen: nextVector(known.seen, over, writer, count) };
+  const sent = { id, text: linkedFileText(data, version.seen) };
   // The number is taken first: a page that dies right after the write must not give it to another content later.
   await deps.records.writeLink({ ...record, writer, counter: version.counter, sent });
   if (deps.local.read().state === 'stored') deps.marker.writeSent(sent.id);
@@ -135,22 +137,19 @@ export async function writeFile<H>(
 }
 
 /**
- * The record after a write that did reach the file although its reply was lost: the file holds the text that was sent,
- * or a version another browser made after it, and the data here still follows from it. Then what was sent is the
- * base, whatever changed here since. Null when nothing like that happened.
+ * The record after a write that did reach the file although its reply was lost: the file holds exactly the text that
+ * was sent, and the data here still follows from it. Then what was sent is the base, whatever changed here since. A
+ * file that has moved on is no proof: a write that never arrived looks the same once a copy of this browser profile
+ * has written under the same number, so the user is asked instead. Null when nothing like that happened.
  */
 export async function confirmSent<H>(
   deps: SyncDeps<H>,
   record: LinkedFileRecord<H>,
   remote: RemoteContent,
 ): Promise<LinkedFileRecord<H> | null> {
-  const { sent } = record;
-  if (!sent || remote.kind !== 'data' || deps.marker.readSent() !== sent.id) return null;
-  const { writer, counter } = record;
-  const [seen, now] = [readVector(sent.text), readVector(remote.text)];
-  const later = seen !== null && now !== null && covers(now, seen) && !covers(seen, now);
-  if (remote.text !== sent.text && !later) return null;
-  return agree(deps, record, parseAppData(sent.text), { writer, counter, seen: seen ?? {} });
+  const { sent, writer, counter } = record;
+  if (!sent || remote.kind !== 'data' || remote.text !== sent.text || deps.marker.readSent() !== sent.id) return null;
+  return agree(deps, record, parseAppData(sent.text), { writer, counter, seen: readVector(sent.text) ?? {} });
 }
 
 /**
