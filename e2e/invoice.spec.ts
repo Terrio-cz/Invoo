@@ -1,4 +1,5 @@
-import { fillInvoiceDiscount, fillNewInvoice, mixedItems, saveInvoice, saveSupplier } from './forms';
+import { fillInvoiceDiscount, fillNewInvoice, mixedItems, restoreBackup, saveInvoice, saveSupplier } from './forms';
+import { largestBackup } from './largestBackup';
 import { expect, test } from './test';
 
 test('an invoice created and saved survives a reload', async ({ page }) => {
@@ -146,4 +147,109 @@ test('150 typed as a percentage is refused and becomes 150 Kč when the kind is 
   await kind.selectOption('%');
   await expect(discount).toHaveValue('');
   await expect(sum).toContainText('500,00 Kč');
+});
+
+test('long names without spaces and the largest total do not widen the pages or leave their boxes', async ({
+  page,
+}) => {
+  const long = (letter: string) => letter.repeat(300);
+  const backup = largestBackup('invoo');
+  const data = JSON.parse(backup.buffer.toString()) as {
+    invoices: { number: string; customer: { name: string }; items: object[] }[];
+  };
+  const invoice = data.invoices[0]!;
+  invoice.number = long('j');
+  invoice.customer.name = long('f');
+  // The largest total the limits allow: 200 lines of 10 000 000 000,00 Kč and 21 % VAT.
+  invoice.items = Array.from({ length: 200 }, (_, i) => ({
+    ...invoice.items[0]!,
+    id: `item-${i + 1}`,
+    quantity: '10000',
+    unitPriceCents: 100_000_000,
+    vatRate: 21,
+  }));
+  await page.goto('./');
+  await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
+  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+  const open = page.getByRole('link', { name: /^Otevřít fakturu/ });
+  await expect(open).toBeVisible();
+  const listUrl = page.url();
+
+  // Pixels by which the content is wider than its box.
+  const overflow = (selector: string) =>
+    page.locator(selector).evaluate((element) => element.scrollWidth - element.clientWidth);
+
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(listUrl);
+    await expect(page.locator('.invoice-row__number')).toBeVisible();
+    // Only the number, not the page: an amount this large still widens the list.
+    await expect.poll(() => overflow('.invoice-row__number'), `list number at ${width}`).toBe(0);
+
+    await open.click();
+    await expect(page.getByRole('heading', { level: 1, name: `Faktura ${long('j')}` })).toBeVisible();
+    await expect(page.locator('.detail__total')).toHaveText(/^2\s420\s000\s000\s000,00\sKč$/);
+    await expect.poll(() => overflow('html'), `detail at ${width}`).toBe(0);
+    await expect.poll(() => overflow('.detail__summary'), `summary card at ${width}`).toBe(0);
+
+    // The checkbox is drawn by the label around it, so the user's click lands on the label text.
+    await page.getByText('Odesláno', { exact: true }).click();
+    const toast = page
+      .locator('.toast')
+      .filter({ hasText: long('j') })
+      .last();
+    await expect(toast).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() => toast.evaluate((element) => element.scrollWidth - element.clientWidth), `toast at ${width}`)
+      .toBe(0);
+
+    await page.getByRole('link', { name: 'Upravit' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(long('j'));
+    await expect.poll(() => overflow('html'), `editor at ${width}`).toBe(0);
+  }
+});
+
+test('an ordinary eleven character number stays on one line in the list', async ({ page }) => {
+  const backup = largestBackup('invoo');
+  const data = JSON.parse(backup.buffer.toString()) as { invoices: { number: string }[] };
+  data.invoices[0]!.number = 'VF260100012';
+  await page.goto('./');
+  await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
+  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+  const number = page.getByRole('link', { name: 'VF260100012', exact: true });
+  await expect(number).toBeVisible();
+  const lines = () =>
+    number.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    });
+  await expect.poll(lines).toBe(1);
+});
+
+test('the last button of a tall side panel is reachable before the page end', async ({ page }) => {
+  const backup = largestBackup('invoo', { paidAt: '2026-09-20' });
+  const data = JSON.parse(backup.buffer.toString()) as { invoices: object[] };
+  Object.assign(data.invoices[0]!, { sentAt: '2026-09-03', remindedAt: '2026-09-18' });
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await page.goto('./');
+  await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
+  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+  await page.getByRole('link', { name: /^Otevřít fakturu/ }).click();
+  for (const mark of ['Odesláno', 'Připomenuto']) {
+    await expect(page.getByRole('switch', { name: mark })).toBeChecked();
+  }
+
+  // The page may move only until the panel sticks: from its starting place to its sticky `top`. The starting place
+  // is the grid's, in document coordinates: the panel itself moves once the page is scrolled.
+  const wayToSticky = await page
+    .locator('.detail__side')
+    .evaluate(
+      (side) =>
+        side.parentElement!.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(side).top),
+    );
+  const last = page.getByRole('button', { name: 'Smazat fakturu' });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(wayToSticky);
 });

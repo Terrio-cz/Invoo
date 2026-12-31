@@ -26,6 +26,9 @@ import { printInvoice } from '../printInvoice';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
 
+// The longest amount that fits the summary card of a narrow phone at the full size, "9 999 999,00 Kč".
+const FULL_SIZE_TOTAL_CHARS = 15;
+
 export function InvoiceDetail({ id }: { id: string }) {
   const { data, dispatch } = useStore();
   const toast = useToast();
@@ -61,6 +64,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   const status = getStatus(invoice, today);
   const total = invoiceTotals(invoice).totalCents;
   const reminder = paymentReminder(invoice, today);
+  const totalText = formatCzk(total);
 
   // The marks take the day of the click, not of the last render: the page may have been open since yesterday.
   const togglePaid = () => {
@@ -132,7 +136,13 @@ export function InvoiceDetail({ id }: { id: string }) {
               Faktura {invoice.number}
             </h1>
             <p className="detail__customer">{invoice.customer.name}</p>
-            <strong className="detail__total">{formatCzk(total)}</strong>
+            <strong
+              className={
+                totalText.length > FULL_SIZE_TOTAL_CHARS ? 'detail__total detail__total--long' : 'detail__total'
+              }
+            >
+              {totalText}
+            </strong>
             <p className="detail__due">
               <Eyes size={18} mood={invoice.paid ? 'happy' : 'watch'} variant="outline" />
               {dueLabel(invoice, today)}
