@@ -183,7 +183,7 @@ test('long names without spaces and the largest total do not widen the pages or 
     await page.setViewportSize({ width, height: 800 });
     await page.goto(listUrl);
     await expect(page.locator('.invoice-row__number')).toBeVisible();
-    // Only the number, not the page: the statistics panel below names the customer too.
+    // Only the number, not the page: an amount this large still widens the list.
     await expect.poll(() => overflow('.invoice-row__number'), `list number at ${width}`).toBe(0);
 
     await open.click();
