@@ -67,15 +67,16 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   odst. 1 zákona č. 235/2004 Sb.); překročený limit z loňska zůstane zobrazený i v novém roce; počítá jen faktury
   vystavené v Invoo podle data vystavení, faktury s jiným IČO dodavatele vynechá, není to daňová rada
 - **Příjmy pro daňové přiznání** v přehledu faktur: za vybraný rok sečte faktury označené jako zaplacené podle data
-  úhrady (ne vystavení), u faktur plátce DPH bez DPH, u neplátce celé, a odhadne výdaje paušálem 80, 60, 40 nebo 30 %
-  se stropem 1 600 000, 1 200 000, 800 000 nebo 600 000 Kč a dílčí základ daně před odpočty. Stropy jsou ověřené pro
-  roky 2023 až 2027, pro jiný rok se výdaje ani základ nepočítají. Zaplacené bez data úhrady a s jiným IČO dodavatele
-  vypíše zvlášť se součtem a nezapočítá; faktury bez IČO dodavatele počítá jako tvoje. Nemáš-li v Nastavení IČO,
-  počítá faktury všech dodavatelů a upozorní na to. Bez uloženého profilu bere za tvoje IČO dodavatele z nejnovější faktury a také na to upozorní. Přehled jde vytisknout nebo uložit do PDF a stáhnout jako CSV.
-  Počítá jen faktury z Invoo: fakturu zaplacenou hotově a označenou jako zaplacenou už obsahuje (nepřičítej ji znovu),
-  částečně zaplacenou po označení počítá celou k jednomu datu; chybí v něm přijaté zálohy a příjmy, které v Invoo
-  nefakturuješ. Počítá jednou sazbou z celého příjmu, nepočítá daň ani pojistné a není to daňová rada. Datum přijetí a
-  paušál vycházejí z § 5 odst. 1 a § 7 odst. 7 a 8 zákona č. 586/1992 Sb.
+  úhrady (ne vystavení), u faktur plátce DPH bez DPH, u neplátce celé, a odhadne výdaje paušálem 80, 60, 40 nebo 30 % se
+  stropem 1 600 000, 1 200 000, 800 000 nebo 600 000 Kč a dílčí základ daně před odpočty. Stropy jsou ověřené pro roky
+  2023 až 2027, pro jiný rok se výdaje ani základ nepočítají. Zaplacené bez data úhrady a s jiným IČO dodavatele vypíše
+  zvlášť se součtem a nezapočítá; faktury bez IČO dodavatele počítá jako tvoje. Nemáš-li v Nastavení IČO, počítá faktury
+  všech dodavatelů a upozorní na to. Bez uloženého profilu bere za tvoje IČO dodavatele z nejnovější faktury a upozorní
+  na to. Přehled jde vytisknout nebo uložit do PDF a stáhnout jako CSV. Počítá jen faktury z Invoo: fakturu zaplacenou
+  hotově a označenou jako zaplacenou už obsahuje (nepřičítej ji znovu), částečně zaplacenou po označení počítá celou k
+  jednomu datu; chybí v něm přijaté zálohy a příjmy, které v Invoo nefakturuješ. Počítá jednou sazbou z celého příjmu,
+  nepočítá daň ani pojistné a není to daňová rada. Datum přijetí a paušál vycházejí z § 5 odst. 1 a § 7 odst. 7 a 8
+  zákona č. 586/1992 Sb.
 
 ## Soukromí
 
