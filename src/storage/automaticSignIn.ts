@@ -4,7 +4,8 @@ import { beginSignIn, dropPendingSignIn, readPendingSignIn, type SignInDeps, typ
 import { readStoredRecord, removeStored, writeStoredRecord } from './storedJson';
 import { own } from './untrustedJson';
 
-const KEY = 'invoo.drive.renewal.v1';
+/** Removed by disconnecting, in every tab at once. */
+export const DRIVE_RENEWAL_KEY = 'invoo.drive.renewal.v1';
 const REACH_URL = 'https://accounts.google.com/.well-known/openid-configuration';
 const REACH_MS = 2_500;
 
@@ -43,7 +44,10 @@ async function isReachable(deps: AutomaticSignInDeps): Promise<boolean> {
   }
 }
 
-/** Renews the access without the user, as driveRenewal.ts allows, and remembers how it went. */
+/**
+ * Renews the access without the user, as driveRenewal.ts allows, and remembers how it went. Without that memory it
+ * never does: only a sign-in by the user makes one, and disconnecting removes it, which no browser can refuse.
+ */
 export class AutomaticSignIn {
   constructor(private readonly deps: AutomaticSignInDeps) {}
 
@@ -84,7 +88,7 @@ export class AutomaticSignIn {
     dropPendingSignIn(this.deps.storage);
   }
 
-  /** The user confirmed the account by hand. */
+  /** The user confirmed the account by hand: from now on the access is renewed without them. */
   switchOn(): void {
     this.remember(FRESH);
   }
@@ -93,21 +97,22 @@ export class AutomaticSignIn {
     this.remember({ off: true });
   }
 
+  /** The user disconnected: nothing signs in by itself any more, in this tab or a later one. */
   forget(): void {
-    removeStored(this.deps.storage, KEY);
+    removeStored(this.deps.storage, DRIVE_RENEWAL_KEY);
     dropPendingSignIn(this.deps.storage);
   }
 
   private memory(): Memory {
-    const stored = readStoredRecord(this.deps.storage, KEY) ?? {};
+    const stored = readStoredRecord(this.deps.storage, DRIVE_RENEWAL_KEY) ?? {};
     const time = (key: string) => {
       const value = own(stored, key);
       return typeof value === 'number' ? value : null;
     };
-    return { off: own(stored, 'off') === true, triedAt: time('triedAt'), refusedAt: time('refusedAt') };
+    return { off: own(stored, 'off') !== false, triedAt: time('triedAt'), refusedAt: time('refusedAt') };
   }
 
   private remember(change: Partial<Memory>): boolean {
-    return writeStoredRecord(this.deps.storage, KEY, { ...this.memory(), ...change });
+    return writeStoredRecord(this.deps.storage, DRIVE_RENEWAL_KEY, { ...this.memory(), ...change });
   }
 }

@@ -5,7 +5,6 @@ import { DriveAccess } from '../storage/driveAccess';
 import { DriveApi } from '../storage/driveApi';
 import { DriveConnection, type ConnectOutcome } from '../storage/driveConnection';
 import { driveFileAccess } from '../storage/driveFile';
-import { Disconnecting } from '../storage/disconnecting';
 import { DRIVE_SCOPE, takeReturn, type SignInReturn } from '../storage/driveSignIn';
 import type { LeavingPage } from '../storage/leavingPage';
 import { MemoryStorage } from '../storage/memoryStorage';
@@ -18,7 +17,6 @@ export const APP_URL = 'https://app.example.test/Invoo/';
 export class DriveComputer {
   readonly storage = new MemoryStorage();
   readonly browser = new FakeBrowser(this.storage);
-  readonly disconnecting = new Disconnecting(this.storage);
   online = true;
   /** What the page says about the last sign-in. */
   readonly said: ConnectOutcome[] = [];
@@ -45,6 +43,21 @@ export class DriveComputer {
     return computer;
   }
 
+  /**
+   * Another computer started from a copy of this browser profile, as after moving the disk or putting a backup of it
+   * back: the same data, the same records of the link and the same access.
+   */
+  async copy(drive: FakeDrive = this.drive): Promise<DriveComputer> {
+    const copy = new DriveComputer(drive);
+    for (let i = 0; i < this.storage.length; i += 1) {
+      const key = this.storage.key(i) ?? '';
+      copy.storage.setItem(key, this.storage.getItem(key) ?? '');
+    }
+    Object.assign(copy.browser.records, { link: this.browser.records.link, replaced: this.browser.records.replaced });
+    await copy.visit(null);
+    return copy;
+  }
+
   /** Closes the page and opens it again. */
   async visit(returned: SignInReturn | null = null): Promise<void> {
     this.tab?.close();
@@ -69,7 +82,6 @@ export class DriveComputer {
       isOnline,
       isStored: () => true,
       page: this.leavingPage(this.page),
-      disconnecting: this.disconnecting,
       onReturned: (outcome) => this.said.push(outcome),
     });
     await this.connection.start(returned);

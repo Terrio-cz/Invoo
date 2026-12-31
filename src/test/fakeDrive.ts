@@ -65,7 +65,12 @@ export class FakeDrive {
     const kind = kindOf(method, url);
     const body = init.body === undefined || init.body === null ? '' : await new Response(init.body).text();
     this.requests.push({ kind, method, url, body });
-    const fault = (await this.onRequest?.(kind)) ?? null;
+    // A request the page gave up ends there, however long the answer takes.
+    const stopped = new Promise<never>((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    });
+    stopped.catch(() => undefined);
+    const fault = (await Promise.race([this.onRequest?.(kind), stopped])) ?? null;
     if (fault === 'offline') throw new TypeError('Failed to fetch');
     if (fault instanceof Response) return fault;
     const answer = this.answer(kind, url, init, body);

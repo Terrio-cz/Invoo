@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { downloadText } from '../storage/backupFile';
 import { DriveConnection, type ConnectOutcome, type DriveConnectionState } from '../storage/driveConnection';
+import { DRIVE_RENEWAL_KEY } from '../storage/automaticSignIn';
 import { DRIVE_ACCESS_KEY } from '../storage/driveAccess';
 import { driveFileAccess } from '../storage/driveFile';
 import type { SignInReturn } from '../storage/driveSignIn';
@@ -216,6 +217,8 @@ export function LinkedFileProvider({ returned, children }: LinkedFileProviderPro
     };
     // Another tab got the access, or gave it up.
     const onStorage = (event: StorageEvent) => {
+      // Disconnected there: what this tab is sending must not keep that one waiting.
+      if (event.key === DRIVE_RENEWAL_KEY && event.newValue === null) driveServices().api.stop();
       if (event.key !== DRIVE_ACCESS_KEY) return;
       void engine.retry();
       look(false);

@@ -248,17 +248,37 @@ describe('the access to Google Drive after an hour', () => {
 });
 
 describe('an access renewed without the user whose owner Google does not tell', () => {
+  /** The browser is back from Google, which then says nothing about the account. */
+  async function unknown() {
+    const made = await expired();
+    made.here.tab.change(saveInvoice('002'));
+    await made.here.connection.look(safe, '');
+    made.drive.onRequest = (kind) => (kind === 'about' ? new Response('', { status: 503 }) : null);
+    await made.here.letIn('jana');
+    return made;
+  }
+
   it('is asked about again by itself', async () => {
-    const { drive, here } = await expired();
-    here.tab.change(saveInvoice('002'));
-    await here.connection.look(safe, '');
-    drive.onRequest = (kind) => (kind === 'about' ? new Response('', { status: 503 }) : null);
-    await here.letIn('jana');
+    const { drive, here } = await unknown();
     expect(here.tab.state.kind).toBe('permission');
     drive.onRequest = null;
     await passTime(30_000);
     expect(here.tab.state.kind).toBe('saved');
     expect(numbersIn(drive.files[0]?.content)).toEqual(['002', '001']);
+  });
+
+  it('is asked about ever less often, and the page never says that it is connecting', async () => {
+    const { drive, here } = await unknown();
+    const phases = new Set<string>();
+    here.connection.subscribe(() => phases.add(here.connection.getState().phase));
+    const before = drive.requests.length;
+    await passTime(30 * MINUTE);
+    // After 30 s, 1, 2 and then every 5 minutes.
+    expect(drive.requests.slice(before).map(({ kind }) => kind)).toEqual(Array(8).fill('about'));
+    expect([...phases].filter((phase) => phase !== 'idle')).toEqual([]);
+    drive.onRequest = null;
+    await passTime(5 * MINUTE);
+    expect(here.tab.state.kind).toBe('saved');
   });
 });
 
@@ -332,69 +352,71 @@ describe('an access of another account', () => {
 });
 
 describe('disconnecting while a request to Google is under way', () => {
-  /** The user has clicked on disconnecting, and the link waits for a request that never ends. */
-  async function waiting() {
+  it('ends the request and forgets the link at once, saying what it does meanwhile', async () => {
     const { drive, here } = await connected();
+    const phases: string[] = [];
+    here.connection.subscribe(() => phases.push(here.connection.getState().phase));
+    // A large upload on a slow connection.
     drive.onRequest = () => new Promise(() => {});
     void here.tab.sync.retry();
     await passTime(0);
-    void here.connection.disconnect();
-    await passTime(0);
-    return { drive, here };
+    const done = here.connection.disconnect();
+    await passTime(1_000);
+    expect(here.browser.records.link).toBeNull();
+    expect(await done).toBe(true);
+    expect(phases).toEqual(['disconnecting', 'idle']);
+    expect(here.tab.sync.getState()).toMatchObject({ link: { kind: 'off' }, place: null });
+  });
+});
+
+describe('disconnecting that the browser refuses', () => {
+  /** The browser keeps the link, and takes no note of anything either. */
+  async function refused() {
+    const made = await connected();
+    made.here.browser.records.refused = true;
+    made.here.storage.failWrites = true;
+    const done = await made.here.connection.disconnect();
+    made.here.browser.records.refused = false;
+    made.here.storage.failWrites = false;
+    return { ...made, done };
   }
 
-  it('says so at once', async () => {
-    const { here } = await waiting();
-    expect(here.connection.getState().phase).toBe('disconnecting');
-  });
-
-  it('is finished by the next visit, which never goes to Google', async () => {
-    const { drive, here } = await waiting();
-    drive.onRequest = null;
+  it('is reported, and nothing is sent to Google or signs in by itself, on a later visit either', async () => {
+    const { drive, here, done } = await refused();
+    expect(done).toBe(false);
     const [before, left] = [drive.requests.length, here.left.length];
     await here.visit();
     await here.connection.look(safe, '');
     await passTime(HOUR);
     await here.connection.look(safe, '');
-    expect(here.tab.sync.getState()).toMatchObject({ link: { kind: 'off' }, place: null });
-    expect(here.browser.records.link).toBeNull();
     expect(drive.requests).toHaveLength(before);
     expect(here.left).toHaveLength(left);
+    expect(here.connection.getState().needsUser).toBe(true);
+  });
+
+  it('is finished by the next click on it', async () => {
+    const { here } = await refused();
+    expect(await here.connection.disconnect()).toBe(true);
+    expect(here.browser.records.link).toBeNull();
   });
 });
 
-describe('disconnecting that the browser refuses', () => {
-  it('is reported, and finished once it lets it', async () => {
-    const { drive, here } = await connected();
-    here.browser.records.refused = true;
-    expect(await here.connection.disconnect()).toBe(false);
-    here.browser.records.refused = false;
-    const [before, left] = [drive.requests.length, here.left.length];
-    await here.connection.look(safe, '');
+describe('disconnecting with a browser storage that takes no more notes', () => {
+  it('forgets the link all the same', async () => {
+    const { here } = await connected();
+    here.storage.failWrites = true;
+    expect(await here.connection.disconnect()).toBe(true);
     expect(here.browser.records.link).toBeNull();
-    expect(drive.requests).toHaveLength(before);
-    expect(here.left).toHaveLength(left);
+    expect(here.access.read()).toBeNull();
   });
+});
 
-  it('does not take back a file linked since', async () => {
+describe('disconnecting after a file on the disk was linked instead', () => {
+  it('leaves that file linked', async () => {
     const { here } = await connected();
-    here.browser.records.refused = true;
-    await here.connection.disconnect();
-    here.browser.records.refused = false;
     await here.tab.link(new FakeFileHandle('data.json', ''), 'new');
-    await here.connection.look(safe, '');
+    expect(await here.connection.disconnect()).toBe(true);
     expect(here.browser.records.link?.name).toBe('data.json');
-  });
-
-  it('is finished by a click on connecting before it signs in', async () => {
-    const { here } = await connected();
-    here.browser.records.refused = true;
-    await here.connection.disconnect();
-    expect(await here.connection.connect('')).toBe('failed');
-    here.browser.records.refused = false;
-    expect(await here.connection.connect('')).toBe('left');
-    // No account is named: the user may pick another one.
-    expect(new URL(here.left.at(-1)!).searchParams.get('login_hint')).toBeNull();
   });
 });
 
@@ -405,10 +427,33 @@ describe('disconnecting while Google is being checked', () => {
     drive.onRequest = (kind) => (kind === 'google' ? new Promise((resolve) => (answer = resolve)) : null);
     const look = here.connection.look(safe, '');
     await passTime(100);
+    here.browser.records.refused = true;
     await here.connection.disconnect();
     answer(null);
     await look;
     expect(here.left).toHaveLength(1);
+  });
+});
+
+describe('disconnecting in another tab while this one is opening the file', () => {
+  it.each([
+    ['that is on the Drive already', true],
+    ['that is yet to be made', false],
+  ])('%s does not bring the link back', async (_case, made) => {
+    const drive = new FakeDrive();
+    if (made) drive.addFile('jana', backupText(withInvoices('009')));
+    const here = await DriveComputer.open(drive, withInvoices('001'));
+    await here.connection.connect('');
+    // The other tab forgets the access while Google lists the files for this one.
+    drive.onRequest = (kind) => {
+      if (kind === 'list') here.access.clear();
+      return null;
+    };
+    await here.letIn('jana');
+    expect(here.browser.records.link).toBeNull();
+    expect(here.said).toEqual(['cancelled']);
+    expect(here.tab.state).toEqual({ kind: 'off' });
+    expect(drive.files).toHaveLength(made ? 1 : 0);
   });
 });
 
@@ -428,13 +473,17 @@ describe('a page the browser did not leave for Google', () => {
     expect(here.access.read()).toBeNull();
   });
 
-  it('after a click offers the button again', async () => {
+  it('after a click waits longer, then says that Google does not answer and offers the button again', async () => {
     const here = await DriveComputer.open(new FakeDrive(), withInvoices('001'));
     here.silent = true;
     await here.connection.connect('');
+    await passTime(29_999);
     expect(here.connection.getState().phase).toBe('leaving');
-    await passTime(10_000);
+    expect(here.said).toEqual([]);
+    await passTime(1);
     expect(here.connection.getState().phase).toBe('idle');
+    expect(here.said).toEqual(['failed']);
+    expect(here.stops).toBe(1);
     await here.connect();
     expect(here.tab.state.kind).toBe('saved');
   });
@@ -444,6 +493,7 @@ describe('a page the browser did not leave for Google', () => {
     await here.connection.connect('');
     here.goBack();
     expect(here.connection.getState().phase).toBe('idle');
+    expect(here.said).toEqual(['cancelled']);
     expect(here.stops).toBe(0);
   });
 

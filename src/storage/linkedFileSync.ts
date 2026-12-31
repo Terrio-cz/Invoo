@@ -9,6 +9,11 @@ const DEBOUNCE_MS = 1_500;
 const RETRY_MS = [30_000, 60_000, 120_000, 300_000];
 const RECHECK_MS = 1_000;
 
+/** How long to wait before asking again after that many failures in a row. */
+export function retryDelay(failures: number): number {
+  return RETRY_MS[Math.min(failures, RETRY_MS.length - 1)] ?? 0;
+}
+
 export type LinkKind = 'existing' | 'new';
 
 export interface LinkedFileSyncDeps<H> extends SyncDeps<H> {
@@ -141,10 +146,14 @@ export class LinkedFileSync<H extends Linkable> {
     return 'linked';
   }
 
-  /** Links this file, in place of any linked before; `created`: it was made for this link, so it may be empty. */
-  async connect(handle: H, created: boolean): Promise<void> {
+  /**
+   * Links this file, in place of any linked before; `created`: it was made for this link, so it may be empty.
+   * `wanted`: asked when the link's turn comes; false, also as the result, when it is not to be linked any more.
+   */
+  async connect(handle: H, created: boolean, wanted: () => boolean = () => true): Promise<boolean> {
     const record = newLink(handle, this.deps.newId);
     const remembered = await this.deps.lock(async () => {
+      if (!wanted()) return null;
       try {
         await this.deps.records.writeLink(record);
       } catch {
@@ -163,6 +172,7 @@ export class LinkedFileSync<H extends Linkable> {
       return true;
     });
     if (remembered) await this.run();
+    return remembered !== null;
   }
 
   /** The file linked now; null when none is, or the browser does not say. */
@@ -287,15 +297,14 @@ export class LinkedFileSync<H extends Linkable> {
     const { records } = this.deps;
     const copy = await records.readReplaced().catch(() => null);
     this.publish({ link, ...(await this.linkedPlace()), replaced: copy && { source: copy.source, at: copy.at } });
-    const [first = 0] = RETRY_MS;
     if (link.kind === 'problem' && PASSING.has(link.problem)) {
-      this.schedule(RETRY_MS[Math.min(this.failures, RETRY_MS.length - 1)] ?? first);
+      this.schedule(retryDelay(this.failures));
       this.failures += 1;
       return;
     }
     this.failures = 0;
     // A tab holding the load back may be closed, and then nothing here is told.
-    if (link.kind === 'waiting' && this.holding === 0) this.schedule(first);
+    if (link.kind === 'waiting' && this.holding === 0) this.schedule(retryDelay(0));
   }
 
   /** Where the linked file is, and when it last held the data here; as shown before when the browser does not say. */

@@ -113,7 +113,14 @@ export function isOlder(one: DriveEntry, other: DriveEntry): boolean {
 
 /** The few requests Invoo sends to Google Drive. Every reply is untrusted input; every failure is a DriveError. */
 export class DriveApi {
+  private readonly underWay = new Set<AbortController>();
+
   constructor(private readonly deps: DriveApiDeps) {}
+
+  /** Ends every request under way as one that failed: the user has disconnected, and nothing more is to be sent. */
+  stop(): void {
+    for (const request of this.underWay) request.abort();
+  }
 
   /** Whose this access is. */
   async account(token: string): Promise<DriveAccount> {
@@ -225,6 +232,7 @@ export class DriveApi {
     maxBytes: number,
   ): Promise<Reply> {
     const request = new AbortController();
+    this.underWay.add(request);
     const timer = setTimeout(() => request.abort(), limit);
     try {
       const response = await this.deps.fetch(url, {
@@ -241,6 +249,7 @@ export class DriveApi {
       throw new DriveError(this.deps.isOnline() ? 'failed' : 'offline');
     } finally {
       clearTimeout(timer);
+      this.underWay.delete(request);
       request.abort();
     }
   }

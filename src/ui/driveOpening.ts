@@ -15,10 +15,9 @@ async function linkedDrive(): Promise<DriveFile | null> {
 
 /** Null when the app can open right away; else where to leave for first, or null when to stay after all. */
 export function driveOpening(onWaiting: () => void): Promise<string | null> | null {
-  const { offered, automatic, disconnecting } = driveServices();
-  // Without the marker nothing is linked, or the first agreement is still to come: the app takes care of that,
-  // and of a link the user has given up.
-  if (!offered || disconnecting.is() || syncMarker(browserStorage().storage).read() === null) return null;
+  const { offered, automatic } = driveServices();
+  // Without the marker nothing is linked, or the first agreement is still to come: the app takes care of that.
+  if (!offered || syncMarker(browserStorage().storage).read() === null) return null;
   if (automatic.step(true) !== 'redirect') return null;
   let late = false;
   const limit = new Promise<null>((resolve) => {

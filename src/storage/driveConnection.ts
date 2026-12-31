@@ -2,17 +2,16 @@ import type { AutomaticSignIn } from './automaticSignIn';
 import type { DriveAccess, DriveAccount } from './driveAccess';
 import { DriveError, type DriveApi } from './driveApi';
 import { openDriveFile, type DriveFile } from './driveFile';
-import type { Disconnecting } from './disconnecting';
 import { RETURN_MS } from './driveRenewal';
 import { beginSignIn, type SignInDeps, type SignInRequest, type SignInReturn } from './driveSignIn';
 import { leavePage, type LeavingPage } from './leavingPage';
-import type { LinkedFileSync } from './linkedFileSync';
+import { retryDelay, type LinkedFileSync } from './linkedFileSync';
 import type { LinkTarget } from './linkTarget';
 
 export interface DriveConnectionState {
   /**
    * `leaving`: the browser is on its way to Google after a click; `renewing`: without one. `finishing`: Google has let
-   * the user in, the file is being opened. `disconnecting`: a request under way has to end first.
+   * the user in after a click, the file is being opened. `disconnecting`: the browser is forgetting the link.
    */
   phase: 'idle' | 'leaving' | 'renewing' | 'finishing' | 'disconnecting';
   /** Only a click of the user renews the access. */
@@ -43,7 +42,6 @@ export interface DriveConnectionDeps {
   signIn: SignInDeps;
   access: DriveAccess;
   automatic: AutomaticSignIn;
-  disconnecting: Disconnecting;
   api: DriveApi;
   sync: LinkedFileSync<LinkTarget>;
   isOnline: () => boolean;
@@ -54,8 +52,8 @@ export interface DriveConnectionDeps {
   onReturned: (outcome: ConnectOutcome) => void;
 }
 
-// After a request that failed right after the sign-in.
-const RETRY_MS = 30_000;
+// After a click nothing can be typed on the page, so a slow connection gets the time an automatic renewal must not take.
+const CLICK_LEAVING_MS = 30_000;
 const IDLE: DriveConnectionState = { phase: 'idle', needsUser: false, other: null };
 
 /**
@@ -67,7 +65,7 @@ export class DriveConnection {
   private readonly listeners = new Set<() => void>();
   private started = false;
   private looking = false;
-  private disconnects = 0;
+  private failures = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly deps: DriveConnectionDeps) {}
@@ -98,16 +96,16 @@ export class DriveConnection {
     }
     const { token, expiresAt, switchTo } = returned;
     const stored = access.write({ token, expiresAt, account: null });
-    const outcome = stored ? await this.finish(byUser, switchTo) : 'notStored';
-    if (byUser) this.deps.onReturned(outcome);
+    // Renewed without the user: whose the access is, is found out as quietly.
+    if (!byUser) await this.look(() => false, '');
+    else this.deps.onReturned(stored ? await this.finish(true, switchTo) : 'notStored');
   }
 
   /** The user's click. Leaves for Google, unless the access is still here. */
   async connect(returnTo: string): Promise<ConnectOutcome> {
-    const { access, disconnecting } = this.deps;
+    const { access } = this.deps;
     const obstacle = this.obstacle();
     if (obstacle) return obstacle;
-    if (disconnecting.is() && !(await this.finishDisconnecting())) return 'failed';
     const linked = await this.linkedFile();
     if (this.state.other) access.clear();
     // The file could not be opened after the last sign-in: there is no need for another one.
@@ -126,7 +124,7 @@ export class DriveConnection {
   private signIn(request: Omit<SignInRequest, 'mode'>): ConnectOutcome {
     const url = beginSignIn(this.deps.signIn, { mode: 'click', ...request });
     if (url === null) return 'notStored';
-    this.leave(url, 'leaving');
+    this.leave(url, true);
     return 'left';
   }
 
@@ -152,27 +150,22 @@ export class DriveConnection {
   }
 
   /**
-   * Forgets the access and the account in this browser. The file, the data here and other browsers stay. False when
-   * the browser refused to forget the link; it is tried again at every look, and nothing is sent to Google meanwhile.
+   * Forgets the access, the account and the link in this browser; the file, the data here and other browsers stay.
+   * What must never be undone needs no write the browser could refuse: without the access nothing is sent, and
+   * without the memory of the renewal nothing signs in by itself, also when the page is closed right now. False when
+   * the browser refused to forget the link: it then waits for a click of the user, to sign in or to disconnect again.
    */
   async disconnect(): Promise<boolean> {
-    // All of this at once: the page may be closed while the link waits for a request under way.
-    this.deps.access.clear();
-    this.deps.automatic.forget();
-    this.deps.disconnecting.begin();
-    this.disconnects += 1;
+    const { access, automatic, api, sync } = this.deps;
+    access.clear();
+    automatic.forget();
+    // A request under way would hold the link for as long as it takes, a large upload for minutes.
+    api.stop();
     clearTimeout(this.timer);
     this.publish({ ...IDLE, phase: 'disconnecting' });
-    const done = await this.finishDisconnecting();
+    // The user may have linked a file on the disk since.
+    const done = await sync.unlink((target) => target.kind === 'drive');
     this.publish(IDLE);
-    return done;
-  }
-
-  private async finishDisconnecting(): Promise<boolean> {
-    const { disconnecting, sync } = this.deps;
-    // Another tab may have finished it, and the user may have linked something since.
-    const done = await sync.unlink((target) => target.kind === 'drive' && disconnecting.is());
-    if (done) disconnecting.end();
     return done;
   }
 
@@ -191,11 +184,7 @@ export class DriveConnection {
   }
 
   private async renew(isSafe: () => boolean, returnTo: string): Promise<void> {
-    const { access, automatic, disconnecting } = this.deps;
-    if (disconnecting.is()) {
-      await this.finishDisconnecting();
-      return;
-    }
+    const { access, automatic } = this.deps;
     const linked = await this.linkedFile();
     if (!linked) {
       this.update({ needsUser: false, other: null });
@@ -211,11 +200,9 @@ export class DriveConnection {
     clearTimeout(this.timer);
     if (step === 'wait') this.lookAfter(RETURN_MS);
     if (step !== 'redirect') return;
-    // The user may disconnect while Google is being checked.
-    const { disconnects } = this;
-    const stillSafe = () => isSafe() && this.disconnects === disconnects;
-    const url = await automatic.attempt(stillSafe, { returnTo, email: linked.email });
-    if (url !== null) this.leave(url, 'renewing');
+    // Asked again after the check of Google: the user may have opened a form or disconnected meanwhile.
+    const url = await automatic.attempt(isSafe, { returnTo, email: linked.email });
+    if (url !== null) this.leave(url, false);
   }
 
   private lookAfter(delay: number): void {
@@ -223,21 +210,25 @@ export class DriveConnection {
     this.timer = setTimeout(() => void this.look(() => false, ''), delay);
   }
 
-  private leave(url: string, phase: 'leaving' | 'renewing'): void {
-    this.update({ phase });
-    leavePage(this.deps.page, url, () => {
+  private leave(url: string, byUser: boolean): void {
+    this.update({ phase: byUser ? 'leaving' : 'renewing' });
+    const stayed = (why: 'back' | 'silent') => {
       this.deps.automatic.gaveUp(url);
       this.update({ phase: 'idle' });
+      // The page was taken away from the user for it, so it owes them a word.
+      if (byUser) this.deps.onReturned(why === 'back' ? 'cancelled' : 'failed');
       void this.look(() => false, '');
-    });
+    };
+    leavePage(this.deps.page, url, stayed, byUser ? CLICK_LEAVING_MS : undefined);
   }
 
   /**
    * Google let the user in: finds out who it is, and gives the engine the file, or the access to the one it has.
-   * `switchTo`: the account the user chose instead of the one with the data.
+   * `byUser`: after a click, so the page says that it is working; without one it stays as it is. `switchTo`: the
+   * account the user chose instead of the one with the data.
    */
   private async finish(byUser: boolean, switchTo: string | null = null): Promise<ConnectOutcome> {
-    const outcome = await this.whileFinishing(async () => {
+    const work = async (): Promise<ConnectOutcome> => {
       const { access, api, automatic, sync } = this.deps;
       const held = access.read();
       if (!held) return 'failed';
@@ -259,16 +250,23 @@ export class DriveConnection {
       // Disconnected in another tab meanwhile.
       access.clear();
       return 'cancelled';
-    });
-    // Whose the access is could not be found out, and the engine sends nothing until then.
-    if (outcome === 'failed' || outcome === 'offline') this.lookAfter(RETRY_MS);
+    };
+    const outcome = await (byUser ? this.whileFinishing(work) : this.attempt(work));
+    // Whose the access is could not be found out, and the engine sends nothing until then: asked again ever less
+    // often, as the engine does with a file out of reach.
+    const failed = outcome === 'failed' || outcome === 'offline';
+    if (failed) this.lookAfter(retryDelay(this.failures));
+    this.failures = failed ? this.failures + 1 : 0;
     return outcome;
   }
 
   private async open(account: DriveAccount): Promise<ConnectOutcome> {
-    const file = await openDriveFile(this.deps.api, account);
+    const { access, api, sync } = this.deps;
+    const file = await openDriveFile(api, account);
+    // Looked at when the link's turn comes: after a disconnection in another tab meanwhile it must not come back.
+    const linked = await sync.connect(file, false, () => access.tokenFor(account.id) !== null);
+    if (!linked) return 'cancelled';
     this.update({ other: null, needsUser: false });
-    await this.deps.sync.connect(file, false);
     return this.settled();
   }
 
@@ -279,12 +277,20 @@ export class DriveConnection {
   private async whileFinishing(work: () => Promise<ConnectOutcome>): Promise<ConnectOutcome> {
     this.update({ phase: 'finishing' });
     try {
+      return await this.attempt(work);
+    } finally {
+      this.update({ phase: 'idle' });
+    }
+  }
+
+  private async attempt(work: () => Promise<ConnectOutcome>): Promise<ConnectOutcome> {
+    try {
       return await work();
     } catch (error) {
       const reason = error instanceof DriveError ? error.reason : 'failed';
+      // The access ended under the work, as after a disconnection in another tab.
+      if (reason === 'permission') return 'cancelled';
       return reason === 'offline' || reason === 'full' ? reason : 'failed';
-    } finally {
-      this.update({ phase: 'idle' });
     }
   }
 
