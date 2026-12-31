@@ -6,9 +6,9 @@ import { readInvoiceV1 } from './appDataV1';
 import { migrateDraftV1 } from './migrateV1';
 
 // Everything stays in this browser; the JSON backup is the way to move it or keep it safe.
-// Schema versions 3 to 5 share these keys, apart from the previous ones: an Invoo from before version 3, still open
+// Schema versions 3 to 6 share these keys, apart from the previous ones: an Invoo from before version 3, still open
 // in another tab, cannot read them and keeps saving under the previous keys, where it can no longer overwrite
-// anything of this version. Versions 4 and 5 need no keys of their own: an Invoo since version 3 recognises a higher
+// anything of this version. Versions 4 to 6 need no keys of their own: an Invoo since version 3 recognises a higher
 // version under its key, stops writing and asks for a reload.
 export const DATA_KEY = 'invoo.data.v3';
 export const BROKEN_DATA_KEY = 'invoo.data.v3.broken';

@@ -2,6 +2,7 @@ import type { CatalogItem, Invoice, InvoiceItem, Party } from './invoice';
 import { markDateProblem, type InvoiceMark } from './invoiceMark';
 import { filledItems } from './invoiceTotals';
 import { LIMITS } from './limits';
+import { withoutReverseCharge } from './vatTreatment';
 
 /** The lists a save touches; the stored data has more fields, which every function here keeps as they are. */
 export interface InvoiceRecords {
@@ -63,7 +64,8 @@ function upsertCatalog(catalog: CatalogItem[], items: InvoiceItem[]): CatalogIte
 }
 
 /**
- * Saves the invoice by id (newest number first), without empty rows, and remembers its customer and items: with
+ * Saves the invoice by id (newest number first), without empty rows and, for a non-payer, with the reverse charge
+ * turned into 0 % (the total is the same), and remembers its customer and items: with
  * `create` as a new invoice, unpaid, not sent and not reminded; otherwise in place of the one with its id, whose
  * paid, sent and reminded state stays as it was. An edit of an invoice that is no longer among the saved ones
  * (another tab deleted it meanwhile) puts it back with the state the edit holds. Throws the Czech saveProblem when
@@ -75,10 +77,11 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
   const previous = data.invoices.find((i) => i.id === invoice.id);
   const copy = structuredClone(invoice);
   const state = create ? { paid: false, paidAt: null, sentAt: null, remindedAt: null } : (previous ?? copy);
+  const items = filledItems(copy.items);
   const saved: Invoice = {
     ...copy,
     number: copy.number.trim(),
-    items: filledItems(copy.items),
+    items: copy.supplier.vatPayer ? items : withoutReverseCharge(items),
     savedAt: now,
     paid: state.paid,
     paidAt: state.paidAt,
@@ -94,6 +97,22 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
     customers: upsertCustomer(data.customers, saved.customer),
     items: upsertCatalog(data.items, saved.items),
   };
+}
+
+/**
+ * Whose supplier gave a catalog entry its 0 %, judged by the invoice saved last with this description. 'unknown' when
+ * there is none, or its item is not the one the entry holds (the invoice that wrote it is gone or was changed).
+ */
+export function zeroRateOrigin(entry: CatalogItem, invoices: Invoice[]): 'payer' | 'nonPayer' | 'unknown' {
+  const sameDescription = (item: InvoiceItem) => norm(item.description) === norm(entry.description);
+  const latest = invoices
+    .filter((invoice) => invoice.items.some(sameDescription))
+    .reduce<Invoice | undefined>((best, next) => (best && best.savedAt >= next.savedAt ? best : next), undefined);
+  const item = latest?.items.find(sameDescription);
+  const written =
+    item?.unit === entry.unit && item.unitPriceCents === entry.unitPriceCents && item.vatRate === entry.vatRate;
+  if (!latest || !written) return 'unknown';
+  return latest.supplier.vatPayer ? 'payer' : 'nonPayer';
 }
 
 export function deleteInvoice<T extends InvoiceRecords>(data: T, id: string): T {

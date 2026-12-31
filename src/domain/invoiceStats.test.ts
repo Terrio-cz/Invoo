@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureDiscounted, fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
+import { fixtureDiscounted, fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
 import type { Invoice } from './invoice';
 import { invoiceStats } from './invoiceStats';
 
@@ -66,5 +66,9 @@ describe('invoiceStats', () => {
 
   it('counts an invoice after its discounts', () => {
     expect(invoiceStats([fixtureDiscounted()], '2026-10-30').yearCents).toBe(765_720);
+  });
+
+  it('counts a reverse charge item without VAT', () => {
+    expect(invoiceStats([fixtureReverseCharge()], '2026-10-30').yearCents).toBe(936_720);
   });
 });

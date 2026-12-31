@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
+import { fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
 import type { Invoice } from './invoice';
 import { vatTurnover } from './vatTurnover';
 
@@ -34,6 +34,10 @@ describe('vatTurnover', () => {
     expect(vatTurnover([paid], ICO, '2026-12-30').current.cents).toBe(10_000_000);
   });
 
+  it('counts the reverse charge base', () => {
+    expect(vatTurnover([fixtureReverseCharge()], ICO, '2026-12-30').current.cents).toBe(805_500);
+  });
+
   it('counts an invoice after its discount', () => {
     const discounted = invoice(10_000_000, { discount: { kind: 'percent', basisPoints: 1_000 } });
     expect(vatTurnover([discounted], ICO, '2026-12-30').current.cents).toBe(9_000_000);
@@ -55,7 +59,7 @@ describe('vatTurnover', () => {
 
   it('leaves out another IČO and counts a blank or spaced one', () => {
     const invoices = [
-      invoice(1, { supplier: supplierWith('12345679') }),
+      invoice(1, { supplier: supplierWith('98765434') }),
       invoice(20, { supplier: supplierWith('') }),
       invoice(300, { supplier: supplierWith(`${ICO.slice(0, 3)} ${ICO.slice(3, 5)} ${ICO.slice(5)}`) }),
     ];

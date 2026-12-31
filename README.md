@@ -13,10 +13,17 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
 - neplátce i plátce DPH: sazby 21 %, 12 % a 0 % u položek, na faktuře „Daňový doklad“, DUZP, DIČ obou stran a rozpis
   základu a DPH podle sazeb
 - částky se počítají přesně v haléřích, DPH se zaokrouhluje jednou za každou sazbu
+- přenesená daňová povinnost (PDP) v tuzemsku: plátce DPH ji vybere u položky místo sazby, na jedné faktuře může být
+  s běžnými položkami. Položka přidá jen základ bez DPH, v rozpisu stojí zvlášť od 0 % v řádku „Daň odvede zákazník
+  (PDP)“ a QR platba nese skutečnou částku k úhradě. Sazbu ani výši daně Invoo u ní neuvádí. Bez českého DIČ odběratele
+  fakturu neuloží (§ 29 odst. 1 písm. d), odst. 2 písm. c) a odst. 3 písm. e), § 92a až 92f zákona č. 235/2004 Sb.,
+  [znění pro roky 2026 a 2027](https://www.zakonyprolidi.cz/cs/2004-235)). Co Invoo nedělá: neověří, že je odběratel
+  zveřejněný jako plátce DPH (§ 92a odst. 6), neposoudí, jestli plnění do režimu patří, nehlídá hranici 100 000 Kč
+  u vybraného zboží a neuvádí kód předmětu plnění ani nepřipraví kontrolní hlášení. Dodání do EU a třetích zemí neřeší
 - sleva v procentech nebo v Kč u položky (z celého řádku, ne z ceny za kus) i z celé faktury; nejdřív se odečtou slevy
   položek, sleva z faktury se počítá až ze součtu zlevněných řádků. U plátce DPH je sleva v Kč bez DPH a sleva
-  z faktury se rozdělí mezi sazby poměrně podle základů, na haléř přesně. Na faktuře je sleva vidět: u položek ve
-  sloupci, z celé faktury pod nimi. Slevu vyšší než částka, ze které se odečítá, Invoo neuloží
+  z faktury se rozdělí mezi sazby a přenesenou daňovou povinnost poměrně podle základů, na haléř přesně. Na faktuře je
+  sleva vidět: u položek ve sloupci, z celé faktury pod nimi. Slevu vyšší než částka, ze které se odečítá, Invoo neuloží
 - QR Platba (SPD 1.0): IBAN se dopočítá z čísla účtu a ověří (modulo 11 a 97); bez platného účtu QR nevznikne a
   faktura řekne proč
 - číslování `RRRR-MM-NNN` navazuje na předchozí faktury, variabilní symbol se doplní z čísla
@@ -44,12 +51,12 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   programu (může to být i webová pošta) až po kliknutí na odkaz, adresu doplníš a e-mail odešleš tam
 - **Export pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo
   DUZP (faktury neplátce se řadí vždy podle data vystavení); sloupce jsou číslo, data vystavení, DUZP a splatnosti,
-  odběratel s IČO a DIČ, základ a DPH podle sazeb, částka neplátce, celkem, datum úhrady a stav; částky jsou v Kč
-  s desetinnou čárkou, stav platí ke dni exportu, u faktury zaplacené bez data zůstane datum úhrady prázdné;
-  faktury bez data se do exportu nedostanou a panel vyjmenuje nejvýš pět z nich. Text, který by tabulkový program mohl
-  převést na číslo, datum nebo pravdivostní hodnotu (třeba IČO s nulami, číslo faktury nebo název začínající číslicí),
-  nese neviditelný tabulátor, text začínající jako vzorec apostrof. V LibreOffice při otevření zvol UTF-8, oddělovač
-  středník a nezaškrtávej „Pole v uvozovkách jako text“. Export nenahrazuje zálohu
+  odběratel s IČO a DIČ, základ a DPH podle sazeb, základ v přenesené daňové povinnosti, částka neplátce, celkem, datum
+  úhrady a stav; částky jsou v Kč s desetinnou čárkou, stav platí ke dni exportu, u faktury zaplacené bez data
+  zůstane datum úhrady prázdné; faktury bez data se do exportu nedostanou a panel vyjmenuje nejvýš pět z nich. Text,
+  který by tabulkový program mohl převést na číslo, datum nebo pravdivostní hodnotu (třeba IČO s nulami, číslo faktury
+  nebo název začínající číslicí), nese neviditelný tabulátor, text začínající jako vzorec apostrof. V LibreOffice při
+  otevření zvol UTF-8, oddělovač středník a nezaškrtávej „Pole v uvozovkách jako text“. Export nenahrazuje zálohu
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
 - rozepsaná nová faktura přežije zavření stránky
 - data se můžou sama ukládat do souboru, který si připojíš, a při dalším otevření se z něj načíst; ve složce
@@ -87,7 +94,11 @@ Když máš uložené faktury a poslední záloha je starší než 30 dní (nebo
 v aplikaci připomene a nabídne stažení. **Připomenout později** připomínku ztiší na 7 dní; den kliknutí se ukládá pod
 vlastním klíčem `invoo.backupReminder.v1`, není součástí zálohy. Připomínka se netiskne.
 
-Záloha má verzi 5: faktura i její položka mohou nést slevu (`discount`), v setinách procenta
+Záloha má verzi 6: `vatRate` položky faktury i uložené položky je sazba `21`, `12` nebo `0`, nebo `"reverseCharge"`
+(přenesená daňová povinnost). Zálohy a uložená data verzí 1 až 5 ji nemají a načtou se dál se stejnými částkami;
+soubor, který ji nese ve starší verzi nebo na faktuře neplátce, Invoo odmítne.
+
+Od verze 5 faktura i její položka mohou nést slevu (`discount`), v setinách procenta
 `{"kind":"percent","basisPoints":1250}` (12,5 %), nebo v haléřích `{"kind":"amount","cents":5000}` (50 Kč); bez slevy
 údaj chybí. Zálohy a uložená data verzí 1 až 4 slevy nemají a načtou se dál se stejnými částkami.
 
@@ -102,9 +113,11 @@ jednou, i když je používá víc faktur (nejvýš 20 log). Loga se v záloze k
 jen PNG, JPEG nebo WebP, nejvýš 50 000 znaků, žádné SVG ani odkazy jinam. Zálohy a uložená data verze 2 (a 1) se
 načtou dál a dostanou vzhled Invoo bez barvy a loga, s patičkou.
 
-Data verzí 4 a 5 zůstávají pod klíčem `invoo.data.v3` (rozepsaná faktura `invoo.draft.v3`), klíč si jméno z verze 3
-nechal. Data verzí 3 a 4 se pod ním jen přečtou, jako verze 5 se zapíšou až s první změnou. Záložka s verzí Invoo, která zná
-jen data verze 3 nebo 4, pak pozná novější data, přestane ukládat a požádá o obnovení stránky, takže nová pole nesmaže.
+Data verzí 4 až 6 zůstávají pod klíčem `invoo.data.v3` (rozepsaná faktura `invoo.draft.v3`), klíč si jméno z verze 3
+nechal. Data verzí 3 až 5 se pod ním jen přečtou, jako verze 6 se zapíšou až s první změnou. Záložka s verzí Invoo,
+která zná jen data verze 3, 4 nebo 5, pak pozná novější data, přestane ukládat a požádá o obnovení stránky, takže
+uložená data nepřepíše. Rozepsanou fakturu s PDP by ale psaním ve svém prázdném formuláři nahradit mohla, proto záložky
+se starším Invoo obnov dřív, než ji začneš psát.
 
 Dřívější data z klíče `invoo.data.v2` se jen přečtou; při první uložené změně se zapíšou pod nový klíč a teprve potom
 se starý klíč odstraní (nevejdou-li se obě kopie vedle sebe, uvolní starý klíč místo předem a při neúspěchu se vrátí
@@ -220,10 +233,11 @@ Hlavní cesty aplikací (vystavení a uložení, tisk na jednu A4, záloha a obn
 v `e2e/` nad produkčním sestavením. Poprvé stáhni prohlížeč (`pnpm exec playwright install chromium`), potom stačí
 `pnpm test:browser`.
 
-Formát uložených dat má číslo verze (`version`, teď 5). Každá změna, kterou by už vydaná verze Invoo neuměla přečíst,
+Formát uložených dat má číslo verze (`version`, teď 6). Každá změna, kterou by už vydaná verze Invoo neuměla přečíst,
 musí číslo zvýšit: vyšší verzi starší Invoo pozná a nechá být, kdežto data, která jen nedokáže přečíst, otevřená
 záložka ignoruje a při dalším uložení přepíše. Číslo zvyšuje i každý přidaný údaj, který by starší verze při svém dalším
-uložení zahodila (proto vznikly verze 4 a 5).
+uložení zahodila (proto vznikly verze 4 a 5). Verze 6 přidala přenesenou daňovou povinnost jako další hodnotu
+`vatRate`, kterou by starší verze odmítla přečíst.
 
 Push do `main` nasadí aplikaci na GitHub Pages (`.github/workflows/pages.yml`). `public/CNAME` nese doménu `invoo.cz`;
 vlastní doménu je potřeba nastavit i v Settings → Pages a v DNS.

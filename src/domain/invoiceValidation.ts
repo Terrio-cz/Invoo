@@ -1,3 +1,4 @@
+import { isValidDic } from '../czech/dic';
 import { isIsoDate } from './dates';
 import type { Invoice, InvoiceItem, Party, SupplierSnapshot } from './invoice';
 import {
@@ -9,11 +10,13 @@ import {
   lineBeforeDiscountCents,
 } from './invoiceTotals';
 import { LIMITS } from './limits';
+import { usesReverseCharge } from './vatTreatment';
 
 export type ProblemField =
   | 'supplier'
   | 'customerName'
   | 'customer'
+  | 'customerDic'
   | 'items'
   | 'item'
   | 'itemDiscount'
@@ -70,6 +73,12 @@ export function findInvoiceProblem(invoice: Invoice): InvoiceProblem | null {
   if (!invoice.customer.name.trim()) return problem('Doplň název odběratele.', 'customerName');
   if (partyTooLong(invoice.customer)) {
     return problem(`Údaje odběratele mohou mít nejvýš ${LIMITS.text} znaků.`, 'customer');
+  }
+  if (usesReverseCharge(invoice) && !isValidDic(invoice.customer.dic)) {
+    return problem(
+      'Doplň české DIČ odběratele (CZ a 8 až 10 číslic). Bez něj nejde použít přenesená daňová povinnost.',
+      'customerDic',
+    );
   }
   if (!items.some((item) => item.description.trim())) return problem('Přidej aspoň jednu položku s popisem.', 'items');
   if (items.length > LIMITS.itemsPerInvoice) {

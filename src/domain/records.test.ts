@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAppData, type AppData } from '../storage/appData';
-import { fixtureInvoice, fixtureItem as item, fixtureProfile } from '../test/invoiceFixture';
+import { fixtureInvoice, fixtureItem as item, fixtureProfile, fixtureReverseCharge } from '../test/invoiceFixture';
 import { invoiceTotals } from './invoiceTotals';
 import { createBlankInvoice } from './newInvoice';
 import { parseAppData } from '../storage/appDataSchema';
@@ -15,6 +15,7 @@ import {
   saveProblem,
   setPaid,
   setSent,
+  zeroRateOrigin,
 } from './records';
 
 const invoice = (number: string, customer = 'Odběratel Test a.s.', ico = '00001121') =>
@@ -113,6 +114,23 @@ describe('saveInvoice', () => {
     data = { ...data, supplier: fixtureProfile({ vatPayer: true }) };
     const saved = data.invoices[0]!;
     expect(invoiceTotals(saved).totalCents).toBe(10_000);
+  });
+});
+
+describe('saveInvoice with a reverse charge item', () => {
+  it('stores it for a VAT payer as marked, and remembers it so', () => {
+    const data = saveInvoice(emptyAppData(), fixtureReverseCharge(), 'a');
+    expect(data.invoices[0]?.items.map((i) => i.vatRate)).toEqual([21, 12, 0, 'reverseCharge']);
+    expect(data.items.find((i) => i.description === 'Montáž')?.vatRate).toBe('reverseCharge');
+  });
+
+  it('stores it for a non-payer as 0 % with the same total, and remembers it so', () => {
+    const { supplier } = fixtureReverseCharge();
+    const nonPayer = fixtureReverseCharge({ supplier: { ...supplier, vatPayer: false } });
+    const data = saveInvoice(emptyAppData(), nonPayer, 'a');
+    expect(data.invoices[0]?.items.map((i) => i.vatRate)).toEqual([21, 12, 0, 0]);
+    expect(data.items.find((i) => i.description === 'Montáž')?.vatRate).toBe(0);
+    expect(invoiceTotals(data.invoices[0]!).totalCents).toBe(805_500);
   });
 });
 
@@ -242,5 +260,24 @@ describe('a new invoice next to the saved ones', () => {
     const edited = saveInvoice(second, { ...issued, note: 'úprava' }, 'c', false);
     expect(edited.invoices.map((i) => i.note)).toEqual(['', 'úprava']);
     expect(saveProblem(second, { ...issued, note: 'úprava' }, false)).toBeNull();
+  });
+});
+
+describe('zeroRateOrigin', () => {
+  const entry = { description: 'Vývoj', unit: 'ks', unitPriceCents: 10_000, vatRate: 0 as const };
+  const saved = (savedAt: string, vatPayer: boolean, unitPriceCents = 10_000) =>
+    fixtureInvoice({
+      savedAt,
+      supplier: { ...fixtureInvoice().supplier, vatPayer },
+      items: [item(' vývoj ', '1', unitPriceCents)],
+    });
+
+  it.each([
+    ['the newest writer is a non-payer', [saved('2026-02', false), saved('2026-01', true)], 'nonPayer'],
+    ['a payer saved it after a non-payer', [saved('2026-01', false), saved('2026-02', true)], 'payer'],
+    ['only an older invoice at another price is left', [saved('2026-01', false, 9_000)], 'unknown'],
+    ['no invoice holds it', [], 'unknown'],
+  ])('answers when %s', (_case, invoices, expected) => {
+    expect(zeroRateOrigin(entry, invoices)).toBe(expected);
   });
 });

@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { largestBackup } from './largestBackup';
-import { fillInvoiceDiscount, fillNewInvoice, restoreBackup, saveInvoice, saveSupplier } from './forms';
+import { fillInvoiceDiscount, fillNewInvoice, mixedItems, restoreBackup, saveInvoice, saveSupplier } from './forms';
 import { expectOneA4Page } from './pdf';
 import { expect, test } from './test';
 
@@ -99,6 +99,24 @@ test('a VAT payer invoice prints its discounts and the VAT recap after them on o
   await expectOneA4Page(page);
 });
 
+test('a mixed invoice prints the reverse charge apart from 0 % with the mandatory text on one A4 page', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await saveSupplier(page, { dic: 'CZ90000005' });
+  await fillNewInvoice(page, mixedItems, { dic: 'CZ90000005' });
+  await fillInvoiceDiscount(page, { number: '10', kind: '%' });
+  await saveInvoice(page);
+
+  const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+  await expect(paper.getByRole('row', { name: /^Montáž/ })).toContainText(/PDP\s*10\s%\s*1\s800,00\sKč/);
+  await expect(paper.getByRole('row', { name: /^0 %/ })).toContainText(/90,00\sKč\s*0,00\sKč/);
+  await expect(paper.getByRole('row', { name: /^Daň odvede zákazník \(PDP\)/ })).toHaveText(/\)1\s620,00\sKč$/);
+  await expect(paper.getByRole('row', { name: /^Celkem/ })).toContainText(/8\s055,00\sKč\s*1\s312,20\sKč/);
+  await expect(paper).toContainText('9 367,20 Kč');
+  await expectOneA4Page(page);
+});
+
 for (const template of ['invoo', 'klasik', 'minimal'] as const) {
   test(`the largest promised invoice prints as one A4 page: ${template}`, async ({ page }) => {
     await page.goto('./');
@@ -131,6 +149,35 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
     await expect(paper.getByRole('row', { name: /^Položka číslo.*10\s%/ })).toHaveCount(15);
     // 15 lines of 2 000,00 less 10 % are 27 000,00.
     await expect(paper).toContainText('-1 350,00 Kč');
+    await expect(paper).toContainText(longCustomer.name);
+    await expect(paper.getByText(/^Zaplaceno 10\./)).toBeVisible();
+    await expect(paper.getByRole('img', { name: 'QR Platba' })).toBeVisible();
+    await expectOneA4Page(page);
+  });
+
+  test(`the largest promised invoice with all four VAT groups prints as one A4 page: ${template}`, async ({ page }) => {
+    await page.goto('./');
+    await restoreBackup(
+      page,
+      largestBackup(template, {
+        paidAt: '2026-09-10',
+        customer: longCustomer,
+        discounts: true,
+        reverseCharge: true,
+      }),
+    );
+    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+    await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+
+    const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+    await expect(paper).toHaveAttribute('data-template', template);
+    await expect(paper.getByRole('row', { name: /^Položka číslo.*10\s%/ })).toHaveCount(15);
+    // 4 / 4 / 4 / 3 lines of 1 800,00 less 5 % are 6 840,00 three times and 5 130,00; VAT 1 436,40 and 820,80.
+    await expect(paper.getByRole('row', { name: /^21 %/ })).toContainText(/6\s840,00\sKč\s*1\s436,40\sKč/);
+    await expect(paper.getByRole('row', { name: /^12 %/ })).toContainText(/6\s840,00\sKč\s*820,80\sKč/);
+    await expect(paper.getByRole('row', { name: /^0 %/ })).toContainText(/6\s840,00\sKč\s*0,00\sKč/);
+    await expect(paper.getByRole('row', { name: /^Daň odvede zákazník/ })).toContainText(/5\s130,00\sKč/);
+    await expect(paper).toContainText('27 907,20 Kč');
     await expect(paper).toContainText(longCustomer.name);
     await expect(paper.getByText(/^Zaplaceno 10\./)).toBeVisible();
     await expect(paper.getByRole('img', { name: 'QR Platba' })).toBeVisible();
