@@ -81,7 +81,7 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
 
   const download = () => {
     const name = accountantFileName(period, by);
-    downloadText(accountantCsv(selected, todayIso()), name);
+    downloadText(accountantCsv(selected, todayIso()), name, 'text/csv;charset=utf-8');
     toast(`Export se stahuje jako ${name}.`);
   };
 

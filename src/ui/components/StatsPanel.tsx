@@ -4,6 +4,7 @@ import { formatCzkRound } from '../../domain/money';
 import { savedProfile } from '../../domain/supplierProfile';
 import { czechPlural, INVOICES } from '../czechPlural';
 import { useStore } from '../StoreProvider';
+import { IncomeSummary } from './IncomeSummary';
 import { PaymentStats } from './PaymentStats';
 import { VatTurnover } from './VatTurnover';
 
@@ -22,40 +23,45 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
   const stats = invoiceStats(invoices, today);
   const highest = Math.max(1, ...stats.months.map((m) => m.cents));
 
+  const profile = savedProfile(data);
+
   return (
-    <section className="card stats-panel" aria-labelledby="stats-title">
-      <h2 className="card__title" id="stats-title">
-        Statistiky
-      </h2>
-      <p className="stats-panel__year">
-        Rok {today.slice(0, 4)}: <strong>{formatCzkRound(stats.yearCents)}</strong>,{' '}
-        {czechPlural(stats.yearCount, INVOICES)}
-      </p>
-      <ol className="stats-panel__months" aria-label="Fakturováno za posledních 12 měsíců">
-        {stats.months.map((m) => (
-          <li key={m.month} title={`${monthLabel(m.month)}: ${formatCzkRound(m.cents)}`}>
-            <span
-              className="stats-panel__bar"
-              style={{ height: `${Math.max(0, Math.round((m.cents / highest) * 100))}%` }}
-            />
-            <span className="stats-panel__month">{monthLabel(m.month)}</span>
-            <span className="visually-hidden">{formatCzkRound(m.cents)}</span>
-          </li>
-        ))}
-      </ol>
-      <VatTurnover invoices={invoices} profile={savedProfile(data)} today={today} />
-      <h3 className="stats-panel__subtitle">Největší odběratelé</h3>
-      <ul className="stats-panel__customers">
-        {stats.customers.slice(0, TOP_CUSTOMERS).map((c) => (
-          <li key={c.key}>
-            <span>{c.name || 'Bez názvu'}</span>
-            <span className="num">
-              {formatCzkRound(c.cents)} · {czechPlural(c.count, INVOICES)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <PaymentStats invoices={invoices} />
-    </section>
+    <>
+      <section className="card stats-panel" aria-labelledby="stats-title">
+        <h2 className="card__title" id="stats-title">
+          Statistiky
+        </h2>
+        <p className="stats-panel__year">
+          Rok {today.slice(0, 4)}: <strong>{formatCzkRound(stats.yearCents)}</strong>,{' '}
+          {czechPlural(stats.yearCount, INVOICES)}
+        </p>
+        <ol className="stats-panel__months" aria-label="Fakturováno za posledních 12 měsíců">
+          {stats.months.map((m) => (
+            <li key={m.month} title={`${monthLabel(m.month)}: ${formatCzkRound(m.cents)}`}>
+              <span
+                className="stats-panel__bar"
+                style={{ height: `${Math.max(0, Math.round((m.cents / highest) * 100))}%` }}
+              />
+              <span className="stats-panel__month">{monthLabel(m.month)}</span>
+              <span className="visually-hidden">{formatCzkRound(m.cents)}</span>
+            </li>
+          ))}
+        </ol>
+        <VatTurnover invoices={invoices} profile={profile} today={today} />
+        <h3 className="stats-panel__subtitle">Největší odběratelé</h3>
+        <ul className="stats-panel__customers">
+          {stats.customers.slice(0, TOP_CUSTOMERS).map((c) => (
+            <li key={c.key}>
+              <span>{c.name || 'Bez názvu'}</span>
+              <span className="num">
+                {formatCzkRound(c.cents)} · {czechPlural(c.count, INVOICES)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <PaymentStats invoices={invoices} />
+      </section>
+      <IncomeSummary invoices={invoices} profile={profile} today={today} />
+    </>
   );
 }

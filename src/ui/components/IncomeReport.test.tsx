@@ -1,0 +1,50 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { incomeSummary } from '../../domain/incomeSummary';
+import type { Invoice } from '../../domain/invoice';
+import { fixtureInvoice, fixtureItem, fixtureProfile } from '../../test/invoiceFixture';
+import { IncomeReport } from './IncomeReport';
+
+function paid(cents: number, overrides: Partial<Invoice> = {}): Invoice {
+  return fixtureInvoice({ paid: true, paidAt: '2026-03-01', items: [fixtureItem('Práce', '1', cents)], ...overrides });
+}
+
+/** Text as read: the Czech number formats use non-breaking spaces. */
+function render(invoices: Invoice[], year = 2026): string {
+  return renderToStaticMarkup(
+    <IncomeReport
+      summary={incomeSummary(invoices, '00001121', year)}
+      rate={60}
+      profile={fixtureProfile()}
+      today="2026-12-31"
+    />,
+  ).replaceAll('\u00a0', ' ');
+}
+
+describe('IncomeReport', () => {
+  it('says the caps are unknown and shows no tax base for such a year', () => {
+    const html = render([paid(100_000, { paidAt: '2022-03-01' })], 2022);
+    expect(html).toContain('Stropy paušálu pro rok 2022 Invoo nemá ověřené');
+    expect(html).not.toContain('Odhad základu daně (');
+  });
+
+  it('names the cap and the year when the expenses reach it', () => {
+    expect(render([paid(300_000_000)])).toContain('Výdaje jsou na stropu 1 200 000,00 Kč pro rok 2026.');
+  });
+
+  it('shows the total of the invoices without a payment date', () => {
+    expect(render([paid(123_400, { paidAt: null })])).toContain('Celkem bez data úhrady: 1 234,00 Kč.');
+  });
+
+  it("shows the total of another supplier's invoices", () => {
+    const { supplier } = fixtureInvoice();
+    const other = { ...supplier, party: { ...supplier.party, ico: '90000005' } };
+    expect(render([paid(123_400, { supplier: other })])).toContain('Celkem s jiným IČO dodavatele: 1 234,00 Kč.');
+  });
+
+  it('explains a zero lump sum when refunds outweigh the income', () => {
+    const html = render([paid(-600_000)]);
+    expect(html).toContain('Vrácené platby převýšily příjmy');
+    expect(html).toContain('<dd>0,00 Kč</dd>');
+  });
+});

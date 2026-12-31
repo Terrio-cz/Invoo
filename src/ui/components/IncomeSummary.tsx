@@ -1,0 +1,88 @@
+import { useMemo, useRef, useState } from 'react';
+import { defaultIncomeYear, incomeSummary, incomeYears } from '../../domain/incomeSummary';
+import type { Invoice } from '../../domain/invoice';
+import { LUMP_SUM_RATES, type LumpSumRate } from '../../domain/lumpSum';
+import { formatCzk } from '../../domain/money';
+import type { SupplierProfile } from '../../domain/supplierProfile';
+import { downloadText } from '../../storage/backupFile';
+import { czechPlural, INVOICES } from '../czechPlural';
+import { incomeSummaryCsv, incomeSummaryFileName } from '../incomeSummaryCsv';
+import { printElement } from '../printElement';
+import { LUMP_SUM_ACTIVITY } from '../texts';
+import { Field } from './Field';
+import { IconDownload } from './Icons';
+import { IncomeReport } from './IncomeReport';
+import { useToast } from './Toast';
+import './incomeSummary.css';
+
+interface IncomeSummaryProps {
+  invoices: Invoice[];
+  profile: SupplierProfile | null;
+  today: string;
+}
+
+/** The yearly income for the tax return with the lump-sum estimate, collapsed until asked for. */
+export function IncomeSummary({ invoices, profile, today }: IncomeSummaryProps) {
+  const toast = useToast();
+  const panel = useRef<HTMLDetailsElement>(null);
+  const [year, setYear] = useState(() => defaultIncomeYear(today));
+  const [rate, setRate] = useState<LumpSumRate>(60);
+  const ico = profile?.party.ico ?? '';
+  const summary = useMemo(() => incomeSummary(invoices, ico, year), [invoices, ico, year]);
+  // The chosen year stays on offer when its last payment is unmarked.
+  const years = [...new Set([...incomeYears(invoices, today), year])].sort((a, b) => b - a);
+
+  const download = () => {
+    const name = incomeSummaryFileName(year);
+    downloadText(incomeSummaryCsv(summary, rate), name, 'text/csv;charset=utf-8');
+    toast(`Přehled se stahuje jako ${name}.`);
+  };
+
+  return (
+    <details className="card income-summary" ref={panel}>
+      <summary>Příjmy pro daňové přiznání</summary>
+      <div className="income-summary__controls">
+        <Field label="Rok" htmlFor="is-year">
+          <select id="is-year" className="input" value={year} onChange={(event) => setYear(Number(event.target.value))}>
+            {years.map((option) => (
+              <option key={option} value={option}>
+                {String(option).padStart(4, '0')}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Sazba paušálu" htmlFor="is-rate">
+          <select
+            id="is-rate"
+            className="input"
+            value={rate}
+            onChange={(event) => setRate(Number(event.target.value) as LumpSumRate)}
+          >
+            {LUMP_SUM_RATES.map((option) => (
+              <option key={option} value={option}>
+                {option} %: {LUMP_SUM_ACTIVITY[option]}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <p className="visually-hidden" role="status">
+        Rok {year}: {czechPlural(summary.counted.entries.length, INVOICES)}, {formatCzk(summary.counted.cents)}
+      </p>
+      <IncomeReport summary={summary} rate={rate} profile={profile} today={today} />
+      <div className="income-summary__actions">
+        <button
+          type="button"
+          className="btn btn--primary"
+          onClick={() => panel.current && printElement(panel.current, `Přehled příjmů ${year}`)}
+        >
+          Vytisknout nebo uložit PDF
+        </button>
+        <button type="button" className="btn btn--outline" onClick={download}>
+          <IconDownload />
+          Stáhnout přehled CSV
+        </button>
+      </div>
+    </details>
+  );
+}

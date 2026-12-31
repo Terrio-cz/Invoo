@@ -62,6 +62,13 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   limitu i nad 2 536 500 Kč, kdy se plátcem stává hned následující den (§ 4a, § 6 a lhůta pro přihlášku podle § 94
   odst. 1 zákona č. 235/2004 Sb.); překročený limit z loňska zůstane zobrazený i v novém roce; počítá jen faktury
   vystavené v Invoo podle data vystavení, faktury s jiným IČO dodavatele vynechá, není to daňová rada
+- **Příjmy pro daňové přiznání** v přehledu faktur: za vybraný rok sečte faktury označené jako zaplacené podle data
+  úhrady (ne vystavení), u faktur plátce DPH bez DPH, u neplátce celé, a odhadne výdaje paušálem 80, 60, 40 nebo 30 %
+  se stropem 1 600 000, 1 200 000, 800 000 nebo 600 000 Kč a dílčí základ daně před odpočty. Stropy jsou ověřené pro
+  roky 2023 až 2027, pro jiný rok se výdaje ani základ nepočítají. Zaplacené bez data úhrady a s jiným IČO dodavatele
+  vypíše zvlášť se součtem a nezapočítá. Přehled jde vytisknout nebo uložit do PDF a stáhnout jako CSV. Nezná přijaté
+  zálohy, hotovost, částečné úhrady ani příjmy mimo Invoo, počítá jednou sazbou z celého příjmu, nepočítá daň ani
+  pojistné a není to daňová rada (§ 5 odst. 1 a § 7 odst. 7 a 8 zákona č. 586/1992 Sb.)
 
 ## Soukromí
 
