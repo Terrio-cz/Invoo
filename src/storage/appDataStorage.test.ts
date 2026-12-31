@@ -108,6 +108,7 @@ describe('loadAppData', () => {
       storedText: JSON.stringify(emptyAppData()),
       previousText: null,
       olderAside: false,
+      nothingStored: true,
       newer: false,
     });
     expect(snapshot(storage)).toEqual({ [DATA_KEY]: JSON.stringify(emptyAppData()) });

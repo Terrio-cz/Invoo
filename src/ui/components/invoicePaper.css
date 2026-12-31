@@ -1,0 +1,31 @@
+/* Imported text without a space wraps inside the paper. Only the cells that hold free text: `anywhere` shrinks the
+   min-content width, which would let headings and amounts break elsewhere. */
+.paper__number,
+.paper__parties > div,
+.paper__items td:first-child,
+.paper__qr > div:last-child,
+.paper__note,
+.paper__foot > span {
+  overflow-wrap: anywhere;
+}
+
+/* A long number wraps in the room beside the heading instead of squeezing it under itself. */
+.paper__heading {
+  flex-shrink: 0;
+}
+
+/* The amount cells never wrap, so a long unit wraps in a box of its own; a unit of ordinary words stays on one line
+   (`break-word`, unlike `anywhere`, keeps it whole when the column is squeezed). */
+.paper__unit {
+  display: inline-block;
+  width: max-content;
+  max-width: 12em;
+  white-space: normal;
+  overflow-wrap: break-word;
+  vertical-align: top;
+}
+
+/* A printed payment line without an account starts with the variable symbol; the capital exists only in print. */
+.paper__vs-first::first-letter {
+  text-transform: uppercase;
+}

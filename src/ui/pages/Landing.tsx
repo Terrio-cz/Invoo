@@ -18,7 +18,7 @@ const FEATURES = [
   {
     icon: <IconShield />,
     title: 'Data jen u tebe',
-    text: 'Faktury, odběratelé i tvoje údaje zůstávají v prohlížeči na tvém zařízení. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.',
+    text: 'Faktury, odběratelé i tvoje údaje zůstávají v prohlížeči na tvém zařízení, případně v souboru, který si připojíš. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.',
   },
   {
     icon: <IconEye />,
@@ -59,11 +59,11 @@ const FAQ = [
   },
   {
     q: 'Kde jsou moje faktury uložené?',
-    a: 'Jen v prohlížeči na tvém zařízení. Faktury se nikam neposílají. Když si vyžádáš údaje z ARES, odejde do tohoto registru zadané IČO a nic jiného.',
+    a: 'V prohlížeči na tvém zařízení, a když chceš, i v souboru, který si připojíš v nastavení. Invoo faktury nikam neposílá. Když si vyžádáš údaje z ARES, odejde do tohoto registru zadané IČO a nic jiného.',
   },
   {
     q: 'Co když změním počítač nebo prohlížeč?',
-    a: 'Stáhni si v nastavení zálohu do souboru a v novém prohlížeči ji obnov. Stejně se chráníš i pro případ, že si smažeš data prohlížeče.',
+    a: 'Stáhni si v nastavení zálohu do souboru a v novém prohlížeči ji obnov. V Chromu a Edgi na počítači si můžeš připojit soubor ve složce synchronizované s cloudem a data se přenášejí sama. Stejně se chráníš i pro případ, že si smažeš data prohlížeče.',
   },
   {
     q: 'Jsem plátce DPH. Poradí si s tím?',

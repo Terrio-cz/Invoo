@@ -17,6 +17,7 @@ import { ReminderCard } from '../components/ReminderCard';
 import { StatusChip } from '../components/StatusChip';
 import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
+import { useLoadHold } from '../LinkedFileProvider';
 import { paymentReminder } from '../paymentReminder';
 import { navigate, toHash } from '../router';
 import { useStore } from '../StoreProvider';
@@ -33,6 +34,9 @@ export function InvoiceDetail({ id }: { id: string }) {
   const [remindedUsed, setRemindedUsed] = useState(false);
   const invoice = data.invoices.find((item) => item.id === id);
   const [editing, setEditing] = useState<InvoiceMark | null>(null);
+  // The open date form was filled from the current data, so newer data from the linked file waits for it. A form
+  // whose invoice is gone is not shown any more, and must not keep the data waiting.
+  useLoadHold(invoice !== undefined && editing !== null);
   const [lostForms, setLostForms] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   useDocumentTitle(invoice ? `Faktura ${invoice.number}` : 'Faktura nenalezena');
@@ -103,8 +107,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   });
 
   const remove = () => {
-    if (!window.confirm(`Smazat fakturu ${invoice.number}? Smaže se jen z tohoto prohlížeče a nejde to vrátit.`))
-      return;
+    if (!window.confirm(`Smazat fakturu ${invoice.number}? Nejde to vrátit.`)) return;
     const done = dispatch({ type: 'invoice/delete', id: invoice.id });
     toast(withStoredNote(`Faktura ${invoice.number} je smazaná.`, done));
     navigate({ name: 'faktury' });

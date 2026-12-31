@@ -1433,8 +1433,6 @@ select.sort {
 }
 
 .settings__side {
-  position: sticky;
-  top: calc(var(--header-h) + 12px);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -2230,8 +2228,7 @@ select.sort {
   }
 
   .editor__preview,
-  .detail__side,
-  .settings__side {
+  .detail__side {
     position: static;
   }
 

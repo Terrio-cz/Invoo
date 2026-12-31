@@ -19,6 +19,7 @@ import { AresLookup } from '../components/AresLookup';
 import { Field } from '../components/Field';
 import { IconDownload, IconShield, IconUpload } from '../components/Icons';
 import { InvoicePaper } from '../components/InvoicePaper';
+import { LinkedFileCard } from '../components/LinkedFileCard';
 import { SavedRecords } from '../components/SavedRecords';
 import { TemplatePicker } from '../components/TemplatePicker';
 import { useToast } from '../components/Toast';
@@ -27,6 +28,8 @@ import { LOGO_ERRORS, readLogoFile } from '../logoFile';
 import { onEnter } from '../onEnter';
 import { previewInvoice } from '../previewInvoice';
 import { navigate } from '../router';
+import { useLinkedFile, useLoadHold } from '../LinkedFileProvider';
+import { afterClearing, storedWhere } from '../linkedFileText';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
 import { useAresLookup } from '../useAresLookup';
@@ -69,9 +72,13 @@ export function Settings() {
     useStore();
   const toast = useToast();
   const storing = persistent && canWrite && !lastWriteFailed && !legacyBlocking;
-  const [saved] = useState(() => savedProfile(data) ?? emptyProfile());
+  const file = useLinkedFile();
+  const linkedName = 'name' in file.link ? file.link.name : null;
+  const saved = savedProfile(data) ?? emptyProfile();
+  const savedLogo = logoUrl(data.logos, saved.appearance.logoId);
   const [form, setForm] = useState<SupplierProfile>(saved);
-  const [logo, setLogo] = useState(() => logoUrl(data.logos, saved.appearance.logoId));
+  const [logo, setLogo] = useState(savedLogo);
+  const [followed, setFollowed] = useState({ profile: saved, logo: savedLogo });
   const [logoError, setLogoError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingRestore | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -89,9 +96,18 @@ export function Settings() {
     ares.start(form.party.ico, { showsDic: form.vatPayer, fill: (party) => patch({ party }) });
   const patchAppearance = (changes: Partial<InvoiceAppearance>) =>
     setForm((current) => ({ ...current, appearance: { ...current.appearance, ...changes } }));
-  const current = data.supplier ?? saved;
-  const dirty =
-    withoutLogoId(form) !== withoutLogoId(current) || logo !== logoUrl(data.logos, current.appearance.logoId);
+  const formHolds = (profile: SupplierProfile, itsLogo: string | null) =>
+    withoutLogoId(form) === withoutLogoId(profile) && logo === itsLogo;
+  const dirty = !formHolds(saved, savedLogo);
+  // The stored details were replaced under the page (linked file, another tab): an untouched form follows them.
+  if (withoutLogoId(followed.profile) !== withoutLogoId(saved) || followed.logo !== savedLogo) {
+    if (formHolds(followed.profile, followed.logo)) {
+      setForm(saved);
+      setLogo(savedLogo);
+    }
+    setFollowed({ profile: saved, logo: savedLogo });
+  }
+  useLoadHold(dirty);
   const banks =
     form.bankCode && !BANKS.some(([code]) => code === form.bankCode)
       ? [...BANKS, [form.bankCode, 'jiná banka'] as [string, string]]
@@ -132,7 +148,7 @@ export function Settings() {
     const today = todayIso();
     downloadBackup({ ...data, lastBackupAt: today }, today);
     dispatch({ type: 'backup/exported', at: today });
-    toast(`Záloha se stáhla jako ${backupFileName(today)}.`, 'happy');
+    toast(`Záloha se stahuje jako ${backupFileName(today)}.`, 'happy');
   };
 
   const clearFile = () => {
@@ -440,7 +456,8 @@ export function Settings() {
                 </p>
               ) : (
                 <p className="field__hint" id="s-logo-hint">
-                  PNG, JPEG nebo WebP do 5 MB, zmenší se samo. Zůstane jen v tomto prohlížeči a v záloze.
+                  PNG, JPEG nebo WebP do 5 MB, zmenší se samo. Zůstane jen v tomto prohlížeči, v záloze a v připojeném
+                  souboru.
                 </p>
               )}
             </div>
@@ -478,9 +495,8 @@ export function Settings() {
               Data a záloha
             </h2>
             <p>
-              {storing ? 'Všechno je uložené jen v tomhle prohlížeči' : 'Teď se nic neukládá'}:{' '}
-              {czechPlural(data.invoices.length, INVOICES)}, tvoje údaje, uložení odběratelé a položky. Když smažeš data
-              prohlížeče, zmizí. Zálohuj si je do souboru.
+              {storedWhere(file.link, storing)}: {czechPlural(data.invoices.length, INVOICES)}, tvoje údaje, uložení
+              odběratelé a položky. {afterClearing(file.link, storing)}
             </p>
             <p className="backup__last">
               {data.lastBackupAt
@@ -509,6 +525,7 @@ export function Settings() {
                   Soubor <strong>{pending.fileName}</strong>: {czechPlural(pending.data.invoices.length, INVOICES)},{' '}
                   {czechPlural(pending.data.customers.length, CUSTOMERS)}. Obnovit data? Přepíše to všechno, co je teď
                   uložené.
+                  {linkedName !== null ? ' Změní se i připojený soubor.' : null}
                   {canWrite || newer ? null : ' Přepíše to i původní nečitelná data: nejdřív si je nahoře stáhni.'}
                 </p>
                 <div className="restore__actions">
@@ -530,6 +547,8 @@ export function Settings() {
             ) : null}
             <p className="backup__last">Před obnovou si raději stáhni zálohu současných dat.</p>
           </section>
+
+          <LinkedFileCard support={file.support} sync={file.sync} link={file.link} replaced={file.replaced} />
 
           <AdSlot />
         </aside>

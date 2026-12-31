@@ -11,10 +11,21 @@ import { paperAppearance } from '../paperAppearance';
 import { Eyes } from './Eyes';
 import { QrCode } from './QrCode';
 import './discount.css';
+import './invoicePaper.css';
 
 /** A hint for a missing value: on screen only, a printed invoice never carries it. */
 function Placeholder({ text }: { text: string }) {
   return <span className="screen-only">{text}</span>;
+}
+
+/** A header cell; without its value the label stays off the printed invoice too. */
+function MetaCell({ label, value, missing = '…' }: { label: string; value: string; missing?: string }) {
+  return (
+    <div className={value ? undefined : 'screen-only'}>
+      <span>{label}</span>
+      <strong>{value || <Placeholder text={missing} />}</strong>
+    </div>
+  );
 }
 
 interface InvoicePaperProps {
@@ -40,8 +51,19 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
   const statesVat = reverseChargeCents === undefined || totals.rates.length > 0;
   const payment = paymentResult(invoice);
   const iban = czechAccountToIban(supplier.bankAccount);
+  // A missing value takes its label off the printed invoice with it; the screen keeps both.
+  const account = supplier.bankAccount.trim();
+  const symbol = invoice.variableSymbol;
+  const method = invoice.paymentMethod.trim();
+  const number = invoice.number.trim();
+  const note = invoice.note.trim();
+  const supplierIco = supplier.party.ico.trim();
+  const supplierDic = supplier.party.dic.trim();
+  const customerIco = customer.ico.trim();
+  const customerDic = customer.dic.trim();
   const items = filledItems(invoice.items);
   const hasItemDiscount = items.some((item) => item.discount);
+  const hasSupplier = supplier.party.name.trim() !== '';
   const hasCustomer = customer.name.trim() !== '';
   const zipCity = (zip: string, city: string) => `${zip} ${city}`.trim();
 
@@ -61,22 +83,22 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
               <p className="paper__kind">{payer ? 'Daňový doklad' : 'Neplátce DPH'}</p>
             </div>
           </div>
-          <div className="paper__number">
+          <div className={number ? 'paper__number' : 'paper__number screen-only'}>
             <span>Číslo dokladu</span>
-            <strong>{invoice.number || <Placeholder text="…" />}</strong>
+            <strong>{number || <Placeholder text="…" />}</strong>
           </div>
         </header>
 
         <section className="paper__parties">
-          <div className={supplier.party.name ? '' : 'is-empty'}>
+          <div className={hasSupplier ? '' : 'is-empty'}>
             <h3>Dodavatel</h3>
-            <strong>{supplier.party.name || <Placeholder text="Doplň své údaje v nastavení" />}</strong>
+            <strong>{hasSupplier ? supplier.party.name : <Placeholder text="Doplň své údaje v nastavení" />}</strong>
             {supplier.party.street ? <span>{supplier.party.street}</span> : null}
             {zipCity(supplier.party.zip, supplier.party.city) ? (
               <span>{zipCity(supplier.party.zip, supplier.party.city)}</span>
             ) : null}
-            {supplier.party.ico ? <span>IČO {supplier.party.ico}</span> : null}
-            {payer && supplier.party.dic ? <span>DIČ {supplier.party.dic}</span> : null}
+            {supplierIco ? <span>IČO {supplierIco}</span> : null}
+            {payer && supplierDic ? <span>DIČ {supplierDic}</span> : null}
             {supplier.email ? <span>{supplier.email}</span> : null}
           </div>
           <div className={hasCustomer ? '' : 'is-empty'}>
@@ -86,34 +108,17 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
             <span>
               {zipCity(customer.zip, customer.city) || (hasCustomer ? '' : <Placeholder text="PSČ a město" />)}
             </span>
-            {customer.ico ? <span>IČO {customer.ico}</span> : null}
-            {customer.dic ? <span>DIČ {customer.dic}</span> : null}
+            {customerIco ? <span>IČO {customerIco}</span> : null}
+            {customerDic ? <span>DIČ {customerDic}</span> : null}
           </div>
         </section>
 
         <section className={`paper__meta${payer ? ' paper__meta--payer' : ''}`}>
-          <div>
-            <span>Vystaveno</span>
-            <strong>{formatCzechDate(invoice.issueDate)}</strong>
-          </div>
-          {payer ? (
-            <div>
-              <span>DUZP</span>
-              <strong>{formatCzechDate(invoice.taxableSupplyDate)}</strong>
-            </div>
-          ) : null}
-          <div>
-            <span>Splatnost</span>
-            <strong>{formatCzechDate(invoice.dueDate)}</strong>
-          </div>
-          <div>
-            <span>Variabilní symbol</span>
-            <strong>{invoice.variableSymbol || <Placeholder text="…" />}</strong>
-          </div>
-          <div>
-            <span>Účet</span>
-            <strong>{supplier.bankAccount || <Placeholder text="doplň v nastavení" />}</strong>
-          </div>
+          <MetaCell label="Vystaveno" value={formatCzechDate(invoice.issueDate)} />
+          {payer ? <MetaCell label="DUZP" value={formatCzechDate(invoice.taxableSupplyDate)} /> : null}
+          <MetaCell label="Splatnost" value={formatCzechDate(invoice.dueDate)} />
+          <MetaCell label="Variabilní symbol" value={symbol} />
+          <MetaCell label="Účet" value={account} missing="doplň v nastavení" />
         </section>
 
         <table className="paper__items">
@@ -135,9 +140,16 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
             ) : (
               items.map((item) => (
                 <tr key={item.id}>
-                  <td>{item.description || <Placeholder text="Položka bez názvu" />}</td>
+                  <td>{item.description.trim() || <Placeholder text="Položka bez názvu" />}</td>
                   <td className="num">
-                    {formatQuantity(item.quantity)} {item.unit}
+                    {formatQuantity(item.quantity)}
+                    {/* No unit, no space: before an empty box it would keep the quantity off the column edge. */}
+                    {item.unit.trim() ? (
+                      <>
+                        {' '}
+                        <span className="paper__unit">{item.unit.trim()}</span>
+                      </>
+                    ) : null}
                   </td>
                   <td className="num">{formatCzk(item.unitPriceCents)}</td>
                   {payer ? <td className="num">{vatLabel(item.vatRate)}</td> : null}
@@ -217,23 +229,24 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
                   <strong>QR platba</strong>
                   <span>Naskenuj v aplikaci své banky.</span>
                   <span className="paper__iban">IBAN {formatIban(payment.request.iban)}</span>
-                  {invoice.paymentMethod ? <span>Způsob úhrady: {invoice.paymentMethod}</span> : null}
+                  {method ? <span>Způsob úhrady: {method}</span> : null}
                 </div>
               </div>
             ) : (
               <div className="paper__qr paper__qr--off">
                 <div>
-                  <strong>{invoice.paymentMethod || 'Platba převodem'}</strong>
-                  <span>
-                    Účet {supplier.bankAccount || <Placeholder text="…" />}, variabilní symbol{' '}
-                    {invoice.variableSymbol || <Placeholder text="…" />}
+                  <strong>{method || 'Platba převodem'}</strong>
+                  <span className={account ? undefined : 'paper__vs-first'}>
+                    <span className={account ? undefined : 'screen-only'}>Účet {account || '…'}</span>
+                    <span className={account && symbol ? undefined : 'screen-only'}>, </span>
+                    <span className={symbol ? undefined : 'screen-only'}>variabilní symbol {symbol || '…'}</span>
                   </span>
                   {iban ? <span className="paper__iban">IBAN {formatIban(iban)}</span> : null}
                   {payment.problem ? <span className="paper__qr-why">{payment.problem}</span> : null}
                 </div>
               </div>
             )}
-            {invoice.note ? <p className="paper__note">{invoice.note}</p> : null}
+            {note ? <p className="paper__note">{note}</p> : null}
           </section>
 
           <footer className="paper__foot">
