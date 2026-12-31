@@ -232,13 +232,13 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
 for (const template of ['invoo', 'klasik', 'minimal'] as const) {
   test(`long text without spaces stays inside the paper: ${template}`, async ({ page }) => {
     const long = (letter: string) => letter.repeat(300);
-    const backup = largestBackup(template);
+    const backup = largestBackup(template, { discounts: true });
     const data = JSON.parse(backup.buffer.toString()) as {
       invoices: {
         number: string;
         supplier: { party: { name: string; street: string }; email: string; registryNote: string; bankAccount: string };
         customer: { name: string };
-        items: { description: string }[];
+        items: { description: string; unit: string }[];
         note: string;
         paymentMethod: string;
       }[];
@@ -250,7 +250,7 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
     invoice.supplier.registryNote = long('d');
     invoice.supplier.bankAccount = long('e');
     invoice.customer.name = long('f');
-    invoice.items = [{ ...invoice.items[0]!, description: long('g') }];
+    invoice.items = [{ ...invoice.items[0]!, description: long('g'), unit: long('k') }];
     invoice.note = long('h');
     invoice.paymentMethod = long('i');
     invoice.number = long('j');
@@ -279,6 +279,9 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
         if (number.left < title.right) outside.push('number over the title');
         return { scroll: Math.max(0, root.scrollWidth - root.clientWidth), outside };
       });
+    expect(await overflow()).toEqual({ scroll: 0, outside: [] });
+
+    await page.setViewportSize({ width: 360, height: 800 });
     expect(await overflow()).toEqual({ scroll: 0, outside: [] });
 
     await page.emulateMedia({ media: 'print' });

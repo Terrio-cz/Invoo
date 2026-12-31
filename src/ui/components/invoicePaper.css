@@ -14,6 +14,17 @@
   flex-shrink: 0;
 }
 
+/* The amount cells never wrap, so a long unit wraps in a box of its own; a unit of ordinary words stays on one line
+   (`break-word`, unlike `anywhere`, keeps it whole when the column is squeezed). */
+.paper__unit {
+  display: inline-block;
+  width: max-content;
+  max-width: 12em;
+  white-space: normal;
+  overflow-wrap: break-word;
+  vertical-align: top;
+}
+
 /* A printed payment line without an account starts with the variable symbol; the capital exists only in print. */
 .paper__vs-first::first-letter {
   text-transform: uppercase;

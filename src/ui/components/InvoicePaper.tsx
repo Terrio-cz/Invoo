@@ -135,7 +135,7 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
                 <tr key={item.id}>
                   <td>{item.description || <Placeholder text="Položka bez názvu" />}</td>
                   <td className="num">
-                    {formatQuantity(item.quantity)} {item.unit}
+                    {formatQuantity(item.quantity)} <span className="paper__unit">{item.unit}</span>
                   </td>
                   <td className="num">{formatCzk(item.unitPriceCents)}</td>
                   {payer ? <td className="num">{vatLabel(item.vatRate)}</td> : null}
