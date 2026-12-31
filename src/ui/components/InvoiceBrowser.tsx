@@ -61,6 +61,9 @@ const SORTS: (InvoiceSort & { label: string })[] = [
   { key: 'total', direction: 'asc', label: 'Nejnižší částka' },
 ];
 
+/** A sum longer than "999 999 Kč" does not fit beside its neighbour in a narrow column. */
+const SUM_FITS = 10;
+
 const sortValue = ({ key, direction }: InvoiceSort) => `${key}-${direction}`;
 
 /**
@@ -134,7 +137,13 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
 
   return (
     <section className="list-main container" aria-label="Seznam faktur" ref={section}>
-      <div className="tally" role="group" aria-label="Filtr podle stavu">
+      <div
+        className={
+          FILTERS.some(({ id }) => formatCzkRound(stats[id].total).length > SUM_FITS) ? 'tally tally--long' : 'tally'
+        }
+        role="group"
+        aria-label="Filtr podle stavu"
+      >
         {FILTERS.map((item) => (
           <button
             key={item.id}

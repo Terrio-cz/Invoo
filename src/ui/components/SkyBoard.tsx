@@ -23,6 +23,9 @@ const WEEK = 7;
 const DATES_ON_AXIS = 5;
 /** The share of the sky one plane with its label takes, for keeping them apart. */
 const ROOM = 0.66;
+/** Amounts longer than "99 999 Kč" need a wider label, and then each plane has its height to itself. */
+const AMOUNT_FITS = 10;
+const ROOM_WIDE = 1.01;
 
 interface Placed extends InvoiceBrowserRow {
   days: number;
@@ -31,7 +34,7 @@ interface Placed extends InvoiceBrowserRow {
 }
 
 /** Planes by the day they are due: the nearer, the more to the left. One that would cover another flies higher. */
-function place(rows: InvoiceBrowserRow[], today: string): { flights: Placed[]; span: number } {
+function place(rows: InvoiceBrowserRow[], today: string, room: number): { flights: Placed[]; span: number } {
   const days = rows.map((row) => daysToDue(row.invoice, today));
   const span = Math.max(2 * WEEK, ...days);
   const free: number[] = Array.from({ length: LANES }, () => -1);
@@ -40,7 +43,7 @@ function place(rows: InvoiceBrowserRow[], today: string): { flights: Placed[]; s
     const x = (days[index] ?? 0) / span;
     const lane = free.findIndex((end) => end <= x);
     if (lane === -1) return;
-    free[lane] = x + ROOM;
+    free[lane] = x + room;
     flights.push({ ...row, days: days[index] ?? 0, x, lane });
   });
   return { flights, span };
@@ -52,11 +55,23 @@ function summarise(rows: readonly InvoiceBrowserRow[], today: string) {
   const overdue = byDue.filter((row) => row.status === 'overdue');
   const pending = byDue.filter((row) => row.status === 'pending');
   const sum = (list: InvoiceBrowserRow[]) => list.reduce((s, row) => s + row.total, 0);
-  const { flights, span } = place(pending.filter((row) => row.invoice.dueDate).slice(0, FLIGHTS_SHOWN), today);
+  const shown = pending.filter((row) => row.invoice.dueDate).slice(0, FLIGHTS_SHOWN);
+  const wide = shown.some((row) => formatCzkRound(row.total).length > AMOUNT_FITS);
+  const { flights, span } = place(shown, today, wide ? ROOM_WIDE : ROOM);
   // A date far ahead stretches the axis over years: the dates on it stay few enough to be read.
-  const step = WEEK * Math.ceil(span / WEEK / DATES_ON_AXIS);
+  const step = WEEK * Math.ceil(span / WEEK / (wide ? DATES_ON_AXIS - 2 : DATES_ON_AXIS));
   const ticks = Array.from({ length: Math.floor(span / step) }, (_, index) => (index + 1) * step);
-  return { overdue, pending, overdueSum: sum(overdue), pendingSum: sum(pending), flights, span, ticks };
+  return { overdue, pending, overdueSum: sum(overdue), pendingSum: sum(pending), flights, span, ticks, wide };
+}
+
+/** The sum of the headline; its length lets the stylesheet shrink one too long for the line. */
+function HeadlineSum({ cents }: { cents: number }) {
+  const text = formatCzkRound(cents);
+  return (
+    <span className="money" style={{ '--len': text.length } as CSSProperties}>
+      {text}
+    </span>
+  );
 }
 
 interface SkyBoardProps {
@@ -67,7 +82,7 @@ interface SkyBoardProps {
 
 /** The first thing the overview says: how much is on its way, when it should land and what is late. */
 export function SkyBoard({ rows, today, onPaid }: SkyBoardProps) {
-  const { overdue, pending, overdueSum, pendingSum, flights, span, ticks } = useMemo(
+  const { overdue, pending, overdueSum, pendingSum, flights, span, ticks, wide } = useMemo(
     () => summarise(rows, today),
     [rows, today],
   );
@@ -102,11 +117,11 @@ export function SkyBoard({ rows, today, onPaid }: SkyBoardProps) {
               'Zatím je tu klid'
             ) : tone === 'overdue' ? (
               <>
-                <span className="money">{formatCzkRound(overdueSum)}</span> už mělo přijít
+                <HeadlineSum cents={overdueSum} /> už mělo přijít
               </>
             ) : tone === 'pending' ? (
               <>
-                Na cestě je <span className="money">{formatCzkRound(pendingSum)}</span>
+                Na cestě je <HeadlineSum cents={pendingSum} />
               </>
             ) : (
               'Všechno je zaplacené'
@@ -180,7 +195,7 @@ export function SkyBoard({ rows, today, onPaid }: SkyBoardProps) {
 
         {flights.length > 0 ? (
           <div
-            className="flights"
+            className={wide ? 'flights flights--wide' : 'flights'}
             style={{ '--lanes': Math.max(...flights.map(({ lane }) => lane)) + 1 } as CSSProperties}
           >
             <div className="flights__drops" aria-hidden="true">
