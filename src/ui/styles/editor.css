@@ -22,11 +22,14 @@ html:has(.savebar) {
   color: var(--ink);
 }
 
+/* The count, price and currency move to the next line together, and break apart only when wider than a line. */
 .say__keep {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
 }
 
 .say__count {
+  white-space: nowrap;
   color: var(--text-2);
 }
 

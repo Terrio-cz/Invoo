@@ -59,8 +59,8 @@ export function SayItem(props: SayItemProps) {
   return (
     <span className={`say__item${active ? ' is-active' : ''}`} onFocus={onFocus}>
       {index > 0 ? <span className="say__word">{last ? ' a ' : ', '}</span> : null}
-      {count === '1' ? null : <span className="say__count">{count} × </span>}
       <span className="say__keep">
+        {count === '1' ? null : <span className="say__count">{count} × </span>}
         <Grow text={priceText(item.unitPriceCents) || 'kolik'}>
           <DecimalInput
             id={`i-price-${item.id}`}
@@ -74,9 +74,8 @@ export function SayItem(props: SayItemProps) {
             invalidHint="Napiš částku číslem do 1 000 000 000 Kč, nejvýš se 2 desetinnými místy."
           />
         </Grow>
-        <span className="say__word"> Kč</span>
+        <span className="say__word"> Kč{vatPayer ? ' bez DPH' : ''}</span>
       </span>
-      {vatPayer ? <span className="say__word"> bez DPH</span> : null}
       <span className="say__word"> za </span>
       <Grow text={item.description || 'co'}>
         <input
