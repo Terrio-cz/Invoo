@@ -59,7 +59,7 @@ describe('vatTurnover', () => {
 
   it('leaves out another IČO and counts a blank or spaced one', () => {
     const invoices = [
-      invoice(1, { supplier: supplierWith('12345679') }),
+      invoice(1, { supplier: supplierWith('98765434') }),
       invoice(20, { supplier: supplierWith('') }),
       invoice(300, { supplier: supplierWith(`${ICO.slice(0, 3)} ${ICO.slice(3, 5)} ${ICO.slice(5)}`) }),
     ];
