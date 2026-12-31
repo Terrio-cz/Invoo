@@ -43,15 +43,12 @@ export function lastVersionDiff(local: AppData, file: AppData): VersionDiff {
 
 /**
  * The version to offer first when the user has to choose: the one that keeps more. A side without any data loses to
- * the other; then the side wins whose choice gives fewer invoices up, and with the same ones on both sides the invoice
- * saved last decides. The other computers have the version of the file already, so it wins a tie.
+ * the other; then the side wins whose choice makes fewer invoices disappear. An invoice both sides hold with another
+ * content is given up by either choice, and so are equal numbers of invoices: the other computers have the version
+ * of the file already, so it wins every tie, whichever side was saved last.
  */
 export function recommendedVersion(local: AppData, file: AppData): ReplacedCopy['source'] {
   if (isBlank(local) !== isBlank(file)) return isBlank(local) ? 'file' : 'browser';
   const { onlyLocal, onlyFile } = lastVersionDiff(local, file);
-  if (onlyLocal.length !== onlyFile.length) return onlyLocal.length > onlyFile.length ? 'browser' : 'file';
-  if (onlyLocal.length > 0) return 'file';
-  const lastSaved = ({ invoices }: AppData) =>
-    invoices.reduce((last, { savedAt }) => (savedAt > last ? savedAt : last), '');
-  return lastSaved(local) > lastSaved(file) ? 'browser' : 'file';
+  return onlyLocal.length > onlyFile.length ? 'browser' : 'file';
 }

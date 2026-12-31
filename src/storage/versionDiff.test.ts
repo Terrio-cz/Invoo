@@ -30,7 +30,14 @@ describe('recommendedVersion', () => {
       'browser',
     ],
     ['as many other invoices on both sides, the last saved here', data(['001', LATE]), data(['002', EARLY]), 'file'],
-    ['the same invoices, the last saved here', data(['001', LATE]), data(['001', EARLY]), 'browser'],
+    // The first invoice of a month made on a new device has the number of the one on the Drive.
+    ['the same number with another invoice, saved last here', data(['001', LATE]), data(['001', EARLY]), 'file'],
+    [
+      'the same number with another invoice here, beside all the others there',
+      data(['001', LATE]),
+      data(['001', EARLY], ['002', EARLY]),
+      'file',
+    ],
     ['the same invoices saved in the same moment', data(['001', EARLY]), data(['001', EARLY]), 'file'],
   ])('with %s', (_case, local, file, expected) => {
     expect(recommendedVersion(local, file)).toBe(expected);

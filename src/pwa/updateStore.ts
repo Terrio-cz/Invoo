@@ -39,11 +39,14 @@ export interface UpdateStore {
   apply(): void;
   dismiss(): void;
   /**
-   * Looks for a newer version, waits until it is installed and opens it. False when there is none, or it could not be
-   * reached: a reload would bring this one again.
+   * Looks for a newer version, waits until it is installed and opens it. `none`: there is none, or it could not be
+   * reached, and a reload would bring this one again. `held`: `mayOpen` said no right before the page was to be opened
+   * anew, as the looking and the installing take a while and the user may have begun to type meanwhile.
    */
-  openNewest(): Promise<boolean>;
+  openNewest(mayOpen: () => boolean): Promise<NewestVersion>;
 }
+
+export type NewestVersion = 'opened' | 'none' | 'held';
 
 // Hash routing means the page never navigates, so the browser's own update check would rarely run.
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -134,7 +137,7 @@ export function createUpdateStore(options: UpdateStoreOptions): UpdateStore {
     dismiss() {
       setState('idle');
     },
-    async openNewest() {
+    async openNewest(mayOpen) {
       // Without a worker the page comes from the network.
       if (registration && container?.controller && !replaced) {
         const found = await registration.update().then(
@@ -142,10 +145,11 @@ export function createUpdateStore(options: UpdateStoreOptions): UpdateStore {
           () => null,
         );
         const ready = replaced || (found !== null && (await installed(found)));
-        if (!ready) return false;
+        if (!ready) return 'none';
       }
+      if (!mayOpen()) return 'held';
       apply();
-      return true;
+      return 'opened';
     },
   };
 }

@@ -91,11 +91,54 @@ describe('the invoices to choose from', () => {
     expect(choiceLoss('file', withInvoices('001'), onDrive)).toBe('Žádná faktura nezmizí.');
   });
 
+  // The first invoice of a month on a new device: the number is the id, so it is the one on the Drive, with other content.
+  it('say that an invoice with the same number and another content is overwritten', () => {
+    const other = (...numbers: string[]) => ({
+      ...emptyAppData(),
+      invoices: numbers.map((number) => fixtureInvoice({ id: number, number, note: 'jinak' })),
+    });
+    const local = other('2026-12-001');
+    const onDrive = withInvoices('2026-12-001');
+    expect(choiceLoss('file', local, onDrive)).toBe('Přepíše se faktura 2026-12-001 z tohohle zařízení.');
+    expect(choiceLoss('browser', local, onDrive)).toBe('Přepíše se faktura 2026-12-001 z Google Disku.');
+    expect(choiceLoss('browser', other('001', '002'), withInvoices('001', '002', '003'))).toBe(
+      'Zmizí 1 faktura: 003. Přepíšou se faktury z Google Disku: 001, 002.',
+    );
+  });
+
   it('name what else differs', () => {
     const local = { ...withInvoices('001', '002'), supplier: fixtureProfile() };
     const onDrive = { ...emptyAppData(), invoices: [fixtureInvoice({ id: '001', number: '001', note: 'jinak' })] };
-    expect(driveDifference(local, onDrive)).toBe('obsah faktury 001; tvoje údaje');
+    expect(driveDifference(local, onDrive)).toBe('tvoje údaje');
     expect(driveDifference(withInvoices('001'), withInvoices('002'))).toBe('');
+  });
+});
+
+describe('the question about two sets of invoices', () => {
+  const ask = (local: AppData, file: AppData) =>
+    driveText({
+      ...view,
+      state: IDLE,
+      link: { kind: 'conflict', name: 'x', local, file, fileText: '', foreign: false },
+    });
+  const QUESTION = 'Na Google Disku jsou jiné faktury než tady. Které chceš nechat?';
+
+  it('promises the other ones as a download to this device, a phone as well, when either choice gives some up', () => {
+    expect(ask(withInvoices('001', '009'), withInvoices('001', '002'))).toBe(
+      `${QUESTION} Ty druhé z Invoo zmizí, ale stáhnu ti je sem do zařízení.`,
+    );
+    const changed = { ...emptyAppData(), invoices: [fixtureInvoice({ id: '001', number: '001', note: 'jinak' })] };
+    expect(ask(changed, withInvoices('001'))).toContain('Ty druhé z Invoo zmizí');
+  });
+
+  it('does not say that invoices disappear when one side holds all of the other', () => {
+    expect(ask(withInvoices('001'), withInvoices('001', '002'))).toBe(QUESTION);
+    expect(ask(withInvoices('001', '002'), withInvoices('001'))).toBe(QUESTION);
+  });
+
+  it('does not speak of other invoices when only the rest differs', () => {
+    const local = { ...withInvoices('001'), supplier: fixtureProfile() };
+    expect(ask(local, withInvoices('001'))).toBe('Na Google Disku jsou jiné údaje než tady. Které chceš nechat?');
   });
 });
 

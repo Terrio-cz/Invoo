@@ -21,6 +21,7 @@ export const DRIVE_NOT_DISCONNECTED =
   'Prohlížeč teď nedovolil odpojení dokončit. Na Google Disk už nic neposílám, zkus to prosím znovu.';
 export const DRIVE_DISCONNECTING = 'Odpojuju Google Disk…';
 export const NO_NEWER_VERSION = 'Novější Invoo se teď nepodařilo načíst. Zkus to za chvíli znovu.';
+export const SAVE_FIRST = 'Nejdřív ulož, co máš rozepsané, a pak to zkus znovu.';
 export const DRIVE_LOADED = 'Načetl jsem novější faktury z Google Disku.';
 export const DRIVE_FORGOTTEN = 'Prohlížeč zapomněl, kam se mají faktury ukládat. Připoj to prosím znovu.';
 
@@ -55,7 +56,12 @@ function problemText({ problem }: LinkState & { kind: 'problem' }): string {
 function questionText(link: LinkState & { kind: 'conflict' }): string {
   if (isBlank(link.file)) return 'Na Google Disku žádné faktury nejsou, tady ano. Co chceš nechat?';
   if (isBlank(link.local)) return 'Tady žádné faktury nejsou, na Google Disku ano. Co chceš nechat?';
-  return 'Na Google Disku jsou jiné faktury než tady. Které chceš nechat? Ty druhé z Invoo zmizí, ale stáhnu ti je do počítače.';
+  const { onlyLocal, onlyFile, changedInvoices } = lastVersionDiff(link.local, link.file);
+  const [here, there] = [onlyLocal.length + changedInvoices.length, onlyFile.length + changedInvoices.length];
+  if (here + there === 0) return 'Na Google Disku jsou jiné údaje než tady. Které chceš nechat?';
+  const question = 'Na Google Disku jsou jiné faktury než tady. Které chceš nechat?';
+  // With one side holding all of the other, the choice offered first takes nothing away.
+  return here > 0 && there > 0 ? `${question} Ty druhé z Invoo zmizí, ale stáhnu ti je sem do zařízení.` : question;
 }
 
 /** How it is with the invoices on the connected Google Drive, in one or two sentences. */
@@ -123,7 +129,7 @@ export function connectText(
     case 'cancelled':
       return 'Google Disk se nepřipojil. Nic se nezměnilo.';
     case 'held':
-      return 'Nejdřív ulož, co máš rozepsané, a pak to zkus znovu.';
+      return SAVE_FIRST;
     case 'notStored':
       return 'Prohlížeč teď nic neukládá. Nejdřív vyřeš upozornění na ukládání a pak to zkus znovu.';
     case 'offline':
@@ -151,21 +157,27 @@ export function invoicesSummary({ invoices }: AppData): string {
   return `${czechPlural(invoices.length, INVOICES)}, poslední ${last.number} z ${formatCzechDate(last.issueDate)}`;
 }
 
-/** What choosing this side takes away, as "Zmizí 2 faktury: 001, 002." */
+/**
+ * What choosing this side takes away, as "Zmizí 2 faktury: 001, 002. Přepíše se faktura 003 z Google Disku." An
+ * invoice both sides hold under one number with another content is lost on the side not chosen just the same.
+ */
 export function choiceLoss(kept: VersionSource, local: AppData, onDrive: AppData): string {
-  const { onlyLocal, onlyFile } = lastVersionDiff(local, onDrive);
+  const { onlyLocal, onlyFile, changedInvoices: changed } = lastVersionDiff(local, onDrive);
   const lost = kept === 'file' ? onlyLocal : onlyFile;
-  if (lost.length === 0) return 'Žádná faktura nezmizí.';
-  return `Zmizí ${czechPlural(lost.length, INVOICES)}: ${someNumbers(lost)}.`;
+  const from = kept === 'file' ? 'z tohohle zařízení' : 'z Google Disku';
+  const [one] = changed;
+  const parts = [
+    lost.length > 0 && `Zmizí ${czechPlural(lost.length, INVOICES)}: ${someNumbers(lost)}.`,
+    changed.length === 1 && `Přepíše se faktura ${one} ${from}.`,
+    changed.length > 1 && `Přepíšou se faktury ${from}: ${someNumbers(changed)}.`,
+  ].filter((part) => part !== false);
+  return parts.length > 0 ? parts.join(' ') : 'Žádná faktura nezmizí.';
 }
 
-/** What else the two choices differ in, as "obsah faktury 001; tvoje údaje"; empty when nothing the user would know. */
+/** What else the two choices differ in, as "tvoje údaje; loga"; empty when nothing the user would know. */
 export function driveDifference(local: AppData, onDrive: AppData): string {
   const diff = lastVersionDiff(local, onDrive);
-  const { changedInvoices } = diff;
   const parts = [
-    changedInvoices.length > 0 &&
-      `obsah ${changedInvoices.length === 1 ? 'faktury' : 'faktur'} ${someNumbers(changedInvoices)}`,
     diff.supplier && 'tvoje údaje',
     diff.customers && 'uložení odběratelé',
     diff.items && 'uložené položky',

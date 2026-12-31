@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import type { LinkState } from '../../storage/linkedFileState';
 import { useNewestVersion } from '../../pwa/updates';
-import { driveChoiceText, NO_NEWER_VERSION } from '../driveText';
+import { driveChoiceText, NO_NEWER_VERSION, SAVE_FIRST } from '../driveText';
 import { useLinkedFile, type DriveUi } from '../linkedFileContext';
 import { useDriveActions } from '../useDriveActions';
 import { DriveQuestion } from './DriveQuestion';
@@ -17,6 +18,7 @@ export function DriveStateActions({ link, state }: DriveStateActionsProps) {
   const actions = useDriveActions();
   const toast = useToast();
   const openNewest = useNewestVersion();
+  const [updating, setUpdating] = useState(false);
   if (!actions || !engine || state.phase !== 'idle') return null;
 
   const primary = (text: string, onClick: () => void) => (
@@ -30,9 +32,12 @@ export function DriveStateActions({ link, state }: DriveStateActionsProps) {
   };
 
   const update = async () => {
-    // The new version opens the page anew.
-    if (engine.isHeld()) toast('Nejdřív ulož, co máš rozepsané, a pak to zkus znovu.', 'watch');
-    else if (!(await openNewest())) toast(NO_NEWER_VERSION, 'watch');
+    setUpdating(true);
+    // The new version opens the page anew, which takes away what is typed in an open form.
+    const outcome = await openNewest(() => !engine.isHeld());
+    if (outcome === 'opened') return;
+    setUpdating(false);
+    toast(outcome === 'held' ? SAVE_FIRST : NO_NEWER_VERSION, 'watch');
   };
 
   if (state.other) {
@@ -60,7 +65,13 @@ export function DriveStateActions({ link, state }: DriveStateActionsProps) {
     case 'invalid':
       return <div className="linked-file__actions">{primary('Uložit je tam znovu', () => void replaceDamaged())}</div>;
     case 'newer':
-      return <div className="linked-file__actions">{primary('Načíst novou verzi', () => void update())}</div>;
+      return (
+        <div className="linked-file__actions">
+          <button type="button" className="btn btn--primary btn--sm" disabled={updating} onClick={() => void update()}>
+            {updating ? 'Načítám novou verzi…' : 'Načíst novou verzi'}
+          </button>
+        </div>
+      );
     case 'full':
       return <div className="linked-file__actions">{primary('Zkusit znovu', () => void engine.retry())}</div>;
     default:
