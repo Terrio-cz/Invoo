@@ -34,8 +34,6 @@ import { LinkedFileContext, type LinkedFileContextValue, type Sync } from './lin
 import { useHashRoute } from './router';
 import { useStore } from './StoreProvider';
 
-export { useLinkedFile, useLoadHold } from './linkedFileContext';
-
 const NOT_LINKED: LinkedFileSnapshot = {
   link: { kind: 'off' },
   place: null,
@@ -182,7 +180,8 @@ export function LinkedFileProvider({ returned, children }: LinkedFileProviderPro
           visible: document.visibilityState === 'visible',
           printing: printing.current,
           held: engine.isHeld(),
-          typing: document.activeElement?.matches('input, select, textarea') ?? false,
+          // A field for picking a file holds nothing the user typed.
+          typing: document.activeElement?.matches('input:not([type=file]), select, textarea') ?? false,
           link: engine.getState().link.kind,
           stored: storedState(browserStorage().storage, latest()) === 'stored',
         });

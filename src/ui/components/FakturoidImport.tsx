@@ -5,6 +5,7 @@ import { planFakturoidImport } from '../../domain/fakturoidImport';
 import { readCsvText } from '../../storage/csvFile';
 import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
+import { useLoadHold } from '../linkedFileContext';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
 import { useFocusAfterRemoval } from '../useFocusAfterRemoval';
@@ -34,6 +35,8 @@ export function FakturoidImport() {
     },
     [],
   );
+  // What the preview promises was worked out from the data as it is now, and it is gone when the page opens anew.
+  useLoadHold(picked !== null || reading);
   const onClick = useFocusAfterRemoval(() => input.current?.focus({ preventScroll: true }));
   const today = todayIso();
   // From the data as it is now: what another tab stores under an open preview changes it.

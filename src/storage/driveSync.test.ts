@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DriveComputer } from '../test/driveComputer';
 import { FakeDrive, refusal, type DriveFault, type DriveRequestKind } from '../test/fakeDrive';
 import { FakeTab, passTime } from '../test/fakeLinkedFile';
-import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
+import { fixtureImported, fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
 import { CURRENT_VERSION, emptyAppData, type AppData } from './appData';
 import { DATA_KEY } from './appDataStorage';
 import type { AppAction } from './appReducer';
@@ -115,6 +115,36 @@ describe('a change with Google Drive connected', () => {
       ['write', 'PUT'],
     ]);
     expect(numbersIn(file.content)).toHaveLength(1_400);
+  });
+});
+
+describe('invoices imported from another program', () => {
+  const importBoth = (): AppAction => ({
+    type: 'invoices/import',
+    invoices: ['2025-01-001', '2025-01-002'].map((number) => fixtureImported({ number })),
+    now: new Date().toISOString(),
+  });
+
+  it('are saved to Google Drive like any other change, and reach the other browser', async () => {
+    const { file, here, there } = await connected(2);
+    here.tab.change(importBoth());
+    await passTime(2_000);
+    expect(here.tab.state.kind).toBe('saved');
+    expect(numbersIn(file.content).sort()).toEqual(['001', '2025-01-001', '2025-01-002']);
+    await there.tab.sync.retry();
+    expect(numbersOf(there).sort()).toEqual(['001', '2025-01-001', '2025-01-002']);
+  });
+
+  it('that the browser refused to store are not sent', async () => {
+    const { drive, file, here } = await connected();
+    const [before, content] = [drive.writes.length, file.content];
+    here.storage.failingKeys.add(DATA_KEY);
+    expect(here.tab.dispatch(importBoth())).toBe('rejected');
+    here.tab.sync.localChanged();
+    await passTime(2_000);
+    expect(drive.writes).toHaveLength(before);
+    expect(file.content).toBe(content);
+    expect(numbersOf(here)).toEqual(['001']);
   });
 });
 

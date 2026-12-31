@@ -6,6 +6,7 @@ import { downloadText } from '../../storage/backupFile';
 import { accountantCsv, accountantFileName, exportDateOf, selectForExport, type ExportDate } from '../accountantExport';
 import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
+import { useLoadHold } from '../linkedFileContext';
 import { Field } from './Field';
 import { IconDownload } from './Icons';
 import { useToast } from './Toast';
@@ -52,6 +53,9 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
   const [quarter, setQuarter] = useState(Math.ceil(lastMonth / 3));
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  // The period lives only on this page: it would be gone if the page opened anew before the download.
+  const [choosing, setChoosing] = useState(false);
+  useLoadHold(choosing);
 
   const period: Period =
     kind === 'month'
@@ -83,6 +87,7 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
     const name = accountantFileName(period, by);
     downloadText(accountantCsv(selected, todayIso()), name, 'text/csv;charset=utf-8');
     toast(`Export se stahuje jako ${name}.`);
+    setChoosing(false);
   };
 
   let status = '';
@@ -96,7 +101,7 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
   }
 
   return (
-    <div className="accountant-export__body">
+    <div className="accountant-export__body" onChange={() => setChoosing(true)}>
       <p>
         Stáhne seznam faktur za zvolené období jako CSV pro Excel nebo LibreOffice. Počítá se všemi fakturami, hledání a
         filtr seznamu na něj nemají vliv.

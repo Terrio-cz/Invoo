@@ -32,8 +32,12 @@ export function useLinkedFile(): LinkedFileContextValue {
   return file;
 }
 
-/** While `active`, a form holds unsaved changes of the current data, so newer data from the file waits. */
+/**
+ * While `active`, the page holds something of the user's that is saved nowhere yet: a form with changes, a question,
+ * a choice. Newer data from the file waits, and so does anything that would open the page anew. A part of the page
+ * shown without a provider holds nothing.
+ */
 export function useLoadHold(active: boolean): void {
-  const { engine } = useLinkedFile();
+  const engine = useContext(LinkedFileContext)?.engine;
   useEffect(() => (active ? engine?.holdLoad() : undefined), [active, engine]);
 }
