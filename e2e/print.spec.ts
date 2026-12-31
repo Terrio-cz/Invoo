@@ -206,6 +206,33 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
   });
 }
 
+for (const template of ['invoo', 'klasik', 'minimal'] as const) {
+  test(`an invoice without a bank account prints no empty account label: ${template}`, async ({ page }) => {
+    const backup = largestBackup(template);
+    const data = JSON.parse(backup.buffer.toString()) as { invoices: { supplier: { bankAccount: string } }[] };
+    data.invoices[0]!.supplier.bankAccount = '';
+    await page.goto('./');
+    await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
+    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+    await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+
+    const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+    const labels = [paper.getByText('Účet', { exact: true }), paper.getByText(/^Pro QR platbu/)];
+    // Seen on screen first: a locator that matches nothing would pass toBeHidden in print.
+    for (const element of labels) await expect(element).toBeVisible();
+
+    await page.emulateMedia({ media: 'print' });
+    for (const element of labels) await expect(element).toBeHidden();
+    const line = paper.locator('.paper__vs-first');
+    await expect(line).toHaveText(/^variabilní symbol 202609001$/i, { useInnerText: true });
+    // innerText does not apply ::first-letter, so the capital is read from the style.
+    expect(await line.evaluate((element) => getComputedStyle(element, '::first-letter').textTransform)).toBe(
+      'uppercase',
+    );
+    await expectOneA4Page(page);
+  });
+}
+
 test('printing Nastavení gives one A4 page with the look preview instead of the form', async ({ page }) => {
   await page.goto('./');
   await saveSupplier(page);

@@ -1,0 +1,4 @@
+/* A printed payment line without an account starts with the variable symbol; the capital exists only in print. */
+.paper__vs-first::first-letter {
+  text-transform: uppercase;
+}

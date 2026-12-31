@@ -13,6 +13,21 @@ const textOf = (invoice: Invoice) =>
 
 const payer = () => ({ ...fixtureInvoice().supplier, vatPayer: true });
 
+/** What print keeps of the paper: no `screen-only` element (none nests one of its own tag), tags removed. */
+const printedText = (invoice: Invoice) =>
+  renderToStaticMarkup(<InvoicePaper invoice={invoice} logo={null} />)
+    .replace(/<(\w+) class="[^"]*screen-only[^"]*">.*?<\/\1>/g, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\u00a0/g, ' ');
+
+/** An invoice paid by transfer without the QR block, so the paper prints its payment line. */
+const transfer = (bankAccount: string, variableSymbol: string) =>
+  fixtureInvoice({
+    supplier: { ...fixtureInvoice().supplier, bankAccount },
+    variableSymbol,
+    showQr: false,
+  });
+
 describe('InvoicePaper', () => {
   it.each([
     ['non-payer', fixtureInvoice(), '|Položka|Množství|Cena za j.|Celkem|Vývoj|'],
@@ -61,5 +76,43 @@ describe('InvoicePaper', () => {
     const text = textOf(fixtureInvoice({ discount: { kind: 'amount', cents: 50_000 } }));
     expect(text).toContain('|Cena za j.|Celkem|');
     expect(text).toContain('|Součet položek|8 000,00 Kč|Sleva|-500,00 Kč|');
+  });
+
+  it('prints the account and the variable symbol in the header and the payment line', () => {
+    const text = printedText(transfer('19-2000145399/0800', '202609001'));
+    expect(text).toContain('Účet 19-2000145399/0800, variabilní symbol 202609001');
+    expect(text).toContain('Variabilní symbol202609001Účet19-2000145399/0800');
+  });
+
+  it('prints only the variable symbol when there is no account', () => {
+    const text = printedText(transfer('', '202609001'));
+    expect(text).toContain('variabilní symbol 202609001');
+    expect(text).not.toContain('Účet');
+    expect(text).not.toContain(', variabilní');
+  });
+
+  it('prints only the account when there is no variable symbol', () => {
+    const text = printedText(transfer('19-2000145399/0800', ''));
+    expect(text).toContain('Účet 19-2000145399/0800');
+    expect(text).not.toContain('ariabilní symbol');
+    expect(text).not.toContain('0800,');
+  });
+
+  it.each(['', '   '])('prints neither label when both values are missing, account "%s"', (account) => {
+    const text = printedText(transfer(account, ''));
+    expect(text).toContain('Převodem');
+    expect(text).not.toContain('Účet');
+    expect(text).not.toContain('ariabilní symbol');
+  });
+
+  it('prints no empty variable symbol cell next to the QR payment', () => {
+    const text = printedText(fixtureInvoice({ variableSymbol: '' }));
+    expect(text).toContain('QR platba');
+    expect(text).not.toContain('ariabilní symbol');
+  });
+
+  it('keeps the placeholders of the missing values on screen', () => {
+    const markup = renderToStaticMarkup(<InvoicePaper invoice={transfer('', '')} logo={null} />);
+    expect(markup.replace(/<[^>]*>/g, '')).toContain('Účet …, variabilní symbol …');
   });
 });

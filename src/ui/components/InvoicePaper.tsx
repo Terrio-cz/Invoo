@@ -11,6 +11,7 @@ import { paperAppearance } from '../paperAppearance';
 import { Eyes } from './Eyes';
 import { QrCode } from './QrCode';
 import './discount.css';
+import './invoicePaper.css';
 
 /** A hint for a missing value: on screen only, a printed invoice never carries it. */
 function Placeholder({ text }: { text: string }) {
@@ -40,6 +41,9 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
   const statesVat = reverseChargeCents === undefined || totals.rates.length > 0;
   const payment = paymentResult(invoice);
   const iban = czechAccountToIban(supplier.bankAccount);
+  // A missing value takes its label off the printed invoice with it; the screen keeps both.
+  const account = supplier.bankAccount.trim();
+  const symbol = invoice.variableSymbol;
   const items = filledItems(invoice.items);
   const hasItemDiscount = items.some((item) => item.discount);
   const hasCustomer = customer.name.trim() !== '';
@@ -106,13 +110,13 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
             <span>Splatnost</span>
             <strong>{formatCzechDate(invoice.dueDate)}</strong>
           </div>
-          <div>
+          <div className={symbol ? undefined : 'screen-only'}>
             <span>Variabilní symbol</span>
-            <strong>{invoice.variableSymbol || <Placeholder text="…" />}</strong>
+            <strong>{symbol || <Placeholder text="…" />}</strong>
           </div>
-          <div>
+          <div className={account ? undefined : 'screen-only'}>
             <span>Účet</span>
-            <strong>{supplier.bankAccount || <Placeholder text="doplň v nastavení" />}</strong>
+            <strong>{account || <Placeholder text="doplň v nastavení" />}</strong>
           </div>
         </section>
 
@@ -224,9 +228,10 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
               <div className="paper__qr paper__qr--off">
                 <div>
                   <strong>{invoice.paymentMethod || 'Platba převodem'}</strong>
-                  <span>
-                    Účet {supplier.bankAccount || <Placeholder text="…" />}, variabilní symbol{' '}
-                    {invoice.variableSymbol || <Placeholder text="…" />}
+                  <span className={account ? undefined : 'paper__vs-first'}>
+                    <span className={account ? undefined : 'screen-only'}>Účet {account || '…'}</span>
+                    <span className={account && symbol ? undefined : 'screen-only'}>, </span>
+                    <span className={symbol ? undefined : 'screen-only'}>variabilní symbol {symbol || '…'}</span>
                   </span>
                   {iban ? <span className="paper__iban">IBAN {formatIban(iban)}</span> : null}
                   {payment.problem ? <span className="paper__qr-why">{payment.problem}</span> : null}
