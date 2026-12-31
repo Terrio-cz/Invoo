@@ -61,8 +61,10 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   a nemusí fakturu přepisovat. Vznikne v prohlížeči, nikam se neposílá, a nese stejné částky jako vytištěná faktura,
   u plátce DPH s rozpisem podle sazeb, u neplátce bez DPH. Sleva z celé faktury je v něm jako samostatné řádky, pro
   každou sazbu jeden. U položek v PDP chybí kód předmětu plnění, ten doplní účetní. Údaje k platbě nese jen faktura
-  placená převodem s platným českým číslem účtu; jiný způsob úhrady nebo nečitelný účet je v poznámce. Jestli je faktura
-  zaplacená, v souboru není. Když faktuře něco chybí, Invoo místo souboru řekne co a kde to doplnit
+  placená převodem s platným českým číslem účtu; jiný způsob úhrady nebo nečitelný účet je v poznámce a Invoo to při
+  stažení řekne. Zaplacená faktura má v poznámce „Zaplaceno“ a datum úhrady. Zemi odběratele soubor uvádí, jen když ji
+  Invoo pozná z DIČ, nebo z IČO a českého PSČ. Na sazbu 0 %, kterou po převodu z Invokitu nikdo nepotvrdil, Invoo při
+  stažení upozorní. Když faktuře něco chybí, řekne místo souboru co a kde to doplnit
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
 - rozepsaná nová faktura přežije zavření stránky
 - data se můžou sama ukládat do souboru, který si připojíš, a při dalším otevření se z něj načíst; ve složce
