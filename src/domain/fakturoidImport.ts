@@ -1,0 +1,209 @@
+import type { FakturoidRow } from './fakturoidExport';
+import { fakturoidFlag, fakturoidInvoice, SKIP_ROW, type FakturoidRemark } from './fakturoidInvoice';
+import { cutText } from './importedText';
+import { importLimitProblem, mergeCustomers, type ImportedInvoice } from './importedRecords';
+import type { Party, SupplierSnapshot } from './invoice';
+import { nextNumber } from './invoiceNumber';
+import { invoiceTotals } from './invoiceTotals';
+import { parseCents } from './money';
+import type { InvoiceRecords } from './records';
+import { savedProfile, type SupplierProfile } from './supplierProfile';
+
+/** A Czech sentence or heading and the invoices it is about; no numbers when it is about the whole file. */
+export interface FakturoidNote {
+  text: string;
+  numbers: string[];
+}
+
+/** What the import would do to the data as it is now. */
+export interface FakturoidImportPlan {
+  invoices: ImportedInvoice[];
+  /** Issue dates of the invoices to import; empty when there is none. */
+  firstDate: string;
+  lastDate: string;
+  totalCents: number;
+  /** The supplier of the newest invoice to import. */
+  supplier: SupplierSnapshot | null;
+  newCustomers: number;
+  skipped: FakturoidNote[];
+  skippedCount: number;
+  /** What the user can act on. */
+  warnings: FakturoidNote[];
+  /** What is only good to know. */
+  notes: FakturoidNote[];
+  /** Why the invoices cannot be imported although they are fine, else null. */
+  problem: string | null;
+}
+
+export const SKIP_IN_FILE = {
+  broken: 'Poškozené řádky a řádky bez čísla faktury',
+  repeated: 'Čísla, která jsou v souboru víckrát (bereme jen první fakturu)',
+  stored: 'Faktury, které už v Invoo máš (zůstanou beze změny)',
+} as const;
+
+const REMARKS: Record<FakturoidRemark, { text: string; act: boolean }> = {
+  advanceDue: {
+    text: 'U těchto faktur byla odečtená záloha. Přidáme je s celou částkou a bez QR platby, zkontroluj, kolik opravdu zbývá zaplatit.',
+    act: true,
+  },
+  taxDocument: {
+    text: 'Tyto faktury souvisejí s jiným dokladem. Zkontroluj, že stejná částka není v Invoo dvakrát.',
+    act: true,
+  },
+  advancePaid: { text: 'U těchto faktur byla odečtená záloha, přidáme je s celou částkou.', act: false },
+  uncollectible: { text: 'Fakturoid je vede jako nedobytné, tady budou nezaplacené.', act: false },
+  date: { text: 'Datum zaplacení, odeslání nebo upomínky nejde použít, zůstane prázdné.', act: false },
+  symbol: { text: 'Variabilní symbol nejsou jen číslice (nejvýš 10), zůstane prázdný.', act: false },
+  subject: { text: 'Popis je moc dlouhý, konec zkrátíme.', act: false },
+};
+
+const SHOWN_NUMBER = 40;
+
+const compact = (text: string) => text.replace(/\s/g, '');
+
+function shownNumber(row: FakturoidRow, reason?: string): string {
+  const number = row.read('number');
+  const shown = number.length > SHOWN_NUMBER ? `${cutText(number, SHOWN_NUMBER)}…` : number;
+  const currency = row.read('currency').toUpperCase();
+  return reason === SKIP_ROW.currency && /^[A-Z]{3}$/.test(currency) ? `${shown} (${currency})` : shown;
+}
+
+/** Collects the invoice numbers under each text, in the order the texts first came up. */
+class NoteList {
+  private readonly numbers = new Map<string, string[]>();
+
+  add(text: string, number?: string): void {
+    const list = this.numbers.get(text) ?? [];
+    if (number !== undefined) list.push(number);
+    this.numbers.set(text, list);
+  }
+
+  notes(): FakturoidNote[] {
+    return [...this.numbers].map(([text, numbers]) => ({ text, numbers }));
+  }
+}
+
+/** Whether the row states VAT or the reverse charge, so its supplier was a payer. */
+function showsVat(row: FakturoidRow): boolean {
+  if (fakturoidFlag(row.read('transferred tax liability'))) return true;
+  const subtotal = parseCents(row.read('subtotal'));
+  const total = parseCents(row.read('total'));
+  if (subtotal === null || total === null) return false;
+  return total !== subtotal && total - (parseCents(row.read('rounding adjustment')) ?? 0) !== subtotal;
+}
+
+const NO_VAT = 'Na fakturách máš DIČ, ale žádné DPH.';
+
+/**
+ * The VAT status of a row's supplier. A DIČ that never comes with VAT may be a payer's without a taxed supply or an
+ * identified person's; the saved profile with the same IČO decides, else it is a payer.
+ */
+function vatStatusReader(rows: readonly FakturoidRow[], profile: SupplierProfile | null) {
+  const taxed = new Set(rows.filter(showsVat).map((row) => compact(row.read('your vat no'))));
+  return (row: FakturoidRow): { vatPayer: boolean; guess: 'profile' | 'payer' | null } => {
+    const dic = compact(row.read('your vat no'));
+    if (dic === '') return { vatPayer: false, guess: null };
+    if (taxed.has(dic)) return { vatPayer: true, guess: null };
+    const known = profile !== null && compact(profile.party.ico) === compact(row.read('your registration no'));
+    return known ? { vatPayer: profile.vatPayer, guess: 'profile' } : { vatPayer: true, guess: 'payer' };
+  };
+}
+
+function guessNote(guess: 'profile' | 'payer', vatPayer: boolean): string {
+  if (guess === 'payer') {
+    return `${NO_VAT} Přidáme je jako faktury plátce DPH. Pokud plátce nejsi, nejdřív si v Nastavení vyplň a ulož svoje údaje.`;
+  }
+  return `${NO_VAT} Podle Nastavení je přidáme jako faktury ${vatPayer ? 'plátce' : 'neplátce'} DPH.`;
+}
+
+function hasOtherIco(party: Party, profile: SupplierProfile | null): boolean {
+  const own = compact(profile?.party.ico ?? '');
+  return own !== '' && party.ico !== '' && party.ico !== own;
+}
+
+/** Sorts the rows of an export into invoices to import and rows left out, each with its reason. Pure. */
+export function planFakturoidImport(
+  rows: readonly FakturoidRow[],
+  data: InvoiceRecords & { supplier: SupplierProfile | null },
+  today: string,
+): FakturoidImportPlan {
+  const profile = savedProfile(data);
+  const whole = rows.filter((row) => row.whole);
+  const vatStatus = vatStatusReader(whole, profile);
+  const stored = new Set(data.invoices.map((invoice) => invoice.number.trim()));
+  const seen = new Set<string>();
+  const invoices: ImportedInvoice[] = [];
+  const skipped = new NoteList();
+  const skippedNumbers: { number: string }[] = [];
+  const warnings = new NoteList();
+  const notes = new NoteList();
+
+  for (const row of rows) {
+    const number = row.whole ? row.read('number') : '';
+    if (number === '') {
+      skipped.add(SKIP_IN_FILE.broken, `řádek ${row.line}`);
+      continue;
+    }
+    const skip = (reason: string) => {
+      skipped.add(reason, shownNumber(row, reason));
+      skippedNumbers.push({ number });
+    };
+    const { vatPayer, guess } = vatStatus(row);
+    const result = fakturoidInvoice(row, { vatPayer, profile, today });
+    if ('skip' in result) {
+      skip(result.skip);
+      continue;
+    }
+    if (seen.has(number)) {
+      skip(SKIP_IN_FILE.repeated);
+      continue;
+    }
+    seen.add(number);
+    if (stored.has(number)) {
+      skip(SKIP_IN_FILE.stored);
+      continue;
+    }
+    invoices.push(result.invoice);
+    for (const remark of result.remarks) {
+      const { text, act } = REMARKS[remark];
+      (act ? warnings : notes).add(text, shownNumber(row));
+    }
+    if (guess !== null) (guess === 'payer' ? warnings : notes).add(guessNote(guess, vatPayer));
+    if (hasOtherIco(result.invoice.supplier.party, profile)) {
+      warnings.add(
+        'Na těchto fakturách je jiné tvoje IČO než v Nastavení, proto se nezapočítají do obratu pro DPH. Pokud jsou tvoje, zkontroluj IČO v Nastavení.',
+        shownNumber(row),
+      );
+    }
+  }
+
+  const known = [...data.invoices, ...invoices];
+  const offered = nextNumber(known, today);
+  const free = nextNumber([...known, ...skippedNumbers], today);
+  if (free !== offered) {
+    warnings.add(`Příští faktuře dej číslo ${free}. Nižší číslo už má některá z přeskočených faktur.`);
+  }
+  const { added, leftOut } = mergeCustomers(data.customers, invoices);
+  if (leftOut > 0) {
+    notes.add(`Odběratelů je moc, ${leftOut} z nich se neuloží do seznamu odběratelů. Na fakturách zůstanou.`);
+  }
+
+  const newest = invoices.reduce<ImportedInvoice | null>(
+    (best, next) => (best && best.issueDate >= next.issueDate ? best : next),
+    null,
+  );
+  const skippedNotes = skipped.notes();
+  return {
+    invoices,
+    firstDate: invoices.reduce((first, { issueDate }) => (first && first <= issueDate ? first : issueDate), ''),
+    lastDate: newest?.issueDate ?? '',
+    totalCents: invoices.reduce((sum, invoice) => sum + invoiceTotals(invoice).totalCents, 0),
+    supplier: newest?.supplier ?? null,
+    newCustomers: added,
+    skipped: skippedNotes,
+    skippedCount: skippedNotes.reduce((sum, { numbers }) => sum + numbers.length, 0),
+    warnings: warnings.notes(),
+    notes: notes.notes(),
+    problem: importLimitProblem(data.invoices.length, invoices.length),
+  };
+}

@@ -1,0 +1,96 @@
+import type { VatRate, VatTreatment } from './invoice';
+import { parseCents, roundHalfAway } from './money';
+
+export interface FakturoidAmounts {
+  /** The cells as the file has them. */
+  subtotal: string;
+  total: string;
+  rounding: string;
+  vat: string;
+  reverseCharge: boolean;
+  vatPayer: boolean;
+  /** Whether the customer has a valid Czech DIČ. */
+  czechCustomer: boolean;
+  /** DUZP, a real ISO date. */
+  taxDate: string;
+}
+
+/** What the invoice gets: its base with one VAT treatment and, only when not zero, the rounding of the total. */
+export type AmountsResult = { baseCents: number; vatRate: VatTreatment; roundingCents: number } | { skip: string };
+
+export const SKIP_AMOUNT = {
+  unreadable: 'Faktury s částkou, kterou nejde přečíst',
+  notPositive: 'Dobropisy a faktury s nulovou částkou',
+  rounding: 'Faktury se zaokrouhlením, které nejde přesně převzít',
+  noDic: 'Faktury s DPH, na kterých chybí tvoje DIČ',
+  reverseCharge: 'Faktury s přenesenou daňovou povinností bez českého DIČ odběratele nebo s chybnou daní',
+  withVat: 'Faktury s cenami zadanými včetně DPH, u kterých by se DPH lišilo o haléře',
+  mixed: 'Faktury s více sazbami DPH nebo s DPH, které nejde přesně převzít',
+  oldRate: (rate: number) => `Faktury se starší sazbou DPH ${rate} %, kterou Invoo nemá`,
+} as const;
+
+/** The rates Invoo knows and the past ones, with the days they were valid between (until: exclusive). */
+const CURRENT: readonly { rate: VatRate; from: string }[] = [
+  { rate: 21, from: '2013-01-01' },
+  { rate: 12, from: '2024-01-01' },
+];
+const PAST = [
+  { rate: 15, from: '2013-01-01', until: '2024-01-01' },
+  { rate: 10, from: '2015-01-01', until: '2024-01-01' },
+];
+const NAMED_RATES = [0, 10, 12, 15, 21];
+/** How far VAT taken out of a price with VAT can be from VAT added to its rounded base. */
+const WITH_VAT_CENTS = 2;
+
+function vatOf(baseCents: number, rate: number): number {
+  return Number(roundHalfAway(BigInt(baseCents) * BigInt(rate), 100n));
+}
+
+/**
+ * The amounts of one row as Invoo can state them to the haléř, or why it cannot. The file has no VAT breakdown and what
+ * its Subtotal does with the rounding is not documented, so both readings are tried and a rate is accepted only when it
+ * gives exactly the VAT of the document. A mix of rates is never guessed.
+ */
+export function fakturoidAmounts(row: FakturoidAmounts): AmountsResult {
+  const subtotal = parseCents(row.subtotal);
+  const total = parseCents(row.total);
+  const rounding = row.rounding === '' ? 0 : parseCents(row.rounding);
+  if (subtotal === null || total === null || rounding === null) return { skip: SKIP_AMOUNT.unreadable };
+  if (total <= 0) return { skip: SKIP_AMOUNT.notPositive };
+  if (rounding !== 0 && (total % 100 !== 0 || Math.abs(rounding) > 100)) return { skip: SKIP_AMOUNT.rounding };
+
+  const readings = [...new Set([subtotal, subtotal - rounding])].map((baseCents) => ({
+    baseCents,
+    vatCents: total - rounding - baseCents,
+  }));
+  const untaxed = readings.find(({ vatCents }) => vatCents === 0);
+  const stated = parseCents(row.vat.replace(/%$/, ''));
+  /** The Vat column is either a rate or an amount; it can only rule a rate out. */
+  const contradicts = (rate: number, vatCents: number) =>
+    stated !== null && stated !== vatCents && stated !== rate * 100 && NAMED_RATES.includes(stated / 100);
+
+  if (row.reverseCharge) {
+    if (!row.vatPayer || !row.czechCustomer || !untaxed) return { skip: SKIP_AMOUNT.reverseCharge };
+    return { baseCents: untaxed.baseCents, vatRate: 'reverseCharge', roundingCents: rounding };
+  }
+  if (untaxed) {
+    // A non-payer's document states no VAT, whatever the column holds.
+    if (row.vatPayer && contradicts(0, 0)) return { skip: SKIP_AMOUNT.mixed };
+    return { baseCents: untaxed.baseCents, vatRate: 0, roundingCents: rounding };
+  }
+  if (!row.vatPayer) return { skip: SKIP_AMOUNT.noDic };
+
+  const rates = CURRENT.filter(({ from }) => row.taxDate >= from);
+  for (const { baseCents, vatCents } of readings) {
+    const fit = rates.find(({ rate }) => vatOf(baseCents, rate) === vatCents && !contradicts(rate, vatCents));
+    if (fit) return { baseCents, vatRate: fit.rate, roundingCents: rounding };
+  }
+  const near = ({ rate }: { rate: number }) =>
+    readings.some(
+      ({ baseCents, vatCents }) =>
+        Math.abs(vatOf(baseCents, rate) - vatCents) <= WITH_VAT_CENTS && !contradicts(rate, vatCents),
+    );
+  if (rates.some(near)) return { skip: SKIP_AMOUNT.withVat };
+  const past = PAST.filter(({ from, until }) => row.taxDate >= from && row.taxDate < until).find(near);
+  return { skip: past ? SKIP_AMOUNT.oldRate(past.rate) : SKIP_AMOUNT.mixed };
+}
