@@ -2,7 +2,7 @@ import { addDays, diffDays } from './dates';
 import { emptyParty, type Invoice, type InvoiceItem } from './invoice';
 import { defaultAppearance } from './invoiceAppearance';
 import { nextNumber, uniqueInvoiceId, variableSymbolFor } from './invoiceNumber';
-import { isUncheckedZero } from './migratedRow';
+import { isUncheckedZero } from './uncheckedZero';
 import { savedProfile, snapshotOf, type SupplierProfile } from './supplierProfile';
 import { defaultVatRate, raiseZeroRates } from './vatTreatment';
 

@@ -3,7 +3,7 @@ import { fillNewInvoice, saveInvoice, saveSupplier } from './forms';
 import { expect, fixClock, test } from './test';
 
 const HINT = /Některé položky vznikly bez DPH/;
-const CHECK_HINT = /Uložená položka měla sazbu 0 %/;
+const CHECK_HINT = /Sazbu 0 % u některých položek Invoo převzalo z Invokitu nebo z uložené položky/;
 const work = { description: 'Vývoj', quantity: '10', price: '100' };
 
 const nav = (page: Page, name: string) =>

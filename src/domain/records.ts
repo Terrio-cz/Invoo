@@ -3,7 +3,7 @@ import { compareInvoiceNumbers } from './invoiceSort';
 import { markDateProblem, type InvoiceMark } from './invoiceMark';
 import { filledItems } from './invoiceTotals';
 import { LIMITS } from './limits';
-import { isUncheckedZero } from './migratedRow';
+import { isUncheckedZero } from './uncheckedZero';
 import { withoutReverseCharge } from './vatTreatment';
 
 /** The lists a save touches; the stored data has more fields, which every function here keeps as they are. */
@@ -104,7 +104,7 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
 /**
  * Whose supplier gave a catalog entry its 0 %, judged by the invoice saved last with this description. 'unknown' when
  * there is none, its item is not the one the entry holds (the invoice that wrote it is gone or was changed), or a
- * payer's item still has the 0 % the migration gave it.
+ * payer's item still has a 0 % nobody confirmed (a migrated invoice or its copy, not saved in the editor since).
  */
 export function zeroRateOrigin(entry: CatalogItem, invoices: Invoice[]): 'payer' | 'nonPayer' | 'unknown' {
   const sameDescription = (item: InvoiceItem) => norm(item.description) === norm(entry.description);
@@ -117,16 +117,6 @@ export function zeroRateOrigin(entry: CatalogItem, invoices: Invoice[]): 'payer'
   if (!latest || !written) return 'unknown';
   if (!latest.supplier.vatPayer) return 'nonPayer';
   return isUncheckedZero(item) ? 'unknown' : 'payer';
-}
-
-/** Whether a row holds the 0 % of a saved item of the same name whose origin is unknown. */
-export function asksAboutSavedZero(items: InvoiceItem[], catalog: CatalogItem[], invoices: Invoice[]): boolean {
-  return filledItems(items).some((item) => {
-    if (item.vatRate !== 0) return false;
-    // Description and rate only: the user may have changed the unit or price after picking the item.
-    const entry = catalog.find((c) => c.vatRate === 0 && norm(c.description) === norm(item.description));
-    return entry !== undefined && zeroRateOrigin(entry, invoices) === 'unknown';
-  });
 }
 
 export function deleteInvoice<T extends InvoiceRecords>(data: T, id: string): T {

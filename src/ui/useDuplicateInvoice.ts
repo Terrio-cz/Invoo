@@ -1,6 +1,6 @@
 import type { Invoice } from '../domain/invoice';
 import { invoiceProblem } from '../domain/invoiceValidation';
-import { asksToCheckZero } from '../domain/migratedRow';
+import { asksToCheckZero } from '../domain/uncheckedZero';
 import { duplicateInvoice } from '../domain/newInvoice';
 import { saveProblem } from '../domain/records';
 import { raisesFilledRate } from '../domain/vatTreatment';

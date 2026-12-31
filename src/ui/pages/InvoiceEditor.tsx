@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isValidDic } from '../../czech/dic';
 import { isValidIco } from '../../czech/ico';
 import { addDays, diffDays, formatCzechDate } from '../../domain/dates';
@@ -17,11 +17,11 @@ import {
 import { parseItemPrice, parseItemQuantity } from '../../domain/itemInput';
 import { LIMITS } from '../../domain/limits';
 import { logoUrl } from '../../domain/logos';
-import { asksToCheckZero, isUncheckedZero, withCheckedRows } from '../../domain/migratedRow';
 import { centsToInput, formatCzk, formatQuantity } from '../../domain/money';
 import { adoptSupplier, createBlankInvoice, newItem, refreshDraft } from '../../domain/newInvoice';
-import { asksAboutSavedZero, byDescription, byName, saveProblem, zeroRateOrigin } from '../../domain/records';
+import { byDescription, byName, saveProblem, zeroRateOrigin } from '../../domain/records';
 import { completeSupplierSnapshot, savedProfile, snapshotOf } from '../../domain/supplierProfile';
+import { asksToCheckZero, withCheckedRows, withQuestionsInIds, type RateQuestions } from '../../domain/uncheckedZero';
 import {
   defaultVatRate,
   parseVatTreatment,
@@ -62,9 +62,9 @@ const REVERSE_CHARGE_HINT =
 const RAISED_HINT =
   'Některé položky vznikly bez DPH, proto teď mají místo 0 % sazbu 21 %. Zkontroluj sazby i ceny, ceny jsou teď ' +
   'bez DPH.';
-const UNKNOWN_ZERO_HINT = 'Uložená položka měla sazbu 0 %. Zkontroluj, jestli je správná.';
-const MIGRATED_ZERO_HINT =
-  'Položky převedené z Invokitu mají sazbu 0 %, protože Invokit sazby DPH neznal. Zkontroluj sazby i ceny, ceny ' +
+// One text for both origins: after a reload the row id says that the question is open, not where the 0 % came from.
+const UNCHECKED_ZERO_HINT =
+  'Sazbu 0 % u některých položek Invoo převzalo z Invokitu nebo z uložené položky. Zkontroluj sazby i ceny, ceny ' +
   'jsou bez DPH.';
 const norm = (text: string) => text.trim().toLowerCase();
 const DELETED_ELSEWHERE =
@@ -284,9 +284,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const [raisedBefore, setRaisedBefore] = useState(() =>
     raisedInvoices.has(isNew ? NEW_INVOICE_DRAFT : copyKey(initial)),
   );
-  const [unknownZero, setUnknownZero] = useState(false);
-  /** Rows whose rate the user chose, or filled from a saved item: nothing asks about their migrated 0 % any more. */
-  const [answered, setAnswered] = useState<ReadonlyMap<string, 'chosen' | 'picked'>>(() => new Map());
+  /** The question about the 0 % of the rows picked or given a rate in this visit; any other row is read by its id. */
+  const [questions, setQuestions] = useState<RateQuestions>(() => new Map());
   /** The hints under the items as they were, kept while the mouse press that left a field lasts. */
   const [heldHints, setHeldHints] = useState<{ reverse: string | null; zero: string } | null>(null);
   const [mobileView, setMobileView] = useState<'form' | 'preview'>('form');
@@ -300,20 +299,19 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   // Derived, never stored by an effect: a tab in the background must not write the draft when the profile changes.
   const draft = isNew ? adoptSupplier(form, supplier) : form;
   const raising = isNew && raisesFilledRate(form.items, form.supplier.vatPayer, supplier.vatPayer);
-  // A reloaded new invoice has lost `unknownZero`, so the question is also read off its rows. A row that still asks
-  // as migrated, or whose rate the user chose, does not ask a second time.
-  const savedZero = useMemo(() => {
-    if (!isNew || !supplier.vatPayer) return false;
-    const rows = draft.items.filter((item) =>
-      answered.has(item.id) ? answered.get(item.id) === 'picked' : !isUncheckedZero(item),
-    );
-    return asksAboutSavedZero(rows, data.items, data.invoices);
-  }, [isNew, supplier.vatPayer, draft.items, answered, data.items, data.invoices]);
-  const answer = (id: string, how: 'chosen' | 'picked') => setAnswered((before) => new Map(before).set(id, how));
-  // The stored draft cannot keep `answered`; new ids say the same after a reload. The form keeps its ids (row keys).
+  const setQuestion = (id: string, state: 'open' | 'answered') =>
+    setQuestions((before) => new Map(before).set(id, state));
+  // The stored draft cannot keep `questions`; its row ids say the same after a reload. The form keeps its ids (row
+  // keys). A non-payer is asked nothing, so their rows stay as they are. The supplier is the stored one, never the
+  // profile: a tab in the background must not write the draft when the profile changes.
   const storeDraft = useCallback(
-    (current: Invoice) => saveDraft({ ...current, items: withCheckedRows(current.items, newRowId, answered) }),
-    [saveDraft, answered],
+    (current: Invoice) =>
+      saveDraft(
+        current.supplier.vatPayer
+          ? { ...current, items: withQuestionsInIds(current.items, questions, newRowId) }
+          : current,
+      ),
+    [saveDraft, questions],
   );
   const rememberRaised = () => {
     setRaisedBefore(true);
@@ -384,10 +382,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     reverse: reverseCharge ? REVERSE_CHARGE_HINT : null,
     zero: [
       raisedBefore || raising ? RAISED_HINT : null,
-      unknownZero || savedZero ? UNKNOWN_ZERO_HINT : null,
-      asksToCheckZero({ ...invoice, items: invoice.items.filter((item) => !answered.has(item.id)) })
-        ? MIGRATED_ZERO_HINT
-        : null,
+      asksToCheckZero(invoice, questions) ? UNCHECKED_ZERO_HINT : null,
     ]
       .filter(Boolean)
       .join(' '),
@@ -397,16 +392,18 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const pickItem = (id: string, description: string, entry: CatalogItem, leaving: boolean) => {
     if (leaving && afterPress(() => setHeldHints(null))) setHeldHints(hints);
     let { vatRate } = entry;
+    // Only a 0 % nobody confirmed leaves the question open; any other pick answers it for this row.
+    let question: 'open' | 'answered' = 'answered';
     if (vatPayer && vatRate === 0) {
       const origin = zeroRateOrigin(entry, data.invoices);
       if (origin === 'nonPayer') {
         vatRate = defaultVatRate(true);
         rememberRaised();
       } else if (origin === 'unknown') {
-        setUnknownZero(true);
+        question = 'open';
       }
     }
-    answer(id, 'picked');
+    setQuestion(id, question);
     patchItem(id, { description, unit: entry.unit, unitPriceCents: entry.unitPriceCents, vatRate });
   };
 
@@ -459,7 +456,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     }
     if (found) return refuse({ message: found.message, targetId: problemTarget(found, draft.items[0]?.id ?? '') });
     if (stored) return unstorable(stored);
-    // Saving in the editor answers the question about migrated 0 %. The new row ids go only into the saved invoice:
+    // Saving in the editor answers every open question about a 0 %. The new row ids go only into the saved invoice:
     // a refused save keeps the form's, which the problem targets and the draft use.
     const checked = vatPayer ? { ...toSave, items: withCheckedRows(toSave.items, newRowId) } : toSave;
     const done = dispatch({ type: 'invoice/save', invoice: checked, now: new Date().toISOString(), create: isNew });
@@ -683,7 +680,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                   catalog={catalog}
                   error={errorFor(`i-desc-${item.id}`)}
                   onChange={(changes) => {
-                    if ('vatRate' in changes) answer(item.id, 'chosen');
+                    if ('vatRate' in changes) setQuestion(item.id, 'answered');
                     patchItem(item.id, changes);
                   }}
                   onPick={(description, entry, leaving) => pickItem(item.id, description, entry, leaving)}
