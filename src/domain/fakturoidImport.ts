@@ -109,22 +109,21 @@ function showsVat(row: FakturoidRow): boolean {
 }
 
 /**
- * The VAT status of a row's supplier. Czech non-payers often have a DIČ too, so one that never comes with VAT does not
- * make a payer: VAT in the file or a stored invoice of a payer with that DIČ does. Otherwise the saved profile with the
- * same IČO decides, else it is a non-payer.
+ * The VAT status of a row's supplier, by the first that tells: VAT in the file with this DIČ, the saved details with
+ * this IČO, a stored payer's invoice with this DIČ. A DIČ alone does not make a payer, Czech non-payers often have one.
  */
 function vatStatusReader(rows: readonly FakturoidRow[], stored: Invoice[], profile: SupplierProfile | null) {
+  const taxed = new Set(rows.filter(showsVat).map((row) => compact(row.read('your vat no'))));
   const payers = stored.filter(({ supplier }) => supplier.vatPayer);
-  const taxed = new Set([
-    ...rows.filter(showsVat).map((row) => compact(row.read('your vat no'))),
-    ...payers.map(({ supplier }) => compact(supplier.party.dic)),
-  ]);
+  const storedPayers = new Set(payers.map(({ supplier }) => compact(supplier.party.dic)));
   return (row: FakturoidRow): { vatPayer: boolean; guess: 'profile' | 'nonPayer' | null } => {
     const dic = compact(row.read('your vat no'));
     if (dic === '') return { vatPayer: false, guess: null };
     if (taxed.has(dic)) return { vatPayer: true, guess: null };
-    const known = profile !== null && compact(profile.party.ico) === compact(row.read('your registration no'));
-    return known ? { vatPayer: profile.vatPayer, guess: 'profile' } : { vatPayer: false, guess: 'nonPayer' };
+    if (profile !== null && compact(profile.party.ico) === compact(row.read('your registration no'))) {
+      return { vatPayer: profile.vatPayer, guess: 'profile' };
+    }
+    return storedPayers.has(dic) ? { vatPayer: true, guess: null } : { vatPayer: false, guess: 'nonPayer' };
   };
 }
 

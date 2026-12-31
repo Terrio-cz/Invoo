@@ -178,6 +178,20 @@ describe('planFakturoidImport', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('trusts saved non-payer details over an older invoice of a payer', () => {
+    const first = importInvoices(emptyAppData(), plan([{ Number: '2026-08-001' }]).invoices, NOW);
+    const data = { ...first, ...profileWith('90000005', false) };
+    const { invoices, warnings, notes } = plan([{ ...EXEMPT, Number: '2026-09-001' }], data);
+    expect(invoices.map(({ supplier }) => supplier.vatPayer)).toEqual([false]);
+    expect(warnings).toEqual([]);
+    expect(notes).toEqual([
+      {
+        text: 'Na fakturách máš DIČ, ale žádné DPH. Podle Nastavení je přidáme jako faktury neplátce DPH.',
+        numbers: [],
+      },
+    ]);
+  });
+
   it('warns that invoices of another IČO than the saved one are left out', () => {
     const [warning] = plan([{}], profileWith('00001121', true)).warnings;
     expect(warning?.text).toContain('obratu pro DPH ani do příjmů pro daňové přiznání');
