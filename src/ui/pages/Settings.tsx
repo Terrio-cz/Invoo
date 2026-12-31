@@ -16,6 +16,7 @@ import { newRowId, todayIso } from '../clock';
 import { CUSTOMERS, czechPlural, INVOICES } from '../czechPlural';
 import { AdSlot } from '../components/AdSlot';
 import { AresLookup } from '../components/AresLookup';
+import { FakturoidImport } from '../components/FakturoidImport';
 import { Field } from '../components/Field';
 import { IconDownload, IconShield, IconUpload } from '../components/Icons';
 import { InvoicePaper } from '../components/InvoicePaper';
@@ -549,6 +550,8 @@ export function Settings() {
           </section>
 
           <LinkedFileCard support={file.support} sync={file.sync} link={file.link} replaced={file.replaced} />
+
+          <FakturoidImport />
 
           <AdSlot />
         </aside>

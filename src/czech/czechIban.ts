@@ -47,6 +47,21 @@ export function czechAccountToIban(account: string): string | null {
   return `CZ${String(check).padStart(2, '0')}${bban}`;
 }
 
+/** "CZ65 0800 0000 1920 0014 5399" → "19-2000145399/0800"; null when it is not the IBAN of a valid Czech account. */
+export function ibanToCzechAccount(iban: string): string | null {
+  const compact = iban.replace(/\s/g, '').toUpperCase();
+  const match = /^CZ\d{2}(\d{4})(\d{6})(\d{10})$/.exec(compact);
+  if (!match) return null;
+  const [, bankCode = '', prefix = '', number = ''] = match;
+  const account = formatCzechAccount({
+    prefix: prefix.replace(/^0+/, ''),
+    // The shortest account number has two digits.
+    number: number.replace(/^0{1,8}/, ''),
+    bankCode,
+  });
+  return czechAccountToIban(account) === compact ? account : null;
+}
+
 /** ISO 13616: country, check digits and BBAN, with the whole number ≡ 1 (mod 97). */
 export function isValidIban(iban: string): boolean {
   const compact = iban.replace(/\s/g, '').toUpperCase();

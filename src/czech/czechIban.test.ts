@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { czechAccountToIban, formatCzechAccount, formatIban, isValidIban, parseCzechAccount } from './czechIban';
+import {
+  czechAccountToIban,
+  formatCzechAccount,
+  formatIban,
+  ibanToCzechAccount,
+  isValidIban,
+  parseCzechAccount,
+} from './czechIban';
 
 describe('czechAccountToIban', () => {
   it('converts an account with a prefix', () => {
@@ -42,5 +49,23 @@ describe('isValidIban', () => {
     expect(isValidIban('CZ95 0100 0000 0012 3456 7899')).toBe(true);
     expect(isValidIban('CZ6508000000192000145398')).toBe(false);
     expect(isValidIban('CZ65')).toBe(false);
+  });
+});
+
+describe('ibanToCzechAccount', () => {
+  it.each([
+    ['CZ65 0800 0000 1920 0014 5399', '19-2000145399/0800'],
+    ['CZ9501000000001234567899', '1234567899/0100'],
+  ])('gives the account of %s', (iban, account) => {
+    expect(ibanToCzechAccount(iban)).toBe(account);
+  });
+
+  it.each([
+    ['with wrong check digits', 'CZ6608000000192000145399'],
+    ['of another country', 'DE89370400440532013000'],
+    // Right by mod 97, but 1234567890 is no Czech account number.
+    ['whose account number fails its own check', 'CZ4701000000001234567890'],
+  ])('refuses an IBAN %s', (_, iban) => {
+    expect(ibanToCzechAccount(iban)).toBeNull();
   });
 });
