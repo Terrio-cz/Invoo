@@ -225,3 +225,15 @@
     display: none !important;
   }
 }
+
+/* The pickers of the old editor. */
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.filter__count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}

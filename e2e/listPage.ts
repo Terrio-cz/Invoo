@@ -10,8 +10,8 @@ export const listPage = {
   rowOf: (page: Page, number: string) =>
     page.getByRole('listitem').filter({ has: page.getByRole('link', { name: number, exact: true }) }),
   rowNumber: '.invoice-row__number',
-  openInvoice: (page: Page, number: string) => page.getByRole('link', { name: `Otevřít fakturu ${number}` }),
-  openAnyInvoice: (page: Page) => page.getByRole('link', { name: /^Otevřít fakturu/ }),
+  openInvoice: (page: Page, number: string) => page.getByRole('link', { name: number, exact: true }),
+  openAnyInvoice: (page: Page) => page.locator('.invoice-row__number'),
   editInvoice: (page: Page, number: string) => page.getByRole('link', { name: `Upravit fakturu ${number}` }),
   markPaid: (page: Page, number: string) =>
     page.getByRole('button', { name: `Označit fakturu ${number} jako zaplacenou` }),
@@ -19,7 +19,11 @@ export const listPage = {
   found: (page: Page) => page.getByRole('status').filter({ hasText: 'Nalezeno' }),
   sort: (page: Page) => page.getByRole('combobox', { name: 'Řadit faktury' }),
   filter: (page: Page, name: RegExp) => page.getByRole('button', { name }),
+  filterCount: (page: Page, name: RegExp) => page.getByRole('button', { name }).locator('.filter__count'),
+  board: (page: Page) => page.getByRole('region', { name: 'Souhrn' }),
+  lateCards: (page: Page) => page.getByRole('list', { name: 'Po splatnosti' }).getByRole('listitem'),
+  flights: (page: Page) => page.getByRole('list', { name: 'Na cestě' }).getByRole('listitem'),
   showMore: (page: Page) => page.getByRole('button', { name: 'Zobrazit další' }),
   showAll: (page: Page) => page.getByRole('button', { name: 'Zobrazit všechny' }),
-  accountantExport: (page: Page) => page.getByText('Export pro účetní'),
+  accountantExport: (page: Page) => page.getByText('Pro účetní'),
 };

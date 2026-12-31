@@ -13,10 +13,15 @@ const THEME: Record<Tone, string> = {
   plain: '#cfe3f2',
 };
 
-/** Colours the sky and the browser's own bar on a phone. */
+function paint(tone: Tone): void {
+  document.documentElement.dataset.tone = tone;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME[tone]);
+}
+
+/** Colours the sky and the browser's own bar on a phone; a page that leaves takes its colour with it. */
 export function useTone(tone: Tone): void {
   useLayoutEffect(() => {
-    document.documentElement.dataset.tone = tone;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME[tone]);
+    paint(tone);
+    return () => paint('calm');
   }, [tone]);
 }

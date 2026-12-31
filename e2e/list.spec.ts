@@ -25,7 +25,7 @@ test('search and sorting survive opening an invoice and returning, outside the U
   await search.fill('udrzba');
   await expect(numbers).toHaveText(['2026-09-003', '2026-09-001']);
   await expect(listPage.found(page)).toHaveText('Nalezeno: 2 faktury');
-  await sort.selectOption({ label: 'Částka od nejnižší' });
+  await sort.selectOption({ label: 'Nejnižší částka' });
   await expect(numbers).toHaveText(['2026-09-001', '2026-09-003']);
 
   await numbers.first().click();
@@ -74,14 +74,16 @@ test('a list left open past midnight shows the new statuses on the next search',
   await restoreBackup(page, manyInvoices(3, 1));
   await listPage.open(page);
   const overdue = listPage.filter(page, /^Po splatnosti/);
-  await expect(overdue).toHaveText('Po splatnosti0');
+  const count = listPage.filterCount(page, /^Po splatnosti/);
+  await expect(count).toHaveText('0');
 
   // The day after the due date of every invoice.
   await context.clock.setFixedTime(new Date('2026-09-17T10:00:00+02:00'));
   await listPage.search(page).fill('alfa');
-  await expect(overdue).toHaveText('Po splatnosti3');
+  await expect(overdue).toBeVisible();
+  await expect(count).toHaveText('3');
   const row = listPage.rowOf(page, '2026-09-001');
-  await expect(row.getByText('Po splatnosti', { exact: true })).toBeVisible();
+  await expect(row.getByText('1 den po splatnosti', { exact: true })).toBeVisible();
 });
 
 test('focus stays in the list when marking paid removes the row from a status filter', async ({ page }) => {
@@ -111,4 +113,40 @@ test('focus goes to the filter when showing everything removes the empty state',
 
   await listPage.showAll(page).press('Enter');
   await expect(listPage.filter(page, /^Všechny/)).toBeFocused();
+});
+
+test('marking a late card paid keeps the focus on the board', async ({ page, context }) => {
+  await context.clock.setFixedTime(new Date('2026-09-17T10:00:00+02:00'));
+  await page.goto('./');
+  await restoreBackup(page, manyInvoices(2, 1));
+  await listPage.open(page);
+  const cards = listPage.lateCards(page);
+  await expect(cards).toHaveCount(2);
+
+  // The next late card takes the place; after the last one the heading says how the money stands.
+  await cards
+    .first()
+    .getByRole('button', { name: /^Zaplaceno, faktura/ })
+    .press('Enter');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.getByRole('link', { name: 'Beta Test a.s.' })).toBeFocused();
+  await cards.getByRole('button', { name: /^Zaplaceno, faktura/ }).press('Enter');
+  const heading = listPage.board(page).getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('Všechno je zaplacené');
+  await expect(heading).toBeFocused();
+});
+
+test('many invoices due on one day do not cover each other and the rest are counted', async ({ page }) => {
+  await page.goto('./');
+  await restoreBackup(page, manyInvoices(12, 1));
+  await listPage.open(page);
+  const flights = listPage.flights(page);
+  await expect(flights).toHaveCount(4);
+  await expect(listPage.board(page).getByText('A další: 8 faktur v seznamu níže.')).toBeVisible();
+  const boxes = await Promise.all(
+    (await flights.getByRole('link').all()).map(async (link) => (await link.boundingBox())!),
+  );
+  boxes.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < boxes.length; i += 1)
+    expect(boxes[i]!.y).toBeGreaterThanOrEqual(boxes[i - 1]!.y + boxes[i - 1]!.height);
 });

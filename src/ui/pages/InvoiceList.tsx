@@ -2,19 +2,20 @@ import { useMemo, useState } from 'react';
 import { invoiceSearchText } from '../../domain/invoiceSearch';
 import { getStatus, type InvoiceStatus } from '../../domain/invoiceStatus';
 import { invoiceTotals } from '../../domain/invoiceTotals';
-import { formatCzkRound } from '../../domain/money';
 import { savedProfile } from '../../domain/supplierProfile';
 import { todayIso } from '../clock';
-import { czechPlural, INVOICES } from '../czechPlural';
 import { AccountantExport } from '../components/AccountantExport';
 import { InvoiceBrowser } from '../components/InvoiceBrowser';
-import { Eyes } from '../components/Eyes';
+import { SkyBoard } from '../components/SkyBoard';
 import { StatsPanel } from '../components/StatsPanel';
+import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { useDocumentTitle } from '../useDocumentTitle';
+import { useMarkPaid } from '../useMarkPaid';
 
 export function InvoiceList() {
   const { data } = useStore();
+  const markPaid = useMarkPaid();
   const today = todayIso();
   // Typing renders only the browser. Its view changes report the day here, so a new day renders the page again.
   const [, setDay] = useState(today);
@@ -38,48 +39,37 @@ export function InvoiceList() {
     return { all: sum(), pending: sum('pending'), overdue: sum('overdue'), paid: sum('paid') };
   }, [rows]);
 
+  // Everything stands inside .page: a printed summary hides what stands beside it there.
   return (
-    <div className="page container">
-      <header className="page__head">
-        <div>
-          <h1>Faktury</h1>
-          <p className="page__lead">
-            {stats.overdue.count > 0
-              ? `${czechPlural(stats.overdue.count, INVOICES)} po splatnosti. Stojí za to se připomenout.`
-              : 'Nic není po splatnosti. Hlídám dál.'}
-          </p>
-        </div>
-      </header>
-
-      <section className="stats" aria-label="Souhrn">
-        <div className="stat">
-          <span className="stat__label">Celkem vystaveno</span>
-          <strong className="stat__value">{formatCzkRound(stats.all.total)}</strong>
-          <span className="stat__meta">{czechPlural(stats.all.count, INVOICES)}</span>
-        </div>
-        <div className="stat">
-          <span className="stat__label">Čeká na platbu</span>
-          <strong className="stat__value">{formatCzkRound(stats.pending.total)}</strong>
-          <span className="stat__meta">{czechPlural(stats.pending.count, INVOICES)} ve splatnosti</span>
-        </div>
-        <div className={`stat${stats.overdue.count > 0 ? ' stat--alert' : ''}`}>
-          <span className="stat__label">Po splatnosti</span>
-          <strong className="stat__value">{formatCzkRound(stats.overdue.total)}</strong>
-          <span className="stat__meta">{czechPlural(stats.overdue.count, INVOICES)}</span>
-          <Eyes size={26} mood={stats.overdue.count > 0 ? 'watch' : 'happy'} variant="solid" className="stat__eyes" />
-        </div>
-      </section>
-
-      <AccountantExport invoices={data.invoices} vatPayer={savedProfile(data)?.vatPayer ?? false} today={today} />
-
-      <InvoiceBrowser
-        invoices={data.invoices}
-        rows={rows}
-        stats={stats}
-        today={today}
-        onViewChange={() => setDay(todayIso())}
-      />
-
+    <div className="page list-page">
+      <SkyBoard rows={rows} today={today} onPaid={markPaid} />
+      {rows.length === 0 ? (
+        <section className="container starter" aria-label="Jak začít">
+          <a href={toHash({ name: 'nastaveni' })}>
+            <strong>Vyplň svoje údaje</strong>
+            <span>Jméno, IČO a účet zadáš jednou. Pak budou na každé faktuře.</span>
+          </a>
+          <a href={toHash({ name: 'nova' })}>
+            <strong>Vystav fakturu</strong>
+            <span>Píšeš větu a vedle ní hned vidíš papír, který dostane zákazník, i s QR platbou.</span>
+          </a>
+          <a href={toHash({ name: 'nastaveni' })}>
+            <strong>Už Invoo znáš?</strong>
+            <span>Obnov faktury ze zálohy nebo si připoj soubor z jiného počítače.</span>
+          </a>
+        </section>
+      ) : (
+        <InvoiceBrowser
+          invoices={data.invoices}
+          rows={rows}
+          stats={stats}
+          today={today}
+          onViewChange={() => setDay(todayIso())}
+          tools={
+            <AccountantExport invoices={data.invoices} vatPayer={savedProfile(data)?.vatPayer ?? false} today={today} />
+          }
+        />
+      )}
       <StatsPanel invoices={data.invoices} today={today} />
     </div>
   );

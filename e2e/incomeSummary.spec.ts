@@ -25,20 +25,20 @@ test('the income summary prints alone on one page and downloads as CSV', async (
   });
   const print = panel.getByRole('button', { name: 'Vytisknout nebo uložit PDF' });
   const list = page.getByRole('region', { name: 'Seznam faktur' });
-  await print.click();
-  await page.emulateMedia({ media: 'print' });
-  await expect(panel.getByRole('heading', { name: 'Příjmy přijaté v roce 2026' })).toBeVisible();
-  for (const hidden of [
-    '.page__head',
-    '.stats',
+  const beside = [
+    '.board',
     '.accountant-export',
     '.list-main',
     '.stats-panel',
     '.income-summary__controls',
     '.income-summary__actions',
-  ]) {
-    await expect(page.locator(hidden)).toBeHidden();
-  }
+  ];
+  // Seen on the screen first: an element that does not exist would pass as hidden on paper.
+  for (const shown of beside) await expect(page.locator(shown)).toBeVisible();
+  await print.click();
+  await page.emulateMedia({ media: 'print' });
+  await expect(panel.getByRole('heading', { name: 'Příjmy přijaté v roce 2026' })).toBeVisible();
+  for (const hidden of beside) await expect(page.locator(hidden)).toBeHidden();
   await expect(page).toHaveTitle('Přehled příjmů 2026');
 
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));

@@ -9,7 +9,6 @@ import { czechPlural, INVOICES } from '../czechPlural';
 import { Field } from './Field';
 import { IconDownload } from './Icons';
 import { useToast } from './Toast';
-import './accountantExport.css';
 
 const MONTHS = [
   'Leden',
@@ -213,8 +212,11 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
 export function AccountantExport(props: AccountantExportProps) {
   if (props.invoices.length === 0) return null;
   return (
-    <details className="card accountant-export">
-      <summary>Export pro účetní</summary>
+    <details className="accountant-export">
+      <summary>
+        <span>Pro účetní</span>
+        <IconDownload size={18} />
+      </summary>
       <Form {...props} />
     </details>
   );
