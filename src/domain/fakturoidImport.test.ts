@@ -155,7 +155,7 @@ describe('planFakturoidImport', () => {
     expect(warnings).toEqual([
       {
         text:
-          'Na těchto fakturách je jiné tvoje IČO než na nejnovější faktuře. Nezapočítají se do obratu pro DPH ani do ' +
+          'Na těchto fakturách je jiné tvoje IČO než na nejnovější faktuře. Nezapočítají se do obratu pro DPH, do přehledu DPH ani do ' +
           'příjmů pro daňové přiznání. Zkontroluj, které IČO platí, a ulož ho v Nastavení.',
         numbers: ['2024-05-001'],
       },
@@ -194,7 +194,7 @@ describe('planFakturoidImport', () => {
 
   it('warns that invoices of another IČO than the saved one are left out', () => {
     const [warning] = plan([{}], profileWith('00001121', true)).warnings;
-    expect(warning?.text).toContain('obratu pro DPH ani do příjmů pro daňové přiznání');
+    expect(warning?.text).toContain('obratu pro DPH, do přehledu DPH ani do příjmů pro daňové přiznání');
     expect(warning?.numbers).toEqual(['2026-09-001']);
   });
 
@@ -209,7 +209,7 @@ describe('planFakturoidImport', () => {
       });
     const STOP_COUNTING =
       'Na těchto fakturách, které už v Invoo máš, je jiné tvoje IČO než na nejnovější faktuře ze souboru. Po importu ' +
-      'se přestanou počítat do obratu pro DPH i do příjmů pro daňové přiznání. Nejdřív proto vyplň a ulož své údaje ' +
+      'se přestanou počítat do obratu pro DPH, do přehledu DPH i do příjmů pro daňové přiznání. Nejdřív proto vyplň a ulož své údaje ' +
       'v Nastavení, ať Invoo ví, které IČO platí.';
 
     it('warns that the counted ones stop counting when the newest invoice is of another IČO and no details are saved', () => {

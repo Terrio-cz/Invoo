@@ -57,7 +57,7 @@ describe('vatSummaryCsv', () => {
           'Poznámka;"Je to pomůcka, ne přiznání k DPH ani daňová rada. Sčítáme částky z faktur v Invoo vystavených ' +
             'jako plátce, podle DUZP (data zdanitelného plnění). Chybí tu přijaté faktury a odpočet, přijaté zálohy ' +
             'a všechno, co v Invoo nefakturuješ. U sazby 0 % Invoo neví, proč na faktuře daň není, správný řádek ' +
-            'přiznání si ověř. Faktury bez IČO dodavatele počítáme jako tvoje."',
+            'přiznání si ověř. Faktury bez IČO dodavatele počítáme jako tvoje. Faktury z Fakturoidu s odečtenou zálohou počítáme celé, DPH ze zálohy si ověř, ať ji nepřiznáš dvakrát."',
           '',
         ].join('\r\n'),
     );
