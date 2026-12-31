@@ -274,6 +274,9 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
             outside.push(node.textContent!.slice(0, 20));
           }
         }
+        const title = root.querySelector('.paper__title')!.getBoundingClientRect();
+        const number = root.querySelector('.paper__number strong')!.getBoundingClientRect();
+        if (number.left < title.right) outside.push('number over the title');
         return { scroll: Math.max(0, root.scrollWidth - root.clientWidth), outside };
       });
     expect(await overflow()).toEqual({ scroll: 0, outside: [] });
