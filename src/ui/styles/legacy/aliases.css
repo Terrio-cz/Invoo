@@ -1,0 +1,19 @@
+/* The old token names, for the stylesheets of the pages that are not converted yet. */
+:root {
+  --paper: var(--mist);
+  --paper-2: var(--mist-2);
+  --surface: var(--white);
+  --line-strong: var(--edge);
+  --on-dark: var(--on-ink);
+  --muted-on-dark: var(--muted-on-ink);
+  --accent: var(--orange);
+  --accent-hover: var(--orange-hover);
+  --accent-tint: #ffb08f;
+  --accent-soft: var(--late-soft);
+  --accent-text: var(--late-deep);
+  --ok-soft: var(--paid-soft);
+  --ok-ink: var(--paid-deep);
+  --font-body: var(--font);
+  --r-xl: 36px;
+  --shadow: var(--lift-high);
+}

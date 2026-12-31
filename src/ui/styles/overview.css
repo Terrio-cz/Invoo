@@ -1,0 +1,1370 @@
+/* The overview of invoices. */
+
+.flight-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  pointer-events: none;
+}
+
+/* ---------- Overview: the sky with the money in it ---------- */
+
+.board {
+  position: relative;
+  isolation: isolate;
+  margin-top: calc(-1 * var(--header-h));
+  padding: calc(var(--header-h) + 26px) 0 clamp(120px, 11vw, 170px);
+  background: linear-gradient(var(--sky-1), var(--sky-2) 52%, var(--sky-3) 88%);
+  overflow: clip;
+}
+
+.shell--list .shell__sky {
+  display: none;
+}
+
+/* High and pale while the money has time, low and orange when some of it is late. */
+
+.board__sun {
+  --s: clamp(110px, 13vw, 190px);
+  position: absolute;
+  right: max(var(--gutter), (100vw - 1240px) / 2 + 40px);
+  top: calc(var(--header-h) + 34px);
+  z-index: -1;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, #fffdf2, #fff1bd);
+  box-shadow:
+    0 0 0 26px rgb(255 250 224 / 0.34),
+    0 0 0 62px rgb(255 250 224 / 0.2);
+}
+
+.board--overdue .board__sun {
+  --s: clamp(190px, 25vw, 350px);
+  right: max(8vw, (100vw - 1240px) / 2 + 90px);
+  top: auto;
+  bottom: clamp(20px, 5vw, 90px);
+  background: linear-gradient(#ffc48c, #ff8a52);
+  box-shadow:
+    0 0 0 34px rgb(255 190 140 / 0.3),
+    0 0 0 84px rgb(255 200 160 / 0.2);
+}
+
+.board__in {
+  display: grid;
+  gap: 26px clamp(28px, 4vw, 60px);
+}
+
+.board__say h1 {
+  max-width: 14ch;
+  font-size: clamp(40px, 5.6vw, 78px);
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+}
+
+.board__say h1 .money {
+  letter-spacing: -0.03em;
+  font-weight: 800;
+}
+
+.board__say p {
+  margin-top: 16px;
+  max-width: 44ch;
+  font-size: clamp(17px, 1.5vw, 20px);
+  line-height: 1.45;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
+.board__start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.board--empty,
+.board--paid {
+  padding-bottom: clamp(180px, 20vw, 290px);
+}
+
+/* The eyes look out from behind the front clouds. */
+
+.board__eyes {
+  --eye: clamp(56px, 6.6vw, 98px);
+  position: absolute;
+  right: max(var(--gutter), (100vw - 1240px) / 2 + 20px);
+  bottom: clamp(26px, 3.4vw, 52px);
+}
+
+.board--empty .board__eyes,
+.board--paid .board__eyes {
+  --eye: clamp(80px, 12vw, 176px);
+  bottom: clamp(52px, 5.4vw, 84px);
+}
+
+.board__eyes .eyes {
+  --eye: inherit !important;
+  filter: drop-shadow(0 10px 18px rgb(20 50 80 / 0.18));
+}
+
+.late {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.late__card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  align-items: baseline;
+  padding: 16px 18px 16px 22px;
+  border-radius: 22px;
+  background: var(--white);
+  box-shadow: var(--lift);
+}
+
+.late__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.3;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.late__name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.late__name:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.late .money {
+  font-size: 21px;
+  line-height: 1.15;
+}
+
+.late__card p {
+  grid-column: 1 / -1;
+  font-size: 15px;
+  color: var(--text-2);
+}
+
+.late__card p strong {
+  font-weight: 600;
+  color: var(--late-deep);
+}
+
+.late__actions {
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.late__more {
+  font-weight: 600;
+}
+
+.flights {
+  --lane-h: clamp(100px, 330px / var(--lanes), 136px);
+  --w: 200px;
+  position: relative;
+  min-width: 0;
+}
+
+.flights > ul {
+  position: relative;
+  height: calc(var(--lanes) * var(--lane-h) + 30px);
+}
+
+.flight {
+  position: absolute;
+  left: calc(var(--x) * (100% - var(--w)));
+  bottom: calc(34px + var(--lane) * var(--lane-h));
+  width: var(--w);
+  animation: arrive 0.9s var(--ease) both;
+  animation-delay: calc(var(--i) * 70ms);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translate(90px, -46px) rotate(4deg);
+  }
+}
+
+.flight a {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: center;
+  min-height: 82px;
+  padding: 9px 16px 9px 0;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.flight a::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 34px;
+  z-index: -1;
+  border-radius: 22px;
+  background: var(--white);
+  box-shadow: var(--lift);
+  transition: box-shadow 0.18s;
+}
+
+.flight a:hover::before {
+  box-shadow:
+    inset 0 0 0 1.5px var(--ink),
+    var(--lift);
+}
+
+/* The planes come in to land at today, on the left. */
+
+.flight__track {
+  grid-row: span 3;
+  display: block;
+  transition: transform 0.5s var(--spring);
+}
+
+.flight__track .plane {
+  display: block;
+  transform: scaleX(-1);
+  filter: drop-shadow(0 10px 7px rgb(20 50 80 / 0.28));
+}
+
+.flight a:hover .flight__track {
+  transform: translate(-7px, 4px);
+}
+
+.flight .money {
+  font-size: 20px;
+}
+
+.flight__name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flight__due {
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.flights__drops i {
+  position: absolute;
+  left: calc(38px + var(--x) * (100% - var(--w)));
+  bottom: 40px;
+  width: 0;
+  height: calc(34px + var(--lane) * var(--lane-h) + 10px);
+  border-left: 2px dotted rgb(20 34 46 / 0.5);
+}
+
+.flights__axis {
+  position: relative;
+  height: 40px;
+  border-top: 2px solid var(--ink);
+}
+
+.flights__axis span {
+  position: absolute;
+  top: 0;
+  left: calc(38px + var(--x, 0) * (100% - var(--w)));
+  padding-top: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.flights__axis span::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+
+.flights__axis .flights__today {
+  left: 0;
+  transform: none;
+  font-weight: 700;
+}
+
+.flights__axis .flights__today::before {
+  left: 0;
+  top: -9px;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border-radius: 50%;
+}
+
+.flights__more {
+  font-weight: 500;
+}
+
+@media (min-width: 1081px) {
+  .board--flights .board__in {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .board--flights .flights {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: end;
+  }
+  .board--flights .late {
+    max-width: 470px;
+  }
+}
+
+@media (min-width: 1240px) {
+  .flights {
+    --w: 238px;
+  }
+}
+
+/* ---------- Overview: sums that filter ---------- */
+
+.list-main {
+  padding-block: 8px 72px;
+}
+
+.tally {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tally .filter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--white);
+  box-shadow: var(--lift);
+  text-align: left;
+  transition:
+    box-shadow 0.18s,
+    background-color 0.18s;
+}
+
+.tally .filter:hover {
+  box-shadow:
+    inset 0 0 0 1.5px var(--edge),
+    var(--lift);
+}
+
+.tally__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.tally [data-state='pending'] .tally__swatch {
+  background: var(--wait);
+}
+
+.tally [data-state='overdue'] .tally__swatch {
+  background: var(--late);
+}
+
+.tally [data-state='paid'] .tally__swatch {
+  background: var(--paid);
+}
+
+.tally .filter__count {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.tally .money {
+  grid-column: 1 / -1;
+  font-size: clamp(19px, 2vw, 26px);
+  line-height: 1.15;
+}
+
+.tally .filter[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: var(--lift);
+}
+
+.tally .filter[aria-pressed='true'] .filter__count {
+  color: var(--muted-on-ink);
+}
+
+.tally .filter[data-state='all'][aria-pressed='true'] .tally__swatch {
+  background: #fff;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 280px;
+  min-height: 50px;
+  padding: 0 18px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--muted);
+}
+
+.search:hover {
+  border-color: var(--ink);
+}
+
+.search:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.toolbar .sort {
+  flex: 0 1 240px;
+  width: auto;
+  min-height: 50px;
+  padding-left: 18px;
+  border-radius: 999px;
+}
+
+.accountant-export {
+  flex: 0 0 auto;
+}
+
+.accountant-export summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 18px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--white);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.accountant-export summary::-webkit-details-marker {
+  display: none;
+}
+
+.accountant-export summary:hover {
+  border-color: var(--ink);
+}
+
+.accountant-export[open] {
+  flex: 1 1 100%;
+  order: 9;
+  border-radius: 22px;
+  background: var(--white);
+  box-shadow: var(--lift);
+}
+
+.accountant-export[open] summary {
+  justify-content: space-between;
+  border-color: transparent;
+  background: none;
+}
+
+.accountant-export__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 8px 20px 24px;
+}
+
+.accountant-export__body > p {
+  max-width: 62ch;
+}
+
+.accountant-export__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  align-self: stretch;
+  gap: 16px;
+}
+
+.accountant-export__note {
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Overview: the list ---------- */
+
+.invoices {
+  margin-top: 10px;
+}
+
+.month {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 30px 4px 8px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.month span:last-child {
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.invoice-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 186px 146px 240px;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.invoice-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 -16px;
+  border-radius: var(--r-m);
+  background: transparent;
+  z-index: -1;
+  transition: background-color 0.15s;
+}
+
+.invoice-row {
+  isolation: isolate;
+}
+
+.invoice-row:hover::before {
+  background: var(--white);
+  box-shadow: var(--lift);
+}
+
+.invoice-row__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.invoice-row__customer {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.invoice-row__meta {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.invoice-row__number {
+  color: var(--text-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+/* The number opens the invoice and its hit area is the whole row. */
+
+.invoice-row__number::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.invoice-row__number:focus-visible {
+  outline: 0;
+}
+
+.invoice-row:has(.invoice-row__number:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: var(--r-s);
+}
+
+.invoice-row__due {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.invoice-row__total {
+  font-size: 18px;
+  text-align: right;
+}
+
+.invoice-row--paid .invoice-row__total {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.invoice-row__actions {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.invoice-row__who {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.invoice-row__quick {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+  grid-row: 1;
+  grid-column: 1;
+  justify-self: end;
+  align-self: start;
+  padding-left: 10px;
+  background: var(--white);
+  font-size: 14px;
+  line-height: 1.35;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.invoice-row__quick > * {
+  padding: 3px 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.invoice-row:is(:hover, :focus-within) .invoice-row__quick {
+  opacity: 1;
+}
+
+.invoice-row__actions .btn {
+  min-width: 128px;
+}
+
+.invoice-row--paid .btn {
+  border-color: transparent;
+  font-weight: 500;
+  opacity: 0;
+}
+
+.invoice-row--paid:is(:hover, :focus-within) .btn {
+  opacity: 1;
+}
+
+.invoice-row--paid .btn:hover {
+  background: var(--mist-2);
+  border-color: transparent;
+  color: var(--ink);
+}
+
+@media (min-width: 1081px) {
+  .invoices--months {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    column-gap: 32px;
+  }
+  .invoices--months > .month {
+    grid-column: 1;
+    grid-row: span var(--rows);
+    display: block;
+    margin-top: 26px;
+    padding: 16px 0 0;
+  }
+  .month span {
+    display: block;
+  }
+  .invoices--months > .month > span {
+    position: sticky;
+    top: calc(var(--header-h) + 12px);
+  }
+  .invoices--months > .month > span:first-child {
+    margin-bottom: 24px;
+  }
+  .invoices--months > .month > span:last-child {
+    top: calc(var(--header-h) + 40px);
+    margin-top: -24px;
+  }
+  .invoices--months > .invoice-row {
+    grid-column: 2;
+  }
+  .invoices--months > .month + .invoice-row {
+    margin-top: 26px;
+  }
+  .invoices--months > .invoice-row:has(+ .month) {
+    border-bottom-color: transparent;
+  }
+}
+
+.list-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 0;
+  color: var(--muted);
+}
+
+.starter {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding-block: 8px 72px;
+}
+
+.starter a {
+  display: block;
+  padding: 24px;
+  border-radius: var(--r-l);
+  background: var(--white);
+  box-shadow: var(--lift);
+  text-decoration: none;
+}
+
+.starter strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.starter a:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.starter span {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-2);
+}
+
+/* ---------- Overview: the year on one sheet ---------- */
+
+.overview {
+  width: min(1240px, 100% - 2 * var(--gutter));
+  margin: 0 auto 72px;
+  padding: clamp(28px, 4vw, 56px) 0;
+  border-radius: 34px;
+  background: var(--white);
+  box-shadow: var(--lift);
+}
+
+.overview > .container {
+  width: auto;
+  margin-inline: clamp(20px, 4vw, 56px);
+}
+
+.overview__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 40px;
+}
+
+.overview__head h2 {
+  font-size: 24px;
+}
+
+.overview__sum {
+  margin: 10px 0 8px;
+  font-family: var(--font-display);
+  font-size: clamp(36px, 5.6vw, 72px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+.overview__year {
+  font-size: 18px;
+  color: var(--muted);
+}
+
+.overview__year strong {
+  color: var(--ink);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 15px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(4px, 1vw, 14px);
+  align-items: end;
+  height: clamp(180px, 26vw, 320px);
+  margin-top: 36px;
+}
+
+.months li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  min-width: 0;
+}
+
+.months__bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 3px;
+  border-radius: 10px 10px 4px 4px;
+  overflow: hidden;
+  background: var(--mist-2);
+  transform-origin: bottom;
+}
+
+.months__bar i {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.months__label {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.months__sum {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.months li:hover .months__sum,
+.months li.is-top .months__sum {
+  opacity: 1;
+}
+
+.months:has(li:hover) li.is-top:not(:hover) .months__sum {
+  opacity: 0;
+}
+
+.s-paid {
+  background: var(--paid);
+}
+
+.s-pending {
+  background: var(--wait);
+}
+
+.s-overdue {
+  background: var(--late);
+}
+
+.overview__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 56px clamp(32px, 6vw, 88px);
+  margin-top: 64px;
+}
+
+.overview h3 {
+  font-size: 24px;
+  margin-bottom: 16px;
+}
+
+.overview h4 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.overview .field__hint,
+.vat-turnover__note,
+.payment-stats__note {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.overview .notice {
+  color: var(--ink);
+}
+
+.vat-turnover,
+.payment-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.gauge {
+  height: 26px;
+  border-radius: var(--r-s);
+  background: var(--mist-2);
+  overflow: hidden;
+}
+
+.gauge i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.gauge i[data-state='near'] {
+  background: var(--wait);
+}
+
+.gauge i[data-state='over'],
+.gauge i[data-state='immediate'] {
+  background: var(--late);
+}
+
+.ranks li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 16px;
+  padding: 12px 0;
+}
+
+.ranks__bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--mist-2);
+  overflow: hidden;
+}
+
+.ranks__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--wait);
+}
+
+.ranks span:first-child {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.payment-stats {
+  grid-column: 1 / -1;
+}
+
+.payment-stats h3 {
+  margin-bottom: 0;
+}
+
+.payment-stats__late {
+  display: flex;
+  flex-direction: column;
+}
+
+.payment-stats__late li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.payment-stats__name,
+.payment-stats th[scope='row'] {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.payment-stats__scroll {
+  overflow-x: auto;
+}
+
+.payment-stats table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.payment-stats caption {
+  padding-bottom: 8px;
+  text-align: left;
+  font-weight: 600;
+}
+
+.payment-stats th,
+.payment-stats td {
+  padding: 10px 6px;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+  text-align: left;
+}
+
+.payment-stats .num {
+  text-align: right;
+}
+
+.payment-stats thead th {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.payment-stats th[scope='row'] {
+  min-width: 8em;
+}
+
+.vat-turnover__note summary {
+  padding-block: 8px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .months__bar {
+      animation: grow-y linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 34%;
+    }
+    .gauge i,
+    .ranks__bar i {
+      transform-origin: left;
+      animation: grow-x linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 26%;
+    }
+  }
+  @supports (animation-timeline: scroll()) {
+    .board .clouds__layer--1 {
+      animation: sink linear both;
+      --d: 60px;
+      animation-timeline: scroll();
+      animation-range: 0 700px;
+    }
+    .board .clouds__layer--2 {
+      animation: sink linear both;
+      --d: 30px;
+      animation-timeline: scroll();
+      animation-range: 0 700px;
+    }
+  }
+}
+
+@keyframes sink {
+  to {
+    transform: translateY(var(--d));
+  }
+}
+
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (max-width: 1080px) {
+  .flights > ul {
+    height: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .flight {
+    position: static;
+    width: auto;
+  }
+  .flight a {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 12px 18px 14px;
+  }
+  .flight a::before {
+    inset: 0;
+  }
+  /* On a narrow screen every invoice has its own way to today. */
+  .flight__track {
+    position: relative;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    height: 40px;
+    margin-bottom: 9px;
+    border-bottom: 2px dotted rgb(20 34 46 / 0.4);
+  }
+  .flight__track::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: -7px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+  .flight__track .plane {
+    position: absolute;
+    left: calc(16px + var(--x) * (100% - 72px));
+    bottom: 4px;
+    width: 56px;
+    height: auto;
+  }
+  .flight__name {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .flight .money {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .flight__due {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .flights__drops,
+  .flights__axis {
+    display: none;
+  }
+  .late {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  }
+  .invoice-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 16px;
+    padding: 16px 0 10px;
+  }
+  .invoice-row__who {
+    grid-column: 1;
+  }
+  .invoice-row__total {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: start;
+  }
+  .invoice-row__due {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  .overview__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .board {
+    padding: calc(var(--header-h) + 14px) 0 112px;
+  }
+  .board__say h1 {
+    font-size: clamp(38px, 11.6vw, 58px);
+  }
+  .board--empty,
+  .board--paid {
+    padding-bottom: 200px;
+  }
+  .board__start .btn {
+    flex: 1 1 100%;
+  }
+  .flights > ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .late__card {
+    padding: 16px 18px;
+  }
+  .late__actions .btn {
+    flex: 1 1 0;
+  }
+  .tally {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tally .filter {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 13px 14px;
+    gap: 5px 8px;
+    font-size: 14px;
+    border-radius: 18px;
+  }
+  .tally .filter > span:nth-of-type(1) {
+    grid-column: 2 / -1;
+    white-space: nowrap;
+  }
+  .tally .filter__count {
+    grid-row: 2;
+    grid-column: 3;
+    align-self: end;
+  }
+  .tally .money {
+    grid-row: 2;
+    grid-column: 1 / 3;
+    font-size: 18px;
+  }
+  .accountant-export:not([open]) .accountant-export__for {
+    display: none;
+  }
+  .list-main {
+    padding-block: 4px 48px;
+  }
+  .toolbar .search {
+    flex-basis: 100%;
+  }
+  .toolbar .sort {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .accountant-export:not([open]) summary {
+    padding-inline: 16px;
+  }
+  .month {
+    padding: 24px 0 6px;
+  }
+  .invoice-row {
+    padding: 12px 0 10px;
+    gap: 5px 12px;
+  }
+  /* The actions sit under the amount, beside the name, number and state: three lines instead of four. */
+  .invoice-row__actions {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    align-self: end;
+  }
+  .invoice-row__due {
+    grid-column: 1;
+    align-self: center;
+    font-size: 13px;
+  }
+  .invoice-row__due > span:not(.chip) {
+    display: none;
+  }
+  .invoice-row__actions .btn {
+    min-width: 0;
+    padding-inline: 14px;
+  }
+  .invoice-row__sent {
+    display: none;
+  }
+  .starter {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding-block: 0 56px;
+  }
+  .months__label {
+    font-size: 11px;
+    letter-spacing: -0.03em;
+  }
+  .months__sum {
+    font-size: 12px;
+  }
+  .months li.is-top .months__sum {
+    align-self: flex-end;
+  }
+  .overview {
+    border-radius: 26px;
+  }
+  .payment-stats table {
+    font-size: 14px;
+  }
+  .payment-stats th[scope='row'] {
+    min-width: 6.5em;
+  }
+  .payment-stats thead th {
+    font-size: 12px;
+    hyphens: auto;
+  }
+}
+
+@media (hover: none), (max-width: 760px) {
+  .invoice-row__quick,
+  .invoice-row--paid .invoice-row__actions {
+    display: none;
+  }
+}

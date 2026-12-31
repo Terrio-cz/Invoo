@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { parseHash, startRoute, toHash, type Route } from './router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parseHash, startRoute, subscribeHash, toHash, type Route } from './router';
 
 describe('parseHash', () => {
   it('reads the known routes and round-trips them', () => {
@@ -36,5 +36,50 @@ describe('startRoute', () => {
     expect(startRoute({ invoices: [], supplier: null })).toEqual({ name: 'uvod' });
     expect(startRoute({ invoices: [{}], supplier: null })).toEqual({ name: 'faktury' });
     expect(startRoute({ invoices: [], supplier: {} })).toEqual({ name: 'faktury' });
+  });
+});
+
+describe('subscribeHash', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A window and a document that count the view transitions started. */
+  function browser({ reducedMotion = false, transitions = true } = {}) {
+    const window = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: reducedMotion }) });
+    const start = vi.fn((update: () => void) => {
+      update();
+      return { ready: Promise.reject(new Error('Transition was skipped')) };
+    });
+    vi.stubGlobal('window', window);
+    vi.stubGlobal('document', transitions ? { startViewTransition: start } : {});
+    return { start, navigate: () => window.dispatchEvent(new Event('hashchange')) };
+  }
+
+  function twoSubscribers() {
+    const calls = [vi.fn(), vi.fn()] as const;
+    const stop = calls.map((call) => subscribeHash(call));
+    return { calls, stop: () => stop.forEach((each) => each()) };
+  }
+
+  it('starts one transition per navigation however many subscribe', () => {
+    const { start, navigate } = browser();
+    const { calls, stop } = twoSubscribers();
+    navigate();
+    expect(start).toHaveBeenCalledTimes(1);
+    for (const call of calls) expect(call).toHaveBeenCalledTimes(1);
+    stop();
+    navigate();
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['reduced motion is asked for', { reducedMotion: true }],
+    ['the browser has no view transitions', { transitions: false }],
+  ])('switches at once when %s', (_, options) => {
+    const { start, navigate } = browser(options);
+    const { calls, stop } = twoSubscribers();
+    navigate();
+    expect(start).not.toHaveBeenCalled();
+    for (const call of calls) expect(call).toHaveBeenCalledTimes(1);
+    stop();
   });
 });

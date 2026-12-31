@@ -36,7 +36,10 @@ export const mixedItems: ItemInput[] = [
 
 /** The locators of the invoice editor; a label of the page is spelled here and nowhere else. */
 export const editor = {
-  open: (page: Page) => navLink(page, 'Nová faktura').click(),
+  /** The header has no link to the new invoice while it is the page shown. */
+  open: async (page: Page) => {
+    if (!page.url().endsWith('#nova-faktura')) await navLink(page, 'Nová faktura').click();
+  },
   customerName: (page: Page) => page.getByLabel('Název nebo jméno'),
   ico: (page: Page) => page.getByLabel('IČO (nepovinné)'),
   lookUpInAres: (page: Page) => page.getByRole('button', { name: 'Načíst z ARES' }),

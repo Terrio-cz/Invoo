@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 
 /** Hash routes (#faktury, #nova-faktura…): no server configuration, so any static hosting works. */
 export type Route =
@@ -53,14 +54,33 @@ export function navigate(route: Route): void {
   window.location.hash = toHash(route);
 }
 
-const subscribe = (onChange: () => void) => {
-  window.addEventListener('hashchange', onChange);
-  return () => window.removeEventListener('hashchange', onChange);
+const listeners = new Set<() => void>();
+
+const tellAll = () => {
+  for (const listener of listeners) listener();
 };
+
+// One listener for all subscribers: a transition per subscriber would skip the one before it.
+function show(): void {
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (calm || !('startViewTransition' in document)) return tellAll();
+  // `ready` rejects when the browser skips the fade, for a quicker second click or a hidden tab; the page changes anyway.
+  document.startViewTransition(() => flushSync(tellAll)).ready.catch(() => undefined);
+}
+
+/** Calls back after every change of the hash, inside one fade of the old page into the new one. */
+export function subscribeHash(onChange: () => void): () => void {
+  if (listeners.size === 0) window.addEventListener('hashchange', show);
+  listeners.add(onChange);
+  return () => {
+    listeners.delete(onChange);
+    if (listeners.size === 0) window.removeEventListener('hashchange', show);
+  };
+}
 
 export function useHashRoute(): Route | null {
   const hash = useSyncExternalStore(
-    subscribe,
+    subscribeHash,
     () => window.location.hash,
     () => '',
   );

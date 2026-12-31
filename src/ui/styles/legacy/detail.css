@@ -1,0 +1,144 @@
+/* Old look of the detail until its page is converted. */
+
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 28px;
+  align-items: start;
+}
+
+.detail__paper {
+  width: 100%;
+  max-width: 860px;
+}
+
+.detail__side {
+  position: sticky;
+  top: calc(var(--header-h) + 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-height: calc(100vh - var(--header-h) - 24px);
+  max-height: calc(100dvh - var(--header-h) - 24px);
+  overflow-y: auto;
+  /* Room for the focus outline, which the edge of the scrolling panel would cut. */
+  scroll-padding-block: 12px;
+}
+
+.detail__summary {
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.detail__summary h1 {
+  overflow-wrap: anywhere;
+  font-size: 28px;
+}
+
+.detail__customer {
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+}
+
+.detail__total {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 36px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* An amount never breaks, so a very long one gets smaller: the longest one then fits the card of a 320px screen. */
+
+.detail__total--long {
+  font-size: 22px;
+}
+
+.detail__due {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.detail__summary > .btn {
+  width: 100%;
+}
+
+.detail__summary > .toggle {
+  width: 100%;
+}
+
+.detail__reminder {
+  gap: 14px;
+}
+
+.detail__reminder h2 {
+  font-size: 22px;
+}
+
+.detail__reminder .textarea {
+  min-height: 260px;
+  line-height: 1.45;
+}
+
+/* With the reminder the side is taller than most screens: it scrolls with the page, so its end is reachable. */
+
+.detail__side:has(.detail__reminder) {
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+
+.detail__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.detail__actions .btn {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+@media (max-width: 1020px) {
+  .detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .detail__side {
+    position: static;
+  }
+  .detail__paper {
+    max-width: none;
+  }
+  /* Na užších displejích: shrnutí nahoře, pod ním faktura. */
+  .detail__side {
+    display: contents;
+  }
+  .detail__summary,
+  .detail__reminder {
+    order: -1;
+  }
+}
+
+@media (max-width: 520px) {
+  .detail__actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media print {
+  .detail__side {
+    display: none !important;
+  }
+  .detail {
+    display: block;
+    min-height: 0;
+    padding: 0;
+  }
+  .detail__paper {
+    max-width: none;
+  }
+}
