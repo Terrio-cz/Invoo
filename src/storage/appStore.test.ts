@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { createBlankInvoice } from '../domain/newInvoice';
 import { TOO_MANY_LOGOS } from '../domain/logos';
 import { fullLogoData, printedLogos } from '../test/fullLogoData';
-import { FIXTURE_LOGO, fixtureInvoice, fixtureItem, fixtureLogo, fixtureProfile } from '../test/invoiceFixture';
+import {
+  FIXTURE_LOGO,
+  fixtureImported,
+  fixtureInvoice,
+  fixtureItem,
+  fixtureLogo,
+  fixtureProfile,
+} from '../test/invoiceFixture';
 import { olderAppData } from '../test/olderAppData';
 import { QuotaStorage } from '../test/quotaStorage';
 import { emptyAppData, type AppData } from './appData';
@@ -964,5 +971,66 @@ describe('logos the invoices print, across tabs', () => {
     stays();
     expect(loadAppData(storage).data.logos).toEqual(full.logos);
     expect(loadAppData(storage).data.invoices).toHaveLength(21);
+  });
+});
+
+describe('an import of invoices', () => {
+  const NOW = '2026-12-15T10:00:00Z';
+  const incoming = ['2025-01-001', '2025-01-002'].map((number) => fixtureImported({ number }));
+  const importBoth: AppStoreAction = { type: 'invoices/import', invoices: incoming, now: NOW };
+  const STORED = text(withInvoices(other(1)));
+
+  it('is stored whole', () => {
+    const storage = holding({ [DATA_KEY]: STORED });
+    const change = changeAppStore(storage, open(storage), importBoth);
+    expect(outcomeOf(change, true)).toEqual({ result: 'stored' });
+    expect(loadAppData(storage).data.invoices.map((i) => i.number)).toEqual([
+      '2026-10-001',
+      '2025-01-002',
+      '2025-01-001',
+    ]);
+  });
+
+  it('leaves nothing behind in the storage or in memory when the browser refuses it', () => {
+    const storage = new QuotaStorage(DATA_KEY.length + STORED.length + 400);
+    storage.setItem(DATA_KEY, STORED);
+    const store = open(storage);
+    const change = changeAppStore(storage, store, importBoth);
+    expect(change.store).toEqual(store);
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: STORED });
+    expect(outcomeOf(change, true)).toEqual({
+      result: 'rejected',
+      reason: expect.stringContaining('Do prohlížeče se faktury nevešly, proto se nic nepřidalo.') as string,
+    });
+  });
+
+  it('is not applied while saving is off', () => {
+    const storage = holding({ [DATA_KEY]: NEWER });
+    const store = open(storage);
+    const change = changeAppStore(storage, store, importBoth);
+    expect(change.store.data.invoices).toEqual([]);
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: NEWER });
+    expect(change.problem).toContain('Ukládání je teď vypnuté, proto se nic nepřidalo.');
+  });
+
+  it('adds nothing when another tab took one of the numbers since the preview', () => {
+    const storage = holding({ [DATA_KEY]: STORED });
+    const store = open(storage);
+    const theirs = text(withInvoices(other(1), fixtureInvoice({ id: 'theirs', number: '2025-01-002' })));
+    storage.setItem(DATA_KEY, theirs);
+    const change = changeAppStore(storage, store, importBoth);
+    expect(change.problem).toContain('Faktura s číslem 2025-01-002 už v Invoo je.');
+    expect(change.store.data.invoices.map((i) => i.id)).toEqual(['other-1', 'theirs']);
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: theirs });
+  });
+
+  it('loads again when another tab removed the logo the preview took from the profile', () => {
+    const storage = holding({ [DATA_KEY]: STORED });
+    const withLogo = incoming.map((invoice) => ({
+      ...invoice,
+      appearance: { ...invoice.appearance, logoId: 'logo-1' },
+    }));
+    changeAppStore(storage, open(storage), { ...importBoth, invoices: withLogo });
+    expect(loadAppData(storage).data.invoices.map((i) => i.appearance.logoId)).toEqual([null, null, null]);
   });
 });

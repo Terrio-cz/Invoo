@@ -8,11 +8,12 @@ import {
   fixtureProfile,
   fixtureReverseCharge,
 } from '../test/invoiceFixture';
-import type { VatTreatment } from './invoice';
+import type { Invoice, InvoiceItem, VatTreatment } from './invoice';
 import { defaultAppearance, type InvoiceAppearance } from './invoiceAppearance';
 import { invoiceTotals } from './invoiceTotals';
 import { adoptSupplier, createBlankInvoice, duplicateInvoice } from './newInvoice';
 import { saveInvoice } from './records';
+import { asksToCheckZero } from './uncheckedZero';
 
 let row = 0;
 const newId = () => `r${++row}`;
@@ -120,6 +121,88 @@ describe('duplicateInvoice', () => {
     const copy = duplicateInvoice(source, { invoices: [source], supplier: null }, '2026-10-01', newId);
     expect(copy).not.toHaveProperty('discount');
     expect(copy.items[0]).not.toHaveProperty('discount');
+  });
+});
+
+describe('duplicateInvoice of an imported invoice', () => {
+  /** The import's own summary and rounding, as it stores them for a payer's rounded invoice without a QR. */
+  function importedInvoice() {
+    const source = fixtureInvoice({
+      showQr: false,
+      items: [
+        fixtureItem('Vývoj webu', '1', 100_040, 21, 'souhrn'),
+        fixtureItem('Zaokrouhlení', '1', -48, 0, 'zaokrouhleni'),
+      ],
+    });
+    return { ...source, supplier: { ...source.supplier, vatPayer: true } };
+  }
+  const copyOf = (source: Invoice) =>
+    duplicateInvoice(source, { invoices: [source], supplier: null }, '2026-10-01', newId);
+
+  it('leaves out the rounding of the original total', () => {
+    expect(copyOf(importedInvoice()).items.map((item) => item.description)).toEqual(['Vývoj webu']);
+  });
+
+  it('offers the QR payment like any new invoice', () => {
+    expect(copyOf(importedInvoice()).showQr).toBe(true);
+  });
+
+  it('keeps a rounding line the user typed', () => {
+    const source = importedInvoice();
+    source.items.push(fixtureItem('Zaokrouhlení', '1', 27, 0, 'a1b2c3d4'));
+    expect(copyOf(source).items.map((item) => item.unitPriceCents)).toEqual([100_040, 27]);
+  });
+
+  it.each<[string, number]>([
+    ['a crown up', 100],
+    ['a crown down', -100],
+  ])('leaves out a rounding of %s', (_, cents) => {
+    const source = importedInvoice();
+    source.items[1] = fixtureItem('Zaokrouhlení', '1', cents, 0, 'zaokrouhleni');
+    expect(copyOf(source).items.map((item) => item.description)).toEqual(['Vývoj webu']);
+  });
+
+  it.each<[string, InvoiceItem]>([
+    ['another text and price', fixtureItem('Doprava', '1', 50_000, 21, 'zaokrouhleni')],
+    ['another text', fixtureItem('Doprava', '1', -48, 0, 'zaokrouhleni')],
+    ['a VAT rate', fixtureItem('Zaokrouhlení', '1', -48, 21, 'zaokrouhleni')],
+    ['another quantity', fixtureItem('Zaokrouhlení', '2', -48, 0, 'zaokrouhleni')],
+    ['more than a crown', fixtureItem('Zaokrouhlení', '1', 101, 0, 'zaokrouhleni')],
+    ['more than a crown off', fixtureItem('Zaokrouhlení', '1', -101, 0, 'zaokrouhleni')],
+    [
+      'a discount',
+      { ...fixtureItem('Zaokrouhlení', '1', 48, 0, 'zaokrouhleni'), discount: { kind: 'amount', cents: 10 } },
+    ],
+  ])('keeps the line the user rewrote the rounding into, with %s', (_, rewritten) => {
+    const source = importedInvoice();
+    source.items[1] = rewritten;
+    expect({ ...copyOf(source).items[1], id: 'zaokrouhleni' }).toEqual(rewritten);
+  });
+
+  it('keeps the rounding when the invoice has no other line', () => {
+    const source = importedInvoice();
+    source.items = [fixtureItem('Zaokrouhlení', '1', -48, 0, 'zaokrouhleni')];
+    expect(copyOf(source).items.map((item) => item.unitPriceCents)).toEqual([-48]);
+  });
+
+  it.each<[string, string, boolean, boolean]>([
+    ['offers the QR payment when no method is written', '', false, true],
+    ['offers the QR payment for a transfer in other words', 'Bankovní převod', false, true],
+    ['keeps the QR payment off for cash', 'Hotově', false, false],
+    ['keeps the QR payment off for a card', 'Kartou', false, false],
+    ['keeps the QR payment the user turned on for cash', 'Hotově', true, true],
+  ])('%s', (_, paymentMethod, showQr, expected) => {
+    expect(copyOf({ ...importedInvoice(), paymentMethod, showQr }).showQr).toBe(expected);
+  });
+
+  it('asks nothing about an imported 0 %, which the document states', () => {
+    const source = importedInvoice();
+    source.items = [fixtureItem('Kurz', '1', 50_000, 0, 'souhrn')];
+    expect([asksToCheckZero(source), asksToCheckZero(copyOf(source))]).toEqual([false, false]);
+  });
+
+  it('keeps the QR payment off in a copy of an invoice made in Invoo', () => {
+    expect(copyOf(fixtureInvoice({ showQr: false })).showQr).toBe(false);
   });
 });
 

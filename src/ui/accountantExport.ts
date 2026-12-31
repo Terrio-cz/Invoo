@@ -1,9 +1,10 @@
 import { csvFile, type CsvCell } from '../domain/csv';
 import { isIsoDate } from '../domain/dates';
+import { importedRoundingCents, isImportedRounding } from '../domain/importedItems';
 import { VAT_RATES, type Invoice } from '../domain/invoice';
 import { sortInvoices } from '../domain/invoiceSort';
 import { getStatus } from '../domain/invoiceStatus';
-import { invoiceTotals } from '../domain/invoiceTotals';
+import { filledItems, invoiceTotals } from '../domain/invoiceTotals';
 import type { DateRange, Period } from '../domain/period';
 import { STATUS_LABEL } from './texts';
 
@@ -39,12 +40,16 @@ const HEADER: CsvCell[] = [
   ...VAT_RATES.flatMap((rate) => [`Základ ${rate} %`, ...(rate > 0 ? [`DPH ${rate} %`] : [])]),
   'Základ v přenesené daňové povinnosti',
   'Částka neplátce DPH',
+  'Zaokrouhlení',
   'Celkem',
   'Zaplaceno dne',
   'Stav',
 ];
 
-/** One row per invoice, by number; the amounts are those of the invoice itself. */
+/**
+ * One row per invoice, by number; the amounts are those of the invoice itself. The rounding of an imported payer's
+ * invoice is no supply at 0 %, so it has its own column; a non-payer's whole total is in theirs already.
+ */
 export function accountantCsv(invoices: readonly Invoice[], today: string): string {
   const rows = invoices.map((invoice) => {
     const totals = invoiceTotals(invoice);
@@ -52,9 +57,14 @@ export function accountantCsv(invoices: readonly Invoice[], today: string): stri
   });
   const lines = sortInvoices(rows, { key: 'number', direction: 'asc' }).map(({ invoice, totals }): CsvCell[] => {
     const { vatPayer } = invoice.supplier;
+    const roundingCents = vatPayer ? importedRoundingCents(invoice) : 0;
+    const onlyRounding =
+      roundingCents !== 0 &&
+      !filledItems(invoice.items).some((item) => item.vatRate === 0 && !isImportedRounding(item));
     const rateCells = VAT_RATES.flatMap((rate): CsvCell[] => {
       const found = totals.rates.find((entry) => entry.rate === rate);
-      const base: CsvCell = found ? { cents: found.baseCents } : '';
+      const supplyCents = (found?.baseCents ?? 0) - (rate === 0 ? roundingCents : 0);
+      const base: CsvCell = found && !(rate === 0 && onlyRounding) ? { cents: supplyCents } : '';
       const vat: CsvCell = found ? { cents: found.vatCents } : '';
       return rate > 0 ? [base, vat] : [base];
     });
@@ -69,6 +79,7 @@ export function accountantCsv(invoices: readonly Invoice[], today: string): stri
       ...rateCells,
       totals.reverseChargeCents === undefined ? '' : { cents: totals.reverseChargeCents },
       vatPayer ? '' : { cents: totals.totalCents },
+      roundingCents === 0 ? '' : { cents: roundingCents },
       { cents: totals.totalCents },
       { isoDate: invoice.paid ? (invoice.paidAt ?? '') : '' },
       STATUS_LABEL[getStatus(invoice, today)],

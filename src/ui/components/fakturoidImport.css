@@ -1,0 +1,56 @@
+/* File names, invoice numbers and names of a foreign file may be long and without a space to break at. */
+.fakturoid {
+  overflow-wrap: anywhere;
+}
+
+.fakturoid__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.fakturoid__lead {
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.fakturoid summary {
+  min-height: 44px;
+  padding: 10px 0;
+  font-weight: 800;
+  line-height: 24px;
+  cursor: pointer;
+}
+
+.fakturoid__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  list-style: none;
+}
+
+.fakturoid__notes--warning {
+  padding: 14px;
+  border-radius: var(--r-m);
+  background: var(--accent-soft);
+}
+
+.fakturoid__notes + .field__hint {
+  margin-top: 10px;
+}
+
+.fakturoid__numbers {
+  max-height: 200px;
+  overflow-y: auto;
+  color: var(--text-2);
+}
+
+.fakturoid__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
