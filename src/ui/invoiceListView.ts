@@ -7,24 +7,30 @@ export interface ListView {
   filter: 'all' | InvoiceStatus;
   query: string;
   sort: InvoiceSort;
+  /** How many of the matching rows are on the page. */
+  shown: number;
 }
 
+export const FIRST_SHOWN = 100;
+
 // Kept in memory only: a customer name or IČO typed into the search must not reach the URL, history or storage.
-let kept: { view: ListView; known: ReadonlySet<string> } | null = null;
+let kept: { view: ListView; invoices: readonly Invoice[] } | null = null;
 
 // The id alone is the number, which a restored backup can reuse for another invoice.
 const identity = ({ id, issueDate, customer }: Invoice) => JSON.stringify([id, issueDate, customerKey(customer)]);
 
 export function keepListView(view: ListView, invoices: readonly Invoice[]): void {
-  kept = { view, known: new Set(invoices.map(identity)) };
+  // Runs after every keystroke, so the identities are built only on return.
+  kept = { view, invoices };
 }
 
 /**
  * The view as it was left. An invoice not known by number, customer and issue date (new, restored, or edited in one
- * of them) clears the filter and the search, so it is never hidden.
+ * of them) clears the filter and the search, so it is never filtered out. The shown rows stay as they were.
  */
 export function returnToListView(invoices: readonly Invoice[]): ListView {
-  if (!kept) return { filter: 'all', query: '', sort: DEFAULT_SORT };
-  const { view, known } = kept;
+  if (!kept) return { filter: 'all', query: '', sort: DEFAULT_SORT, shown: FIRST_SHOWN };
+  const { view } = kept;
+  const known = new Set(kept.invoices.map(identity));
   return invoices.every((invoice) => known.has(identity(invoice))) ? view : { ...view, filter: 'all', query: '' };
 }
