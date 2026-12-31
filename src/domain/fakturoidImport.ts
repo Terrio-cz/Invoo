@@ -74,9 +74,12 @@ const SHOWN_NUMBER = 40;
 
 const compact = (text: string) => text.replace(/\s/g, '');
 
+function shortNumber(number: string): string {
+  return number.length > SHOWN_NUMBER ? `${cutText(number, SHOWN_NUMBER)}…` : number;
+}
+
 function shownNumber(row: FakturoidRow, reason?: string): string {
-  const number = row.read('number');
-  const shown = number.length > SHOWN_NUMBER ? `${cutText(number, SHOWN_NUMBER)}…` : number;
+  const shown = shortNumber(row.read('number'));
   const currency = row.read('currency').toUpperCase();
   return reason === SKIP_ROW.currency && /^[A-Z]{3}$/.test(currency) ? `${shown} (${currency})` : shown;
 }
@@ -127,9 +130,22 @@ function guessNote(guess: 'profile' | 'nonPayer', vatPayer: boolean): string {
   return `Na fakturách máš DIČ, ale žádné DPH. Podle Nastavení je přidáme jako faktury ${vatPayer ? 'plátce' : 'neplátce'} DPH.`;
 }
 
-function hasOtherIco(party: Party, profile: SupplierProfile | null): boolean {
-  const own = compact(profile?.party.ico ?? '');
-  return own !== '' && party.ico !== '' && party.ico !== own;
+/**
+ * The imported invoices the VAT turnover and the income summary will leave out: those of another IČO than the one the
+ * app will take for the user's own, saved or of the newest invoice.
+ */
+function otherIcoNumbers(invoices: ImportedInvoice[], stored: Invoice[], supplier: SupplierProfile | null): string[] {
+  const all = [...stored, ...invoices.map((invoice) => ({ ...invoice, id: '', savedAt: '' }))];
+  const own = compact(savedProfile({ supplier, invoices: all })?.party.ico ?? '');
+  const isOther = ({ ico }: Party) => own !== '' && ico !== '' && ico !== own;
+  return invoices.filter(({ supplier: { party } }) => isOther(party)).map(({ number }) => shortNumber(number));
+}
+
+function otherIcoText(profileSaved: boolean): string {
+  const leftOut = 'Nezapočítají se do obratu pro DPH ani do příjmů pro daňové přiznání.';
+  return profileSaved
+    ? `Na těchto fakturách je jiné tvoje IČO než v Nastavení. ${leftOut} Pokud jsou tvoje, zkontroluj IČO v Nastavení.`
+    : `Na těchto fakturách je jiné tvoje IČO než na nejnovější faktuře. ${leftOut} Zkontroluj, které IČO platí, a ulož ho v Nastavení.`;
 }
 
 function isSameDocument(imported: ImportedInvoice, stored: Invoice): boolean {
@@ -145,7 +161,8 @@ export function planFakturoidImport(
   data: InvoiceRecords & { supplier: SupplierProfile | null },
   today: string,
 ): FakturoidImportPlan {
-  const profile = savedProfile(data);
+  // Only what the user saved: details taken from older invoices would repeat an earlier guess as a fact.
+  const profile = data.supplier;
   const whole = rows.filter((row) => row.whole);
   const vatStatus = vatStatusReader(whole, profile);
   const stored = new Map(data.invoices.map((invoice) => [invoice.number.trim(), invoice]));
@@ -195,14 +212,11 @@ export function planFakturoidImport(
       (act ? warnings : notes).add(text, shownNumber(row));
     }
     if (guess !== null) (guess === 'nonPayer' ? warnings : notes).add(guessNote(guess, vatPayer));
-    if (hasOtherIco(result.invoice.supplier.party, profile)) {
-      warnings.add(
-        'Na těchto fakturách je jiné tvoje IČO než v Nastavení, proto se nezapočítají do obratu pro DPH. Pokud jsou tvoje, zkontroluj IČO v Nastavení.',
-        shownNumber(row),
-      );
-    }
   }
 
+  for (const number of otherIcoNumbers(invoices, data.invoices, profile)) {
+    warnings.add(otherIcoText(profile !== null), number);
+  }
   const known = [...data.invoices, ...invoices];
   const offered = nextNumber(known, today);
   const free = nextNumber([...known, ...skippedNumbers], today);

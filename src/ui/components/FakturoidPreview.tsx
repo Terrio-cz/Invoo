@@ -38,9 +38,9 @@ function leadText({ invoices, firstDate, lastDate, totalCents, skipped, problem 
     : 'V souboru není žádná nová faktura, kterou by Invoo umělo přidat.';
 }
 
-/** What the user already has in Invoo counts there as before; only the rest is missing. */
+/** An invoice saved earlier counts there as before; one whose number another invoice holds is missing like the rest. */
 function skippedFootnote(skipped: FakturoidNote[]): string | null {
-  const inInvoo = skipped.filter(({ text }) => text === SKIP_IN_FILE.stored || text === SKIP_IN_FILE.taken);
+  const inInvoo = skipped.filter(({ text }) => text === SKIP_IN_FILE.stored);
   if (inInvoo.length === skipped.length) return null;
   const missing = 'Přeskočené faktury se nepočítají do přehledu ani do obratu.';
   return inInvoo.length > 0 ? `${missing} Ty, které už v Invoo máš, se počítají dál.` : missing;

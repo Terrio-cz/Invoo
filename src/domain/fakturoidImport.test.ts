@@ -147,9 +147,33 @@ describe('planFakturoidImport', () => {
     ]);
   });
 
-  it('warns that invoices of another IČO stay out of the turnover', () => {
+  it('warns that invoices of an older IČO are left out when no details are saved', () => {
+    const { warnings } = plan([
+      { Number: '2026-09-001', 'Issued on': '2026-09-02' },
+      { Number: '2024-05-001', 'Issued on': '2024-05-02', 'Your registration no': '00001121' },
+    ]);
+    expect(warnings).toEqual([
+      {
+        text:
+          'Na těchto fakturách je jiné tvoje IČO než na nejnovější faktuře. Nezapočítají se do obratu pro DPH ani do ' +
+          'příjmů pro daňové přiznání. Zkontroluj, které IČO platí, a ulož ho v Nastavení.',
+        numbers: ['2024-05-001'],
+      },
+    ]);
+  });
+
+  it('keeps the warning about a DIČ without VAT for a second import when no details are saved', () => {
+    const first = importInvoices(emptyAppData(), plan([{ ...EXEMPT, Number: '2026-08-001' }]).invoices, NOW);
+    const { warnings, notes } = plan([{ ...EXEMPT, Number: '2026-09-001' }], first);
+    expect(warnings.map(({ text }) => text)).toEqual([
+      'Na fakturách máš DIČ, ale žádné DPH, proto je přidáme jako faktury neplátce DPH. Pokud jsi plátce, nejdřív si to v Nastavení ulož.',
+    ]);
+    expect(notes).toEqual([]);
+  });
+
+  it('warns that invoices of another IČO than the saved one are left out', () => {
     const [warning] = plan([{}], profileWith('00001121', true)).warnings;
-    expect(warning?.text).toContain('nezapočítají do obratu');
+    expect(warning?.text).toContain('obratu pro DPH ani do příjmů pro daňové přiznání');
     expect(warning?.numbers).toEqual(['2026-09-001']);
   });
 
