@@ -71,7 +71,7 @@ test('a sentence never replaces a written draft without asking, and both answers
   await page.goto('./#uvod');
   await write(page, 'Druhý s.r.o.', '200', 'druhá práce');
   await hero.submit(page).click();
-  await expect(hero.question(page)).toHaveAccessibleName('Máš rozepsanou fakturu pro První s.r.o.. Co s ní?');
+  await expect(hero.question(page)).toHaveAccessibleName('Máš rozepsanou fakturu pro První s.r.o. Co s ní?');
   await expect(hero.question(page)).toBeFocused();
   // Nothing is written before the answer.
   await page.reload();

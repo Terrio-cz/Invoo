@@ -228,7 +228,10 @@ export function Landing() {
         </div>
         {asked !== null && typed ? (
           <div className="hero__ask" ref={question} tabIndex={-1} role="group" aria-labelledby="hero-ask">
-            <p id="hero-ask">{asked ? `Máš rozepsanou fakturu pro ${asked}.` : 'Máš rozepsanou fakturu.'} Co s ní?</p>
+            <p id="hero-ask">
+              {/* A company name often ends with its own full stop ("s.r.o."). */}
+              Máš rozepsanou fakturu{asked ? ` pro ${asked.replace(/\.$/, '')}` : ''}. Co s ní?
+            </p>
             <div className="hero__ask-actions">
               <button type="button" className="btn btn--light" onClick={() => navigate({ name: 'nova' })}>
                 Otevřít rozepsanou
