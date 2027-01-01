@@ -66,15 +66,20 @@ test('a complete supplier with an invoice under way is led back to it', async ({
   await expect(editor.customerName(page)).toHaveValue('Odběratel Test a.s.');
 });
 
-test('a jump link moves the focus to its section', async ({ page }) => {
-  await page.goto('./#nastaveni');
+for (const { link, name } of [
+  { link: 'Záloha', name: 'Kde máš faktury uložené' },
+  { link: 'Odběratelé', name: 'Uložení odběratelé' },
+]) {
+  test(`the jump link "${link}" moves the focus to the part named "${name}"`, async ({ page }) => {
+    await page.goto('./#nastaveni');
 
-  await settingsPage.jumpLinks(page).getByRole('button', { name: 'Záloha' }).click();
+    await settingsPage.jumpLinks(page).getByRole('button', { name: link }).click();
 
-  const section = page.getByRole('region', { name: 'Kde máš faktury uložené' });
-  await expect(section).toBeFocused();
-  await expect(section.getByRole('heading', { name: 'Kde máš faktury uložené' })).toBeInViewport();
-});
+    const part = page.getByRole('region', { name, exact: true }).first();
+    await expect(part).toBeFocused();
+    await expect(part.getByRole('heading', { name })).toBeInViewport();
+  });
+}
 
 test('the restore question hands out the backup of the data it is about to replace', async ({ page }) => {
   await page.goto('./');

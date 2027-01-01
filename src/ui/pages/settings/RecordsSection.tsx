@@ -16,7 +16,7 @@ export function RecordsSection({ settings }: { settings: SettingsState }) {
     />
   ) : null;
   return (
-    <div className="records" id="sekce-ulozene" tabIndex={-1}>
+    <div className="records">
       <SavedRecords
         customers={[...data.customers].sort(byName)}
         items={[...data.items].sort(byDescription)}

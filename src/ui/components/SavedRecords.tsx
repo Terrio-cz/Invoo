@@ -50,7 +50,13 @@ export function SavedRecords({
   const [itemHeading, onItemClick, markItem] = useFocusAfterBin();
   return (
     <>
-      <section className="card saved" aria-labelledby="saved-customers" onClick={onCustomerClick}>
+      <section
+        className="card saved"
+        id="sekce-ulozene"
+        tabIndex={-1}
+        aria-labelledby="saved-customers"
+        onClick={onCustomerClick}
+      >
         <h2 className="card__title" id="saved-customers" ref={customerHeading} tabIndex={-1}>
           Uložení odběratelé
         </h2>
