@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import type { CatalogItem, Party, VatTreatment } from '../../domain/invoice';
 import { centsToInput } from '../../domain/money';
 import { vatLabel } from '../../domain/vatTreatment';
@@ -8,6 +8,8 @@ import { IconPlus, IconTrash } from './Icons';
 interface SavedRecordsProps {
   customers: Party[];
   items: CatalogItem[];
+  /** What is asked about a new invoice for one of the customers; shown in that customer's row. */
+  asked?: { customer: Party; question: ReactNode } | null;
   onNewInvoice: (customer: Party) => void;
   onDeleteCustomer: (customer: Party) => void;
   onDeleteItem: (item: CatalogItem) => void;
@@ -36,7 +38,14 @@ function useFocusAfterBin() {
 }
 
 /** The customers and items remembered from saved invoices, with a way to remove them. */
-export function SavedRecords({ customers, items, onNewInvoice, onDeleteCustomer, onDeleteItem }: SavedRecordsProps) {
+export function SavedRecords({
+  customers,
+  items,
+  asked = null,
+  onNewInvoice,
+  onDeleteCustomer,
+  onDeleteItem,
+}: SavedRecordsProps) {
   const [customerHeading, onCustomerClick, markCustomer] = useFocusAfterBin();
   const [itemHeading, onItemClick, markItem] = useFocusAfterBin();
   return (
@@ -71,6 +80,9 @@ export function SavedRecords({ customers, items, onNewInvoice, onDeleteCustomer,
                 >
                   <IconTrash />
                 </button>
+                {asked && asked.customer.ico === customer.ico && asked.customer.name === customer.name
+                  ? asked.question
+                  : null}
               </li>
             ))}
           </ul>

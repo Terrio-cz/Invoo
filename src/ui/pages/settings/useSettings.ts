@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
-import type { CatalogItem, Party } from '../../../domain/invoice';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import type { CatalogItem, Invoice, Party } from '../../../domain/invoice';
 import { isCompleteSupplier } from '../../../domain/invoiceValidation';
 import { type InvoiceAppearance } from '../../../domain/invoiceAppearance';
 import { logoUrl, saveSupplierLogo } from '../../../domain/logos';
 import { createBlankInvoice } from '../../../domain/newInvoice';
+import { hasSentence } from '../../../domain/sentenceDraft';
 import { emptyProfile, savedProfile, snapshotOf, type SupplierProfile } from '../../../domain/supplierProfile';
 import type { AppData } from '../../../storage/appData';
 import { backupFileName, downloadBackup, readBackup } from '../../../storage/backupFile';
 import { newRowId, todayIso } from '../../clock';
 import { useToast } from '../../components/Toast';
 import { LOGO_ERRORS, readLogoFile } from '../../logoFile';
+import { NEW_INVOICE_DRAFT, raisedInvoices } from '../../raisedInvoices';
 import { guardLeave, navigate } from '../../router';
 import { useLoadHold } from '../../linkedFileContext';
 import { useStore } from '../../StoreProvider';
@@ -45,6 +48,9 @@ export function useSettings() {
   const [held, setHeld] = useState<{ go: () => void } | null>(null);
   /** How often a save was refused: each time the page goes to the reason. */
   const [refusals, setRefusals] = useState(0);
+  /** The customer a new invoice was asked for while another one is under way. */
+  const [asked, setAsked] = useState<Party | null>(null);
+  const draftQuestion = useRef<HTMLDivElement>(null);
   const [draftWaits] = useState(() => loadDraft() !== null);
 
   const patch = (changes: Partial<SupplierProfile>) => setForm((current) => ({ ...current, ...changes }));
@@ -131,13 +137,22 @@ export function useSettings() {
 
   const stay = () => setHeld(null);
   const discardAndGo = () => {
-    ares.reset();
-    setHeld(null);
+    // Rendered before going on: what comes next must find the page with nothing unsaved.
+    flushSync(() => {
+      ares.reset();
+      setForm(saved);
+      setLogo(savedLogo);
+      setHeld(null);
+    });
     held?.go();
   };
   const saveAndGo = () => {
-    setHeld(null);
-    if (save()) held?.go();
+    let done = false;
+    flushSync(() => {
+      setHeld(null);
+      done = save();
+    });
+    if (done) held?.go();
   };
 
   const exportBackup = () => {
@@ -177,11 +192,36 @@ export function useSettings() {
     clearFile();
   };
 
-  const newInvoiceFor = (customer: Party) => {
-    const draft = loadDraft() ?? createBlankInvoice(data, todayIso(), newRowId);
+  const writeDraftFor = (draft: Invoice, customer: Party) => {
     saveDraft({ ...draft, customer: { ...customer } });
     navigate({ name: 'nova' });
   };
+  const blankDraft = () => createBlankInvoice(data, todayIso(), newRowId);
+  // Read through a ref: after "Uložit údaje" they must see the data as saved, not as it was at the press.
+  const starts = useRef<Record<'keeping' | 'anew', (customer: Party) => void>>({ keeping: () => {}, anew: () => {} });
+  useLayoutEffect(() => {
+    starts.current = {
+      keeping: (customer) => {
+        const draft = loadDraft();
+        if (draft && hasSentence(draft)) setAsked({ ...customer });
+        else writeDraftFor(draft ?? blankDraft(), customer);
+      },
+      anew: (customer) => {
+        // The mark of raised VAT rates belongs to the draft that is being replaced.
+        raisedInvoices.delete(NEW_INVOICE_DRAFT);
+        writeDraftFor(blankDraft(), customer);
+      },
+    };
+  });
+  useEffect(() => draftQuestion.current?.focus(), [asked]);
+  /** Unsaved changes are answered first: nothing is written into the draft before the page may be left. */
+  const onceLeft = (go: () => void) => {
+    if (dirty) setHeld({ go });
+    else go();
+  };
+  const newInvoiceFor = (customer: Party) => onceLeft(() => starts.current.keeping(customer));
+  const newInvoiceAnew = (customer: Party) => onceLeft(() => starts.current.anew(customer));
+  const openDraft = () => navigate({ name: 'nova' });
 
   const deleteCustomer = (customer: Party) => {
     if (!window.confirm(`Smazat uloženého odběratele ${customer.name}? Vystavené faktury zůstanou.`)) return;
@@ -232,6 +272,11 @@ export function useSettings() {
     confirmRestore,
     cancelRestore,
     newInvoiceFor,
+    newInvoiceAnew,
+    openDraft,
+    asked,
+    draftQuestion,
+    draftCustomer: asked ? (loadDraft()?.customer.name.trim() ?? '') : '',
     deleteCustomer,
     deleteItem,
   };

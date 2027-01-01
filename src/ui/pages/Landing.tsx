@@ -10,6 +10,7 @@ import { emptyProfile, savedProfile } from '../../domain/supplierProfile';
 import { newRowId, todayIso } from '../clock';
 import { Clouds } from '../components/Clouds';
 import { DecimalInput } from '../components/DecimalInput';
+import { DraftQuestion } from '../components/DraftQuestion';
 import { DrivePrivacyLink } from '../components/DrivePrivacyLink';
 import { DriveReturning } from '../components/DriveReturning';
 import { FactPicture, type Fact } from '../components/FactPicture';
@@ -256,20 +257,13 @@ export function Landing() {
           ) : null}
         </div>
         {asked !== null && typed ? (
-          <div className="hero__ask" ref={question} tabIndex={-1} role="group" aria-labelledby="hero-ask">
-            <p id="hero-ask">
-              {/* A company name often ends with its own full stop ("s.r.o."). */}
-              Máš rozepsanou fakturu{asked ? ` pro ${asked.replace(/\.$/, '')}` : ''}. Co s ní?
-            </p>
-            <div className="hero__ask-actions">
-              <button type="button" className="btn btn--light" onClick={() => navigate({ name: 'nova' })}>
-                Otevřít rozepsanou
-              </button>
-              <button type="button" className="btn btn--outline" onClick={() => openWith(blankDraft())}>
-                Zahodit ji a začít touhle větou
-              </button>
-            </div>
-          </div>
+          <DraftQuestion
+            ref={question}
+            customer={asked}
+            discardLabel="Zahodit ji a začít touhle větou"
+            onOpen={() => navigate({ name: 'nova' })}
+            onDiscard={() => openWith(blankDraft())}
+          />
         ) : null}
       </form>
       <DriveReturning />

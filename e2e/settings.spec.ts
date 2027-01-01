@@ -139,3 +139,76 @@ test('Tab goes from the last field of the look to the save button', async ({ pag
 
   await expect(settingsPage.save(page)).toBeFocused();
 });
+
+const draftQuestion = (page: Page) => page.getByRole('group', { name: /^Máš rozepsanou fakturu/ });
+
+const newInvoiceAt = (page: Page, customer: string) =>
+  page.getByRole('listitem').filter({ hasText: customer }).getByRole('button', { name: 'Nová faktura' });
+
+/** A saved customer "Druhý s.r.o." and a draft under way for "Odběratel Test a.s.", then Settings. */
+async function draftBesideSavedCustomer(page: Page): Promise<void> {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '100' }]);
+  await editor.customerName(page).fill('Druhý s.r.o.');
+  await saveInvoice(page);
+  await editor.open(page);
+  await editor.customerName(page).fill('Odběratel Test a.s.');
+  await navLink(page, 'Nastavení').click();
+}
+
+for (const { answer, customer } of [
+  { answer: 'Otevřít rozepsanou', customer: 'Odběratel Test a.s.' },
+  { answer: 'Zahodit ji a začít novou pro Druhý s.r.o.', customer: 'Druhý s.r.o.' },
+]) {
+  test(`"${answer}" at a saved customer with a draft waiting opens the invoice for ${customer}`, async ({ page }) => {
+    await draftBesideSavedCustomer(page);
+    await newInvoiceAt(page, 'Druhý s.r.o.').click();
+
+    await draftQuestion(page).getByRole('button', { name: answer }).click();
+
+    await expect(editor.customerName(page)).toHaveValue(customer);
+  });
+}
+
+test('staying in changed settings after "Nová faktura" at a customer leaves the waiting draft as it was', async ({
+  page,
+}) => {
+  await draftBesideSavedCustomer(page);
+  await settingsPage.supplierName(page).fill('Nový název s.r.o.');
+  await newInvoiceAt(page, 'Druhý s.r.o.').click();
+  await leaveQuestion(page).getByRole('button', { name: 'Zpátky k úpravám' }).click();
+
+  await navLink(page, 'Nová faktura').click();
+  await leaveQuestion(page).getByRole('button', { name: 'Zahodit změny' }).click();
+
+  await expect(editor.customerName(page)).toHaveValue('Odběratel Test a.s.');
+});
+
+test('saving changed settings on the way to a customer still asks about the waiting draft', async ({ page }) => {
+  await draftBesideSavedCustomer(page);
+  await settingsPage.supplierName(page).fill('Nový název s.r.o.');
+  await newInvoiceAt(page, 'Druhý s.r.o.').click();
+  await leaveQuestion(page).getByRole('button', { name: 'Uložit údaje' }).click();
+
+  await expect(draftQuestion(page)).toBeFocused();
+  await expect(draftQuestion(page)).toContainText('pro Odběratel Test a.s.');
+});
+
+test('a draft that holds only a note is taken over for the chosen customer with no question', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '100' }]);
+  await editor.customerName(page).fill('Druhý s.r.o.');
+  await saveInvoice(page);
+  await editor.open(page);
+  await editor.openMore(page);
+  await editor.note(page).fill('Děkuji.');
+  await navLink(page, 'Nastavení').click();
+
+  await newInvoiceAt(page, 'Druhý s.r.o.').click();
+
+  await expect(editor.customerName(page)).toHaveValue('Druhý s.r.o.');
+  await editor.openMore(page);
+  await expect(editor.note(page)).toHaveValue('Děkuji.');
+});
