@@ -22,13 +22,16 @@ export function hasSentence(invoice: Invoice): boolean {
 }
 
 /**
- * The draft with the sentence written into it; everything else of the draft stays. A saved customer of the same name
- * brings its details. The text and price go to the first item, the one the sentence shows.
+ * The draft with the sentence written into it; everything else of the draft stays. The saved customer of the same name
+ * brings its details, when only one has any: between two the user picks in the editor. The text and price go to the
+ * first item, the one the sentence shows.
  */
 export function withSentence(draft: Invoice, sentence: Sentence, customers: readonly Party[]): Invoice {
   const name = sentence.customer.trim();
   const named = customersNamed(customers, name);
-  const saved = named.find(hasDetails) ?? named[0];
+  const detailed = named.filter(hasDetails);
+  const candidates = detailed.length > 0 ? detailed : named;
+  const saved = candidates.length === 1 ? candidates[0] : undefined;
   const [first, ...rest] = draft.items;
   // The sentence says one thing at one price: a quantity or a discount left in the row would change what it says.
   const said = first && {

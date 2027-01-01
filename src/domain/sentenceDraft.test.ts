@@ -64,6 +64,13 @@ describe('withSentence', () => {
     ]);
   });
 
+  it('takes neither of two saved customers of one name who both have details', () => {
+    const one = { name: 'Jan Novák', street: 'Vymyšlená 1', city: 'Praha', zip: '110 00', ico: '00001121', dic: '' };
+    const other = { ...one, street: 'Smyšlená 2', city: 'Brno', zip: '602 00', ico: '00001139' };
+    const written = withSentence(untouched(), { ...SENTENCE, customer: 'Jan Novák' }, [one, other]);
+    expect(written.customer).toEqual({ name: 'Jan Novák', street: '', zip: '', city: '', ico: '', dic: '' });
+  });
+
   it('prefers the saved customer of that name that has details', () => {
     const empty: Party = { ...emptyParty(), name: 'Zrnko' };
     const full: Party = { ...empty, street: 'Kávová 3', ico: '90000005' };
