@@ -6,9 +6,10 @@ export interface DriveConfig {
   clientId: string;
 }
 
-// Google lets this one sign in only from this address, so anywhere else it would end on an error page of Google's.
+// Google lets this one sign in only from these addresses, so anywhere else it would end on an error page of Google's.
 const CLIENT_ID = '260853632681-oam54kfdhe3us4d831h1b7645mrgs8to.apps.googleusercontent.com';
-const REGISTERED_URL = 'https://terrio-cz.github.io/Invoo/';
+// The second is where Invoo ran before: should it be served there again, a Google Drive connected there goes on.
+const REGISTERED_URLS = ['https://invoo.cz/', 'https://terrio-cz.github.io/Invoo/'];
 const CLIENT_ID_SHAPE = /^[0-9a-z-]+\.apps\.googleusercontent\.com$/;
 
 /**
@@ -19,7 +20,7 @@ export function driveConfig(
   appUrl: string,
   ofBuild: unknown = import.meta.env.VITE_DRIVE_CLIENT_ID,
 ): DriveConfig | null {
-  const clientId = ofBuild ?? (appUrl === REGISTERED_URL ? CLIENT_ID : null);
+  const clientId = ofBuild ?? (REGISTERED_URLS.includes(appUrl) ? CLIENT_ID : null);
   return typeof clientId === 'string' && CLIENT_ID_SHAPE.test(clientId) ? { clientId } : null;
 }
 
