@@ -32,7 +32,7 @@ describe('taxReturnFigures', () => {
 
   it.each([
     ['2024', incomeOf(2024, 100_000), { income: 1_000, expenses: 600, difference: 400 }],
-    ['an income that rounds to 1 Kč', incomeOf(2025, 50), { income: 1, expenses: 0, difference: 1 }],
+    ['an income that rounds to 1 Kč', incomeOf(2025, 50), { income: 1, expenses: 1, difference: 0 }],
     [
       'the highest exact sum',
       incomeOf(2025, 2 ** 52, 2 ** 52 - 1),

@@ -5,8 +5,12 @@ import { taxReturnLines } from './taxReturnLines';
 
 describe('taxReturnLines', () => {
   it.each<[string, number, LumpSumRate, number, number, number]>([
-    ['rounds the expenses once, from the exact income', 10_083, 60, 101, 60, 41],
-    ['rounds half a crown up on both lines', 250, 60, 3, 2, 1],
+    // The first four are what the EPO form for 2025 computed on 2027-01-01.
+    ['takes the expenses from the income in whole crowns', 10_083, 60, 101, 61, 40],
+    ['rounds expenses of 61,20 down', 10_200, 60, 102, 61, 41],
+    ['rounds expenses of 31,50 up', 10_500, 30, 105, 32, 73],
+    ['rounds expenses of 31,20 down', 10_400, 30, 104, 31, 73],
+    ['rounds half a crown of income up', 250, 60, 3, 2, 1],
     ['holds the 80 % expenses at the cap', 200_000_200, 80, 2_000_002, 1_600_000, 400_002],
     ['holds the 60 % expenses at the cap', 200_000_200, 60, 2_000_002, 1_200_000, 800_002],
     ['holds the 40 % expenses at the cap', 200_000_200, 40, 2_000_002, 800_000, 1_200_002],

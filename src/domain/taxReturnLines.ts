@@ -13,16 +13,15 @@ export interface TaxReturnLines {
 }
 
 /**
- * The lines of a year's counted income; null for a year whose caps are not known. The official instructions to annex 1
- * (pokyny_p1_2025.pdf, see lumpSum.ts) forbid rounding in steps, so the expenses come from the exact income, neither
- * from the lump sum in haléře nor from line 101: 60 % of 100,83 Kč is 60 Kč, in steps it would be 61. They state no
- * direction; halves go up as everywhere in Invoo.
+ * The lines of a year's counted income; null for a year whose caps are not known. The expenses come from line 101 in
+ * whole crowns, not from the exact income: the official form computes line 102 that way and rounds halves up, so it
+ * would replace any other figure (checked in EPO with the form for 2025 on 2027-01-01: 101 Kč at 60 % gives 61 Kč).
  */
 export function taxReturnLines({ counted, year }: IncomeSummary, rate: LumpSumRate): TaxReturnLines | null {
   const lump = lumpSum(counted.cents, rate, year);
   if (lump === null) return null;
-  const cents = BigInt(counted.cents);
-  const income = Number(roundHalfAway(cents, 100n));
-  const expenses = lump.capped ? lump.capCents / 100 : Number(roundHalfAway(cents * BigInt(rate), 10_000n));
+  const crowns = roundHalfAway(BigInt(counted.cents), 100n);
+  const income = Number(crowns);
+  const expenses = Math.min(lump.capCents / 100, Number(roundHalfAway(crowns * BigInt(rate), 100n)));
   return { income, expenses, difference: income - expenses };
 }
