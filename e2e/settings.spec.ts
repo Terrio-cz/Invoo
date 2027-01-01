@@ -1,0 +1,109 @@
+import type { Page } from '@playwright/test';
+import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { listPage } from './listPage';
+import { navLink } from './navigation';
+import { settingsPage } from './settingsPage';
+import { expect, test } from './test';
+
+const LONG = 'Smyšlenásamostatnáspolečnostprovelmidlouhénázvybezjedinémezerynakonciřádku a pobočky v krajích';
+
+const leaveQuestion = (page: Page) => page.getByRole('dialog', { name: 'Uložit změny v údajích?' });
+
+/** True when closing the tab now would bring up the browser's own question. */
+const warnsBeforeClosing = (page: Page) =>
+  page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+
+async function changeSavedName(page: Page): Promise<void> {
+  await page.goto('./');
+  await saveSupplier(page);
+  await settingsPage.supplierName(page).fill('Nový název s.r.o.');
+  await listPage.open(page);
+}
+
+test('staying after the question about unsaved settings keeps what was typed', async ({ page }) => {
+  await changeSavedName(page);
+  await leaveQuestion(page).getByRole('button', { name: 'Zpátky k úpravám' }).click();
+
+  await expect(leaveQuestion(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/#nastaveni$/);
+  await expect(settingsPage.supplierName(page)).toHaveValue('Nový název s.r.o.');
+});
+
+for (const { answer, name } of [
+  { answer: 'Uložit údaje', name: 'Nový název s.r.o.' },
+  { answer: 'Zahodit změny', name: 'Ukázka s.r.o.' },
+]) {
+  test(`answering "${answer}" when unsaved settings are left goes on with "${name}" stored`, async ({ page }) => {
+    await changeSavedName(page);
+    await leaveQuestion(page).getByRole('button', { name: answer }).click();
+
+    await expect(page).toHaveURL(/#faktury$/);
+    await navLink(page, 'Nastavení').click();
+    await expect(settingsPage.supplierName(page)).toHaveValue(name);
+  });
+}
+
+test('closing the tab asks only while the settings hold unsaved changes', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  expect(await warnsBeforeClosing(page)).toBe(false);
+
+  await settingsPage.supplierName(page).fill('Nový název s.r.o.');
+  expect(await warnsBeforeClosing(page)).toBe(true);
+});
+
+test('a complete supplier with an invoice under way is led back to it', async ({ page }) => {
+  await page.goto('./');
+  await editor.open(page);
+  await editor.customerName(page).fill('Odběratel Test a.s.');
+  await saveSupplier(page);
+
+  await page.getByRole('link', { name: 'Zpátky k rozepsané faktuře' }).click();
+
+  await expect(editor.customerName(page)).toHaveValue('Odběratel Test a.s.');
+});
+
+test('a jump link moves the focus to its section', async ({ page }) => {
+  await page.goto('./#nastaveni');
+
+  await settingsPage.jumpLinks(page).getByRole('button', { name: 'Záloha' }).click();
+
+  const section = page.getByRole('region', { name: 'Kde máš faktury uložené' });
+  await expect(section).toBeFocused();
+  await expect(section.getByRole('heading', { name: 'Kde máš faktury uložené' })).toBeInViewport();
+});
+
+test('the restore question hands out the backup of the data it is about to replace', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await settingsPage.restoreFile(page).setInputFiles(join(import.meta.dirname, 'fixtures', 'backup-v1.json'));
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Stáhnout současná data' }).click();
+
+  expect(await readFile(await (await download).path(), 'utf8')).toContain('Ukázka s.r.o.');
+  await expect(settingsPage.confirmRestore(page)).toBeVisible();
+});
+
+test('settings with long texts fit a phone without scrolling sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('./');
+  await fillNewInvoice(page, [{ description: LONG, quantity: '1', price: '100' }]);
+  await editor.customerName(page).fill(LONG);
+  await saveInvoice(page);
+  await navLink(page, 'Nastavení').click();
+  await settingsPage.supplierName(page).fill(LONG);
+  await settingsPage.street(page).fill(LONG);
+  await settingsPage.vatPayer(page).click();
+  await settingsPage.lookOptions(page).click();
+  await settingsPage.restoreFile(page).setInputFiles({
+    name: `${'zaloha'.repeat(20)}.json`,
+    mimeType: 'application/json',
+    buffer: await readFile(join(import.meta.dirname, 'fixtures', 'backup-v1.json')),
+  });
+  await expect(settingsPage.confirmRestore(page)).toBeVisible();
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
