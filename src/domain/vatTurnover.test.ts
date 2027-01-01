@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
+import { fixtureCredit, fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
 import type { Invoice } from './invoice';
 import { vatTurnover } from './vatTurnover';
 
@@ -55,6 +55,13 @@ describe('vatTurnover', () => {
 
   it('lowers the turnover by a negative invoice', () => {
     expect(vatTurnover([invoice(100_000), invoice(-40_000)], ICO, '2026-12-30').current.cents).toBe(60_000);
+  });
+
+  it('lowers the year of the invoice by a credit note issued in the next one', () => {
+    const big = invoice(210_000_000);
+    const credit = fixtureCredit(big, { items: [fixtureItem('Vrácení', '1', 30_000_000)] });
+    expect(vatTurnover([big, credit], ICO, '2026-12-30').current.cents).toBe(180_000_000);
+    expect(vatTurnover([big, credit], ICO, '2027-01-10')).toMatchObject({ current: { cents: 0 }, previousOver: null });
   });
 
   it('leaves out another IČO and counts a blank or spaced one', () => {

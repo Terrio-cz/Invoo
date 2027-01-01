@@ -1,6 +1,7 @@
+import { creditBalances } from './creditBalance';
 import { customerKey } from './customerKey';
 import { diffDays } from './dates';
-import type { Invoice } from './invoice';
+import { isCreditNote, type Invoice } from './invoice';
 
 export interface CustomerPayments {
   key: string;
@@ -18,6 +19,7 @@ export interface PaymentStats {
   paidCount: number;
   averageDays: number | null;
   lateCount: number;
+  /** Invoices something is still owed on. */
   unpaidCount: number;
   /** Paid, but the issue date or the payment date is missing. */
   undatedCount: number;
@@ -42,9 +44,10 @@ export function paymentStats(invoices: Invoice[]): PaymentStats {
   let lateCount = 0;
   let unpaidCount = 0;
   let undatedCount = 0;
-  for (const { paid, paidAt, issueDate, dueDate, customer } of invoices) {
+  const balances = creditBalances(invoices);
+  for (const { id, paid, paidAt, issueDate, dueDate, customer } of invoices.filter((i) => !isCreditNote(i))) {
     if (!paid) {
-      unpaidCount += 1;
+      if (balances.get(id)?.owedCents !== 0) unpaidCount += 1;
       continue;
     }
     if (!paidAt || !issueDate) {

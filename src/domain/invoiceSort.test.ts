@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice } from '../test/invoiceFixture';
+import { fixtureCredit, fixtureInvoice } from '../test/invoiceFixture';
 import { sortInvoices, type InvoiceSortKey } from './invoiceSort';
 
 const row = (number: string, issueDate: string, dueDate: string, total: number) => ({
@@ -46,6 +46,26 @@ describe('sortInvoices', () => {
       row('early', '2026-01-15', '2026-01-15', 1),
     ];
     expect(numbers(sortInvoices(dated, { key, direction }))).toEqual(expected);
+  });
+
+  it.each([
+    ['asc', ['2026-500', '2026-999', 'D2027-002', 'D2027-010', '2026-1000']],
+    ['desc', ['2026-1000', 'D2027-010', 'D2027-002', '2026-999', '2026-500']],
+  ] as const)('puts credit notes next to their invoice going %s', (direction, expected) => {
+    const credits = ['D2027-010', 'D2027-002'].map((number) => ({
+      invoice: fixtureCredit(rows[0]!.invoice, { id: number, number }),
+      total: -1,
+    }));
+    expect(numbers(sortInvoices([...credits, ...rows], { key: 'number', direction }))).toEqual(expected);
+  });
+
+  it('keeps an invoice whose number sorts after "D" before its credit note', () => {
+    const invoice = fixtureInvoice({ id: 'fv', number: 'FV2026-001' });
+    const pair = [
+      { invoice: fixtureCredit(invoice), total: -1 },
+      { invoice, total: 1 },
+    ];
+    expect(numbers(sortInvoices(pair, { key: 'number', direction: 'asc' }))).toEqual(['FV2026-001', 'D2027-001']);
   });
 
   it('leaves the given rows in their order', () => {

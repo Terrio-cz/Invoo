@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAppData } from '../storage/appData';
-import { fixtureInvoice, fixtureItem, fixtureProfile } from '../test/invoiceFixture';
+import { fixtureCredit, fixtureInvoice, fixtureItem, fixtureProfile } from '../test/invoiceFixture';
 import type { SupplierSnapshot } from './invoice';
 import { invoiceTotals } from './invoiceTotals';
 import { isCompleteSupplier } from './invoiceValidation';
@@ -206,5 +206,16 @@ describe('refreshDraft', () => {
     expect(refreshDraft(typed, { invoices: [saved], supplier: null }, '2026-09-20').variableSymbol).toBe('777');
     const free = fixtureInvoice({ id: 'draft', number: '2026-09-005' });
     expect(refreshDraft(free, { invoices: [saved], supplier: null }, '2026-09-20')).toBe(free);
+  });
+});
+
+describe('savedProfile with a credit note', () => {
+  it('takes the supplier of the newest invoice, not the older one a credit note repeats', () => {
+    const { supplier } = fixtureInvoice();
+    const older = fixtureInvoice();
+    const moved = { ...supplier, party: { ...supplier.party, street: 'Nová 2' } };
+    const newer = fixtureInvoice({ id: 'b', number: '2026-10-001', issueDate: '2026-10-01', supplier: moved });
+    const profile = savedProfile({ supplier: null, invoices: [fixtureCredit(older), newer, older] });
+    expect(profile?.party.street).toBe('Nová 2');
   });
 });

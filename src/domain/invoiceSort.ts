@@ -1,4 +1,4 @@
-import type { Invoice } from './invoice';
+import { isCreditNote, type Invoice } from './invoice';
 
 export type InvoiceSortKey = 'number' | 'issueDate' | 'dueDate' | 'total';
 
@@ -36,8 +36,17 @@ export function compareInvoiceAge(a: DatedInvoice, b: DatedInvoice): number {
   return savedA === savedB ? 0 : savedA > savedB ? 1 : -1;
 }
 
+/** A credit note stands next to the invoice it corrects, after it in ascending order. */
+function compareInSeries(a: Invoice, b: Invoice): number {
+  return (
+    compareInvoiceNumbers(a.creditOf?.number ?? a.number, b.creditOf?.number ?? b.number) ||
+    Number(isCreditNote(a)) - Number(isCreditNote(b)) ||
+    compareInvoiceNumbers(a.number, b.number)
+  );
+}
+
 const COMPARE: Record<InvoiceSortKey, (a: SortableRow, b: SortableRow) => number> = {
-  number: (a, b) => compareInvoiceNumbers(a.invoice.number, b.invoice.number),
+  number: (a, b) => compareInSeries(a.invoice, b.invoice),
   issueDate: (a, b) => collator.compare(a.invoice.issueDate, b.invoice.issueDate),
   dueDate: (a, b) => collator.compare(a.invoice.dueDate, b.invoice.dueDate),
   total: (a, b) => a.total - b.total,
