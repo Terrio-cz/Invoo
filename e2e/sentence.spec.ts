@@ -3,6 +3,7 @@ import { baselineOffsets } from './baselines';
 import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
 import { navLink } from './navigation';
 import { detailPage } from './detailPage';
+import { listPage } from './listPage';
 import { expect, test } from './test';
 
 const focused = (page: Page) => page.locator(':focus');
@@ -313,7 +314,7 @@ test('the browser asks before a reload only while a saved invoice is changed, an
   await editor.price(page).fill('950');
   await expect.poll(asksOnUnload).toBe(false);
   await navLink(page, 'Faktury').click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Faktury' })).toBeVisible();
+  await expect(listPage.board(page)).toBeVisible();
 });
 
 test('a cleared price is refused at its field and a typed 0 stays', async ({ page }) => {

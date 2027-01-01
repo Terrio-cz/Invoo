@@ -76,7 +76,7 @@ test('a picked period stays the same period when the tab lives into the next mon
   ] as const);
   await page.goto('./#faktury');
   await page.reload();
-  await page.getByText('Export pro účetní').click();
+  await listPage.accountantExport(page).click();
   await expect(month).toHaveValue('5');
   // The year alone is picked: what is shown is May 2025, and that is what was chosen.
   await year.selectOption('2025');
@@ -89,7 +89,7 @@ test('a picked period stays the same period when the tab lives into the next mon
   await page.evaluate(() => sessionStorage.clear());
   await on('2027-01-15');
   await page.reload();
-  await page.getByText('Export pro účetní').click();
+  await listPage.accountantExport(page).click();
   await expect(year).toHaveValue('2026');
   await month.selectOption({ label: 'Listopad' });
   await expect.poll(kept).toContain('"month":11');
@@ -101,7 +101,7 @@ test('a picked period stays the same period when the tab lives into the next mon
   // What was never touched goes on following the day.
   await page.evaluate(() => sessionStorage.clear());
   await page.reload();
-  await page.getByText('Export pro účetní').click();
+  await listPage.accountantExport(page).click();
   await expect(month).toHaveValue('1');
   await expect(year).toHaveValue('2027');
 });
