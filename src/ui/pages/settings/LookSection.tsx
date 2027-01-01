@@ -5,6 +5,7 @@ import { Field } from '../../components/Field';
 import { TemplatePicker } from '../../components/TemplatePicker';
 import { Toggle } from '../../components/Toggle';
 import { todayIso } from '../../clock';
+import { useFocusAfterRemoval } from '../../useFocusAfterRemoval';
 import { useLinkedFile } from '../../linkedFileContext';
 import { logoStays } from '../../linkedFileText';
 import { previewInvoice } from '../../previewInvoice';
@@ -17,6 +18,7 @@ const DEFAULT_ACCENT = '#ff5b1f';
 export function LookSection({ settings }: { settings: SettingsState }) {
   const { form, logo, logoError, logoInput, pickLogo, removeLogo, patchAppearance } = settings;
   const file = useLinkedFile();
+  const onLogoClick = useFocusAfterRemoval(() => logoInput.current?.focus({ preventScroll: true }));
   return (
     <section className="block" id="sekce-vzhled" aria-labelledby="sekce-vzhled-title" tabIndex={-1}>
       <h2 id="sekce-vzhled-title">Vzhled faktury</h2>
@@ -27,7 +29,7 @@ export function LookSection({ settings }: { settings: SettingsState }) {
         value={form.appearance.template}
         onChange={(template) => patchAppearance({ template })}
       />
-      <div className="appearance__logo">
+      <div className="appearance__logo" onClick={onLogoClick}>
         <span className="field__label">Logo (nepovinné)</span>
         <div className="appearance__logo-row">
           {logo ? (

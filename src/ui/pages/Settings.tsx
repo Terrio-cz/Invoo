@@ -24,7 +24,7 @@ export function Settings() {
     <div className="studio studio--settings">
       <form className="studio__form" onSubmit={(event) => event.preventDefault()} noValidate>
         <header className="studio__head">
-          <h1>Nastavení</h1>
+          <h1 tabIndex={-1}>Nastavení</h1>
           <p>Vyplníš jednou a na každé nové faktuře to bude samo.</p>
         </header>
         <JumpLinks />

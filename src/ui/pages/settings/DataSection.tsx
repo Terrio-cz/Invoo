@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { formatCzechDate } from '../../../domain/dates';
 import { DriveCard } from '../../components/DriveCard';
 import { LinkedFileOption } from '../../components/LinkedFileOption';
@@ -5,6 +6,7 @@ import { CUSTOMERS, czechPlural, INVOICES } from '../../czechPlural';
 import { IconDownload, IconShield, IconUpload } from '../../components/Icons';
 import { useLinkedFile } from '../../linkedFileContext';
 import { afterClearing, storedWhere } from '../../linkedFileText';
+import { useFocusAfterRemoval } from '../../useFocusAfterRemoval';
 import type { SettingsState } from './useSettings';
 
 /** Where the invoices are, the backup and the way back from it. */
@@ -12,6 +14,9 @@ export function DataSection({ settings }: { settings: SettingsState }) {
   const { data, storing, canWrite, newer, pending, fileInput, exportBackup, pickFile, confirmRestore, cancelRestore } =
     settings;
   const file = useLinkedFile();
+  const backupTitle = useRef<HTMLHeadingElement>(null);
+  // Answering the restore question takes its buttons away.
+  const onBackupClick = useFocusAfterRemoval(() => backupTitle.current?.focus({ preventScroll: true }));
   const linkedName = 'name' in file.link ? file.link.name : null;
   return (
     <section className="block" id="sekce-data" aria-labelledby="sekce-data-title" tabIndex={-1}>
@@ -24,8 +29,10 @@ export function DataSection({ settings }: { settings: SettingsState }) {
         uložení odběratelé a položky. {afterClearing(file.link, storing, file.place)}
       </p>
       <DriveCard />
-      <div className="vault">
-        <h3>Záloha do souboru</h3>
+      <div className="vault" onClick={onBackupClick}>
+        <h3 ref={backupTitle} tabIndex={-1}>
+          Záloha do souboru
+        </h3>
         <p>
           {data.lastBackupAt
             ? `Poslední zálohu máš z ${formatCzechDate(data.lastBackupAt)}.`

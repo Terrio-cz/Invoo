@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
 import { detailPage } from './detailPage';
 import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { join } from 'node:path';
+import { logoFile } from './logoFiles';
+import { settingsPage } from './settingsPage';
 import { navLink } from './navigation';
 import { expect, test } from './test';
 
@@ -42,3 +45,73 @@ test('a plain link moves the focus to the heading of the page it opens', async (
   await expect(heading(page)).toHaveText('Nastavení');
   await expect(heading(page)).toBeFocused();
 });
+
+/** Two saved customers and one saved item, then Settings. */
+async function settingsWithRecords(page: Page): Promise<void> {
+  await page.goto('./');
+  await saveSupplier(page);
+  for (const customer of ['Alfa s.r.o.', 'Beta s.r.o.']) {
+    await navLink(page, 'Nová faktura').click();
+    await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '100' }]);
+    await editor.customerName(page).fill(customer);
+    await saveInvoice(page);
+  }
+  await navLink(page, 'Nastavení').click();
+}
+
+async function pickBackup(page: Page): Promise<void> {
+  await settingsPage.restoreFile(page).setInputFiles(join(import.meta.dirname, 'fixtures', 'backup-v1.json'));
+}
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const named = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
+
+for (const { press, prepare, pressed, focused } of [
+  {
+    press: 'Uložit údaje',
+    prepare: (page: Page) => settingsPage.supplierName(page).fill('Nový název s.r.o.'),
+    pressed: settingsPage.save,
+    focused: heading,
+  },
+  {
+    press: 'Obnovit data',
+    prepare: pickBackup,
+    pressed: settingsPage.confirmRestore,
+    focused: (page: Page) => named(page, 'Záloha do souboru'),
+  },
+  {
+    press: 'Zrušit',
+    prepare: pickBackup,
+    pressed: (page: Page) => button(page, 'Zrušit'),
+    focused: (page: Page) => named(page, 'Záloha do souboru'),
+  },
+  {
+    press: 'Odebrat logo',
+    prepare: (page: Page) => page.locator('#s-logo').setInputFiles(logoFile()),
+    pressed: (page: Page) => button(page, 'Odebrat logo'),
+    focused: (page: Page) => page.locator('#s-logo'),
+  },
+  {
+    press: 'the bin of a customer',
+    prepare: () => Promise.resolve(),
+    pressed: (page: Page) => button(page, 'Smazat odběratele Alfa s.r.o.'),
+    focused: (page: Page) => button(page, 'Smazat odběratele Beta s.r.o.'),
+  },
+  {
+    press: 'the bin of the last item',
+    prepare: () => Promise.resolve(),
+    pressed: (page: Page) => button(page, 'Smazat položku Vývoj'),
+    focused: (page: Page) => named(page, 'Uložené položky'),
+  },
+]) {
+  test(`pressing ${press} in Settings by keyboard keeps the focus on the page`, async ({ page }) => {
+    await settingsWithRecords(page);
+    await prepare(page);
+    page.on('dialog', (dialog) => void dialog.accept());
+
+    await pressed(page).focus();
+    await page.keyboard.press('Enter');
+
+    await expect(focused(page)).toBeFocused();
+  });
+}
