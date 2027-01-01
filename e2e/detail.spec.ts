@@ -40,6 +40,13 @@ async function openReadyToFly(page: Page): Promise<void> {
   await (await fetched).finished();
 }
 
+/** Stops the page's timers, so that a flight stays in the air however slow the machine is; `runFor` lets it land. */
+async function holdClock(page: Page): Promise<void> {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+}
+
 const sentButton = (page: Page) => page.getByRole('button', { name: 'Odesláno' });
 const flight = (page: Page) => page.locator('.flight-overlay');
 const headline = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -88,11 +95,14 @@ test('the headline takes the focus when the pressed button leaves, and keeps it 
   page,
 }) => {
   await openReadyToFly(page);
+  await holdClock(page);
   await sentButton(page).press('Enter');
   await expect(headline(page)).toBeFocused();
   await expect(flight(page)).toHaveCount(1);
+  await page.clock.runFor(4000);
   await expect(flight(page)).toHaveCount(0);
   await expect(headline(page)).toBeFocused();
+  await page.clock.resume();
 
   await detailPage.markPaid(page).press('Enter');
   await expect(headline(page)).toBeFocused();
@@ -128,6 +138,7 @@ test('a refused date correction leaves the focus on the headline', async ({ page
 
 test('the paper is hidden only while the sheet is in the air', async ({ page }) => {
   await openReadyToFly(page);
+  await holdClock(page);
   await sentButton(page).click();
   await expect(flight(page)).toHaveCount(1);
   expect(await paperOpacity(page)).toBe('0');
@@ -138,6 +149,7 @@ test('the paper is hidden only while the sheet is in the air', async ({ page }) 
   expect(await paperOpacity(page)).toBe('1');
   await page.emulateMedia({ media: null });
 
+  await page.clock.runFor(4000);
   await expect(flight(page)).toHaveCount(0);
   await expect.poll(() => paperOpacity(page)).toBe('1');
 });
