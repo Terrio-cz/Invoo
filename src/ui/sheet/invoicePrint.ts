@@ -122,18 +122,31 @@ export function drawInvoice(
   const row = stamp && !example ? (look.stamp.eyes ? 43 : 35) : 0;
   c.translate(0, row);
 
-  const party = (x: number, title: string, p: Party) => {
+  /** Returns how many lines stand under the name. */
+  const party = (x: number, title: string, p: Party, email = '') => {
     text(title, x, 160, LABEL, muted);
-    const lines = [p.street, `${p.zip} ${p.city}`.trim(), p.ico ? `IČO ${p.ico}` : '', p.dic ? `DIČ ${p.dic}` : ''];
+    const lines = [
+      p.street,
+      `${p.zip} ${p.city}`.trim(),
+      p.ico ? `IČO ${p.ico}` : '',
+      p.dic ? `DIČ ${p.dic}` : '',
+      email,
+    ];
     const written = lines.filter(Boolean);
     if (p.name.trim()) text(p.name, x, 180, STRONG, ink, 'left', 310);
     else ghost(x, 180, 190, 16);
     if (written.length > 0) written.forEach((line, i) => text(line, x, 201 + i * 19, PLAIN, ink, 'left', 310));
     else [150, 110].forEach((w, i) => ghost(x, 201 + i * 19, w, 10));
+    return written.length;
   };
   const supplier = invoice.supplier.party;
-  party(LEFT, 'Dodavatel', payer ? supplier : { ...supplier, dic: '' });
-  party(410, 'Odběratel', invoice.customer);
+  const lines = Math.max(
+    party(LEFT, 'Dodavatel', payer ? supplier : { ...supplier, dic: '' }, invoice.supplier.email),
+    party(410, 'Odběratel', invoice.customer),
+  );
+  // A fifth line needs room of its own: what stands under the parties moves down, as on the page.
+  const below = Math.max(0, lines - 4) * 19;
+  c.translate(0, below);
 
   if (look.meta === 'fill') box(LEFT, 280, RIGHT - LEFT, 66, 13, FILL);
   if (look.meta === 'rules') [280, 346].forEach((y) => rule(y, ink));
@@ -242,6 +255,8 @@ export function drawInvoice(
     text('QR platba', LEFT + 168, y + 42, `800 14px ${BODY}`);
     text('Naskenuj v aplikaci své banky.', LEFT + 168, y + 64, PLAIN);
     text(`IBAN ${formatIban(payment.request.iban)}`, LEFT + 168, y + 86, SMALL, muted);
+    const method = invoice.paymentMethod.trim();
+    if (method) text(`Způsob úhrady: ${method}`, LEFT + 168, y + 108, PLAIN, ink, 'left', RIGHT - LEFT - 168);
     y += side + 40;
   } else {
     const iban = czechAccountToIban(invoice.supplier.bankAccount);
@@ -252,7 +267,7 @@ export function drawInvoice(
   }
   if (invoice.note.trim()) text(invoice.note.trim(), LEFT, y + 6, PLAIN, ink, 'left', RIGHT - LEFT);
 
-  c.translate(0, -row);
+  c.translate(0, -row - below);
   rule(1050);
   text(invoice.supplier.registryNote, LEFT, 1072, SMALL, muted, 'left', 450);
   if (invoice.appearance.brandFooter) text('Vystaveno v Invoo · invoo.cz', RIGHT, 1072, SMALL, muted, 'right');
@@ -262,7 +277,7 @@ export function drawInvoice(
   // In a flight it sits exactly where the invoice on the page has its stamp, so the two can change places unseen.
   const big = row === 0;
   // Measured on the page's own stamp: narrower without the eyes, and its row sits higher.
-  const [w, h, x, top] = big ? [300, 68, 566, y + 60] : eyes ? [216, 32.8, 616, 155] : [175, 34, 638, 147.5];
+  const [w, h, x, top] = big ? [300, 68, 566, y + below + 60] : eyes ? [216, 32.8, 616, 155] : [175, 34, 638, 147.5];
   c.save();
   c.translate(x, top);
   if (tilted) c.rotate(-0.1047);
