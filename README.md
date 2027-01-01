@@ -118,7 +118,7 @@ tvého kliknutí nebo Enteru (připojený Google Disk se pak ukládá už sám):
   data do jednoho souboru na tvém Disku a načítá je odtud. Jde to rovnou z prohlížeče ke Googlu; Invoo nemá server ani
   vlastní přihlašování, které by stály mezi tím. Dokud je Disk připojený, spojuje se Invoo s Googlem samo, při otevření
   i během práce. **Odpojit Google Disk** v nastavení to ukončí. Podrobně to lidem vysvětluje stránka
-  [Soukromí](https://terrio-cz.github.io/Invoo/soukromi.html) (`public/soukromi.html`), viz i [Google Disk](#google-disk).
+  [Soukromí](https://invoo.cz/soukromi.html) (`public/soukromi.html`), viz i [Google Disk](#google-disk).
 
 Bez toho se neposílá nic a všechny údaje jde vyplnit ručně.
 
