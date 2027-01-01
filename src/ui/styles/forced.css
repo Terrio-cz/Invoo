@@ -1,6 +1,24 @@
 /* Forced colours drop shadows and author backgrounds, which draw most edges and states here. */
 @media (forced-colors: active) {
-  :is(.btn, .input, .blank, .term, .pick, .chip, .filter, .search, .card, .tray, .notice, .toast, .hero__ask, .leave),
+  :is(
+    .btn,
+    .input,
+    .blank,
+    .term,
+    .pick,
+    .chip,
+    .filter,
+    .search,
+    .card,
+    .tray,
+    .notice,
+    .toast,
+    .hero__ask,
+    .leave,
+    .block,
+    .savebar,
+    .restore
+  ),
   :is(.segmented, .jump) button,
   .say .grow > .input,
   .toggle__track,

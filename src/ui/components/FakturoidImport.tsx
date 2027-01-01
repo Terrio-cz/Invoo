@@ -70,7 +70,7 @@ export function FakturoidImport() {
 
   return (
     <section className="block fakturoid" aria-labelledby="fakturoid-title" onClick={onClick}>
-      <h2 className="block__title" id="fakturoid-title">
+      <h2 id="fakturoid-title">
         <IconFile />
         Import z Fakturoidu
       </h2>

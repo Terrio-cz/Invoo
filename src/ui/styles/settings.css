@@ -42,7 +42,6 @@
   overflow-wrap: anywhere;
 }
 
-.studio--settings .studio__form > .card,
 .records {
   margin-top: 16px;
 }
@@ -237,7 +236,6 @@
     padding: 22px 16px;
     border-radius: 26px;
   }
-  .studio--settings .studio__form > .card,
   .records > .card {
     margin-inline: -8px;
     padding: 22px 16px;

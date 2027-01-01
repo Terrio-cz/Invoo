@@ -225,3 +225,12 @@ test('an account number that fails its check marks the field', async ({ page }) 
 
   await expect(settingsPage.accountNumber(page)).toHaveAttribute('aria-invalid', 'true');
 });
+
+test('in forced colours a section of Settings keeps an edge', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('./#nastaveni');
+
+  const section = page.getByRole('region', { name: 'Tvoje údaje' });
+
+  await expect(section).toHaveCSS('border-top-style', 'solid');
+});
