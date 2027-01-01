@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import type { Locator, Page } from '@playwright/test';
 import { blobTypes, recordBlobTypes } from './blobTypes';
+import { emptyAppData } from '../src/storage/appData';
+import { DATA_KEY } from '../src/storage/appDataStorage';
+import { fixtureInvoice, fixtureItem, fixtureProfile } from '../src/test/invoiceFixture';
 import { restoreBackup } from './forms';
 import { largestBackup } from './largestBackup';
 import { expectOneA4Page, pdfPages } from './pdf';
@@ -72,18 +75,18 @@ test('each summary prints alone, whichever was printed before without an afterpr
     await expect(hidden).toBeHidden();
   };
 
-  await print(panel, panel, income);
-  for (const selector of [
-    '.page__head',
-    '.stats',
+  const beside = [
+    '.board',
     '.accountant-export',
     '.list-main',
     '.stats-panel',
     '.vat-summary__controls',
     '.vat-summary__actions',
-  ]) {
-    await expect(page.locator(selector)).toBeHidden();
-  }
+  ];
+  // Each is there to be hidden: a selector that matches nothing would pass for hidden.
+  for (const selector of beside) await expect(page.locator(selector)).toBeVisible();
+  await print(panel, panel, income);
+  for (const selector of beside) await expect(page.locator(selector)).toBeHidden();
   await expect(page).toHaveTitle('DPH září 2026');
 
   // No PDF before this: making one ends in `afterprint`, and the income panel must win over a mark left behind.
@@ -255,4 +258,52 @@ test('a printed invoice number of 300 characters neither loses an amount nor shr
   expect(text.match(/420,00Kč/g)).toHaveLength(6);
   expect(text.match(/4000,00Kč/g)).toHaveLength(2);
   expect(pages[0]!.pointsPerPx).toBeCloseTo(0.75, 3);
+});
+
+test('closing the panel keeps the chosen period', async ({ page }) => {
+  const panel = await openList(page);
+  await open(panel);
+  await panel.getByLabel('Období').selectOption({ label: 'září 2026' });
+  await panel.locator('summary').click();
+  await expect(panel.getByLabel('Období')).toHaveCount(0);
+  await open(panel);
+  await expect(panel.getByLabel('Období').locator('option:checked')).toHaveText('září 2026');
+});
+
+test.describe('when the summary does not load', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('the open panel says so', async ({ page }) => {
+    await page.route('**/assets/VatSummaryBody-*.js', (route) => route.abort());
+    const panel = await openList(page);
+    await panel.locator('summary').click();
+    await expect(panel.getByRole('alert')).toContainText('Přehled se nepodařilo načíst.');
+  });
+});
+
+test('the turnover gauge over the immediate limit has the colour of being over, not the one of below', async ({
+  page,
+}) => {
+  const colourAt = async (cents: number, state: string) => {
+    const data = {
+      ...emptyAppData(),
+      supplier: fixtureProfile(),
+      invoices: [fixtureInvoice({ items: [fixtureItem('Vývoj', '1', cents)] })],
+    };
+    await page.goto('./');
+    await page.evaluate(([key, stored]) => localStorage.setItem(key, stored), [
+      DATA_KEY,
+      JSON.stringify(data),
+    ] as const);
+    await page.goto('./#faktury');
+    await page.reload();
+    const bar = page.locator('.gauge i');
+    await expect(bar).toHaveAttribute('data-state', state);
+    return bar.evaluate((node) => getComputedStyle(node).backgroundColor);
+  };
+  const below = await colourAt(100_000_000, 'below');
+  const over = await colourAt(210_000_000, 'over');
+  const immediate = await colourAt(260_000_000, 'overImmediate');
+  expect(immediate).not.toBe(below);
+  expect(immediate).toBe(over);
 });

@@ -16,7 +16,7 @@ describe('VatSummary', () => {
 
   it('shows a payer a closed panel without any rows', () => {
     const html = render(true);
-    expect(html).toContain('<summary>DPH za měsíc nebo čtvrtletí</summary>');
+    expect(html).toContain('<summary><span class="yearly__title">DPH za měsíc nebo čtvrtletí</span>');
     expect(html).not.toContain('<table');
     expect(html).not.toContain('open=""');
   });

@@ -5,6 +5,7 @@ import { compareInvoiceNumbers } from './invoiceSort';
 import { markDateProblem, type InvoiceMark } from './invoiceMark';
 import { filledItems } from './invoiceTotals';
 import { LIMITS } from './limits';
+import { nameKey } from './nameKey';
 import { isUncheckedZero } from './uncheckedZero';
 import { withoutReverseCharge } from './vatTreatment';
 
@@ -16,8 +17,6 @@ export interface InvoiceRecords {
   /** Most recently used first; capped at LIMITS.catalog. */
   items: CatalogItem[];
 }
-
-const norm = (text: string) => text.trim().toLowerCase();
 
 /** Customers are the same when their IČO matches, or their name when neither has an IČO. */
 export function sameParty(a: Party, b: Party): boolean {
@@ -62,8 +61,10 @@ function upsertCatalog(catalog: CatalogItem[], items: InvoiceItem[]): CatalogIte
       unitPriceCents: item.unitPriceCents,
       vatRate: item.vatRate,
     }))
-    .filter((entry, i, all) => all.findIndex((other) => norm(other.description) === norm(entry.description)) === i);
-  const rest = catalog.filter((c) => !used.some((entry) => norm(entry.description) === norm(c.description)));
+    .filter(
+      (entry, i, all) => all.findIndex((other) => nameKey(other.description) === nameKey(entry.description)) === i,
+    );
+  const rest = catalog.filter((c) => !used.some((entry) => nameKey(entry.description) === nameKey(c.description)));
   return [...used, ...rest].slice(0, LIMITS.catalog);
 }
 
@@ -109,7 +110,7 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
  * payer's item still has a 0 % nobody confirmed (a migrated invoice or its copy, not saved in the editor since).
  */
 export function zeroRateOrigin(entry: CatalogItem, invoices: Invoice[]): 'payer' | 'nonPayer' | 'unknown' {
-  const sameDescription = (item: InvoiceItem) => norm(item.description) === norm(entry.description);
+  const sameDescription = (item: InvoiceItem) => nameKey(item.description) === nameKey(entry.description);
   const latest = invoices
     .filter((invoice) => invoice.items.some(sameDescription))
     .reduce<Invoice | undefined>((best, next) => (best && best.savedAt >= next.savedAt ? best : next), undefined);
@@ -171,7 +172,7 @@ export function deleteCustomer<T extends InvoiceRecords>(data: T, customer: Part
 }
 
 export function deleteCatalogItem<T extends InvoiceRecords>(data: T, description: string): T {
-  return { ...data, items: data.items.filter((c) => norm(c.description) !== norm(description)) };
+  return { ...data, items: data.items.filter((c) => nameKey(c.description) !== nameKey(description)) };
 }
 
 /** Names in Czech alphabetical order, for lists shown to the user. */

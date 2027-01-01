@@ -1,15 +1,19 @@
 # Invoo
 
 Faktury s QR platbou zdarma, bez registrace, na [invoo.cz](https://invoo.cz). Invoo běží celé ve tvém prohlížeči:
-nemá server a písma ani skripty nenačítá z cizích serverů. Jinam posílá něco jen ve dvou případech, o které si řekneš
-sám: IČO do registru ARES, když chceš načíst údaje firmy, a faktury na tvůj vlastní Google Disk, když si ho připojíš
-(viz [Soukromí](#soukromí)).
+nemá server a písma ani skripty nenačítá z cizích serverů. Ven se něco dostane jen ve třech případech, o které si řekneš
+sám: IČO do registru ARES, když chceš načíst údaje firmy, text připomínky platby do tvého poštovního programu, když
+klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připojíš (viz [Soukromí](#soukromí)).
 
 ## Co umí
 
+- první větu („Fakturuju komu kolik Kč za co“) jde napsat už na úvodní stránce; když je rozepsaná jiná faktura, Invoo se
+  nejdřív zeptá, jestli ji zahodit, a do té doby v ní nic nemění
+- faktura se píše jako věta „Fakturuju komu kolik Kč za co. Peníze chci do 14 dnů.“; množství, jednotka, sazba
+  a sleva jsou pod právě psaným místem, číslo, datum, poznámka, QR a vzhled pod **Číslo, datum, poznámka a další**
 - údaje dodavatele vyplníš jednou v nastavení (IČO, DIČ, adresa, účet); každá uložená faktura si je uloží k sobě, takže
   pozdější změna nastavení vystavené faktury nezmění
-- název, adresu a DIČ odběratele i dodavatele doplní podle IČO z registru ARES (tlačítko **Načíst z ARES** nebo Enter
+- název, adresu a DIČ odběratele i dodavatele doplní podle IČO z registru ARES (tlačítko **Doplnit údaje** nebo Enter
   v poli IČO); údaje jde potom upravit
 - neplátce i plátce DPH: sazby 21 %, 12 % a 0 % u položek, na faktuře „Daňový doklad“, DUZP, DIČ obou stran a rozpis
   základu a DPH podle sazeb
@@ -39,7 +43,7 @@ sám: IČO do registru ARES, když chceš načíst údaje firmy, a faktury na tv
   ukládáš: v připojeném souboru nebo na připojeném Google Disku) a patička
   „Vystaveno v Invoo“, kterou jde vypnout; každá uložená faktura si vzhled pamatuje, pozdější změna nastavení ji
   nezmění
-- přehled faktur se stavem platby (zaplaceno, čeká, po splatnosti), statistiky za rok, 12 měsíců a podle odběratelů,
+- přehled faktur se stavem platby (zaplaceno, čeká, po splatnosti), statistiky za rok, 12 měsíců (po stavu platby) a podle odběratelů,
   a jak odběratelé platí (průměrná doba do úhrady, podíl po splatnosti; datem úhrady je den, kdy fakturu označíš jako
   zaplacenou, v detailu faktury ho můžeš opravit)
 - hledání v seznamu faktur podle čísla, odběratele, IČO, textu položky nebo částky (i bez diakritiky) a řazení podle
@@ -50,7 +54,7 @@ sám: IČO do registru ARES, když chceš načíst údaje firmy, a faktury na tv
 - k faktuře po splatnosti nabídne slušný text připomínky s číslem, částkou, splatností, účtem a variabilním symbolem:
   zkopíruješ ho, nebo ho otevřeš jako předvyplněný e-mail. Invoo samo nic neposílá; text předá tvému poštovnímu
   programu (může to být i webová pošta) až po kliknutí na odkaz, adresu doplníš a e-mail odešleš tam
-- **Export pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo
+- **Pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo
   DUZP (faktury neplátce se řadí vždy podle data vystavení); sloupce jsou číslo, data vystavení, DUZP a splatnosti,
   odběratel s IČO a DIČ, základ a DPH podle sazeb, základ v přenesené daňové povinnosti, částka neplátce, zaokrouhlení,
   celkem, datum úhrady a stav; ve sloupci Zaokrouhlení je zaokrouhlení faktury plátce DPH přenesené z Fakturoidu, které
@@ -69,7 +73,7 @@ sám: IČO do registru ARES, když chceš načíst údaje firmy, a faktury na tv
   soubor uvádí, jen když ji Invoo pozná z DIČ, nebo z IČO a českého PSČ. Na sazbu 0 %, kterou po převodu z Invokitu
   nikdo nepotvrdil, Invoo při stažení upozorní. Když faktuře něco chybí, řekne místo souboru co a kde to doplnit
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
-- rozepsaná nová faktura přežije zavření stránky
+- rozepsaná nová faktura přežije zavření stránky; když odcházíš od upravované uložené faktury se změnami, Invoo se zeptá, jestli je uložit
 - data se můžou sama ukládat do souboru, který si připojíš, a při dalším otevření se z něj načíst; ve složce
   synchronizované s cloudem tak máš stejná data na víc počítačích (Chrome a Edge na počítači, viz
   [Připojený soubor](#připojený-soubor))
@@ -92,20 +96,20 @@ sám: IČO do registru ARES, když chceš načíst údaje firmy, a faktury na tv
 - **DPH za měsíc nebo čtvrtletí** v přehledu faktur, jen pro plátce DPH: podle DUZP sečte základ a daň po sazbách z
   faktur vystavených jako plátce, vypíše je a ukáže poslední skončený měsíc, po přepnutí poslední skončené čtvrtletí.
   Přenesená daňová povinnost má vlastní řádek bez daně, oddělený od sazby 0 %. Zaokrouhlení faktury přenesené
-  z Fakturoidu do základu nepočítá a uvede ho zvlášť, stejně jako Export pro účetní. Faktury plátce bez DUZP nebo
+  z Fakturoidu do základu nepočítá a uvede ho zvlášť, stejně jako **Pro účetní**. Faktury plátce bez DUZP nebo
   s jiným IČO dodavatele vypíše zvlášť se součtem a nezapočítá, u vlastních faktur vystavených jako neplátce uvede jen
   jejich počet podle data vystavení. Nemáš-li v Nastavení nic uloženého, vychází z údajů dodavatele na tvých fakturách a
   upozorní na to. Nemá-li uložený dodavatel IČO, počítá faktury všech dodavatelů a upozorní na to. Přehled jde
   vytisknout nebo uložit do PDF a stáhnout jako CSV. Chybí v něm přijaté faktury a odpočet, přijaté zálohy a co v Invoo
   nefakturuješ; není to přiznání k DPH ani daňová rada. Faktury z Fakturoidu s odečtenou zálohou počítáme celé, DPH ze zálohy si ověř, ať ji nepřiznáš dvakrát. Po přepnutí na neplátce panel zmizí a poslední období jde dostat
-  přes Export pro účetní podle DUZP.
+  přes **Pro účetní** podle DUZP.
 
 ## Soukromí
 
-Faktury, odběratelé, položky ani tvoje údaje z prohlížeče samy neodcházejí. Ven se něco dostane jen ve třech
-případech, vždy až na tvoje kliknutí nebo Enter:
+Bez tvého svolení z prohlížeče neodchází nic. Ven se něco dostane jen ve třech případech a žádný z nich nezačne bez
+tvého kliknutí nebo Enteru (připojený Google Disk se pak ukládá už sám):
 
-- **Načtení údajů z ARES**: po kliknutí na **Načíst z ARES** nebo po Enteru v poli IČO odejde na `https://ares.gov.cz`
+- **Načtení údajů z ARES**: po kliknutí na **Doplnit údaje** nebo po Enteru v poli IČO odejde na `https://ares.gov.cz`
   zadané IČO, a to jen když projde kontrolou číslic. Nic jiného se neposílá, ani cookies. Jako každý server vidí ARES
   IP adresu, ze které se ptáš.
 - **Připomínka platby**: odkaz na e-mail předá text připomínky tvému poštovnímu programu (může to být i webová pošta);
@@ -114,7 +118,7 @@ případech, vždy až na tvoje kliknutí nebo Enter:
   data do jednoho souboru na tvém Disku a načítá je odtud. Jde to rovnou z prohlížeče ke Googlu; Invoo nemá server ani
   vlastní přihlašování, které by stály mezi tím. Dokud je Disk připojený, spojuje se Invoo s Googlem samo, při otevření
   i během práce. **Odpojit Google Disk** v nastavení to ukončí. Podrobně to lidem vysvětluje stránka
-  [Soukromí](https://terrio-cz.github.io/Invoo/soukromi.html) (`public/soukromi.html`), viz i [Google Disk](#google-disk).
+  [Soukromí](https://invoo.cz/soukromi.html) (`public/soukromi.html`), viz i [Google Disk](#google-disk).
 
 Bez toho se neposílá nic a všechny údaje jde vyplnit ručně.
 
@@ -125,7 +129,7 @@ Ani připojený soubor Invoo nikam neposílá, jen ho zapíše na disk. Když ho
 
 Faktury, odběratelé, položky a tvoje údaje se ukládají do `localStorage` tohoto prohlížeče (`invoo.data.v3`).
 Smazáním dat prohlížeče zmizí, proto je v nastavení **Stáhnout zálohu** (JSON soubor `invoo-zaloha-RRRR-MM-DD.json`) a
-**Obnovit ze souboru** (i v jiném prohlížeči nebo počítači). Obnova soubor nejdřív zkontroluje (velikost do 10 MB,
+**Vrátit data ze zálohy** (i v jiném prohlížeči nebo počítači). Obnova soubor nejdřív zkontroluje (velikost do 10 MB,
 počty, typy a rozsahy všech údajů); neplatný soubor odmítne s českou hláškou a stávající data nechá být.
 
 Když máš uložené faktury a poslední záloha je starší než 30 dní (nebo žádnou nemáš a faktury jsou aspoň 3), Invoo to
@@ -291,10 +295,12 @@ Přihlásit se** pro toho, kdo přišel na nový počítač nebo telefon. Jinde 
 - Povolení od Googlu platí asi hodinu. Invoo si ho obnovuje samo krátkým přechodem ke Googlu a zpět, nikdy ale přes
   rozepsaný formulář, otevřenou otázku, vybraný soubor k importu nebo tisk. Když to Google bez kliknutí nedovolí, zůstane
   jedno tlačítko **Přihlásit se znovu** a do té doby se ukládá jen do prohlížeče.
-- Stránka se při obnovení povolení otevře znovu. Co sis vybral v Exportu pro účetní, v přehledu DPH a v příjmech pro
+- Stránka se při obnovení povolení otevře znovu. Co sis vybral v části Pro účetní, v přehledu DPH a v příjmech pro
   daňové přiznání (období, rok, sazba a že je panel otevřený), si proto pamatuje do zavření karty v `sessionStorage`
   (`invoo.panel.accountantExport`, `invoo.panel.vatSummary`, `invoo.panel.incomeSummary`). Co jsi nevybral, se dál řídí
-  dnešním dnem. Hledání a filtr seznamu se nepamatují.
+  dnešním dnem. Hledání a filtr seznamu se nepamatují. Stejně do zavření karty drží `sessionStorage` větu z úvodní
+  stránky, ze které ještě není rozepsaná faktura (`invoo.unsent`), a u rozepsané faktury, které nuly v ceně jsi napsal
+  (`invoo.writtenZeros`).
 - **Odpojit Google Disk** zapomene v tomhle prohlížeči povolení, účet i propojení a ukončí i právě běžící odesílání.
   Soubor na Disku, data v prohlížeči a ostatní zařízení zůstanou. Přístup úplně zrušíš ve svém účtu Google.
 - S připojeným Diskem je soubor na disku počítače v nastavení pod **Další možnosti**; připojit jde vždy jen jedno
@@ -352,7 +358,7 @@ vlastní doménu je potřeba nastavit i v Settings → Pages a v DNS.
 
 ## Licence písem
 
-Písma Baloo 2 a Nunito jsou přibalená z balíčků Fontsource a šíří se pod licencí SIL Open Font License 1.1; plné znění
+Písma Baloo 2 a Nunito jsou přibalená z balíčků Fontsource, písma Gabarito a Onest leží v `src/ui/fonts/`; všechna se šíří pod licencí SIL Open Font License 1.1; plné znění
 je v `public/licenses/`.
 
 ## Schéma ISDOC

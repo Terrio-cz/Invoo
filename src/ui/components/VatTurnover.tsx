@@ -58,10 +58,16 @@ export function VatTurnover({
 
   return (
     <div className="vat-turnover">
-      <h3 className="stats-panel__subtitle">Obrat a limit pro DPH</h3>
+      <h3>Obrat a limit pro DPH</h3>
       <p>
         Rok {current.year}: <strong>{formatCzk(current.cents)}</strong> z limitu {LIMIT}.
       </p>
+      <div className="gauge" aria-hidden="true">
+        <i
+          data-state={current.state}
+          style={{ width: `${Math.max(0, Math.min(100, (current.cents / VAT_LIMITS.turnoverCents) * 100))}%` }}
+        />
+      </div>
       {previousOver && <PreviousStatus {...previousOver} />}
       {previousOver && current.state !== 'below' && (
         <p>

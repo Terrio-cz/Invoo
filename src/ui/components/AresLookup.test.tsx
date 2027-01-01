@@ -10,7 +10,7 @@ describe('AresLookup', () => {
   it('says what is sent before the first click', () => {
     const html = render({ status: 'idle', message: '' });
     expect(html).toContain('aria-describedby="ares-note"');
-    expect(html).toContain('id="ares-note">IČO se odešle do registru ARES (ares.gov.cz). Nic jiného se neposílá.<');
+    expect(html).toContain('id="ares-note">Z registru firem (ARES). Odešle se tam jen IČO.<');
   });
 
   it('has an empty status region before the first message', () => {

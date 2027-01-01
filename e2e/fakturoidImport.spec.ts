@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { listPage } from './listPage';
 import { expectOneA4Page } from './pdf';
 import { expect, test } from './test';
 
@@ -34,7 +35,7 @@ test('a Fakturoid export is previewed, imported once and printed on one A4', asy
   await expect(card.getByRole('button', { name: /^Importovat/ })).toHaveCount(0);
 
   await nav.getByRole('link', { name: 'Faktury' }).click();
-  await page.getByRole('link', { name: 'Otevřít fakturu 2026-08-001' }).click();
+  await listPage.openInvoice(page, '2026-08-001').click();
   const paper = page.getByRole('article', { name: 'Faktura 2026-08-001' });
   await expect(paper).toContainText('Zaokrouhlení');
   await expect(paper.locator('.paper__sum')).toContainText('1 210,00 Kč');

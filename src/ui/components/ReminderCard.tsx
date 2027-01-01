@@ -11,12 +11,11 @@ interface ReminderCardProps {
   incomplete: boolean;
 }
 
-/** The reminder text to copy or to open in the user's mail program; neither marks the invoice as reminded. */
+/** The reminder text to copy; the link to the mail program is the page's main button. Neither marks the invoice. */
 export function ReminderCard({ reminder, incomplete }: ReminderCardProps) {
   const toast = useToast();
   const textId = useId();
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const link = mailtoLink(reminder);
 
   const copy = async () => {
     if (await copyText(reminder.body)) {
@@ -29,8 +28,8 @@ export function ReminderCard({ reminder, incomplete }: ReminderCardProps) {
   };
 
   return (
-    <section className="card detail__reminder">
-      <h2>Připomínka platby</h2>
+    <section className="reminder-card">
+      <h2>Chceš ji poslat jinak?</h2>
       <Field
         label="Text připomínky"
         htmlFor={textId}
@@ -38,22 +37,13 @@ export function ReminderCard({ reminder, incomplete }: ReminderCardProps) {
       >
         <textarea id={textId} ref={textarea} className="input textarea" readOnly value={reminder.body} />
       </Field>
-      <button type="button" className="btn btn--primary" onClick={() => void copy()}>
+      <button type="button" className="btn btn--outline" onClick={() => void copy()}>
         <IconCopy size={18} />
         Zkopírovat text
       </button>
-      {link !== null ? (
-        <>
-          <a className="btn btn--outline" href={link}>
-            Otevřít v e-mailu
-          </a>
-          <p className="field__hint">
-            Invoo nic neposílá. Otevře se tvůj e-mail s předvyplněným textem, adresu doplníš tam.
-          </p>
-        </>
-      ) : (
+      {mailtoLink(reminder) === null ? (
         <p className="field__hint">Text je pro odkaz do e-mailu moc dlouhý, zkopíruj ho.</p>
-      )}
+      ) : null}
     </section>
   );
 }

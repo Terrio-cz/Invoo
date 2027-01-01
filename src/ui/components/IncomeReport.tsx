@@ -19,8 +19,8 @@ interface TableProps {
 function Table({ titleId, title, entries, amountLabel, showPaid = true }: TableProps) {
   return (
     // Focusable so that a keyboard can scroll a table wider than a phone.
-    <div className="income-summary__scroll" role="region" aria-labelledby={titleId} tabIndex={0}>
-      <h3 className="stats-panel__subtitle" id={titleId}>
+    <div className="yearly__scroll" role="region" aria-labelledby={titleId} tabIndex={0}>
+      <h3 className="yearly__subtitle" id={titleId}>
         {title}
       </h3>
       {/* Explicit roles: the narrow layout changes `display`, which drops the implicit table semantics. */}
@@ -50,20 +50,20 @@ function Table({ titleId, title, entries, amountLabel, showPaid = true }: TableP
           {entries.map(({ invoice, cents }) => (
             <tr key={invoice.id} role="row">
               {showPaid && (
-                <td role="cell" className="income-summary__date income-summary__paid">
+                <td role="cell" className="yearly__date yearly__paid">
                   {formatCzechDate(invoice.paidAt ?? '') || '–'}
                 </td>
               )}
-              <td role="cell" className="income-summary__number">
+              <td role="cell" className="yearly__number">
                 <a href={toHash({ name: 'faktura', id: invoice.id })}>{invoice.number}</a>
               </td>
-              <td role="cell" className="income-summary__date income-summary__issued">
+              <td role="cell" className="yearly__date yearly__issued">
                 {formatCzechDate(invoice.issueDate)}
               </td>
-              <td role="cell" className="income-summary__customer">
+              <td role="cell" className="yearly__customer">
                 {invoice.customer.name}
               </td>
-              <td role="cell" className="num income-summary__amount">
+              <td role="cell" className="num yearly__amount">
                 {formatCzk(cents)}
               </td>
             </tr>
@@ -92,7 +92,7 @@ export function IncomeReport({ summary, rate, profile, profileSaved, today }: In
     .join(', ');
 
   return (
-    <div className="income-report">
+    <div className="yearly__report income-report">
       <h2 className="card__title">Příjmy přijaté v roce {year}</h2>
       <p>
         {supplier && `${supplier} · `}Stav k {formatCzechDate(today)}
@@ -159,7 +159,7 @@ export function IncomeReport({ summary, rate, profile, profileSaved, today }: In
           <p>Celkem s jiným IČO dodavatele: {formatCzk(otherSupplier.cents)}.</p>
         </>
       )}
-      <p className="income-report__note">{INCOME_NOTE}</p>
+      <p className="yearly__note">{INCOME_NOTE}</p>
     </div>
   );
 }

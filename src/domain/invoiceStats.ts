@@ -1,10 +1,13 @@
 import { customerKey } from './customerKey';
 import type { Invoice } from './invoice';
+import { getStatus, type InvoiceStatus } from './invoiceStatus';
 import { invoiceTotals } from './invoiceTotals';
 
 export interface MonthTotal {
   month: string; // "2026-09"
   cents: number;
+  /** `cents` split by the state the invoices are in today. */
+  byStatus: Record<InvoiceStatus, number>;
 }
 
 export interface CustomerTotal {
@@ -35,7 +38,11 @@ function lastMonths(today: string, count: number): string[] {
 /** Totals by issue date, each invoice with its own supplier's VAT status; the year is the calendar year of today. */
 export function invoiceStats(invoices: Invoice[], today: string): InvoiceStats {
   const year = today.slice(0, 4);
-  const months = lastMonths(today, 12).map((month) => ({ month, cents: 0 }));
+  const months = lastMonths(today, 12).map((month) => ({
+    month,
+    cents: 0,
+    byStatus: { paid: 0, pending: 0, overdue: 0 },
+  }));
   const byCustomer = new Map<string, CustomerTotal>();
   const stats: InvoiceStats = {
     yearCents: 0,
@@ -58,7 +65,10 @@ export function invoiceStats(invoices: Invoice[], today: string): InvoiceStats {
       if (invoice.dueDate && invoice.dueDate < today) stats.overdueCount += 1;
     }
     const month = months.find((m) => m.month === invoice.issueDate.slice(0, 7));
-    if (month) month.cents += cents;
+    if (month) {
+      month.cents += cents;
+      month.byStatus[getStatus(invoice, today)] += cents;
+    }
     const key = customerKey(invoice.customer);
     const entry = byCustomer.get(key) ?? { key, name: invoice.customer.name, cents: 0, count: 0 };
     entry.cents += cents;

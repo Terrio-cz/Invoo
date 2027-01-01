@@ -1,13 +1,22 @@
 .mark-date {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   min-width: 0;
+  margin-top: 8px;
+  padding: 14px;
+  border-radius: var(--r-m);
+  background: var(--mist);
 }
 
 .mark-date__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.mark-date .btn--ghost {
+  min-height: 44px;
+  padding: 0 12px;
 }

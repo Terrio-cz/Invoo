@@ -107,6 +107,8 @@ export function createUpdateStore(options: UpdateStoreOptions): UpdateStore {
 
   function apply(): void {
     applying = true;
+    // A new click is a new wish: the reload asked for before was turned down in the browser's question about leaving.
+    reloaded = false;
     const waiting = registration?.waiting;
     if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });
     else reloadOnce();

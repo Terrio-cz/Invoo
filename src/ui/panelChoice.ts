@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { readStoredRecord, writeStoredRecord } from '../storage/storedJson';
 import { own } from '../storage/untrustedJson';
+import { tabStorage } from './tabStorage';
 
 const KEY = 'invoo.panel.';
 
@@ -36,15 +37,6 @@ export function readPanelChoice<T extends object>(
 
 export function writePanelChoice(storage: Storage | null, panel: string, choice: object): void {
   if (storage) writeStoredRecord(storage, KEY + panel, choice);
-}
-
-/** sessionStorage; null where the browser refuses it. */
-function tabStorage(): Storage | null {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
 }
 
 /**
