@@ -129,7 +129,7 @@ Ani připojený soubor Invoo nikam neposílá, jen ho zapíše na disk. Když ho
 
 Faktury, odběratelé, položky a tvoje údaje se ukládají do `localStorage` tohoto prohlížeče (`invoo.data.v3`).
 Smazáním dat prohlížeče zmizí, proto je v nastavení **Stáhnout zálohu** (JSON soubor `invoo-zaloha-RRRR-MM-DD.json`) a
-**Obnovit ze souboru** (i v jiném prohlížeči nebo počítači). Obnova soubor nejdřív zkontroluje (velikost do 10 MB,
+**Vrátit data ze zálohy** (i v jiném prohlížeči nebo počítači). Obnova soubor nejdřív zkontroluje (velikost do 10 MB,
 počty, typy a rozsahy všech údajů); neplatný soubor odmítne s českou hláškou a stávající data nechá být.
 
 Když máš uložené faktury a poslední záloha je starší než 30 dní (nebo žádnou nemáš a faktury jsou aspoň 3), Invoo to
