@@ -69,38 +69,12 @@ Výsledek: Google ukáže **Client ID**, které končí na `.apps.googleusercont
 tajné, bude v kódu aplikace. **Client secret** nikam nekopíruj ani neposílej, Invoo ho nepoužívá. Změna může začít platit
 až za 5 minut až několik hodin.
 
-### 6. Zkouška, než se nabídka zapne
-
-Ověří, jestli Google obnoví přístup bez klikání. Dělej ji dřív, než vyjde verze Invoo s připojením Disku; ta si adresu
-po návratu hned uklidí a výsledek by nebyl vidět.
-
-1. V obou adresách nahraď `CLIENT_ID` svým client ID a ve druhé i `EMAIL` svým e-mailem Google.
-2. Otevři první adresu, přihlas se a povol přístup:
-
-   ```text
-   https://accounts.google.com/o/oauth2/v2/auth?client_id=CLIENT_ID&redirect_uri=https%3A%2F%2Finvoo.cz%2F&response_type=token&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file&state=zkouska&prompt=select_account
-   ```
-
-3. Ve stejném prohlížeči otevři druhou adresu:
-
-   ```text
-   https://accounts.google.com/o/oauth2/v2/auth?client_id=CLIENT_ID&redirect_uri=https%3A%2F%2Finvoo.cz%2F&response_type=token&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file&state=zkouska&prompt=none&login_hint=EMAIL
-   ```
-
-| co se stalo po druhé adrese                          | co to znamená                                              |
-| ---------------------------------------------------- | ---------------------------------------------------------- |
-| hned se otevřelo Invoo a v adrese je `access_token=` | obnovení funguje bez klikání                               |
-| otevřelo se Invoo a v adrese je `error=`             | Google chce kliknutí; pošli vývojáři jen slovo za `error=` |
-| `Error 400: redirect_uri_mismatch`                   | adresa v kroku 5 nesedí přesně, nebo změna ještě neplatí   |
-| jiná chybová stránka Googlu                          | zkontroluj, že je client ID zkopírované celé               |
-
-Adresu s `access_token=` nikomu neposílej ani nefoť: asi hodinu otevírá soubory Invoo na tvém Disku. Kartu po zkoušce
-zavři.
-
 ### Jméno a logo na přihlašovací stránce
 
 Bez ověření ukazuje Google při přihlášení jen adresu webu, ne jméno Invoo. Přihlásit se jde i tak, takže ověření nespěchá.
-Dělej ho, až bude Invoo na <https://invoo.cz/> a v **Branding** budou adresy podle tabulky v kroku 2.
+Google chce mít ověřené **všechny** domény z **Authorized domains**. Dokud je mezi nimi i stará `terrio-cz.github.io`,
+ověř v Search Console i ji (typ **Předpona adresy URL**, `https://terrio-cz.github.io/`); na to musí být na té adrese
+nějaká stránka. Dokud tam žádná není, ověření odlož.
 
 1. Otevři <https://search.google.com/search-console> se **stejným účtem Google**, který vlastní projekt **Invoo**.
 2. Přidej službu typu **Doména** s hodnotou `invoo.cz`. Google ukáže řádek, který začíná `google-site-verification=`.
@@ -120,19 +94,24 @@ Invoo dřív běželo na `https://terrio-cz.github.io/Invoo/`. Klient `Invoo web
 potřebuje znát i novou. Nového klienta nezakládej: přes něj by Invoo nenašlo soubory, které na Disku založilo tím
 původním.
 
-1. Otevři <https://console.cloud.google.com/auth/clients>, nahoře zkontroluj projekt **Invoo** a klikni na `Invoo web`.
-2. **Authorized JavaScript origins**, **Add URI**: `https://invoo.cz` (bez lomítka na konci).
-3. **Authorized redirect URIs**, **Add URI**: `https://invoo.cz/` (s lomítkem na konci).
-4. Původní adresy `https://terrio-cz.github.io` a `https://terrio-cz.github.io/Invoo/` nech, jak jsou. Kdo má Invoo ze
+Nejdřív musí `https://invoo.cz/` fungovat bez varování prohlížeče, jinak se připojení Disku nenabídne. V Cloudflare mají
+záznamy domény **Proxy status** nastavený na **DNS only** a v repozitáři na GitHubu je v **Settings**, **Pages** zapnuté
+**Enforce HTTPS**. Zaškrtnout to jde, až GitHub vydá certifikát, což může trvat hodiny.
+
+1. Otevři <https://console.cloud.google.com/auth/branding>, nahoře zkontroluj projekt **Invoo** a do **Authorized
+   domains** přidej `invoo.cz`. Starou doménu nech. Úvodní stránku a odkaz na Soukromí změň podle tabulky v kroku 2.
+   **Save**.
+2. Otevři <https://console.cloud.google.com/auth/clients> a klikni na `Invoo web`.
+3. **Authorized JavaScript origins**, **Add URI**: `https://invoo.cz` (bez lomítka na konci).
+4. **Authorized redirect URIs**, **Add URI**: `https://invoo.cz/` (s lomítkem na konci).
+5. Původní adresy `https://terrio-cz.github.io` a `https://terrio-cz.github.io/Invoo/` nech, jak jsou. Kdo má Invoo ze
    staré adresy uložené v prohlížeči, přihlašuje se pořád přes ně.
-5. Klikni na **Save**. Změna může začít platit až za 5 minut až několik hodin.
+6. Klikni na **Save**. Změna může začít platit až za 5 minut až několik hodin.
 
 Výsledek: připojení Google Disku v nastavení Invoo na <https://invoo.cz/> otevře přihlášení. Stránka s
-`Error 400: redirect_uri_mismatch` znamená, že adresa v kroku 3 nesedí přesně, nebo změna ještě neplatí.
+`Error 400: redirect_uri_mismatch` znamená, že adresa v kroku 4 nesedí přesně, nebo změna ještě neplatí.
 
-Potom v **Branding** změň úvodní stránku a odkaz na Soukromí podle tabulky v kroku 2 a do **Authorized domains** přidej
-`invoo.cz`. Data v prohlížeči na novou adresu sama nepřejdou: kdo má připojený Disk, připojí ho tam znovu, ostatní
-potřebují zálohu.
+Data v prohlížeči na novou adresu sama nepřejdou: kdo má připojený Disk, připojí ho tam znovu, ostatní potřebují zálohu.
 
 ## Pro vývojáře: kam patří client ID
 
