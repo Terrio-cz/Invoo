@@ -59,6 +59,15 @@ export function DataSection({ settings }: { settings: SettingsState }) {
               {file.place !== 'drive' && linkedName !== null ? ' Změní se i připojený soubor.' : null}
               {canWrite || newer ? null : ' Přepíše to i původní nečitelná data: nejdřív si je nahoře stáhni.'}
             </p>
+            {canWrite ? (
+              <>
+                <p>Nejdřív si stáhni zálohu toho, co tu máš teď.</p>
+                <button type="button" className="btn btn--outline btn--sm" onClick={exportBackup}>
+                  <IconDownload size={16} />
+                  Stáhnout současná data
+                </button>
+              </>
+            ) : null}
             <div className="restore__actions">
               <button type="button" className="btn btn--primary btn--sm" onClick={confirmRestore}>
                 Obnovit data
