@@ -72,18 +72,18 @@ test('each summary prints alone, whichever was printed before without an afterpr
     await expect(hidden).toBeHidden();
   };
 
-  await print(panel, panel, income);
-  for (const selector of [
-    '.page__head',
-    '.stats',
+  const beside = [
+    '.board',
     '.accountant-export',
     '.list-main',
     '.stats-panel',
     '.vat-summary__controls',
     '.vat-summary__actions',
-  ]) {
-    await expect(page.locator(selector)).toBeHidden();
-  }
+  ];
+  // Each is there to be hidden: a selector that matches nothing would pass for hidden.
+  for (const selector of beside) await expect(page.locator(selector)).toBeVisible();
+  await print(panel, panel, income);
+  for (const selector of beside) await expect(page.locator(selector)).toBeHidden();
   await expect(page).toHaveTitle('DPH září 2026');
 
   // No PDF before this: making one ends in `afterprint`, and the income panel must win over a mark left behind.
