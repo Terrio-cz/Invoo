@@ -613,10 +613,6 @@ html:has(.savebar) {
   gap: 8px;
 }
 
-.savebar__what {
-  margin-left: -5px;
-}
-
 .savebar--quiet {
   animation: rise 0.3s var(--ease);
 }
@@ -732,8 +728,6 @@ html:has(.savebar) {
     margin-inline: -8px;
     padding: 8px 8px 8px 20px;
   }
-  .savebar__discard,
-  .savebar__what,
   .savebar__word {
     display: none;
   }

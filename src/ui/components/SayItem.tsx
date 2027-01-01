@@ -3,12 +3,11 @@ import type { CatalogItem, InvoiceItem } from '../../domain/invoice';
 import { parseItemPrice } from '../../domain/itemInput';
 import { LIMITS } from '../../domain/limits';
 import { formatQuantity } from '../../domain/money';
+import { nameKey } from '../../domain/nameKey';
 import { onEnter } from '../onEnter';
 import { priceText } from '../sayText';
 import { DecimalInput } from './DecimalInput';
 import { Grow } from './Grow';
-
-const norm = (text: string) => text.trim().toLowerCase();
 
 interface SayItemProps {
   item: InvoiceItem;
@@ -32,7 +31,8 @@ export function SayItem(props: SayItemProps) {
   /** The name the field was entered with, or the one chosen since; null outside a visit of the field. */
   const enteredName = useRef<string | null>(null);
   const description = useRef<HTMLInputElement>(null);
-  const catalogEntry = (description: string) => catalog.find((entry) => norm(entry.description) === norm(description));
+  const catalogEntry = (description: string) =>
+    catalog.find((entry) => nameKey(entry.description) === nameKey(description));
   const which = index === 0 ? '' : `, položka ${index + 1}`;
   const count = formatQuantity(item.quantity);
 
@@ -42,7 +42,7 @@ export function SayItem(props: SayItemProps) {
     const chosen = !(event instanceof InputEvent) || !event.inputType || event.inputType === 'insertReplacementText';
     const entry = chosen ? catalogEntry(description) : undefined;
     if (!entry) return onChange({ description });
-    enteredName.current = norm(description);
+    enteredName.current = nameKey(description);
     onPick(description, entry, false);
   };
 
@@ -51,7 +51,7 @@ export function SayItem(props: SayItemProps) {
     if (document.activeElement === input) return;
     const entered = enteredName.current;
     enteredName.current = null;
-    if (entered === null || norm(item.description) === entered) return;
+    if (entered === null || nameKey(item.description) === entered) return;
     const entry = catalogEntry(item.description);
     if (entry) onPick(item.description, entry, true);
   };
@@ -90,7 +90,7 @@ export function SayItem(props: SayItemProps) {
           autoComplete="off"
           maxLength={LIMITS.text}
           value={item.description}
-          onFocus={() => (enteredName.current ??= norm(item.description))}
+          onFocus={() => (enteredName.current ??= nameKey(item.description))}
           onChange={(event) => changeDescription(event.target.value, event.nativeEvent)}
           onBlur={(event) => leaveDescription(event.target)}
           onKeyDown={(event) => onEnter(event, onNext)}

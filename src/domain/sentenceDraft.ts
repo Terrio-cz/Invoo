@@ -1,4 +1,5 @@
 import { emptyParty, type Invoice, type Party } from './invoice';
+import { customersNamed } from './savedCustomer';
 
 /** What the sentence on the landing page says, before it is an invoice. */
 export interface Sentence {
@@ -7,8 +8,6 @@ export interface Sentence {
   /** 0 when no price was written. */
   unitPriceCents: number;
 }
-
-const norm = (text: string) => text.trim().toLowerCase();
 
 export function isEmptySentence({ customer, description, unitPriceCents }: Sentence): boolean {
   return customer.trim() === '' && description.trim() === '' && unitPriceCents === 0;
@@ -28,7 +27,7 @@ export function hasSentence(invoice: Invoice): boolean {
  */
 export function withSentence(draft: Invoice, sentence: Sentence, customers: readonly Party[]): Invoice {
   const name = sentence.customer.trim();
-  const saved = customers.find((customer) => norm(customer.name) === norm(name));
+  const [saved] = customersNamed(customers, name);
   const [first, ...rest] = draft.items;
   const description = sentence.description.trim();
   return {

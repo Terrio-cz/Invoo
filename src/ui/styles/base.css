@@ -1,9 +1,5 @@
 /* What every page shares: reset, controls, notices, frame. Breaks: 1080 (one column), 760 (phone). */
 
-/* =========================================================================
-   Invoo, app styles. Breaks: 1080 (one column), 760 (phone).
-   ========================================================================= */
-
 *,
 *::before,
 *::after {
@@ -1287,26 +1283,14 @@ select.input {
   margin-top: 6px;
   color: var(--text-2);
 }
-.page__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
 
 @media (max-width: 760px) {
   .page {
     gap: 18px;
     padding-top: 16px;
   }
-  .page__head > .btn,
-  .page__actions,
-  .page__actions .btn {
+  .page__head > .btn {
     width: 100%;
-  }
-  .page__actions .btn--outline {
-    flex: 1 1 0;
-    width: auto;
-    padding: 0 12px;
   }
 }
 

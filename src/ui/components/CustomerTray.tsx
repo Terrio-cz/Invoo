@@ -4,6 +4,8 @@ import { isValidDic } from '../../czech/dic';
 import { isValidIco } from '../../czech/ico';
 import type { Invoice, Party } from '../../domain/invoice';
 import { LIMITS } from '../../domain/limits';
+import { nameKey } from '../../domain/nameKey';
+import { customersNamed } from '../../domain/savedCustomer';
 import type { AresLookupState } from '../aresLookup';
 import { onEnter } from '../onEnter';
 import { AresLookup } from './AresLookup';
@@ -11,7 +13,6 @@ import { Field } from './Field';
 import { IconPlus } from './Icons';
 
 const FIRST_PICKS = 5;
-const norm = (text: string) => text.trim().toLowerCase();
 const initials = (name: string) =>
   name
     .split(/[\s,.]+/)
@@ -46,15 +47,17 @@ export function CustomerTray(props: CustomerTrayProps) {
   const recent = useMemo(() => {
     const last = new Map<string, string>();
     for (const invoice of invoices) {
-      const key = norm(invoice.customer.name);
+      const key = nameKey(invoice.customer.name);
       if (invoice.issueDate > (last.get(key) ?? '')) last.set(key, invoice.issueDate);
     }
-    return [...customers].sort((a, b) => (last.get(norm(b.name)) ?? '').localeCompare(last.get(norm(a.name)) ?? ''));
+    return [...customers].sort((a, b) =>
+      (last.get(nameKey(b.name)) ?? '').localeCompare(last.get(nameKey(a.name)) ?? ''),
+    );
   }, [customers, invoices]);
 
-  const typed = norm(customer.name);
-  const chosen = customers.find((saved) => norm(saved.name) === typed);
-  const matching = typed && !chosen ? recent.filter((saved) => norm(saved.name).includes(typed)) : recent;
+  const typed = nameKey(customer.name);
+  const [chosen] = customersNamed(customers, customer.name);
+  const matching = typed && !chosen ? recent.filter((saved) => nameKey(saved.name).includes(typed)) : recent;
   const picks = all ? matching : matching.slice(0, FIRST_PICKS);
   // Fields a refused save asked for stay open: the first keystroke clears the problem.
   if (openFields && !editing) setEditing(true);

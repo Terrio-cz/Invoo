@@ -4,7 +4,6 @@ import { dayShort, dayText, priceText } from './sayText';
 
 describe('priceText', () => {
   it.each([
-    [0, ''],
     [5, '0,05'],
     [95_050, '950,50'],
     [2_850_000, '28\u00a0500'],
@@ -12,7 +11,11 @@ describe('priceText', () => {
     [-50_000, '-500'],
   ])('writes %i cents so that the field reads the same amount back', (cents, text) => {
     expect(priceText(cents)).toBe(text);
-    if (cents !== 0) expect(parseCents(text)).toBe(cents);
+    expect(parseCents(text)).toBe(cents);
+  });
+
+  it('writes nothing for zero', () => {
+    expect(priceText(0)).toBe('');
   });
 });
 

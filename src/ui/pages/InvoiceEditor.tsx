@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { addDays, diffDays, formatCzechDate } from '../../domain/dates';
 import type { Discount } from '../../domain/discount';
 import { defaultAppearance } from '../../domain/invoiceAppearance';
 import type { CatalogItem, Invoice, InvoiceItem, Party } from '../../domain/invoice';
 import { uniqueInvoiceId, variableSymbolFor } from '../../domain/invoiceNumber';
-import { filledItems, invoiceTotals } from '../../domain/invoiceTotals';
+import { invoiceTotals } from '../../domain/invoiceTotals';
 import {
   findInvoiceProblem,
   invoiceDiscountProblem,
@@ -39,7 +39,10 @@ import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
 import { printInvoice } from '../printInvoice';
 import { copyKey, NEW_INVOICE_DRAFT, raisedInvoices } from '../raisedInvoices';
+import { onEnter } from '../onEnter';
+import { clickedPart, paperTarget } from '../paperMap';
 import { navigate, toHash } from '../router';
+import { blankOf, tabThroughTray, type Blank } from '../sentenceTabs';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
 import { useAresLookup } from '../useAresLookup';
@@ -113,54 +116,6 @@ function problemTarget(problem: InvoiceProblem, firstItemId: string): string {
     case 'note':
       return 'f-note';
   }
-}
-
-/** A place of the sentence that is being filled: the tray under it shows what belongs to it. */
-type Blank = 'customer' | 'due' | 'done' | `item:${string}`;
-
-/** The place of the sentence whose tray holds this field; null for one elsewhere. */
-function blankOf(targetId: string): Blank | null {
-  if (targetId.startsWith('c-')) return 'customer';
-  if (targetId === 'f-due') return 'due';
-  const item = /^i-(?:desc|price|qty|unit|vat|discount)-(.+)$/.exec(targetId)?.[1];
-  return item ? `item:${item}` : null;
-}
-
-/** What the Tab key can stop at inside the element. */
-const tabStops = (root: Element | null) =>
-  [...(root?.querySelectorAll<HTMLElement>('input, select, textarea, button, a[href]') ?? [])].filter(
-    (element) => !element.matches(':disabled') && element.getClientRects().length > 0,
-  );
-
-/** The field of the sentence that a tray belongs to, the last one where a place has two. */
-function anchorOf(blank: Blank): string | null {
-  if (blank === 'done') return null;
-  if (blank === 'customer') return 'c-name';
-  if (blank === 'due') return 'say-due';
-  return `i-desc-${blank.slice('item:'.length)}`;
-}
-
-/**
- * The tray follows the field with the focus, so in the order of the page the next field of the sentence would replace
- * it before the keyboard reached it: Tab goes from the field through its tray and only then on.
- */
-function tabThroughTray(event: KeyboardEvent<HTMLFormElement>, blank: Blank): void {
-  if (event.key !== 'Tab') return;
-  const anchor = anchorOf(blank);
-  const form = event.currentTarget;
-  const tray = tabStops(form.querySelector('.tray'));
-  const target = event.target as HTMLElement;
-  let next: HTMLElement | undefined;
-  if (target.id === anchor && !event.shiftKey) next = tray[0];
-  else if (target === tray[0] && event.shiftKey)
-    next = anchor ? (document.getElementById(anchor) ?? undefined) : undefined;
-  else if (target === tray.at(-1) && !event.shiftKey) {
-    const sentence = tabStops(form.querySelector('.say'));
-    next = sentence[sentence.findIndex((element) => element.id === anchor) + 1];
-  }
-  if (!next) return;
-  event.preventDefault();
-  next.focus();
 }
 
 const focusOn = (id: string) => document.getElementById(id)?.focus();
@@ -393,40 +348,20 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
 
   /** The invoice itself is a map of the form: a click on a part of it opens what it says. A shortcut for the mouse. */
   const openFromPaper = (event: MouseEvent<HTMLElement>) => {
-    const target = event.target as HTMLElement;
-    const inside = (selector: string) => target.closest(selector);
-    const nth = (element: Element | null) =>
-      element ? [...(element.parentElement?.children ?? [])].indexOf(element) : -1;
-    const open = (id: string) => {
-      const place = blankOf(id);
-      flushSync(() => {
-        setMobileView('form');
-        if (place) setBlank(place);
-        else setPointed({ id });
-      });
-      focusOn(id);
-    };
-    const row = nth(inside('.paper__items tbody tr'));
-    if (inside('.paper__number')) open('f-number');
-    else if (inside('.paper__parties > div:last-child')) open('c-name');
-    else if (inside('.paper__parties')) navigate({ name: 'nastaveni' });
-    else if (inside('.paper__meta')) {
-      const cells = vatPayer ? ['f-issue', 'f-duzp', 'f-due', 'f-vs'] : ['f-issue', 'f-due', 'f-vs'];
-      const cell = cells[nth(inside('.paper__meta > div'))];
-      if (cell === 'f-due') {
-        flushSync(() => {
-          setMobileView('form');
-          setBlank('due');
-        });
-        focusOn('say-due');
-      } else if (cell) open(cell);
-      else navigate({ name: 'nastaveni' });
-    } else if (inside('.paper__items')) {
-      const filled = filledItems(draft.items);
-      const item = filled[row] ?? draft.items[0];
-      if (item) open(`i-desc-${item.id}`);
-    } else if (inside('.paper__totals')) open('f-discount');
-    else if (inside('.paper__pay')) open('f-note');
+    const clicked = clickedPart(event.target as Element);
+    const target = clicked && paperTarget(clicked, vatPayer, draft.items);
+    if (!target) return;
+    if (target === 'settings') {
+      navigate({ name: 'nastaveni' });
+      return;
+    }
+    const place = blankOf(target);
+    flushSync(() => {
+      setMobileView('form');
+      if (place) setBlank(place);
+      else setPointed({ id: target });
+    });
+    focusOn(target);
   };
 
   /**
@@ -556,11 +491,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
               value={customer.name}
               onFocus={() => setBlank('customer')}
               onChange={(event) => patchCustomer({ name: event.target.value })}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return;
-                event.preventDefault();
-                goOn('customer');
-              }}
+              onKeyDown={(event) => onEnter(event, () => goOn('customer'))}
             />
           </Grow>{' '}
           {draft.items.map((item, index) => (
