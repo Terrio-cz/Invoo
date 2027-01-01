@@ -7,6 +7,7 @@ describe('isLegalForm', () => {
     ' spol. s r. o.',
     'sro',
     'spol sro',
+    'as',
     'a. s',
     'A.S.',
     'z.ú.',
@@ -20,13 +21,15 @@ describe('isLegalForm', () => {
     'v likvidaci',
     's.r.o. v likvidaci',
     'a.s., v likvidaci',
+    'a.s. - v likvidaci',
+    'a.s. – v likvidaci',
   ])('takes %j for a legal form', (cell) => {
     expect(isLegalForm(cell)).toBe(true);
   });
 
   it.each([
-    'as',
     'As',
+    'AS',
     'Aš',
     'a.š.',
     'VOŠ',

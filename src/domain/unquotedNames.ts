@@ -72,8 +72,11 @@ export function rowsUnderHeading(rows: readonly Row[], heading: Row): readonly R
   const keys = heading.map(headingKey);
   const places = keys.map((key, index): FormPlace => {
     if (LEGAL_FORM_HEADINGS.has(key)) return 'own';
-    // Right behind the name it is the rest of the name: no town, street, PSČ, IČO or DIČ is a legal form.
-    if (columnWord(key)) return NAME_ROLES.has(columnWord(keys[index - 1] ?? '')?.role) ? 'name' : undefined;
+    const role = columnWord(key)?.role;
+    // Right behind the name it is the rest of the name: no town, street, PSČ, IČO or DIČ is a legal form. A surname
+    // may be one: "Ukázka" and "s.r.o." typed into two columns, or the initials "K.S.".
+    if (role)
+      return !NAME_ROLES.has(role) && NAME_ROLES.has(columnWord(keys[index - 1] ?? '')?.role) ? 'name' : undefined;
     const holdsForms = someTooLong && kept.some((row) => row.length <= width && isLegalForm(row[index] ?? ''));
     return holdsForms ? 'own' : undefined;
   });
