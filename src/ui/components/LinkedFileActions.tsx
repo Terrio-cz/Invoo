@@ -68,7 +68,12 @@ export function LinkedFileActions({ link, sync, plain }: LinkedFileActionsProps)
     case 'forgotten':
       return (
         <div className="linked-file__actions">
-          <button type="button" className="btn btn--primary btn--sm" onClick={() => void connect('existing')}>
+          <button
+            type="button"
+            // Linking a file is an advanced choice; only a forgotten link needs the user.
+            className={`btn ${link.kind === 'off' ? 'btn--light' : 'btn--primary'} btn--sm`}
+            onClick={() => void connect('existing')}
+          >
             Připojit existující soubor
           </button>
           <button type="button" className={secondary} onClick={() => void connect('new')}>

@@ -24,6 +24,11 @@ describe('LinkedFileCard', () => {
     expect(html).not.toContain('<button');
   });
 
+  it('highlights nothing while nothing needs attention, and does once the link was forgotten', () => {
+    expect(cardOf({ kind: 'off' })).not.toContain('btn--primary');
+    expect(cardOf({ kind: 'forgotten' })).toContain('btn--primary');
+  });
+
   it('in a conflict describes both versions and offers to choose or download each', () => {
     const html = cardOf({
       kind: 'conflict',
