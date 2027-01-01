@@ -387,7 +387,8 @@ textarea {
 }
 
 .input:is(:focus, :focus-within) {
-  outline: 0;
+  /* Nothing to see until forced colours paint it: they drop the shadow that marks the focus. */
+  outline: 2px solid transparent;
   border-color: var(--ink);
   box-shadow: 0 0 0 2px var(--ink);
 }

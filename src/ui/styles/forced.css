@@ -1,0 +1,32 @@
+/* Forced colours drop shadows and author backgrounds, which draw most edges and states here. */
+@media (forced-colors: active) {
+  :is(.btn, .input, .blank, .term, .pick, .chip, .filter, .search, .card, .tray, .notice, .toast, .hero__ask, .leave),
+  :is(.segmented, .jump) button,
+  .say .grow > .input,
+  .toggle__track,
+  .toggle__thumb {
+    border: 1px solid ButtonBorder;
+  }
+
+  :is(.term, .pick, .filter)[aria-pressed='true'],
+  .tally .filter[aria-pressed='true'],
+  .segmented button[aria-pressed='true'],
+  .jump button[aria-current='true'],
+  .nav__link[aria-current='page'],
+  .tabbar a[aria-current='page'],
+  .blank.is-active,
+  .say__item.is-active .grow > .input,
+  .say .grow.is-active > .input,
+  .toggle input:checked + .toggle__track {
+    border: 3px solid Highlight;
+  }
+
+  .toggle input:checked + .toggle__track .toggle__thumb {
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  .search:focus-within {
+    outline: 3px solid Highlight;
+  }
+}
