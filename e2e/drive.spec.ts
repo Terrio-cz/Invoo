@@ -88,17 +88,19 @@ class Google {
   }
 }
 
-/** Opens the list of invoices over these. */
-async function openWith(context: BrowserContext, numbers: string[]): Promise<Page> {
+/** Opens the list of invoices over this data. */
+async function openOver(context: BrowserContext, data: object): Promise<Page> {
   const page = await context.newPage();
   await page.goto(appUrl);
-  await page.evaluate(([key, data]) => localStorage.setItem(key, data), [
-    DATA_KEY,
-    JSON.stringify(withInvoices(...numbers)),
-  ] as const);
+  await page.evaluate(([key, stored]) => localStorage.setItem(key, stored), [DATA_KEY, JSON.stringify(data)] as const);
   await page.goto(`${appUrl}#faktury`);
   await page.reload();
   return page;
+}
+
+/** Opens the list of invoices over these. */
+function openWith(context: BrowserContext, numbers: string[]): Promise<Page> {
+  return openOver(context, withInvoices(...numbers));
 }
 
 function outsideHosts(page: Page): Set<string> {
@@ -161,6 +163,10 @@ test('the usual build says nothing about Google Drive anywhere', async ({ page, 
   await page.goto(`${appUrl}#uvod`);
   await expect(page.getByRole('heading', { name: 'Tvoje faktury nikam neposíláme.' })).toBeVisible();
   await expect(page.getByRole('contentinfo')).toContainText('Invoo nemá server a faktury nikam neposílá.');
+  await expect(page.getByRole('contentinfo')).toContainText('s daty jen u tebe.');
+  await expect(page.getByText('Faktury zůstávají v tvém prohlížeči a Invoo pohlídá')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Data jen u tebe' })).toBeVisible();
+  await expect(page.getByRole('term').filter({ hasText: 'Data jen u tebe' })).toBeVisible();
   await expect(page.getByText(google)).toHaveCount(0);
   await page.goto(`${appUrl}#faktury`);
   await expect(page.getByText('Zatím tu není žádná faktura')).toBeVisible();
@@ -171,6 +177,7 @@ test('the usual build says nothing about Google Drive anywhere', async ({ page, 
   await expect(list.getByText(google)).toHaveCount(0);
   await list.goto(`${appUrl}#nastaveni`);
   await expect(fileCard(list)).toBeVisible();
+  await expect(list.getByText('Zůstane jen v tomto prohlížeči, v záloze a v připojeném souboru.')).toBeVisible();
   // The file on the disk has always named the folders of other services, Google Drive among them.
   await expect(list.getByText(/Google Disk|Soukromí|Další možnosti/)).toHaveCount(0);
 });
@@ -349,6 +356,15 @@ test.describe('with Google Drive', () => {
 
     await page.goto(`${appUrl}#uvod`);
     await expect(page.getByRole('heading', { name: 'Tvoje faktury k nám nikdy nejdou.' })).toBeVisible();
+    // Nothing here says that the data is only in the browser: with the Drive connected it would not be true.
+    await expect(page.getByText('Faktury zůstávají u tebe a Invoo pohlídá')).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toContainText('s daty u tebe.');
+    await expect(page.getByRole('term').filter({ hasText: 'Data u tebe' })).toBeVisible();
+    await expect(page.getByRole('main').getByText(/jen u tebe|jen v prohlížeči|v tvém prohlížeči a Invoo/)).toHaveCount(
+      0,
+    );
+    // Until it is connected, the data is nowhere else.
+    await expect(page.getByRole('link', { name: 'Data jen u tebe' })).toBeVisible();
     await page.getByText('Kde jsou moje faktury uložené?').click();
     await expect(page.getByText('Když si v nastavení připojíš svůj Google Disk, ukládají se i tam')).toBeVisible();
     const privacy = page.getByRole('contentinfo').getByRole('link', { name: 'Soukromí' });
@@ -378,6 +394,8 @@ test.describe('with Google Drive', () => {
     await expect(card).toContainText('Tvoje faktury se samy ukládají na tvůj Google Disk.');
     await expect(card).toContainText('Účet jana@example.test.');
     await expect(page.getByText('Všechno je uložené v tomhle prohlížeči a na tvém Google Disku')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Data u tebe a na Disku' })).toBeAttached();
+    await expect(page.getByText('v připojeném souboru nebo na tvém Google Disku.')).toBeVisible();
     await expect(fileCard(page)).toBeHidden();
 
     await card.getByRole('button', { name: 'Odpojit Google Disk' }).press('Enter');
@@ -385,6 +403,7 @@ test.describe('with Google Drive', () => {
     await expect(card.getByRole('button', { name: 'Zálohovat na Google Disk' })).toBeVisible();
     await expect(card.getByRole('heading')).toBeFocused();
     await expect(page.getByText('Všechno je uložené jen v tomhle prohlížeči')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Data jen u tebe' })).toBeAttached();
     const kept = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('invoo.drive.')));
     expect(await kept()).toEqual(['invoo.drive.offer.v1']);
 
@@ -428,6 +447,13 @@ test.describe('with Google Drive', () => {
     // Once a file is linked it is in plain sight, and nothing is offered on the list any more.
     await page.reload();
     await expect(fileCard(page)).toContainText('Připojený soubor: data.json. Naposledy uloženo');
+    // Unlinked from the keyboard: the card stays where it was, and the focus on it.
+    await fileCard(page).getByRole('button', { name: 'Odpojit soubor' }).press('Enter');
+    await expect(fileCard(page).getByRole('button', { name: 'Založit nový soubor' })).toBeVisible();
+    await expect(fileCard(page).getByRole('heading')).toBeFocused();
+    await expect(fileCard(page).getByRole('heading')).toBeVisible();
+    await fileCard(page).getByRole('button', { name: 'Připojit existující soubor' }).click();
+    await expect(fileCard(page)).toContainText('Připojený soubor: data.json.');
     await page.goto(`${appUrl}#faktury`);
     await expect(invoiceLink(page, '001')).toBeVisible();
     await expect(offer(page)).toHaveCount(0);
@@ -450,20 +476,6 @@ test.describe('with Google Drive', () => {
       expect(page.url()).toBe(`${appUrl}${hash}`);
     };
 
-    // A period chosen for the accountant's export, with the focus out of its fields.
-    await page.getByText('Export pro účetní').click();
-    await page.getByLabel('Období').selectOption({ label: 'Rok' });
-    await page.getByRole('heading', { name: 'Faktury', level: 1 }).click();
-    await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
-    await staysAfterComingBack('#faktury');
-    await expect(page.getByLabel('Období')).toHaveValue('year');
-    const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Stáhnout CSV' }).click();
-    await download;
-    await comeBack(page);
-    await expect.poll(() => google.signIns).toEqual(['consent select_account', 'none']);
-    await expect(invoiceLink(page, '001')).toBeVisible();
-
     // A backup picked for a restore that waits for its answer.
     await page.goto(`${appUrl}#nastaveni`);
     await page.locator('#restore-file').setInputFiles({
@@ -473,7 +485,7 @@ test.describe('with Google Drive', () => {
     });
     const question = page.getByText('Obnovit data? Přepíše to všechno, co je teď uložené.');
     await expect(question).toContainText('Změní se i faktury na Google Disku.');
-    await context.clock.setFixedTime(new Date('2026-09-02T12:00:00+02:00'));
+    await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
     await staysAfterComingBack('#nastaveni');
     await expect(question).toBeVisible();
     await page.getByRole('button', { name: 'Zrušit', exact: true }).click();
@@ -488,7 +500,75 @@ test.describe('with Google Drive', () => {
 
     await card.getByRole('button', { name: /^(Zrušit|Zavřít)$/ }).click();
     await comeBack(page);
-    await expect.poll(() => google.signIns).toEqual(['consent select_account', 'none', 'none']);
+    await expect.poll(() => google.signIns).toEqual(['consent select_account', 'none']);
+  });
+
+  test('a period picked in a panel stands in no way, and is there again after the access was renewed', async ({
+    context,
+    browser,
+  }) => {
+    const google = new Google(new FakeDrive());
+    await google.serve(context);
+    const payer = withInvoices('001', '002', '003');
+    const page = await openOver(context, { ...payer, supplier: fixtureProfile({ vatPayer: true }) });
+    const exportPanel = page.locator('details.accountant-export');
+    const vatPanel = page.locator('details.vat-summary');
+    const incomePanel = page.locator('details.income-summary');
+
+    // Before the Drive is connected: a picked period does not keep the page from leaving for Google.
+    await exportPanel.locator('summary').click();
+    await exportPanel.getByLabel('Období').selectOption({ label: 'Rok' });
+    await exportPanel.getByLabel('Podle data').selectOption({ label: 'Vystavení' });
+    await page.getByRole('heading', { name: 'Faktury', level: 1 }).click();
+    await connect(page);
+    await expect(exportPanel).toHaveAttribute('open', '');
+    await expect(exportPanel.getByLabel('Období')).toHaveValue('year');
+    await expect(exportPanel.getByLabel('Podle data')).toHaveValue('issueDate');
+
+    await vatPanel.locator('summary').click();
+    await vatPanel.getByRole('button', { name: 'Čtvrtletně' }).click();
+    await vatPanel.getByLabel('Období').selectOption('2026-Q3');
+    await incomePanel.locator('summary').click();
+    await incomePanel.getByLabel('Sazba paušálu').selectOption('40');
+    await incomePanel.getByLabel('Rok').selectOption('2025');
+    await page.getByRole('heading', { name: 'Faktury', level: 1 }).click();
+
+    // Newer invoices from another computer are taken meanwhile: nothing here is begun and unfinished.
+    const second = await browser.newContext({ locale: 'cs-CZ' });
+    await fixClock(second);
+    await google.serve(second);
+    const other = await second.newPage();
+    await other.goto(`${appUrl}#faktury`);
+    await returning(other).getByRole('button', { name: 'Přihlásit se' }).click();
+    await other.getByRole('button', { name: 'Označit fakturu 002 jako zaplacenou' }).click();
+    await expect.poll(() => google.drive.files[0]?.content ?? '').toContain('"paid":true');
+    await second.close();
+    await comeBack(page);
+    await expect(page.getByRole('button', { name: 'Vrátit fakturu 002 mezi nezaplacené' })).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
+
+    // An hour later the page leaves for Google by itself and opens anew: every pick is there again.
+    await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
+    await comeBack(page);
+    await expect.poll(() => google.signIns).toEqual(['consent select_account', 'consent select_account', 'none']);
+    await expect(invoiceLink(page, '001')).toBeVisible();
+    await expect(exportPanel).toHaveAttribute('open', '');
+    await expect(exportPanel.getByLabel('Období')).toHaveValue('year');
+    await expect(vatPanel).toHaveAttribute('open', '');
+    await expect(vatPanel.getByRole('button', { name: 'Čtvrtletně' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(vatPanel.getByLabel('Období')).toHaveValue('2026-Q3');
+    await expect(incomePanel).toHaveAttribute('open', '');
+    await expect(incomePanel.getByLabel('Rok')).toHaveValue('2025');
+    await expect(incomePanel.getByLabel('Sazba paušálu')).toHaveValue('40');
+    // A panel closed by the user stays closed as well.
+    await exportPanel.locator('summary').click();
+    // The browser tells the page about the closing a moment after it.
+    const kept = () => page.evaluate(() => sessionStorage.getItem('invoo.panel.accountantExport'));
+    await expect.poll(kept).toContain('"open":false');
+    await page.reload();
+    await expect(invoiceLink(page, '001')).toBeVisible();
+    await expect(exportPanel).not.toHaveAttribute('open');
+    await expect(vatPanel).toHaveAttribute('open', '');
   });
 
   test('another computer asks which invoices to keep, and keeps the others too', async ({ context, browser }) => {
@@ -502,16 +582,54 @@ test.describe('with Google Drive', () => {
     const page = await openWith(second, ['007', '008', '009']);
     await connectButton(page).click();
     await expect(notice(page).getByRole('alert')).toContainText('Na Google Disku jsou jiné faktury než tady.');
+    // Nothing is sent there before the answer, and the page says so instead of promising it.
+    await expect(page.getByText('Google Disk je připojený. Ještě vyber, které faktury chceš nechat.')).toBeVisible();
+    await expect(page.getByText('Faktury tam pošlu, jakmile to půjde.')).toHaveCount(0);
     const choices = notice(page).getByRole('listitem');
     await expect(choices).toHaveCount(2);
+    await expect(choices.first()).toContainText('4 faktury, poslední 004 z 02. 09. 2026');
     await expect(choices.first()).toContainText('Zmizí 3 faktury: 007, 008, 009.');
+    await expect(choices.last()).toContainText('3 faktury, poslední 009 z 02. 09. 2026');
     await expect(choices.last()).toContainText('Zmizí 4 faktury: 001, 002, 003 a další 1.');
+    // Put off and taken up again from the keyboard: the focus stays with what the user does.
+    await notice(page).getByRole('button', { name: 'Rozhodnout později' }).press('Enter');
+    await expect(notice(page).getByRole('button', { name: 'Rozhodnout teď' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(notice(page).getByRole('list', { name: 'Faktury na výběr' })).toBeFocused();
     const download = page.waitForEvent('download');
     await notice(page).getByRole('button', { name: 'Nechat tyhle Faktury z Google Disku' }).click();
     expect((await download).suggestedFilename()).toBe('invoo-faktury-z-tohohle-zarizeni-2026-09-02.json');
     await expect(invoiceLink(page, '001')).toBeVisible();
     await expect(invoiceLink(page, '007')).toHaveCount(0);
     expect(numbersOn(google.drive)).toEqual([['001', '002', '003', '004']]);
+    await second.close();
+  });
+
+  test('the first invoice of the month made on two computers is told apart by its customer', async ({
+    context,
+    browser,
+  }) => {
+    const google = new Google(new FakeDrive());
+    await google.serve(context);
+    await connect(await openWith(context, ['2026-12-001']));
+
+    const second = await browser.newContext({ locale: 'cs-CZ' });
+    await fixClock(second);
+    await google.serve(second);
+    const mine = fixtureInvoice({ id: '2026-12-001', number: '2026-12-001' });
+    const other = { ...mine, customer: { ...mine.customer, name: 'Jiný odběratel s.r.o.' } };
+    const page = await openOver(second, { ...withInvoices(), invoices: [other] });
+    await connectButton(page).click();
+    const choices = notice(page).getByRole('listitem');
+    await expect(choices).toHaveCount(2);
+    await expect(choices.first()).toContainText('Faktury z Google Disku');
+    await expect(choices.first()).toContainText(
+      /Faktura 2026-12-001 je tu pro Odběratel Test a\.s\. na 8\s000,00\sKč\./,
+    );
+    await expect(choices.first()).toContainText('Přepíše se faktura 2026-12-001 z tohohle zařízení.');
+    await expect(choices.last()).toContainText(
+      /Faktura 2026-12-001 je tu pro Jiný odběratel s\.r\.o\. na 8\s000,00\sKč\./,
+    );
     await second.close();
   });
 });
