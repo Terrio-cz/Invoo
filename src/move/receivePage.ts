@@ -1,0 +1,89 @@
+import { readBackup } from '../storage/backupFile';
+import { readOldData } from '../storage/oldAddressData';
+import { openStorage } from '../storage/openStorage';
+import { receiveTransfer, type TransferOutcome, type TransferRefusal } from '../storage/receiveTransfer';
+import { appLink, oldAddress } from './addresses';
+import { element, list, paragraph } from './element';
+import { refusalText, resultParts, unreadableFileText, type TransferSource } from './moveTexts';
+import { startReceiver } from './transferReceiver';
+import type { PartnerWindow } from './transferSender';
+
+const WAITING = 'Čekám na faktury ze staré adresy. Nech obě okna otevřená.';
+const NOBODY_ANSWERS = 'Stará adresa se zatím neozvala. Zkus to znovu odtud:';
+/** The old address answers at once; after this the other ways are shown too. */
+const PATIENCE_MS = 10_000;
+
+const status = element('status', HTMLDivElement);
+const next = element('next', HTMLDivElement);
+const show = element('show', HTMLAnchorElement);
+const retry = element('retry', HTMLButtonElement);
+const manual = element('manual', HTMLElement);
+const file = element('file', HTMLInputElement);
+
+const { storage, persistent } = openStorage(() => window.localStorage);
+const { search, hash } = window.location;
+
+/** The app itself says what to do with the data it cannot use. */
+const SOLVED_IN_APP: readonly TransferRefusal[] = ['targetUnreadable', 'noRoom', 'notMergeable'];
+
+function showOutcome(outcome: TransferOutcome, source: TransferSource, wasLinked: boolean): void {
+  const stored = outcome.result === 'stored';
+  if (stored) {
+    status.replaceChildren(
+      ...resultParts(outcome, source, wasLinked).flatMap(({ text, entries }) =>
+        entries ? [paragraph(text), list(entries)] : [paragraph(text)],
+      ),
+    );
+    show.href = appLink(search, hash, outcome.report.movedIds);
+  } else {
+    status.replaceChildren(paragraph(refusalText(outcome)));
+  }
+  const openApp = stored || SOLVED_IN_APP.includes(outcome.reason);
+  show.textContent = stored ? 'Zobrazit faktury' : 'Otevřít Invoo';
+  show.hidden = !openApp;
+  retry.hidden = openApp;
+  next.hidden = false;
+  manual.hidden = stored;
+}
+
+const embedded = window.top !== window.self;
+const asked = startReceiver({
+  opener: embedded ? null : (window.opener as PartnerWindow | null),
+  listen: (handler) => {
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  },
+  receive: ({ texts, linked }) => {
+    clearTimeout(patience);
+    const outcome = receiveTransfer(storage, persistent, readOldData(texts));
+    showOutcome(outcome, 'oldAddress', linked);
+    return outcome.result;
+  },
+});
+const patience = setTimeout(
+  () => {
+    if (asked) status.replaceChildren(paragraph(NOBODY_ANSWERS));
+    manual.hidden = false;
+  },
+  asked ? PATIENCE_MS : 0,
+);
+if (asked) status.replaceChildren(paragraph(WAITING));
+
+element('from-old', HTMLAnchorElement).href = oldAddress(hash);
+retry.addEventListener('click', () => window.location.reload());
+file.addEventListener('change', () => {
+  const chosen = file.files?.[0];
+  // The same file can be chosen again after a failure.
+  const again = () => (file.value = '');
+  if (!chosen) return;
+  void readBackup(chosen)
+    .then(
+      (data) => showOutcome(receiveTransfer(storage, persistent, { state: 'ok', data, draft: null }), 'file', false),
+      (error: unknown) => {
+        next.hidden = true;
+        const reason = error instanceof Error ? error.message : 'Soubor se nepodařilo přečíst.';
+        status.replaceChildren(paragraph(unreadableFileText(reason)));
+      },
+    )
+    .finally(again);
+});

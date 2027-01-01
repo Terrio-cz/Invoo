@@ -1,0 +1,167 @@
+/* The page at the old address and the receiving page. They stand alone, so they bring their own colours. */
+:root {
+  color-scheme: light dark;
+  --bg: #f1f2ee;
+  --surface: #ffffff;
+  --line: #b9beb5;
+  --text: #111413;
+  --muted: #545b57;
+  --link: #b83b0b;
+  --accent: #ff5b1f;
+  --on-accent: #111413;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111413;
+    --surface: #1a1f1d;
+    --line: #545b57;
+    --text: #eceee9;
+    --muted: #a1a8a4;
+    --link: #ffb08f;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    1.0625rem/1.6 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  overflow-wrap: break-word;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 38rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+.brand {
+  margin: 0;
+  font-weight: 700;
+}
+
+h1,
+h2 {
+  margin: 0;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: clamp(1.6rem, 7vw, 2.1rem);
+}
+
+h2 {
+  font-size: 1.2rem;
+}
+
+p,
+ul,
+ol {
+  margin: 0.6rem 0;
+}
+
+ul,
+ol {
+  padding-left: 1.4rem;
+}
+
+li {
+  margin: 0.4rem 0;
+}
+
+/* A list of nothing but buttons. */
+.buttons {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: var(--link);
+}
+
+.card {
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.card > :first-child {
+  margin-top: 0;
+}
+
+.card > :last-child {
+  margin-bottom: 0;
+}
+
+.note {
+  color: var(--muted);
+}
+
+.button {
+  display: inline-block;
+  max-width: 100%;
+  min-height: 2.75rem;
+  margin: 0.25rem 0;
+  padding: 0.6rem 1.1rem;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button:hover {
+  border-color: var(--text);
+}
+
+a:focus-visible,
+.button:focus-visible,
+.file:focus-visible + .button {
+  outline: 3px solid var(--link);
+  outline-offset: 3px;
+}
+
+/* The label next to it is the button; the field itself stays reachable by the keyboard and a screen reader. */
+.file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.status,
+.status > * {
+  margin: 0.6rem 0 0;
+}
+
+.status:empty {
+  margin: 0;
+}
