@@ -124,3 +124,18 @@ for (const from of ['bar', 'question'] as const) {
     await expect(page.getByText(/Invoo pojme nejvýš 20 různých log/)).toBeInViewport();
   });
 }
+
+test('Tab goes from the last field of the look to the save button', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  // A saved customer and item, whose buttons must not stand between the field and the save button.
+  await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '100' }]);
+  await saveInvoice(page);
+  await navLink(page, 'Nastavení').click();
+  await settingsPage.supplierName(page).fill('Nový název s.r.o.');
+  await settingsPage.lookOptions(page).focus();
+
+  await page.keyboard.press('Tab');
+
+  await expect(settingsPage.save(page)).toBeFocused();
+});

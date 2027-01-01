@@ -32,10 +32,11 @@ export function Settings() {
         <AccountSection settings={settings} />
         <VatSection settings={settings} />
         <LookSection settings={settings} />
+        {/* Right after what it saves, for the keyboard; CSS keeps it at the foot of the page. */}
+        <SaveBar settings={settings} />
         <DataSection settings={settings} />
         <FakturoidImport />
         <RecordsSection settings={settings} />
-        <SaveBar settings={settings} />
       </form>
 
       <aside className="studio__desk" aria-label="Náhled nové faktury">

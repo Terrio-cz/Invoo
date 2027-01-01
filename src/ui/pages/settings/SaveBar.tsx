@@ -14,16 +14,17 @@ export function SaveBar({ settings }: { settings: SettingsState }) {
   const shown = settings.dirty || settings.invoiceWaits;
   return (
     <div
-      className={shown ? `savebar savebar--quiet${settings.dirty ? '' : ' savebar--back'}` : undefined}
+      className={`settings-bar${shown ? ' savebar savebar--quiet' : ''}${shown && !settings.dirty ? ' savebar--back' : ''}`}
       onClick={onClick}
     >
+      {/* Always rendered, so that screen readers announce that something is not saved. */}
+      <p className="savebar__sum" role="status">
+        {settings.dirty ? 'Máš neuložené změny.' : ''}
+      </p>
       {settings.dirty ? (
-        <>
-          <p className="savebar__sum">Máš neuložené změny.</p>
-          <button type="button" className="btn btn--primary" onClick={() => settings.save()}>
-            Uložit údaje
-          </button>
-        </>
+        <button type="button" className="btn btn--primary" onClick={() => settings.save()}>
+          Uložit údaje
+        </button>
       ) : settings.invoiceWaits ? (
         <a className="btn btn--primary" href={toHash({ name: 'nova' })}>
           Zpátky k rozepsané faktuře
