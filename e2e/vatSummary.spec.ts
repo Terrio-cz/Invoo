@@ -256,3 +256,24 @@ test('a printed invoice number of 300 characters neither loses an amount nor shr
   expect(text.match(/4000,00Kč/g)).toHaveLength(2);
   expect(pages[0]!.pointsPerPx).toBeCloseTo(0.75, 3);
 });
+
+test('closing the panel keeps the chosen period', async ({ page }) => {
+  const panel = await openList(page);
+  await open(panel);
+  await panel.getByLabel('Období').selectOption({ label: 'září 2026' });
+  await panel.locator('summary').click();
+  await expect(panel.getByLabel('Období')).toHaveCount(0);
+  await open(panel);
+  await expect(panel.getByLabel('Období').locator('option:checked')).toHaveText('září 2026');
+});
+
+test.describe('when the summary does not load', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('the open panel says so', async ({ page }) => {
+    await page.route('**/assets/VatSummaryBody-*.js', (route) => route.abort());
+    const panel = await openList(page);
+    await panel.locator('summary').click();
+    await expect(panel.getByRole('alert')).toContainText('Přehled se nepodařilo načíst.');
+  });
+});
