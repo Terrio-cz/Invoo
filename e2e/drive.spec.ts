@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { build, preview, type PreviewServer } from 'vite';
 import { emptyAppData } from '../src/storage/appData';
 import { DATA_KEY } from '../src/storage/appDataStorage';
@@ -169,10 +169,20 @@ const numbersOn = (drive: FakeDrive) =>
     (JSON.parse(file.content) as { invoices: { number: string }[] }).invoices.map((i) => i.number),
   );
 
-async function connect(page: Page): Promise<void> {
-  await connectButton(page).click();
+/**
+ * Signs in by this button. The message is said once the app is back from Google, two page loads later, so its wait
+ * begins only when the app is shown again.
+ */
+async function signInBy(page: Page, button: Locator): Promise<void> {
+  const back = page.waitForRequest((request) => request.isNavigationRequest() && request.url().startsWith(appUrl));
+  await button.click();
+  await back;
+  // Google's page has no main.
+  await expect(page.getByRole('main')).toBeVisible();
   await expect(page.getByText(CONNECTED)).toBeVisible();
 }
+
+const connect = (page: Page) => signInBy(page, connectButton(page));
 
 async function anHourLater(context: BrowserContext, page: Page): Promise<void> {
   await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
@@ -290,8 +300,7 @@ test.describe('with Google Drive', () => {
     expect(google.signIns).toEqual(['select_account', 'none']);
 
     google.answer = { account: 'jana' };
-    await notice(page).getByRole('button').click();
-    await expect(page.getByText('Hotovo. Faktury se teď samy ukládají na tvůj Google Disk.')).toBeVisible();
+    await signInBy(page, notice(page).getByRole('button'));
     await expect(notice(page)).toHaveCount(0);
   });
 
@@ -516,8 +525,7 @@ test.describe('with Google Drive', () => {
     expect(google.drive.requests).toHaveLength(sent);
 
     await page.goto(`${appUrl}#nastaveni`);
-    await card.getByRole('button', { name: 'Zálohovat na Google Disk' }).click();
-    await expect(page.getByText(CONNECTED)).toBeVisible();
+    await signInBy(page, card.getByRole('button', { name: 'Zálohovat na Google Disk' }));
     expect(page.url()).toBe(`${appUrl}#nastaveni`);
     expect(google.signIns).toEqual(['select_account', 'select_account']);
     expect(numbersOn(google.drive)).toEqual([['001', '002', '003']]);
