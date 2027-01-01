@@ -62,7 +62,7 @@
 
   :is(.months__bar i, .legend i).s-paid,
   .ranks .ranks__bar i,
-  .vat-turnover .gauge i {
+  .vat-turnover .gauge i[data-state] {
     forced-color-adjust: none;
     background: CanvasText;
   }

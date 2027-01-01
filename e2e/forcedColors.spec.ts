@@ -1,7 +1,7 @@
 import { editor, fillNewInvoice, saveSupplier } from './forms';
 import { emptyAppData } from '../src/storage/appData';
 import { DATA_KEY } from '../src/storage/appDataStorage';
-import { fixtureInvoice, fixtureProfile } from '../src/test/invoiceFixture';
+import { fixtureInvoice, fixtureItem, fixtureProfile } from '../src/test/invoiceFixture';
 import { expect, test } from './test';
 
 test.use({ contextOptions: { forcedColors: 'active' } });
@@ -72,3 +72,31 @@ test('in forced colours the charts keep their bars and tell paid, waiting and la
     expect([done!.image, waiting!.image]).toEqual(['none', 'none']);
   }
 });
+
+// The gauge is coloured by state near and over the limit, which forced colours must override too.
+for (const [state, cents] of [
+  ['near', 190_000_000],
+  ['over', 210_000_000],
+  ['overImmediate', 260_000_000],
+] as const) {
+  test(`in forced colours the turnover gauge is filled in the system colour when ${state}`, async ({ page }) => {
+    const data = {
+      ...emptyAppData(),
+      supplier: fixtureProfile(),
+      invoices: [fixtureInvoice({ items: [fixtureItem('Vývoj', '1', cents)] })],
+    };
+    await page.goto('./');
+    await page.evaluate(([key, stored]) => localStorage.setItem(key, stored), [
+      DATA_KEY,
+      JSON.stringify(data),
+    ] as const);
+    await page.goto('./#faktury');
+    await page.reload();
+
+    const gauge = page.getByRole('region', { name: 'Rok 2026' }).locator('.gauge');
+    // The border of the gauge is CanvasText.
+    const text = await gauge.evaluate((node) => getComputedStyle(node).borderTopColor);
+    await expect(gauge.locator('i')).toHaveAttribute('data-state', state);
+    await expect(gauge.locator('i')).toHaveCSS('background-color', text);
+  });
+}
