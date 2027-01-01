@@ -57,7 +57,6 @@ describe('creditRequest', () => {
     const data = dataWith(fixtureDiscounted());
     expect(request(data)).toEqual({
       originalId: '2026-09-001',
-      id: 'd2027-001',
       number: 'D2027-001',
       issueDate: '2027-01-05',
       correctionDate: '2027-01-05',
@@ -215,7 +214,17 @@ describe('credit notes of parts of an invoice', () => {
         ['dobropis-pdp', 162_000, 'reverseCharge'],
       ],
     ]);
-    expect(creditsIn(data)[0]?.items[0]?.description).toBe('Vrácení části ceny podle faktury 2026-09-001');
+  });
+
+  it('say on every row that the price is lower, the last one too', () => {
+    const data = issued(payer([fixtureItem('a', '1', 1_007, 21)]), [
+      [at21(503), -609],
+      ['rest', -609],
+    ]);
+    expect(creditsIn(data).flatMap(({ items }) => items.map(({ description }) => description))).toEqual([
+      'Snížení ceny podle faktury 2026-09-001',
+      'Snížení ceny podle faktury 2026-09-001',
+    ]);
   });
 
   it('leave the rounding of an import to the last one, as a rounding', () => {
@@ -250,6 +259,12 @@ describe('findCreditProblem for an amount', () => {
       dataWith(fixtureInvoice()),
       [{ treatment: 0, baseCents: 800_001 }],
       'Vrátit jde nejvýš 8 000,00 Kč.',
+    ],
+    [
+      'of the reverse charge above its base, without naming a rate',
+      dataWith(fixtureReverseCharge()),
+      [{ treatment: 'reverseCharge', baseCents: 162_001 }],
+      'Z položek, u kterých daň odvádí zákazník, jde vrátit nejvýš 1 620,00 Kč.',
     ],
     [
       // 80,00 and its VAT are 96,80, while the invoice asks for 121,00 - 50,00.
@@ -386,6 +401,17 @@ describe('findCreditProblem', () => {
   ])('allows %s', (_, invoice, overrides) => {
     const data = dataWith(invoice);
     expect(findCreditProblem(data, request(data, overrides))).toBeNull();
+  });
+
+  it('refuses a document over the limit of the data before it is issued', () => {
+    const others = Array.from({ length: 9_999 }, (_, i) => fixtureInvoice({ id: `f${i}`, number: `F${i}` }));
+    const full = dataWith(fixtureInvoice(), ...others);
+    expect(findCreditProblem(full, request(full))).toEqual({
+      field: 'original',
+      message: 'Invoo pojme nejvýš 10 000 faktur. Stáhni si zálohu a starší faktury smaž.',
+    });
+    const withRoom = dataWith(fixtureInvoice(), ...others.slice(1));
+    expect(findCreditProblem(withRoom, request(withRoom))).toBeNull();
   });
 
   it('refuses a credit note of a credit note', () => {

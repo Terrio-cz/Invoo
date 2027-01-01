@@ -7,7 +7,14 @@ import { incomeSummary } from '../domain/incomeSummary';
 import type { Invoice } from '../domain/invoice';
 import { createBlankInvoice } from '../domain/newInvoice';
 import { fullLogoData, printedLogos } from '../test/fullLogoData';
-import { FIXTURE_LOGO, fixtureInvoice, fixtureItem, fixtureLogo, fixtureProfile } from '../test/invoiceFixture';
+import {
+  FIXTURE_LOGO,
+  fixtureCredit,
+  fixtureInvoice,
+  fixtureItem,
+  fixtureLogo,
+  fixtureProfile,
+} from '../test/invoiceFixture';
 import { emptyAppData, type AppData } from './appData';
 import { parseAppData } from './appDataSchema';
 import { appReducer, applyAppAction, INVOICE_GONE, type AppAction } from './appReducer';
@@ -322,6 +329,49 @@ describe('credit notes', () => {
     const applied = applyAppAction(first, action);
     expect(applied.data).toBe(first);
     expect(applied.problem).toBe('Na faktuře už nic nezbývá, dobropisy ji zrušily celou.');
+  });
+
+  it('can be issued under another number after another tab took the offered one', () => {
+    const other = fixtureInvoice({ id: 'jina', number: 'jina' });
+    const data: AppData = { ...emptyAppData(), invoices: [original, other] };
+    const mine = creditRequest(original, data, '2027-01-05');
+    const theirs = creditRequest(other, data, '2027-01-05');
+    const taken = appReducer(data, {
+      type: 'creditNote/issue',
+      request: theirs,
+      expectedTotalCents: -800_000,
+      now: NOW,
+    });
+    const applied = applyAppAction(taken, {
+      type: 'creditNote/issue',
+      request: { ...mine, number: 'D2027-002' },
+      expectedTotalCents: -100_000,
+      now: NOW,
+    });
+    expect(applied.problem).toBeNull();
+    expect(applied.data.invoices.map(({ number }) => number)).toContain('D2027-002');
+  });
+
+  it('never take the id another credit note refers to, which would make the stored data unreadable', () => {
+    const missing = fixtureInvoice({ id: CREDIT, number: 'D-stara' });
+    const orphan = fixtureCredit(missing, { id: 'sirotek', number: 'sirotek' });
+    const data = parseAppData(JSON.stringify({ ...emptyAppData(), invoices: [original, orphan] }));
+    const next = appReducer(data, issue(data, 'rest', -100_000));
+    expect(next.invoices).toHaveLength(3);
+    expect(parseAppData(JSON.stringify(next))).toEqual(next);
+  });
+
+  it('of the whole unpaid invoice leave nothing to mark paid until they are deleted', () => {
+    const data = appReducer(stored(), issue(stored(), 'rest', -100_000));
+    const pay: AppAction = { type: 'invoice/setPaid', id: ID, paidAt: '2027-01-05' };
+    const refused = applyAppAction(data, pay);
+    expect(refused.data).toBe(data);
+    expect(refused.problem).toBe(
+      'Faktura je celá zrušená dobropisem D2027-001, není co platit. Jestli zákazník přece zaplatil, smaž dobropis, ' +
+        'označ fakturu jako zaplacenou a dobropis vystav znovu.',
+    );
+    const free = appReducer(data, { type: 'invoice/delete', id: CREDIT });
+    expect(find(appReducer(free, pay), ID)?.paid).toBe(true);
   });
 
   it.each<[string, AppAction, string]>([

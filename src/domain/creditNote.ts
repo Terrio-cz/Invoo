@@ -24,7 +24,6 @@ export interface CreditAmount {
 
 export interface CreditRequest {
   originalId: string;
-  id: string;
   number: string;
   issueDate: string;
   /** The day of § 42(3) of Act 235/2004 Sb., when the reason for the correction arose; the DUZP of the credit note. */
@@ -33,6 +32,9 @@ export interface CreditRequest {
   /** `rest`: all that earlier credit notes left, so the whole invoice when there is none. */
   amounts: 'rest' | CreditAmount[];
 }
+
+/** The stored data a credit note is checked against and added to. */
+export type CreditBook = InvoiceRecords & InvoiceBook;
 
 export type CreditField = 'original' | 'number' | 'issueDate' | 'correctionDate' | 'reason' | 'amount';
 
@@ -64,11 +66,9 @@ const sum = (cents: readonly number[]) => cents.reduce((total, value) => total +
 /** The prefilled request for the rest of the invoice. An invoice dated ahead moves the days with it. */
 export function creditRequest(original: Invoice, data: InvoiceBook, today: string): CreditRequest {
   const issueDate = later(today, original.issueDate);
-  const number = nextCreditNumber(data.invoices, issueDate);
   return {
     originalId: original.id,
-    id: uniqueInvoiceId(number, new Set(data.invoices.map(({ id }) => id))),
-    number,
+    number: nextCreditNumber(data.invoices, issueDate),
     issueDate,
     correctionDate: later(today, original.taxableSupplyDate),
     reason: CREDIT_REASON.rest,
@@ -148,7 +148,7 @@ function creditContent(original: Invoice, invoices: readonly Invoice[], amounts:
     unitPriceCents,
     vatRate,
   });
-  const text = cutText(`Vrácení části ceny podle faktury ${original.number}`, LIMITS.text);
+  const text = cutText(`Snížení ceny podle faktury ${original.number}`, LIMITS.text);
   const items = taken.map(({ treatment, baseCents }) => row(ROW_ID[treatment], text, baseCents, treatment));
   if (rest && left.roundingCents !== 0) {
     items.push(row(IMPORTED_ITEM_ID.rounding, IMPORTED_ROUNDING_TEXT, left.roundingCents, 0));
@@ -164,6 +164,15 @@ function creditContent(original: Invoice, invoices: readonly Invoice[], amounts:
 }
 
 /**
+ * An id no document has and no credit note refers to: one whose invoice is missing would otherwise become a credit of
+ * this credit note, which the reader refuses together with all the data.
+ */
+function freeCreditId(number: string, invoices: readonly Invoice[]): string {
+  const taken = invoices.flatMap(({ id, creditOf }) => (creditOf ? [id, creditOf.id] : [id]));
+  return uniqueInvoiceId(number, new Set(taken));
+}
+
+/**
  * The credit note as it would be issued, for the preview too: it does not check the request (see findCreditProblem)
  * and throws only when the invoice is gone. The supplier is the one on the invoice, never the current profile.
  */
@@ -172,7 +181,7 @@ export function buildCreditNote(data: InvoiceBook, request: CreditRequest): Invo
   if (!original) throw new Error(ORIGINAL_GONE);
   const { items, discount, vatCents } = creditContent(original, data.invoices, request.amounts);
   return structuredClone({
-    id: request.id,
+    id: freeCreditId(request.number, data.invoices),
     number: request.number.trim(),
     issueDate: request.issueDate,
     dueDate: '',
@@ -229,6 +238,9 @@ function originalProblem(original: Invoice, data: InvoiceBook): string | null {
 
 function tooMuch(treatment: VatTreatment, maxCents: number, vatPayer: boolean): string {
   if (!vatPayer) return `Vrátit jde nejvýš ${formatCzk(maxCents)}.`;
+  if (treatment === 'reverseCharge') {
+    return `Z položek, u kterých daň odvádí zákazník, jde vrátit nejvýš ${formatCzk(maxCents)}.`;
+  }
   return `V sazbě ${vatLabel(treatment)} jde vrátit nejvýš ${formatCzk(maxCents)} bez DPH.`;
 }
 
@@ -296,7 +308,7 @@ function correctionDateProblem(date: string, { taxableSupplyDate, supplier }: In
 }
 
 /** The first reason the credit note cannot be issued, with the field to point at; null when it can. */
-export function findCreditProblem(data: InvoiceBook, request: CreditRequest): CreditProblem | null {
+export function findCreditProblem(data: CreditBook, request: CreditRequest): CreditProblem | null {
   const original = data.invoices.find(({ id }) => id === request.originalId);
   if (!original) return { message: ORIGINAL_GONE, field: 'original' };
   const checks: [CreditField, () => string | null][] = [
@@ -304,6 +316,8 @@ export function findCreditProblem(data: InvoiceBook, request: CreditRequest): Cr
     ['amount', () => amountProblem(original, data, request)],
     ['reason', () => reasonProblem(request.reason)],
     ['number', () => numberProblem(request.number, data.invoices)],
+    // The number is free by now, so this is the limit of documents.
+    ['original', () => saveProblem(data, buildCreditNote(data, request), true)],
     ['issueDate', () => issueDateProblem(request.issueDate, original)],
     ['correctionDate', () => correctionDateProblem(request.correctionDate, original)],
   ];
@@ -319,7 +333,7 @@ export function findCreditProblem(data: InvoiceBook, request: CreditRequest): Cr
  * the (negative) total of the preview the user confirmed: another tab may have changed or credited the invoice since.
  * Saved customers and items stay as they are.
  */
-export function issueCreditNote<T extends InvoiceRecords & InvoiceBook>(
+export function issueCreditNote<T extends CreditBook>(
   data: T,
   request: CreditRequest,
   expectedTotalCents: number,
@@ -329,8 +343,6 @@ export function issueCreditNote<T extends InvoiceRecords & InvoiceBook>(
   if (problem) throw new Error(problem.message);
   const credit = { ...buildCreditNote(data, request), savedAt: now };
   if (invoiceTotals(credit).totalCents !== expectedTotalCents) throw new Error(CHANGED);
-  const notStorable = saveProblem(data, credit, true);
-  if (notStorable) throw new Error(notStorable);
   return {
     ...data,
     invoices: [...data.invoices, credit].sort((a, b) => compareInvoiceNumbers(b.number, a.number)),

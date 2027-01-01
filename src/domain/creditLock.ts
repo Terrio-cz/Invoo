@@ -1,4 +1,4 @@
-import { creditsOf } from './creditBalance';
+import { creditBalances, creditsOf } from './creditBalance';
 import { isCreditNote, type Invoice } from './invoice';
 
 // A credit note repeats the number, dates and amounts of its invoice, so neither may change under the other. Every
@@ -30,9 +30,22 @@ function followsInvoice(invoices: readonly Invoice[], id: string): string | null
   return `Tenhle dobropis jen snižuje, kolik zbývá zaplatit. Zaplacení označ u faktury ${origin.number}.`;
 }
 
+function nothingToPay(invoices: readonly Invoice[], id: string): string | null {
+  const invoice = invoices.find((i) => i.id === id);
+  if (!invoice || invoice.paid || creditBalances(invoices).get(id)?.owedCents !== 0) return null;
+  const credits = creditsOf(invoices, id);
+  const numbers = credits.map(({ number }) => number).join(', ');
+  const [by, them] = credits.length === 1 ? ['dobropisem', 'dobropis'] : ['dobropisy', 'dobropisy'];
+  return (
+    `Faktura je celá zrušená ${by} ${numbers}, není co platit. Jestli zákazník přece zaplatil, smaž ${them}, ` +
+    `označ fakturu jako zaplacenou a ${them} vystav znovu.`
+  );
+}
+
 export function paidLock(invoices: readonly Invoice[], id: string, paidAt: string | null): string | null {
   const follows = followsInvoice(invoices, id);
-  if (follows || paidAt !== null) return follows;
+  if (follows) return follows;
+  if (paidAt !== null) return nothingToPay(invoices, id);
   const refunds = creditsOf(invoices, id).filter(({ creditOf }) => creditOf?.refund);
   if (refunds.length === 0) return null;
   return `Za tuhle fakturu vracíš peníze, proto musí zůstat zaplacená. ${deleteFirst(refunds)}, pak zaplacení zruš.`;
