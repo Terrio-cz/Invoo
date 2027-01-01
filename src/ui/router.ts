@@ -60,28 +60,91 @@ const tellAll = () => {
   for (const listener of listeners) listener();
 };
 
-// One listener for all subscribers: a transition per subscriber would skip the one before it.
-function show(): void {
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (calm || !('startViewTransition' in document)) return tellAll();
-  // `ready` rejects when the browser skips the fade, for a quicker second click or a hidden tab; the page changes anyway.
-  document.startViewTransition(() => flushSync(tellAll)).ready.catch(() => undefined);
+/** Asked before the page shown is left; `go` goes on to where the user was heading. True holds the user where they are. */
+export type LeaveGuard = (go: () => void) => boolean;
+
+let guard: LeaveGuard | null = null;
+
+export function guardLeave(next: LeaveGuard): () => void {
+  guard = next;
+  return () => {
+    if (guard === next) guard = null;
+  };
 }
 
-/** Calls back after every change of the hash, inside one fade of the old page into the new one. */
+/** The hash the listeners show; the address is ahead of it until the change is let through. */
+let shownHash = '';
+/** The place of that page in the history of the tab, kept in each entry so that a held step can be taken back. */
+let shownAt = 0;
+let returning = false;
+let passing = false;
+
+function placeOfEntry(): number | undefined {
+  const at = (window.history?.state as { at?: unknown } | null | undefined)?.at;
+  return typeof at === 'number' ? at : undefined;
+}
+
+function arrive(at: number): void {
+  shownAt = at;
+  window.history?.replaceState({ at }, '');
+}
+
+// One listener for all subscribers: a transition per subscriber would skip the one before it.
+function show(hash: string): void {
+  // Only inside the fade: a render for another reason must still find the old page.
+  const reveal = () => {
+    shownHash = hash;
+    tellAll();
+  };
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (calm || !('startViewTransition' in document)) return reveal();
+  // `ready` rejects when the browser skips the fade, for a quicker second click or a hidden tab; the page changes anyway.
+  document.startViewTransition(() => flushSync(reveal)).ready.catch(() => undefined);
+}
+
+function onHashChange(): void {
+  // The step taken back to the page that is still shown.
+  if (returning) {
+    returning = false;
+    return;
+  }
+  // A link makes a new entry, which has no place yet; Back and Forward reach one that has.
+  const at = placeOfEntry() ?? shownAt + 1;
+  if (guard && !passing) {
+    const steps = at - shownAt;
+    const go = () => {
+      passing = true;
+      window.history.go(steps);
+    };
+    if (guard(go)) {
+      returning = true;
+      window.history.go(-steps);
+      return;
+    }
+  }
+  passing = false;
+  arrive(at);
+  show(window.location?.hash ?? '');
+}
+
+/** Calls back after every change of the hash that no guard holds, inside one fade of the old page into the new one. */
 export function subscribeHash(onChange: () => void): () => void {
-  if (listeners.size === 0) window.addEventListener('hashchange', show);
+  if (listeners.size === 0) {
+    shownHash = window.location?.hash ?? '';
+    arrive(placeOfEntry() ?? 0);
+    window.addEventListener('hashchange', onHashChange);
+  }
   listeners.add(onChange);
   return () => {
     listeners.delete(onChange);
-    if (listeners.size === 0) window.removeEventListener('hashchange', show);
+    if (listeners.size === 0) window.removeEventListener('hashchange', onHashChange);
   };
 }
 
 export function useHashRoute(): Route | null {
   const hash = useSyncExternalStore(
     subscribeHash,
-    () => window.location.hash,
+    () => (listeners.size === 0 ? window.location.hash : shownHash),
     () => '',
   );
   return useMemo(() => parseHash(hash), [hash]);

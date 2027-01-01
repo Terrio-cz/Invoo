@@ -31,6 +31,7 @@ import { Field } from '../components/Field';
 import { Grow } from '../components/Grow';
 import { IconDownload, IconEye, IconPencil, IconPlus } from '../components/Icons';
 import { InvoicePaper } from '../components/InvoicePaper';
+import { LeaveDialog } from '../components/LeaveDialog';
 import { ItemTray } from '../components/ItemTray';
 import { More } from '../components/More';
 import { NotFound } from '../components/NotFound';
@@ -42,7 +43,7 @@ import { printInvoice } from '../printInvoice';
 import { copyKey, NEW_INVOICE_DRAFT, raisedInvoices } from '../raisedInvoices';
 import { onEnter } from '../onEnter';
 import { clickedPart, paperTarget } from '../paperMap';
-import { navigate, toHash } from '../router';
+import { guardLeave, navigate, toHash } from '../router';
 import { blankOf, tabThroughTray, type Blank } from '../sentenceTabs';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
@@ -178,6 +179,10 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     return gap ? `item:${gap.id}` : 'done';
   });
   const formRef = useRef<HTMLFormElement>(null);
+  /** Where the user was heading, while they are asked about the changes of a saved invoice. */
+  const [held, setHeld] = useState<{ go: () => void } | null>(null);
+  /** The changes were saved or given up: what follows is no leaving to ask about. */
+  const left = useRef(false);
   const ares = useAresLookup();
   useTone(missing ? 'calm' : 'draft');
   // A new invoice takes the supplier profile as it is now. An issued one keeps its own snapshot (VAT status, bank
@@ -223,6 +228,24 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   useEffect(() => {
     if (problem) document.getElementById(problem.targetId)?.focus();
   }, [problem]);
+
+  // A new invoice keeps its draft; the changes of a saved one live only in this form.
+  const changed = !isNew && !missing && JSON.stringify(form) !== JSON.stringify(initial);
+  useEffect(() => {
+    if (isNew || missing) return;
+    return guardLeave((go) => {
+      const unread = formRef.current?.querySelector('[data-invalid-number]');
+      if (left.current || !(changed || unread)) return false;
+      setHeld({ go });
+      return true;
+    });
+  }, [isNew, missing, changed]);
+  useEffect(() => {
+    if (!changed) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [changed]);
 
   if (missing) return <NotFound />;
 
@@ -370,7 +393,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     const target = clicked && paperTarget(clicked, vatPayer, draft.items);
     if (!target) return;
     if (target === 'settings') {
-      navigate({ name: 'nastaveni' });
+      if (isNew) navigate({ name: 'nastaveni' });
       return;
     }
     const place = blankOf(target);
@@ -430,10 +453,12 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     }
     // An edited copy is checked now.
     raisedInvoices.delete(copyKey(initial));
+    left.current = true;
     return { invoice: checked, stored: done.result === 'stored' };
   };
 
-  const save = () => {
+  /** Saves with every check of the button, then goes on; a refused invoice stays with its field shown. */
+  const saveAndGo = (go: (saved: Invoice) => void) => {
     const done = commit();
     if (!done) return;
     const saved = done.invoice;
@@ -442,8 +467,9 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     } else {
       toast(notStored(`faktura ${saved.number} zůstane`));
     }
-    navigate({ name: 'faktura', id: saved.id });
+    go(saved);
   };
+  const save = () => saveAndGo((saved) => navigate({ name: 'faktura', id: saved.id }));
 
   const downloadPdf = () => {
     const done = commit();
@@ -456,6 +482,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
 
   const discard = () => {
     ares.reset();
+    left.current = true;
     if (isNew) {
       saveDraft(null);
       raisedInvoices.delete(NEW_INVOICE_DRAFT);
@@ -475,7 +502,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const paperPart = active.startsWith('item:') ? 'items' : active;
 
   return (
-    <div className={`studio studio--sentence studio--${mobileView}`}>
+    <div className={`studio studio--sentence studio--${mobileView}${isNew ? '' : ' studio--saved'}`}>
       <form
         ref={formRef}
         className="studio__form"
@@ -579,7 +606,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
             >
               <span>
                 <strong>Ještě chybíš ty.</strong> Jméno, adresu a IČO{invoice.supplier.vatPayer ? ' i DIČ' : ''} zadáš
-                jednou a budou na každé faktuře. Rozepsaná faktura tu počká.
+                jednou a budou na každé faktuře.{isNew ? ' Rozepsaná faktura tu počká.' : ''}
               </span>
               <a className={`btn btn--sm ${said ? 'btn--primary' : 'btn--light'}`} href={toHash({ name: 'nastaveni' })}>
                 Vyplnit moje údaje
@@ -708,7 +735,13 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
         ) : null}
         {account || !supplierComplete ? null : (
           <p className="notice">
-            Na faktuře chybí číslo účtu. <a href={toHash({ name: 'nastaveni' })}>Doplň ho v nastavení</a>.
+            {isNew ? (
+              <>
+                Na faktuře chybí číslo účtu. <a href={toHash({ name: 'nastaveni' })}>Doplň ho v nastavení</a>.
+              </>
+            ) : (
+              'Na faktuře chybí číslo účtu. Vystavená faktura si nechává účet, se kterým byla vystavena.'
+            )}
           </p>
         )}
 
@@ -798,7 +831,11 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
             onChange={(showQr) => patch({ showQr })}
             label="QR platba na faktuře"
             hint={
-              account ? `Z účtu ${account}, částky a variabilního symbolu.` : 'Nejdřív doplň číslo účtu v nastavení.'
+              account
+                ? `Z účtu ${account}, částky a variabilního symbolu.`
+                : isNew
+                  ? 'Nejdřív doplň číslo účtu v nastavení.'
+                  : 'Vystavená faktura nemá číslo účtu.'
             }
           />
           <TemplatePicker
@@ -871,6 +908,23 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
         </div>
         <p className="studio__tip">Klikni na fakturu tam, kde chceš něco změnit.</p>
       </aside>
+
+      {held ? (
+        <LeaveDialog
+          number={existing?.number ?? draft.number}
+          onStay={() => setHeld(null)}
+          onDiscard={() => {
+            ares.reset();
+            left.current = true;
+            setHeld(null);
+            held.go();
+          }}
+          onSave={() => {
+            setHeld(null);
+            saveAndGo(held.go);
+          }}
+        />
+      ) : null}
 
       <AdSlot />
     </div>

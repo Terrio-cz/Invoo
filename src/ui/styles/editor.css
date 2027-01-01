@@ -367,6 +367,38 @@ html:has(.savebar) {
   margin-left: auto;
 }
 
+.leave {
+  width: min(420px, calc(100% - 32px));
+  padding: 22px;
+  border: 0;
+  border-radius: var(--r-l);
+  background: var(--white);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.leave[open] {
+  display: grid;
+  gap: 10px;
+}
+
+.leave h2 {
+  margin: 0 0 8px;
+  font-size: 1.35rem;
+}
+
+.leave::backdrop {
+  background: rgb(20 24 48 / 45%);
+}
+
+/* An issued invoice keeps its supplier and its account: those places lead nowhere. */
+.studio--saved .studio__paper .paper__parties > div:first-child:hover,
+.studio--saved .studio__paper .paper__meta > div:last-child:hover {
+  cursor: default;
+  box-shadow: none;
+}
+
 .tray__left {
   display: flex;
   flex-wrap: wrap;

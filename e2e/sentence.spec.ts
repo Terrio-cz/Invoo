@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { baselineOffsets } from './baselines';
 import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { navLink } from './navigation';
 import { detailPage } from './detailPage';
 import { expect, test } from './test';
 
@@ -173,7 +174,8 @@ for (const [way, pick] of [
 }
 
 const paper = (page: Page) => page.getByRole('article');
-const picked = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^\\S+\\s*${name}`) });
+const picked = (page: Page, name: string) =>
+  page.getByRole('button', { name: new RegExp(`^${name.replaceAll('.', '\\.')}`) });
 
 test('a typed name of a saved customer brings its details and is pressed only then', async ({ page }) => {
   await page.goto('./');
@@ -233,4 +235,83 @@ test('"Někdo nový" keeps a name nobody saved has and goes to the IČO', async 
   await page.getByRole('button', { name: /Někdo nový/ }).click();
   await expect(editor.customerName(page)).toHaveValue('Zrnko');
   await expect(editor.ico(page)).toBeFocused();
+});
+
+test('a saved invoice asks before its changes are left behind', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '950' }]);
+  await saveInvoice(page);
+  await detailPage.edit(page).click();
+  await editor.price(page).fill('7777');
+  const dialog = page.getByRole('dialog', { name: 'Uložit změny faktury 2026-09-001?' });
+
+  // The supplier on the paper does not lead away from a saved invoice.
+  await page.locator('.studio__paper .paper__parties > div').first().click();
+  await expect(dialog).toHaveCount(0);
+  await expect(editor.price(page)).toHaveValue(/7\s777/);
+
+  await navLink(page, 'Nastavení').click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(navLink(page, 'Nastavení')).toBeFocused();
+  expect(new URL(page.url()).hash).toMatch(/^#upravit-/);
+
+  await page.goBack();
+  await dialog.getByRole('button', { name: 'Zpátky k úpravám' }).click();
+  await expect(editor.price(page)).toHaveValue(/7\s777/);
+  expect(new URL(page.url()).hash).toMatch(/^#upravit-/);
+
+  await page.goBack();
+  await dialog.getByRole('button', { name: 'Zahodit změny' }).click();
+  await expect(detailPage.paper(page, '2026-09-001')).toContainText('950,00 Kč');
+  await page.goForward();
+  await expect(editor.price(page)).toHaveValue('950');
+});
+
+test('saving from the question stores the changes and goes where the user wanted', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '950' }]);
+  await saveInvoice(page);
+  await detailPage.edit(page).click();
+  await editor.price(page).fill('7777');
+  await page.getByRole('link', { name: 'Invoo, úvodní stránka' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Uložit změny' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Napiš jednu větu/ })).toBeVisible();
+  await navLink(page, 'Faktury').click();
+  await expect(page.getByRole('main')).toContainText('7 777');
+});
+
+test('a refused save from the question stays and shows the field', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '950' }]);
+  await saveInvoice(page);
+  await detailPage.edit(page).click();
+  await editor.description(page).fill('');
+  await navLink(page, 'Faktury').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Uložit změny' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(editor.description(page)).toBeFocused();
+});
+
+test('the browser asks before a reload only while a saved invoice is changed, and an unchanged one leaves freely', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '950' }]);
+  await saveInvoice(page);
+  await detailPage.edit(page).click();
+  const asksOnUnload = () =>
+    page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  expect(await asksOnUnload()).toBe(false);
+  await editor.price(page).fill('951');
+  await expect.poll(asksOnUnload).toBe(true);
+  await editor.price(page).fill('950');
+  await expect.poll(asksOnUnload).toBe(false);
+  await navLink(page, 'Faktury').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Faktury' })).toBeVisible();
 });
