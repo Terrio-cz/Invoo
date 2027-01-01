@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseHash, startRoute, subscribeHash, toHash, type Route } from './router';
+import { parseHash, preparePages, startRoute, subscribeHash, toHash, type Route } from './router';
 
 describe('parseHash', () => {
   it('reads the known routes and round-trips them', () => {
@@ -69,6 +69,25 @@ describe('subscribeHash', () => {
     stop();
     navigate();
     expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes no typing on the old page while the code of the next one is fetched', async () => {
+    const { navigate } = browser({ transitions: false });
+    const attributes = new Set<string>();
+    const main = {
+      setAttribute: (name: string) => attributes.add(name),
+      removeAttribute: (name: string) => attributes.delete(name),
+    };
+    vi.stubGlobal('document', { querySelector: () => main });
+    let arrive = () => {};
+    preparePages(() => new Promise<void>((resolve) => (arrive = resolve)));
+    const stop = subscribeHash(() => {});
+    navigate();
+    expect([...attributes]).toEqual(['inert']);
+    arrive();
+    await vi.waitFor(() => expect([...attributes]).toEqual([]));
+    stop();
+    preparePages(() => null);
   });
 
   it.each([

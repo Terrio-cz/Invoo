@@ -107,6 +107,8 @@ function show(hash: string): void {
   const change = ++changes;
   const missing = prepare(parseHash(hash));
   if (!missing) return swap(hash);
+  // The old page is about to go: what would be typed into it now would be gone with it.
+  document.querySelector?.('main')?.setAttribute('inert', '');
   void Promise.race([missing, new Promise((resolve) => setTimeout(resolve, PAGE_WAIT_MS))]).then(() => {
     // A quicker second change has the page by now.
     if (change === changes) swap(hash);
@@ -116,6 +118,7 @@ function show(hash: string): void {
 function swap(hash: string): void {
   // Only inside the fade: a render for another reason must still find the old page.
   const reveal = () => {
+    document.querySelector?.('main')?.removeAttribute('inert');
     shownHash = hash;
     tellAll();
   };
