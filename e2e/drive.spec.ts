@@ -188,6 +188,31 @@ test('the usual build says nothing about Google Drive anywhere', async ({ page, 
   await expect(list.getByText(/Google Disk|Soukromí|Další možnosti/)).toHaveCount(0);
 });
 
+for (const width of [360, 768, 1280]) {
+  test(`one sky goes from the top of the list through a notice into the board at ${width} px`, async ({
+    page,
+    baseURL,
+  }) => {
+    appUrl = baseURL ?? '';
+    await page.setViewportSize({ width, height: 800 });
+    const list = await openWith(page.context(), ['001', '002', '003']);
+    await list.setViewportSize({ width, height: 800 });
+    await expect(backupReminder(list)).toBeVisible();
+    const notices = list.locator('.notices');
+    const board = list.locator('.board');
+    const above = (await notices.boundingBox())!;
+    expect(above.y).toBe(0);
+    expect((await board.boundingBox())!.y).toBeCloseTo(above.height, 0);
+    // The board starts with the colour the notices stand on.
+    const colour = await notices.evaluate((node) => getComputedStyle(node).backgroundColor);
+    expect(colour).not.toBe('rgba(0, 0, 0, 0)');
+    await expect(board).toHaveCSS(
+      'background-image',
+      new RegExp(`^linear-gradient\\(${colour.replace(/[()]/g, '\\$&')}`),
+    );
+  });
+}
+
 test.describe('with Google Drive', () => {
   test.beforeAll(() => {
     appUrl = `http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}/`;

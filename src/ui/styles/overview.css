@@ -5,10 +5,18 @@
   padding: 0;
 }
 
-/* The board brings its own sky up under the header; a notice above it keeps the page's one and stays on top. */
+/* The board brings its own sky up under the header. A notice above it stands on the same sky: flat in the colour the
+   board starts with, from the top of the page, so that no edge crosses the page. */
 .shell--list .notices {
   position: relative;
   z-index: 1;
+}
+
+.shell--list .notices:has(> *) {
+  display: flow-root;
+  margin-top: calc(-1 * var(--header-h));
+  padding-top: var(--header-h);
+  background: var(--sky-1);
 }
 
 @media screen {
@@ -29,8 +37,22 @@
   overflow: clip;
 }
 
-.shell--list:not(:has(.notices > *)) .shell__sky {
+.shell--list:has(.board) .shell__sky {
   display: none;
+}
+
+/* Under a notice the board has no header above it to reach under. */
+.shell--list:has(.notices > *) .board {
+  margin-top: 0;
+  padding-top: 26px;
+}
+
+.shell--list:has(.notices > *) .board__sun {
+  top: 34px;
+}
+
+.shell--list:has(.notices > *) .board--overdue .board__sun {
+  top: auto;
 }
 
 /* High and pale while the money has time, low and orange when some of it is late. */
