@@ -291,7 +291,7 @@ textarea {
   font-size: 18px;
 }
 
-/* "Nová faktura" is orange only where the page has no more urgent step of its own. */
+/* "Nová faktura" is orange only where the page has no more urgent step of its own, as a question about the data. */
 
 .btn--new {
   background: var(--white);
@@ -305,12 +305,12 @@ textarea {
   box-shadow: 0 0 0 1.5px var(--ink);
 }
 
-.shell--list .btn--new {
+.shell--list:not(.shell--asking) .btn--new {
   background: var(--orange);
   box-shadow: 0 10px 20px -10px rgb(200 60 10 / 0.7);
 }
 
-.shell--list .btn--new:hover {
+.shell--list:not(.shell--asking) .btn--new:hover {
   background: var(--orange-hover);
 }
 
@@ -1201,7 +1201,7 @@ select.input {
     color: var(--ink);
     box-shadow: 0 0 0 1.5px var(--ink);
   }
-  .shell--list .tabbar__new span {
+  .shell--list:not(.shell--asking) .tabbar__new span {
     background: var(--orange);
     box-shadow: 0 10px 18px -8px rgb(200 60 10 / 0.8);
   }

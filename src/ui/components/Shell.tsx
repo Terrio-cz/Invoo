@@ -18,13 +18,13 @@ interface ShellProps {
 export function Shell({ route, children }: ShellProps) {
   const inApp = route.name !== 'uvod';
   const editing = route.name === 'nova' || route.name === 'upravit';
-  const { place, drive } = useLinkedFile();
+  const { place, drive, link } = useLinkedFile();
   const onDrive = place === 'drive';
   const main = useRef<HTMLElement>(null);
   const focusMain = useCallback(() => main.current?.focus({ preventScroll: true }), []);
   useFocusOnNewPage(main, 'id' in route ? `${route.name}-${route.id}` : route.name);
   const current = (...names: Route['name'][]) => (names.includes(route.name) ? 'page' : undefined);
-  const kind = `${inApp ? ' shell--app' : ''}${editing ? ' shell--editor' : ''}${route.name === 'nastaveni' ? ' shell--settings' : ''}${route.name === 'faktury' ? ' shell--list' : ''}`;
+  const kind = `${inApp ? ' shell--app' : ''}${editing ? ' shell--editor' : ''}${route.name === 'nastaveni' ? ' shell--settings' : ''}${route.name === 'faktury' ? ' shell--list' : ''}${link.kind === 'conflict' ? ' shell--asking' : ''}`;
 
   return (
     <div className={`shell${kind}`}>

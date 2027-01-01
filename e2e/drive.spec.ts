@@ -666,6 +666,13 @@ test.describe('with Google Drive', () => {
     // Nothing is sent there before the answer, and the page says so instead of promising it.
     await expect(page.getByText('Google Disk je připojený. Ještě vyber, které faktury chceš nechat.')).toBeVisible();
     await expect(page.getByText('Faktury tam pošlu, jakmile to půjde.')).toHaveCount(0);
+    // While the question waits it is the one highlighted step: "Nová faktura" steps back, in the header and below.
+    const orange = 'rgb(255, 91, 31)';
+    const inHeader = page.getByRole('banner').getByRole('link', { name: 'Nová faktura' });
+    await expect(inHeader).not.toHaveCSS('background-color', orange);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await expect(page.locator('.tabbar__new span')).not.toHaveCSS('background-color', orange);
+    await page.setViewportSize({ width: 1280, height: 720 });
     const choices = notice(page).getByRole('listitem');
     await expect(choices).toHaveCount(2);
     await expect(choices.first()).toContainText('4 faktury, poslední 004 z 02. 09. 2026');
