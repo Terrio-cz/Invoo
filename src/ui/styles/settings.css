@@ -133,6 +133,11 @@
   gap: 8px;
 }
 
+.savebar--back {
+  justify-content: flex-end;
+  padding-left: 10px;
+}
+
 .appearance__accent {
   display: flex;
   flex-wrap: wrap;

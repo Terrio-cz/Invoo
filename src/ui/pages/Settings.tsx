@@ -2,6 +2,7 @@ import { AdSlot } from '../components/AdSlot';
 import { Eyes } from '../components/Eyes';
 import { FakturoidImport } from '../components/FakturoidImport';
 import { InvoicePaper } from '../components/InvoicePaper';
+import { LeaveDialog } from '../components/LeaveDialog';
 import { todayIso } from '../clock';
 import { previewInvoice } from '../previewInvoice';
 import { useDocumentTitle } from '../useDocumentTitle';
@@ -46,6 +47,15 @@ export function Settings() {
           <InvoicePaper invoice={previewInvoice(settings.form, todayIso())} logo={settings.logo} />
         </figure>
       </aside>
+      {settings.leaving ? (
+        <LeaveDialog
+          title="Uložit změny v údajích?"
+          saveLabel="Uložit údaje"
+          onStay={settings.stay}
+          onDiscard={settings.discardAndGo}
+          onSave={settings.saveAndGo}
+        />
+      ) : null}
       <AdSlot />
     </div>
   );

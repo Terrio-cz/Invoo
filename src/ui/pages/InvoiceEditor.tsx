@@ -783,7 +783,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
 
       {held ? (
         <LeaveDialog
-          number={existing?.number ?? draft.number}
+          title={`Uložit změny faktury ${existing?.number ?? draft.number}?`}
+          saveLabel="Uložit změny"
           onStay={() => setHeld(null)}
           onDiscard={() => {
             ares.reset();

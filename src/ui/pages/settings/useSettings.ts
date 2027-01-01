@@ -1,15 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CatalogItem, Party } from '../../../domain/invoice';
+import { isCompleteSupplier } from '../../../domain/invoiceValidation';
 import { type InvoiceAppearance } from '../../../domain/invoiceAppearance';
 import { logoUrl, saveSupplierLogo } from '../../../domain/logos';
 import { createBlankInvoice } from '../../../domain/newInvoice';
-import { emptyProfile, savedProfile, type SupplierProfile } from '../../../domain/supplierProfile';
+import { emptyProfile, savedProfile, snapshotOf, type SupplierProfile } from '../../../domain/supplierProfile';
 import type { AppData } from '../../../storage/appData';
 import { backupFileName, downloadBackup, readBackup } from '../../../storage/backupFile';
 import { newRowId, todayIso } from '../../clock';
 import { useToast } from '../../components/Toast';
 import { LOGO_ERRORS, readLogoFile } from '../../logoFile';
-import { navigate } from '../../router';
+import { guardLeave, navigate } from '../../router';
 import { useLoadHold } from '../../linkedFileContext';
 import { useStore } from '../../StoreProvider';
 import { notStored } from '../../texts';
@@ -40,6 +41,9 @@ export function useSettings() {
   const fileInput = useRef<HTMLInputElement>(null);
   const logoInput = useRef<HTMLInputElement>(null);
   const ares = useAresLookup();
+  /** Where the user was heading when the unsaved changes held them. */
+  const [held, setHeld] = useState<{ go: () => void } | null>(null);
+  const [draftWaits] = useState(() => loadDraft() !== null);
 
   const patch = (changes: Partial<SupplierProfile>) => setForm((current) => ({ ...current, ...changes }));
   // A change by the user is newer than a lookup still running, so it drops the lookup.
@@ -64,6 +68,20 @@ export function useSettings() {
   }
   // A restore waiting for its answer was read from the data as it is now, too.
   useLoadHold(dirty || pending !== null);
+
+  useEffect(() => {
+    if (!dirty) return;
+    return guardLeave((go) => {
+      setHeld({ go });
+      return true;
+    });
+  }, [dirty]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   const pickLogo = async (file: File | undefined) => {
     if (!file) return;
     try {
@@ -76,13 +94,14 @@ export function useSettings() {
     }
   };
 
-  const save = () => {
+  /** False when nothing was saved and the reason stands on the page. */
+  const save = (): boolean => {
     try {
       // The same check the store makes: a logo it cannot keep is reported here instead of a save that does nothing.
       saveSupplierLogo(data, form, logo);
     } catch (error) {
       setLogoError(error instanceof Error ? error.message : LOGO_ERRORS.unreadable);
-      return;
+      return false;
     }
     const done = dispatch({ type: 'supplier/save', supplier: form, logo });
     if (done.result === 'rejected') {
@@ -93,6 +112,18 @@ export function useSettings() {
     } else {
       toast(notStored('údaje platí'));
     }
+    return done.result !== 'rejected';
+  };
+
+  const stay = () => setHeld(null);
+  const discardAndGo = () => {
+    ares.reset();
+    setHeld(null);
+    held?.go();
+  };
+  const saveAndGo = () => {
+    setHeld(null);
+    if (save()) held?.go();
   };
 
   const exportBackup = () => {
@@ -169,6 +200,11 @@ export function useSettings() {
     fileInput,
     pending,
     dirty,
+    leaving: held !== null,
+    stay,
+    discardAndGo,
+    saveAndGo,
+    invoiceWaits: draftWaits && isCompleteSupplier(snapshotOf(saved)),
     ares,
     patch,
     patchParty,
