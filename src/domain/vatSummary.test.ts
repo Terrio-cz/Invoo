@@ -203,6 +203,7 @@ describe('vatSummary with a credit note', () => {
   it.each<[string, Partial<Invoice>, VatPeriod]>([
     ['issued after the correction in the month of issue', late, month(2027, 1)],
     ['sent later still in the month it was sent', { ...late, sentAt: '2027-02-02' }, month(2027, 2)],
+    ['marked sent before its issue date in the month of issue', { ...late, sentAt: '2026-12-30' }, month(2027, 1)],
     [
       'sent before the correction in the month of the correction',
       { taxableSupplyDate: '2027-03-01', issueDate: '2027-01-04', sentAt: '2027-01-05' },

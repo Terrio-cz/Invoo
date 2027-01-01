@@ -51,13 +51,12 @@ export interface VatSummary {
 }
 
 /**
- * The day that decides the VAT period: the DUZP of an invoice; of a credit note the later of the correction day and the
- * day it went to the customer, § 42(6) of Act 235/2004 Sb. Blank for a document without a DUZP.
+ * The day that decides the VAT period: the DUZP of an invoice; of a credit note the latest of the correction day, the
+ * issue date and the day it was sent, § 42(6) of Act 235/2004 Sb. Blank for a document without a DUZP.
  */
 export function vatPeriodDate({ creditOf, taxableSupplyDate, sentAt, issueDate }: Invoice): string {
   if (!creditOf || !isIsoDate(taxableSupplyDate)) return taxableSupplyDate;
-  const delivered = sentAt ?? issueDate;
-  return delivered > taxableSupplyDate ? delivered : taxableSupplyDate;
+  return [issueDate, sentAt ?? ''].reduce((latest, date) => (date > latest ? date : latest), taxableSupplyDate);
 }
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -99,8 +98,8 @@ function entry(invoice: Invoice): VatEntry {
 }
 
 /**
- * Output VAT of issued invoices and credit notes by vatPeriodDate. Every figure is added from what each invoice itself prints, so VAT is
- * never computed from the base of a whole period. Only the rounding of an imported invoice is kept out of the bases.
+ * Output VAT by vatPeriodDate. Every figure is added from what each document itself prints, so VAT is never computed
+ * from the base of a whole period. Only the rounding of an imported invoice is kept out of the bases.
  */
 export function vatSummary(invoices: readonly Invoice[], ico: string, period: VatPeriod): VatSummary {
   // Never null for a month or a quarter.

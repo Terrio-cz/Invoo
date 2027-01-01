@@ -18,7 +18,7 @@ function fold(text: string): string {
   );
 }
 
-/** Everything an invoice is found by, a credit note also by the number of its invoice. Fields are folded apart, so digit groups never join across two of them. */
+/** Everything a document is found by. Fields are folded apart, so digit groups never join across two of them. */
 export function invoiceSearchText(invoice: Invoice, totalCents: number): string {
   const amount = formatCzk(totalCents);
   const numbers = [invoice.number, ...(invoice.creditOf ? [invoice.creditOf.number] : [])];
