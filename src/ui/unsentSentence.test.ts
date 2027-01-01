@@ -6,10 +6,12 @@ const NOTHING = { customer: '', description: '', unitPriceCents: 0 };
 
 function tabStorage(initial?: string) {
   const values = new Map<string, string>(initial === undefined ? [] : [['invoo.unsent', initial]]);
-  vi.stubGlobal('sessionStorage', {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => void values.set(key, value),
-    removeItem: (key: string) => void values.delete(key),
+  vi.stubGlobal('window', {
+    sessionStorage: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+      removeItem: (key: string) => void values.delete(key),
+    },
   });
   return values;
 }
@@ -38,12 +40,14 @@ describe('the unsent sentence of the tab', () => {
   });
 
   it('stays silent when the storage throws', () => {
-    vi.stubGlobal('sessionStorage', {
-      getItem: () => {
-        throw new Error('blocked');
-      },
-      setItem: () => {
-        throw new Error('blocked');
+    vi.stubGlobal('window', {
+      sessionStorage: {
+        getItem: () => {
+          throw new Error('blocked');
+        },
+        setItem: () => {
+          throw new Error('blocked');
+        },
       },
     });
     writeUnsent(SENTENCE);

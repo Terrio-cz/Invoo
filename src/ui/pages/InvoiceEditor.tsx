@@ -182,6 +182,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const [held, setHeld] = useState<{ go: () => void } | null>(null);
   /** The changes were saved or given up: what follows is no leaving to ask about. */
   const left = useRef(false);
+  /** The name as the field was entered with, or as it was last left; null outside a visit of the field. */
+  const enteredName = useRef<string | null>(null);
   const ares = useAresLookup();
   useTone(missing ? 'calm' : 'draft');
   // A new invoice takes the supplier profile as it is now. An issued one keeps its own snapshot (VAT status, bank
@@ -283,8 +285,6 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     ares.reset();
     setDraft((current) => ({ ...current, customer: { ...current.customer, ...changes } }));
   };
-  /** The name as the field was entered with, or as it was last left; null outside a visit of the field. */
-  const enteredName = useRef<string | null>(null);
   /** True once for a name changed since then: passing through the field changes nothing. */
   const nameChanged = () => {
     const name = nameKey(customer.name);

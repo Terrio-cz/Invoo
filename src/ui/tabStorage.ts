@@ -6,7 +6,7 @@ import type { JsonRecord } from '../storage/untrustedJson';
 /** sessionStorage; null where the browser refuses it. */
 export function tabStorage(): Storage | null {
   try {
-    return sessionStorage;
+    return window.sessionStorage;
   } catch {
     return null;
   }
