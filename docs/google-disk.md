@@ -163,7 +163,7 @@ zálohu to nenahradí.
 1. Otevři na počítači [Google Disk](https://drive.google.com/) a najdi soubor **Invoo – data faktur.json**.
 2. Klikni na něj pravým tlačítkem a vyber **Informace o souboru**, pak **Spravovat verze**.
 3. U verze ze dne, který potřebuješ, klikni na tři tečky a stáhni ji.
-4. V Invoo otevři **Nastavení**, klikni na **Obnovit ze souboru** a stažený soubor vyber. Nahradí faktury, které v Invoo
+4. V Invoo otevři **Nastavení**, klikni na **Vrátit data ze zálohy** a stažený soubor vyber. Nahradí faktury, které v Invoo
    teď jsou, i ty na Disku, proto si je předtím stáhni jako zálohu.
 
 ## Omezení

@@ -8,7 +8,7 @@ function Icon({ children, size = 20 }: { children: ReactNode; size?: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="2.2"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -81,33 +81,10 @@ export const IconSearch = (p: P) => (
     <path d="m16 16 4 4" />
   </Icon>
 );
-export const IconPrinter = (p: P) => (
-  <Icon {...p}>
-    <path d="M7 9V4h10v5" />
-    <rect x="4" y="9" width="16" height="8" rx="2" />
-    <path d="M7 14h10v6H7z" />
-  </Icon>
-);
 export const IconShield = (p: P) => (
   <Icon {...p}>
     <path d="M12 3 5 6v6c0 4.2 2.9 7.4 7 9 4.1-1.6 7-4.8 7-9V6l-7-3z" />
     <path d="m9 12 2 2 4-4" />
-  </Icon>
-);
-export const IconQr = (p: P) => (
-  <Icon {...p}>
-    <rect x="4" y="4" width="6" height="6" rx="1" />
-    <rect x="14" y="4" width="6" height="6" rx="1" />
-    <rect x="4" y="14" width="6" height="6" rx="1" />
-    <path d="M14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2" />
-  </Icon>
-);
-export const IconBuilding = (p: P) => (
-  <Icon {...p}>
-    <path d="M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16" />
-    <path d="M16 10h2a2 2 0 0 1 2 2v9" />
-    <path d="M3 21h18" />
-    <path d="M9 8h3M9 12h3M9 16h3" />
   </Icon>
 );
 export const IconArrowLeft = (p: P) => (
@@ -134,11 +111,6 @@ export const IconSettings = (p: P) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="3" />
     <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
-  </Icon>
-);
-export const IconBolt = (p: P) => (
-  <Icon {...p}>
-    <path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z" />
   </Icon>
 );
 export const IconList = (p: P) => (
