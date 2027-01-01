@@ -12,12 +12,16 @@
   box-shadow: var(--lift);
 }
 
-.block > h2,
-.block__title {
+.block > h2 {
   display: flex;
   align-items: center;
   gap: 12px;
   font-size: clamp(22px, 2.2vw, 28px);
+}
+
+.block,
+.records {
+  scroll-margin-top: calc(var(--header-h) + 66px);
 }
 
 .block__state {
@@ -28,72 +32,25 @@
   overflow-wrap: anywhere;
 }
 
-.vault h3 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 20px;
-  line-height: 1.25;
+.studio--settings .studio__form > .card,
+.records {
+  margin-top: 16px;
 }
 
-.vault {
+.records {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
-.appearance__accent {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 12px;
+/* A long name wraps here: this is where it is told apart before it is deleted. */
+.records .saved__text strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.appearance__accent .field {
-  flex: 1 1 260px;
-}
-
-.appearance__accent .btn {
-  margin-top: 26px;
-}
-
-.input--color {
-  width: 88px;
-  padding: 5px;
-  cursor: pointer;
-}
-
-.appearance__logo {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.appearance__logo-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.appearance__logo-thumb {
-  max-width: 160px;
-  max-height: 56px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-s);
-  object-fit: contain;
-}
-
-.appearance__logo-none {
-  color: var(--muted);
-}
-
-.appearance__preview {
-  display: none;
-  padding: 14px;
-  border-radius: 22px;
-  background: var(--mist-2);
+.records .saved__text span {
+  overflow-wrap: anywhere;
 }
 
 .jump {
@@ -141,6 +98,17 @@
   gap: 16px;
 }
 
+.vault {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vault h3 {
+  font-size: 20px;
+  line-height: 1.25;
+}
+
 .vault__row {
   display: flex;
   flex-wrap: wrap;
@@ -148,23 +116,82 @@
   gap: 10px;
 }
 
-.vault__last {
-  font-weight: 600;
-}
-
 .restore {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 14px;
   padding: 18px;
   border-radius: var(--r-m);
   background: var(--late-soft);
+  overflow-wrap: anywhere;
 }
 
 .restore__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.appearance__accent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.appearance__accent .field {
+  flex: 1 1 260px;
+}
+
+.appearance__accent .btn {
+  margin-top: 26px;
+}
+
+.input--color {
+  width: 88px;
+  padding: 5px;
+  cursor: pointer;
+}
+
+.appearance__logo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.appearance__logo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.appearance__logo-thumb {
+  max-width: 160px;
+  max-height: 56px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  background: #fff;
+  object-fit: contain;
+}
+
+.appearance__logo-none {
+  color: var(--muted);
+}
+
+.appearance__desk {
+  margin: 0;
+}
+
+/* Beside the form on a wide screen, inside the section of the look on a narrow one. */
+.appearance__preview {
+  display: none;
+  margin: 0;
+  padding: 14px;
+  border-radius: 22px;
+  background: var(--mist-2);
 }
 
 @media (max-width: 1080px) {
@@ -179,6 +206,12 @@
 
 @media (max-width: 760px) {
   .block {
+    margin-inline: -8px;
+    padding: 22px 16px;
+    border-radius: 26px;
+  }
+  .studio--settings .studio__form > .card,
+  .records > .card {
     margin-inline: -8px;
     padding: 22px 16px;
     border-radius: 26px;

@@ -6,12 +6,14 @@ import type { SettingsState } from './useSettings';
 export function RecordsSection({ settings }: { settings: SettingsState }) {
   const { data, newInvoiceFor, deleteCustomer, deleteItem } = settings;
   return (
-    <SavedRecords
-      customers={[...data.customers].sort(byName)}
-      items={[...data.items].sort(byDescription)}
-      onNewInvoice={newInvoiceFor}
-      onDeleteCustomer={deleteCustomer}
-      onDeleteItem={deleteItem}
-    />
+    <div className="records" id="sekce-ulozene" tabIndex={-1}>
+      <SavedRecords
+        customers={[...data.customers].sort(byName)}
+        items={[...data.items].sort(byDescription)}
+        onNewInvoice={newInvoiceFor}
+        onDeleteCustomer={deleteCustomer}
+        onDeleteItem={deleteItem}
+      />
+    </div>
   );
 }

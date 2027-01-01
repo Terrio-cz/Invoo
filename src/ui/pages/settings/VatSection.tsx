@@ -3,18 +3,18 @@ import { LIMITS } from '../../../domain/limits';
 import { Field } from '../../components/Field';
 import type { SettingsState } from './useSettings';
 
-/** Whether VAT is charged, and the line at the foot of the invoice. */
+/** Whether VAT is charged. */
 export function VatSection({ settings }: { settings: SettingsState }) {
   const { form, patch, patchParty } = settings;
   return (
-    <section className="card">
-      <h2 className="card__title">DPH</h2>
+    <section className="block" id="sekce-dph" aria-labelledby="sekce-dph-title" tabIndex={-1}>
+      <h2 id="sekce-dph-title">Jsi plátce DPH?</h2>
       <div className="segmented" role="group" aria-label="Plátce DPH">
         <button type="button" aria-pressed={!form.vatPayer} onClick={() => patch({ vatPayer: false })}>
-          Neplátce DPH
+          Ne, nejsem
         </button>
         <button type="button" aria-pressed={form.vatPayer} onClick={() => patch({ vatPayer: true })}>
-          Plátce DPH
+          Ano, jsem
         </button>
       </div>
       {form.vatPayer ? (
@@ -24,7 +24,7 @@ export function VatSection({ settings }: { settings: SettingsState }) {
           hint={
             form.party.dic && !isValidDic(form.party.dic)
               ? 'České DIČ má tvar CZ a 8 až 10 číslic.'
-              : 'U položek se objeví sazby DPH a na faktuře rozpis daně a DUZP.'
+              : 'U položek se objeví sazby DPH a na faktuře rozpis daně.'
           }
         >
           <input
@@ -37,21 +37,8 @@ export function VatSection({ settings }: { settings: SettingsState }) {
           />
         </Field>
       ) : (
-        <p className="field__hint">Na faktuře bude uvedeno „Neplátce DPH“ a ceny se nezdaňují.</p>
+        <p className="field__hint">Když nemáš registraci k DPH, nech to takhle. Na faktuře bude „Neplátce DPH“.</p>
       )}
-      <Field
-        label="Text v patičce faktury"
-        htmlFor="s-note"
-        hint="Například zápis v živnostenském nebo obchodním rejstříku."
-      >
-        <input
-          id="s-note"
-          className="input"
-          maxLength={LIMITS.registryNote}
-          value={form.registryNote}
-          onChange={(event) => patch({ registryNote: event.target.value })}
-        />
-      </Field>
     </section>
   );
 }

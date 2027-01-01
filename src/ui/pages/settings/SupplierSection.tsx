@@ -9,13 +9,13 @@ import type { SettingsState } from './useSettings';
 export function SupplierSection({ settings }: { settings: SettingsState }) {
   const { form, patch, patchParty, ares, lookUpSupplier } = settings;
   return (
-    <section className="card">
-      <h2 className="card__title">Dodavatel</h2>
+    <section className="block" id="sekce-dodavatel" aria-labelledby="sekce-dodavatel-title" tabIndex={-1}>
+      <h2 id="sekce-dodavatel-title">Tvoje údaje</h2>
       <div className="grid-2">
         <Field
           label="IČO"
           htmlFor="s-ico"
-          hint={form.party.ico && !isValidIco(form.party.ico) ? 'IČO neprošlo kontrolou, zkontroluj ho.' : undefined}
+          hint={form.party.ico && !isValidIco(form.party.ico) ? 'Tohle IČO nesedí, zkontroluj číslice.' : undefined}
         >
           <input
             id="s-ico"
@@ -78,6 +78,20 @@ export function SupplierSection({ settings }: { settings: SettingsState }) {
             maxLength={LIMITS.text}
             value={form.email}
             onChange={(event) => patch({ email: event.target.value })}
+          />
+        </Field>
+        <Field
+          label="Kde máš zápis (nepovinné)"
+          className="span-2"
+          htmlFor="s-note"
+          hint="Třeba „Fyzická osoba zapsaná v živnostenském rejstříku“. Vytiskne se dole na faktuře."
+        >
+          <input
+            id="s-note"
+            className="input"
+            maxLength={LIMITS.registryNote}
+            value={form.registryNote}
+            onChange={(event) => patch({ registryNote: event.target.value })}
           />
         </Field>
       </div>

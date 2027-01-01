@@ -1,12 +1,16 @@
 import { AdSlot } from '../components/AdSlot';
-import { DriveCard } from '../components/DriveCard';
+import { Eyes } from '../components/Eyes';
 import { FakturoidImport } from '../components/FakturoidImport';
-import { LinkedFileOption } from '../components/LinkedFileOption';
+import { InvoicePaper } from '../components/InvoicePaper';
+import { todayIso } from '../clock';
+import { previewInvoice } from '../previewInvoice';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { AccountSection } from './settings/AccountSection';
 import { DataSection } from './settings/DataSection';
+import { JumpLinks } from './settings/JumpLinks';
 import { LookSection } from './settings/LookSection';
 import { RecordsSection } from './settings/RecordsSection';
+import { SaveBar } from './settings/SaveBar';
 import { SupplierSection } from './settings/SupplierSection';
 import { useSettings } from './settings/useSettings';
 import { VatSection } from './settings/VatSection';
@@ -16,51 +20,33 @@ export function Settings() {
   useDocumentTitle('Nastavení');
 
   return (
-    <div className="page container">
-      <header className="page__head">
-        <div>
+    <div className="studio studio--settings">
+      <form className="studio__form" onSubmit={(event) => event.preventDefault()} noValidate>
+        <header className="studio__head">
           <h1>Nastavení</h1>
-          <p className="page__lead">Údaje o tobě se propisují na každou novou fakturu. Vyplníš je jednou.</p>
+          <p>Vyplníš jednou a na každé nové faktuře to bude samo.</p>
+        </header>
+        <JumpLinks />
+        <SupplierSection settings={settings} />
+        <AccountSection settings={settings} />
+        <VatSection settings={settings} />
+        <LookSection settings={settings} />
+        <DataSection settings={settings} />
+        <FakturoidImport />
+        <RecordsSection settings={settings} />
+        <SaveBar settings={settings} />
+      </form>
+
+      <aside className="studio__desk" aria-label="Náhled nové faktury">
+        <div className="studio__caption">
+          <Eyes size={26} mood="read" />
+          <span>Tak bude vypadat nová faktura</span>
         </div>
-      </header>
-
-      <div className="settings">
-        <form className="settings__form" onSubmit={(event) => event.preventDefault()} noValidate>
-          <SupplierSection settings={settings} />
-
-          <VatSection settings={settings} />
-
-          <AccountSection settings={settings} />
-
-          <LookSection settings={settings} />
-
-          <div className="editor__save">
-            <button
-              type="button"
-              className="btn btn--primary btn--lg"
-              onClick={settings.save}
-              disabled={!settings.dirty}
-            >
-              Uložit údaje
-            </button>
-            {settings.dirty ? <span className="field__hint">Máš neuložené změny.</span> : null}
-          </div>
-
-          <RecordsSection settings={settings} />
-        </form>
-
-        <aside className="settings__side">
-          <DriveCard />
-
-          <DataSection settings={settings} />
-
-          <LinkedFileOption />
-
-          <FakturoidImport />
-
-          <AdSlot />
-        </aside>
-      </div>
+        <figure className="appearance__desk" aria-label="Náhled vzhledu faktury">
+          <InvoicePaper invoice={previewInvoice(settings.form, todayIso())} logo={settings.logo} />
+        </figure>
+      </aside>
+      <AdSlot />
     </div>
   );
 }

@@ -23,8 +23,8 @@ export function AccountSection({ settings }: { settings: SettingsState }) {
       ? [...BANKS, [form.bankCode, 'jiná banka'] as [string, string]]
       : BANKS;
   return (
-    <section className="card">
-      <h2 className="card__title">Bankovní účet</h2>
+    <section className="block" id="sekce-ucet" aria-labelledby="sekce-ucet-title" tabIndex={-1}>
+      <h2 id="sekce-ucet-title">Kam ti mají platit</h2>
       <div className="account">
         <Field label="Předčíslí" htmlFor="s-prefix">
           <input
@@ -39,6 +39,7 @@ export function AccountSection({ settings }: { settings: SettingsState }) {
         <Field label="Číslo účtu" htmlFor="s-account">
           <input
             id="s-account"
+            aria-describedby="s-iban"
             className="input"
             inputMode="numeric"
             maxLength={10}
@@ -49,6 +50,7 @@ export function AccountSection({ settings }: { settings: SettingsState }) {
         <Field label="Banka" htmlFor="s-bank">
           <select
             id="s-bank"
+            aria-describedby="s-iban"
             className="input"
             value={form.bankCode}
             onChange={(event) => patch({ bankCode: event.target.value })}
@@ -62,13 +64,10 @@ export function AccountSection({ settings }: { settings: SettingsState }) {
           </select>
         </Field>
       </div>
-      <Field
-        label="IBAN pro QR platbu"
-        htmlFor="s-iban"
-        hint="Počítá se sám z čísla účtu. Na faktuře se z něj skládá QR kód."
-      >
-        <input id="s-iban" className="input input--mono" readOnly value={ibanPreview(form)} />
-      </Field>
+      <p className="field__hint">Předčíslí vyplň, jen když ho tvoje číslo účtu má. Je to část před pomlčkou.</p>
+      <p className="block__state" id="s-iban">
+        {ibanPreview(form)}
+      </p>
     </section>
   );
 }

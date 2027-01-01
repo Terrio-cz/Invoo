@@ -1,4 +1,5 @@
 import { isAccent } from '../../../domain/invoiceAppearance';
+import { More } from '../../components/More';
 import { InvoicePaper } from '../../components/InvoicePaper';
 import { Field } from '../../components/Field';
 import { TemplatePicker } from '../../components/TemplatePicker';
@@ -17,43 +18,15 @@ export function LookSection({ settings }: { settings: SettingsState }) {
   const { form, logo, logoError, logoInput, pickLogo, removeLogo, patchAppearance } = settings;
   const file = useLinkedFile();
   return (
-    <section className="card">
-      <h2 className="card__title">Vzhled faktury</h2>
-      <p className="field__hint">
-        Platí pro nové faktury. Každá uložená faktura si vzhled pamatuje, změna tady ji nezmění.
-      </p>
+    <section className="block" id="sekce-vzhled" aria-labelledby="sekce-vzhled-title" tabIndex={-1}>
+      <h2 id="sekce-vzhled-title">Vzhled faktury</h2>
+      <p className="field__hint">Platí pro nové faktury. Ty už vystavené se nezmění.</p>
       <TemplatePicker
         name="s-template"
         legend="Šablona"
         value={form.appearance.template}
         onChange={(template) => patchAppearance({ template })}
       />
-      <div className="appearance__accent">
-        <Field
-          label="Barva zvýraznění"
-          htmlFor="s-accent"
-          hint={`${form.appearance.accent ? 'Vlastní barva.' : 'Výchozí barva šablony.'} Barví jen plochy, text na nich zůstane čitelný. Klasik se tiskne černobíle.`}
-        >
-          <input
-            id="s-accent"
-            className="input input--color"
-            type="color"
-            value={form.appearance.accent ?? DEFAULT_ACCENT}
-            onChange={(event) => {
-              const accent = event.target.value.toLowerCase();
-              if (isAccent(accent)) patchAppearance({ accent });
-            }}
-          />
-        </Field>
-        <button
-          type="button"
-          className="btn btn--ghost btn--sm"
-          disabled={form.appearance.accent === null}
-          onClick={() => patchAppearance({ accent: null })}
-        >
-          Výchozí barva
-        </button>
-      </div>
       <div className="appearance__logo">
         <span className="field__label">Logo (nepovinné)</span>
         <div className="appearance__logo-row">
@@ -91,12 +64,43 @@ export function LookSection({ settings }: { settings: SettingsState }) {
           </p>
         )}
       </div>
-      <Toggle
-        checked={form.appearance.brandFooter}
-        onChange={(brandFooter) => patchAppearance({ brandFooter })}
-        label="Patička Vystaveno v Invoo"
-        hint="Malý řádek „Vystaveno v Invoo · invoo.cz“ dole na faktuře."
-      />
+      <More
+        title="Barva a řádek dole"
+        note={`${form.appearance.accent ? 'Vlastní barva' : 'Barva podle šablony'}, ${form.appearance.brandFooter ? 'dole řádek „Vystaveno v Invoo“' : 'bez řádku „Vystaveno v Invoo“'}`}
+      >
+        <div className="appearance__accent">
+          <Field
+            label="Barva"
+            htmlFor="s-accent"
+            hint={`${form.appearance.accent ? 'Vlastní barva.' : 'Výchozí barva šablony.'} Šablona Klasik se tiskne černobíle.`}
+          >
+            <input
+              id="s-accent"
+              className="input input--color"
+              type="color"
+              value={form.appearance.accent ?? DEFAULT_ACCENT}
+              onChange={(event) => {
+                const accent = event.target.value.toLowerCase();
+                if (isAccent(accent)) patchAppearance({ accent });
+              }}
+            />
+          </Field>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            disabled={form.appearance.accent === null}
+            onClick={() => patchAppearance({ accent: null })}
+          >
+            Výchozí barva
+          </button>
+        </div>
+        <Toggle
+          checked={form.appearance.brandFooter}
+          onChange={(brandFooter) => patchAppearance({ brandFooter })}
+          label="Řádek „Vystaveno v Invoo“"
+          hint="Malým písmem dole na faktuře."
+        />
+      </More>
       <figure className="appearance__preview" aria-label="Náhled vzhledu faktury">
         <InvoicePaper invoice={previewInvoice(form, todayIso())} logo={logo} />
       </figure>

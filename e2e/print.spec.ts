@@ -336,8 +336,8 @@ test('printing Nastavení gives one A4 page with the look preview instead of the
     page.getByRole('heading', { level: 1 }),
     settingsPage.supplierName(page),
     settingsPage.downloadBackup(page),
-    // A control of the card that holds the preview.
-    settingsPage.brandFooter(page),
+    // A control of the section that holds the look.
+    settingsPage.lookOptions(page),
   ];
   // Seen on screen first: a locator that matches nothing would pass toBeHidden in print.
   for (const element of form) await expect(element).toBeVisible();

@@ -3,7 +3,9 @@ import { profileAccount, type SupplierProfile } from '../../../domain/supplierPr
 
 export function ibanPreview(profile: SupplierProfile): string {
   const account = profileAccount(profile);
-  if (!account) return 'Doplň číslo účtu a banku';
+  if (!account) return 'Doplň číslo účtu a banku, ať se na faktuře objeví QR platba.';
   const iban = czechAccountToIban(account);
-  return iban && isValidIban(iban) ? formatIban(iban) : 'Číslo účtu neprošlo kontrolou.';
+  return iban && isValidIban(iban)
+    ? `QR platba na faktuře je připravená. IBAN ${formatIban(iban)}`
+    : 'Číslo účtu nesedí, zkontroluj ho.';
 }
