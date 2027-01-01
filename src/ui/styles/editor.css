@@ -28,6 +28,16 @@ html:has(.savebar) {
   max-width: 100%;
 }
 
+/* A stop or comma never starts a line: it goes with the blank before it, which leaves room for it. */
+.say__end {
+  white-space: nowrap;
+}
+
+.say__end > .grow {
+  max-width: calc(100% - 1.2em);
+  white-space: normal;
+}
+
 .say__count {
   white-space: nowrap;
   color: var(--text-2);

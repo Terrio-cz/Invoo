@@ -468,3 +468,53 @@ test('the details left under a new name stay said after the sentence goes on', a
   await expect(editor.street(page)).toHaveValue('');
   await expect(left).toHaveCount(0);
 });
+
+/** The stops, commas and "a" of the sentence that left the line of the blank they follow. */
+const strayMarks = (page: Page) =>
+  page.locator('.studio__form .say').evaluate((say) => {
+    const blanks = [...say.querySelectorAll('.grow, .blank')];
+    const walker = document.createTreeWalker(say, NodeFilter.SHOW_TEXT);
+    const stray: string[] = [];
+    let marks = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? '';
+      const mark = /^\s*([.,]|a(?=\s|$))/.exec(text);
+      if (!mark || node.parentElement!.closest('.blank')) continue;
+      const range = document.createRange();
+      range.setStart(node, mark[0].length - 1);
+      range.setEnd(node, mark[0].length);
+      const { top, bottom } = range.getBoundingClientRect();
+      const before = blanks.filter((blank) => blank.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const blank = before.at(-1)!.getBoundingClientRect();
+      marks++;
+      if ((top + bottom) / 2 < blank.top || (top + bottom) / 2 > blank.bottom) stray.push(mark[1]!);
+    }
+    return { marks, stray };
+  });
+
+for (const width of [360, 375, 390, 405, 415, 430]) {
+  test(`no stop, comma or "a" of the sentence starts a line at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto('./#nova-faktura');
+    await page.evaluate(() => document.fonts.ready);
+    await editor.customerName(page).fill('Zrnko a Pára s.r.o.');
+    await editor.price(page).fill('28500');
+    await editor.description(page).fill('Nový web');
+    await expect.poll(() => strayMarks(page)).toEqual({ marks: 2, stray: [] });
+    await editor.addItem(page).click();
+    await editor.price(page).nth(1).fill('1500');
+    await editor.description(page).nth(1).fill('Správu webu');
+    await editor.addItem(page).click();
+    await editor.price(page).nth(2).fill('900');
+    await editor.description(page).nth(2).fill('Fotky');
+    await expect.poll(() => strayMarks(page)).toEqual({ marks: 4, stray: [] });
+  });
+}
+
+test('a very long item name before the full stop does not widen the page', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.goto('./#nova-faktura');
+  await editor.description(page).fill('Nový web '.repeat(33));
+  await expect.poll(() => strayMarks(page)).toEqual({ marks: 2, stray: [] });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});

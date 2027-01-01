@@ -12,7 +12,8 @@ import { Grow } from './Grow';
 interface SayItemProps {
   item: InvoiceItem;
   index: number;
-  last: boolean;
+  /** What the sentence writes right after the item's name: a comma, " a" or the full stop. */
+  after: ',' | ' a' | '.';
   active: boolean;
   vatPayer: boolean;
   catalog: CatalogItem[];
@@ -36,7 +37,8 @@ interface SayItemProps {
 
 /** One item inside the sentence: "28 500 Kč za vizuální identitu". Count, unit and the rest are in its tray. */
 export function SayItem(props: SayItemProps) {
-  const { item, index, last, active, vatPayer, catalog, catalogList, onFocus, onNext, onChange, onPick, error } = props;
+  const { item, index, after, active, vatPayer, catalog, catalogList, onFocus, onNext, onChange, onPick, error } =
+    props;
   const { priceEmpty, priceInvalid, onPrice } = props;
   /** The name the field was entered with, or the one chosen since; null outside a visit of the field. */
   const enteredName = useRef<string | null>(null);
@@ -69,7 +71,6 @@ export function SayItem(props: SayItemProps) {
 
   return (
     <span className={`say__item${active ? ' is-active' : ''}`} onFocus={onFocus}>
-      {index > 0 ? <span className="say__word">{last ? ' a ' : ', '}</span> : null}
       <span className="say__keep">
         {count === '1' ? null : <span className="say__count">{count} × </span>}
         <Grow text={priceEmpty ? 'kolik' : priceText(item.unitPriceCents)}>
@@ -90,25 +91,29 @@ export function SayItem(props: SayItemProps) {
         <span className="say__word"> Kč{vatPayer ? ' bez DPH' : ''}</span>
       </span>
       <span className="say__word"> za </span>
-      <Grow text={item.description || 'co'}>
-        <input
-          ref={description}
-          id={`i-desc-${item.id}`}
-          className="input"
-          aria-label={`Za co fakturuješ${which}`}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? 'say-problem' : undefined}
-          placeholder="co"
-          list={catalogList}
-          autoComplete="off"
-          maxLength={LIMITS.text}
-          value={item.description}
-          onFocus={() => (enteredName.current ??= nameKey(item.description))}
-          onChange={(event) => changeDescription(event.target.value, event.nativeEvent)}
-          onBlur={(event) => leaveDescription(event.target)}
-          onKeyDown={(event) => onEnter(event, onNext)}
-        />
-      </Grow>
+      <span className="say__end">
+        <Grow text={item.description || 'co'}>
+          <input
+            ref={description}
+            id={`i-desc-${item.id}`}
+            className="input"
+            aria-label={`Za co fakturuješ${which}`}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'say-problem' : undefined}
+            placeholder="co"
+            list={catalogList}
+            autoComplete="off"
+            maxLength={LIMITS.text}
+            value={item.description}
+            onFocus={() => (enteredName.current ??= nameKey(item.description))}
+            onChange={(event) => changeDescription(event.target.value, event.nativeEvent)}
+            onBlur={(event) => leaveDescription(event.target)}
+            onKeyDown={(event) => onEnter(event, onNext)}
+          />
+        </Grow>
+        <span className="say__word">{after}</span>
+      </span>
+      {after === '.' ? null : ' '}
     </span>
   );
 }

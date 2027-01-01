@@ -577,7 +577,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
               key={item.id}
               item={item}
               index={index}
-              last={index === draft.items.length - 1}
+              after={index === draft.items.length - 1 ? '.' : index === draft.items.length - 2 ? ' a' : ','}
               active={active === `item:${item.id}`}
               vatPayer={vatPayer}
               catalog={catalog}
@@ -595,20 +595,22 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
               onPick={(description, entry, leaving, unnamed) => pickItem(item.id, description, entry, leaving, unnamed)}
             />
           ))}
-          <span className="say__word">. Peníze chci do </span>
-          <button
-            id="say-due"
-            type="button"
-            className={`blank${active === 'due' ? ' is-active' : ''}`}
-            aria-expanded={active === 'due'}
-            aria-controls="tray-due"
-            aria-label={`Peníze chci do ${dueText}, změnit splatnost`}
-            onClick={() => setBlank('due')}
-            onFocus={() => setBlank('due')}
-          >
-            {dueText}
-          </button>
-          <span className="say__word">.</span>
+          <span className="say__word"> Peníze chci do </span>
+          <span className="say__end">
+            <button
+              id="say-due"
+              type="button"
+              className={`blank${active === 'due' ? ' is-active' : ''}`}
+              aria-expanded={active === 'due'}
+              aria-controls="tray-due"
+              aria-label={`Peníze chci do ${dueText}, změnit splatnost`}
+              onClick={() => setBlank('due')}
+              onFocus={() => setBlank('due')}
+            >
+              {dueText}
+            </button>
+            <span className="say__word">.</span>
+          </span>
         </div>
         <datalist id={CATALOG_LIST}>
           {catalog.map((entry) => (
