@@ -4,6 +4,7 @@ import { isdocProblem, type IsdocProblem } from '../../domain/isdocProblem';
 import { isdocRemarks, type IsdocRemark } from '../../domain/isdocRemarks';
 import { downloadText } from '../../storage/backupFile';
 import { toHash } from '../router';
+import { useLoadAdvice } from '../useLoadAdvice';
 import { IconDownload } from './Icons';
 import { useToast } from './Toast';
 import './isdocDownload.css';
@@ -18,6 +19,7 @@ interface Outcome {
 /** Downloads the invoice for an accounting program, or says what it lacks and where to fill it in. */
 export function IsdocDownload({ invoice }: { invoice: Invoice }) {
   const toast = useToast();
+  const advice = useLoadAdvice();
   const hintId = useId();
   const [last, setLast] = useState<Outcome | null>(null);
   const { problem, remarks } = last?.invoice === invoice ? last : {};
@@ -40,7 +42,7 @@ export function IsdocDownload({ invoice }: { invoice: Invoice }) {
     // The writer of the file is loaded with the first download, not with the app.
     const writer = await import('../../domain/isdoc').catch(() => null);
     if (!writer) {
-      setLast({ invoice, problem: { message: 'Soubor se nepodařilo vytvořit. Obnov stránku a zkus to znovu.' } });
+      setLast({ invoice, problem: { message: `Soubor se nepodařilo vytvořit. ${advice}` } });
       return;
     }
     try {

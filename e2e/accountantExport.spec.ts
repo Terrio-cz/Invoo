@@ -105,3 +105,31 @@ test('a picked period stays the same period when the tab lives into the next mon
   await expect(month).toHaveValue('1');
   await expect(year).toHaveValue('2027');
 });
+
+test.describe('when the fields of the export do not load', () => {
+  // The worker would serve the file from its own cache.
+  test.use({ serviceWorkers: 'block' });
+
+  test('a retry by keyboard says a second failure again, then brings the fields', async ({ page }) => {
+    let lost = true;
+    await page.route('**/assets/AccountantExportBody-*.js', (route) => (lost ? route.abort() : route.continue()));
+    await page.goto('./');
+    await saveSupplier(page);
+    await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '100' }]);
+    await saveInvoice(page);
+    await listPage.open(page);
+    await listPage.accountantExport(page).click();
+    const said = page.getByRole('alert').filter({ hasText: 'Export se nepodařilo načíst.' });
+    const again = page.getByRole('button', { name: 'Zkusit znovu' });
+
+    await again.press('Enter');
+    await expect(said).toBeVisible();
+    await expect(page.locator('.accountant-export > summary')).toBeFocused();
+
+    lost = false;
+    await again.press('Enter');
+    await expect(page.getByLabel('Měsíc', { exact: true })).toBeVisible();
+    await expect(page.locator('.accountant-export > summary')).toBeFocused();
+    await expect(said).toHaveCount(0);
+  });
+});

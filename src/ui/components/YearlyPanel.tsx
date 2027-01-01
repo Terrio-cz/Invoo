@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import { useLazyModule } from '../useLazyModule';
+import { LoadFailed } from './LoadFailed';
 import './yearlySummary.css';
 
 interface YearlyPanelProps<T> {
@@ -24,7 +25,7 @@ interface YearlyPanelProps<T> {
  */
 export function YearlyPanel<T>(props: YearlyPanelProps<T>) {
   const { className, title, purpose, open, onToggle, panel, load, body, children } = props;
-  const { module, failed } = useLazyModule(open ? load : null);
+  const part = useLazyModule(open ? load : null);
 
   return (
     <details
@@ -38,12 +39,8 @@ export function YearlyPanel<T>(props: YearlyPanelProps<T>) {
         <span className="yearly__for">{purpose}</span>
       </summary>
       {children}
-      {open && module ? body(module) : null}
-      {open && failed ? (
-        <p className="field__hint field__hint--error" role="alert">
-          Přehled se nepodařilo načíst. Obnov stránku a zkus to znovu.
-        </p>
-      ) : null}
+      {open && part.module ? body(part.module) : null}
+      {open && part.failed ? <LoadFailed what="Přehled se nepodařilo načíst." part={part} /> : null}
     </details>
   );
 }

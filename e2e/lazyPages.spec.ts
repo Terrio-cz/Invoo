@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { listPage } from './listPage';
 import { navLink } from './navigation';
 import { expect, test } from './test';
 
@@ -79,4 +81,42 @@ test('a page fetched again by keyboard says so, says a second failure again and 
   await again.press('Enter');
   await expect(page.getByLabel('IČO', { exact: true })).toBeVisible();
   await expect(heading(page)).toBeFocused();
+});
+
+test('in a visit that stores nothing, no part that failed sends the user to reload', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.getItem = () => {
+      throw new Error('blocked');
+    };
+  });
+  const lost = new Set(['StatsPanel', 'AccountantExportBody', 'IncomeSummaryBody', 'isdoc', 'FakturoidPicked']);
+  await page.route('**/assets/*.js', (route) =>
+    lost.has(/assets\/([A-Za-z]+)-/.exec(route.request().url())?.[1] ?? '') ? route.abort() : route.continue(),
+  );
+  const said = (what: string) => page.getByRole('alert').filter({ hasText: what });
+  const noReload = /Zkus to znovu\. Stránku neobnovuj, co se neukládá, by se ztratilo\.$/;
+
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '100' }]);
+  await saveInvoice(page);
+  await navLink(page, 'Faktury').click();
+  await expect(said('Přehled za rok se nepodařilo načíst.')).toHaveText(noReload);
+  lost.delete('StatsPanel');
+  await page.getByRole('button', { name: 'Zkusit znovu' }).press('Enter');
+  const income = page.locator('.income-summary > summary');
+  await expect(income).toBeFocused();
+
+  await income.click();
+  await expect(said('Přehled se nepodařilo načíst.')).toHaveText(noReload);
+  await listPage.accountantExport(page).click();
+  await expect(said('Export se nepodařilo načíst.')).toHaveText(noReload);
+  await listPage.numberLink(page, '2026-09-001').click();
+  await page.getByRole('button', { name: 'Stáhnout ISDOC' }).click();
+  await expect(said('Soubor se nepodařilo vytvořit.')).toHaveText(noReload);
+  await navLink(page, 'Nastavení').click();
+  await page
+    .getByLabel('Vybrat soubor z Fakturoidu')
+    .setInputFiles({ name: 'export.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n') });
+  await expect(said('Import se nepodařilo načíst.')).toHaveText(noReload);
 });

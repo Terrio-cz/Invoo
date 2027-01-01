@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FakturoidRow } from '../../domain/fakturoidExport';
 import { useLoadHold } from '../linkedFileContext';
 import { useFocusAfterRemoval } from '../useFocusAfterRemoval';
+import { useLoadAdvice } from '../useLoadAdvice';
 import { IconFile, IconUpload } from './Icons';
 import './fakturoidImport.css';
 
@@ -18,6 +19,7 @@ interface PickedFile {
 
 /** Invoices and customers from a Fakturoid export: pick the file, see what will happen, confirm. */
 export function FakturoidImport() {
+  const advice = useLoadAdvice();
   const [picked, setPicked] = useState<PickedFile | null>(null);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +51,7 @@ export function FakturoidImport() {
       const modules = await loadImport().catch(() => null);
       if (read !== lastRead.current) return;
       if (!modules) {
-        fail('Import se nepodařilo načíst. Obnov stránku a zkus to znovu.');
+        fail(`Import se nepodařilo načíst. ${advice}`);
         return;
       }
       const [{ readFakturoidFile }, { FakturoidPicked }] = modules;

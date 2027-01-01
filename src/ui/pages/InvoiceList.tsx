@@ -5,6 +5,7 @@ import { invoiceTotals } from '../../domain/invoiceTotals';
 import { savedProfile } from '../../domain/supplierProfile';
 import { todayIso } from '../clock';
 import { AccountantExport } from '../components/AccountantExport';
+import { LoadFailed } from '../components/LoadFailed';
 import { DriveOffer } from '../components/DriveOffer';
 import { DriveReturning } from '../components/DriveReturning';
 import { InvoiceBrowser } from '../components/InvoiceBrowser';
@@ -81,9 +82,7 @@ export function InvoiceList() {
       )}
       {yearly.module ? <yearly.module.StatsPanel invoices={data.invoices} today={today} /> : null}
       {yearly.failed ? (
-        <p className="container field__hint field__hint--error" role="alert">
-          Přehled za rok se nepodařilo načíst. Obnov stránku a zkus to znovu.
-        </p>
+        <LoadFailed what="Přehled za rok se nepodařilo načíst." part={yearly} then=".yearly > summary" />
       ) : null}
     </div>
   );
