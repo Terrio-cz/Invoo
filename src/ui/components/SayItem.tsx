@@ -19,6 +19,12 @@ interface SayItemProps {
   catalogList: string;
   onFocus: () => void;
   onNext: () => void;
+  /** No price was written, which the item cannot tell from a written 0. */
+  priceEmpty: boolean;
+  /** The refused save points at the price. */
+  priceInvalid: boolean;
+  /** An empty string when the price field is emptied. */
+  onPrice: (cents: number | '') => void;
   onChange: (changes: Partial<InvoiceItem>) => void;
   /**
    * The user chose a catalog item, or left the field with another one's name in it. `unnamed`: the item had no name
@@ -31,6 +37,7 @@ interface SayItemProps {
 /** One item inside the sentence: "28 500 Kč za vizuální identitu". Count, unit and the rest are in its tray. */
 export function SayItem(props: SayItemProps) {
   const { item, index, last, active, vatPayer, catalog, catalogList, onFocus, onNext, onChange, onPick, error } = props;
+  const { priceEmpty, priceInvalid, onPrice } = props;
   /** The name the field was entered with, or the one chosen since; null outside a visit of the field. */
   const enteredName = useRef<string | null>(null);
   const description = useRef<HTMLInputElement>(null);
@@ -65,15 +72,17 @@ export function SayItem(props: SayItemProps) {
       {index > 0 ? <span className="say__word">{last ? ' a ' : ', '}</span> : null}
       <span className="say__keep">
         {count === '1' ? null : <span className="say__count">{count} × </span>}
-        <Grow text={priceText(item.unitPriceCents) || 'kolik'}>
-          <DecimalInput
+        <Grow text={priceEmpty ? 'kolik' : priceText(item.unitPriceCents)}>
+          <DecimalInput<number | ''>
             id={`i-price-${item.id}`}
             aria-label={`${vatPayer ? 'Cena bez DPH' : 'Cena'} v korunách${which}`}
+            aria-invalid={priceInvalid}
+            aria-describedby={priceInvalid ? 'say-problem' : undefined}
             placeholder="kolik"
-            value={item.unitPriceCents}
-            format={priceText}
-            parse={(text) => (text.trim() === '' ? 0 : parseItemPrice(text))}
-            onCommit={(unitPriceCents) => onChange({ unitPriceCents })}
+            value={priceEmpty ? '' : item.unitPriceCents}
+            format={(cents) => (cents === '' ? '' : priceText(cents))}
+            parse={(text) => (text.trim() === '' ? '' : parseItemPrice(text))}
+            onCommit={onPrice}
             onNext={() => (item.description.trim() ? onNext() : description.current?.focus())}
             invalidHint="Napiš částku číslem do 1 000 000 000 Kč, nejvýš se 2 desetinnými místy."
           />

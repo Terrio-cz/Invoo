@@ -14,6 +14,7 @@ import { FactPicture, type Fact } from '../components/FactPicture';
 import { Grow } from '../components/Grow';
 import { Plane } from '../components/Plane';
 import { Story } from '../components/Story';
+import { writeEmptyPrices } from '../emptyPrices';
 import { previewInvoice } from '../previewInvoice';
 import { NEW_INVOICE_DRAFT, raisedInvoices } from '../raisedInvoices';
 import { navigate, toHash } from '../router';
@@ -72,6 +73,9 @@ const SAMPLE = {
   accountNumber: '2000145399',
   bankCode: '0800',
 };
+/** On the landing page a price of 0 is one nobody wrote. */
+const writtenPrice = (cents: number) => (cents === 0 ? '' : priceText(cents));
+
 const EXAMPLE: Sentence = {
   customer: 'Kavárna Smyšlenka',
   description: 'Návrh letní nabídky',
@@ -131,7 +135,10 @@ export function Landing() {
 
   /** Writes the sentence into the draft and opens it; nothing the user has written in either place is dropped. */
   const openWith = (draft: Invoice) => {
-    saveDraft(withSentence(draft, sentence, data.customers));
+    const written = withSentence(draft, sentence, data.customers);
+    saveDraft(written);
+    const [first] = written.items;
+    writeEmptyPrices(first && sentence.unitPriceCents === 0 ? [first.id] : []);
     unsent = { customer: '', description: '', unitPriceCents: 0 };
     navigate({ name: 'nova' });
   };
@@ -189,13 +196,13 @@ export function Landing() {
             />
           </Grow>{' '}
           <span className="say__keep">
-            <Grow text={priceText(sentence.unitPriceCents) || 'kolik'}>
+            <Grow text={writtenPrice(sentence.unitPriceCents) || 'kolik'}>
               <DecimalInput
                 id="hero-price"
                 aria-label={vatPayer ? 'Kolik korun bez DPH' : 'Kolik korun'}
                 placeholder="kolik"
                 value={sentence.unitPriceCents}
-                format={priceText}
+                format={writtenPrice}
                 parse={(text) => (text.trim() === '' ? 0 : parseItemPrice(text))}
                 onCommit={(unitPriceCents) => change({ unitPriceCents })}
                 invalidHint="Napiš částku číslem, třeba 8 500."

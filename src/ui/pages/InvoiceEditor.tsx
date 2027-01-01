@@ -26,6 +26,7 @@ import { afterPress } from '../afterPress';
 import { AdSlot } from '../components/AdSlot';
 import { CustomerTray } from '../components/CustomerTray';
 import { DiscountInput } from '../components/DiscountInput';
+import { readEmptyPrices, writeEmptyPrices } from '../emptyPrices';
 import { Eyes } from '../components/Eyes';
 import { Field } from '../components/Field';
 import { Grow } from '../components/Grow';
@@ -123,7 +124,8 @@ function problemTarget(problem: InvoiceProblem, firstItemId: string): string {
 const focusOn = (id: string) => document.getElementById(id)?.focus();
 
 /** An item the sentence still misses something of. */
-const itemGap = (item: InvoiceItem) => item.unitPriceCents === 0 || item.description.trim() === '';
+const hasGap = (item: InvoiceItem, emptyPrices: ReadonlySet<string>) =>
+  emptyPrices.has(item.id) || item.description.trim() === '';
 
 /** No discount is a missing key, never an undefined one. */
 function withDiscount<T extends { discount?: Discount }>(target: T, discount: Discount | undefined): T {
@@ -170,6 +172,25 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const [problem, setProblem] = useState<EditorProblem | null>(null);
   /** A field among the other options that was clicked on the paper. */
   const [pointed, setPointed] = useState<{ id: string } | null>(null);
+  /** The rows whose price is empty, which is not a written 0: a described one cannot be saved. */
+  const [emptyPrices, setEmptyPrices] = useState<ReadonlySet<string>>(() => {
+    const kept = isNew ? readEmptyPrices() : new Set<string>();
+    const empty = initial.items.filter(
+      (item) => item.unitPriceCents === 0 && (item.description.trim() === '' || kept.has(item.id)),
+    );
+    return new Set(empty.map((item) => item.id));
+  });
+  useEffect(() => {
+    if (isNew) writeEmptyPrices(emptyPrices);
+  }, [isNew, emptyPrices]);
+  const itemGap = (item: InvoiceItem) => hasGap(item, emptyPrices);
+  const markPrice = (id: string, empty: boolean) =>
+    setEmptyPrices((before) => {
+      const next = new Set(before);
+      if (empty) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   const [blank, setBlank] = useState<Blank>(() => {
     if (!isNew) return 'done';
     // Whoever comes with a part of the sentence written starts at the first gap.
@@ -268,6 +289,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const term = diffDays(invoice.issueDate, invoice.dueDate);
   const { customer } = invoice;
 
+  const unpriced = draft.items.find((item) => emptyPrices.has(item.id) && item.description.trim() !== '');
+
   const patch = (changes: Partial<Invoice>) => setDraft((current) => ({ ...current, ...changes }));
   // A change by the user is newer than a lookup still running, so it drops the lookup.
   const patchCustomer = (changes: Partial<Party>) => {
@@ -331,8 +354,10 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     }
     setQuestion(id, question);
     // The sentence asks for the price first: naming the item afterwards must not replace it.
-    const typed = unnamed ? (draft.items.find((item) => item.id === id)?.unitPriceCents ?? 0) : 0;
-    patchItem(id, { description, unit: entry.unit, unitPriceCents: typed || entry.unitPriceCents, vatRate });
+    const typed = unnamed && !emptyPrices.has(id) ? draft.items.find((item) => item.id === id) : undefined;
+    markPrice(id, false);
+    const unitPriceCents = typed?.unitPriceCents ?? entry.unitPriceCents;
+    patchItem(id, { description, unit: entry.unit, unitPriceCents, vatRate });
   };
 
   const changeNumber = (number: string) => {
@@ -358,7 +383,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     const next = from === 'due' ? undefined : items.slice(first).find((item) => itemGap(item));
     if (next) {
       flushSync(() => setBlank(`item:${next.id}`));
-      focusOn(next.unitPriceCents === 0 ? `i-price-${next.id}` : `i-desc-${next.id}`);
+      focusOn(emptyPrices.has(next.id) ? `i-price-${next.id}` : `i-desc-${next.id}`);
       return;
     }
     const target = from === 'due' ? 'done' : 'due';
@@ -371,6 +396,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     flushSync(() => {
       patch({ items: [...draft.items, item] });
       setBlank(`item:${item.id}`);
+      markPrice(item.id, true);
     });
     focusOn(`i-price-${item.id}`);
   };
@@ -437,6 +463,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
         invalidNumber.id === 'f-discount' ? 'Oprav slevu z celé faktury.' : 'Oprav zvýrazněné číslo u položky.';
       return refuse({ message, targetId: invalidNumber.id });
     }
+    if (unpriced) return refuse({ message: 'Oprav zvýrazněné číslo u položky.', targetId: `i-price-${unpriced.id}` });
     if (found) return refuse({ message: found.message, targetId: problemTarget(found, draft.items[0]?.id ?? '') });
     if (stored) return unstorable(stored);
     // Saving in the editor answers every open question about a 0 %. The new row ids go only into the saved invoice:
@@ -498,7 +525,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const complete = said && supplierComplete;
   const active = blank.startsWith('item:') && !draft.items.some((item) => blank === `item:${item.id}`) ? 'done' : blank;
   // The PDF is offered once saving would not be refused.
-  const printable = findInvoiceProblem(invoice) === null;
+  const printable = !unpriced && findInvoiceProblem(invoice) === null;
   const paperPart = active.startsWith('item:') ? 'items' : active;
 
   return (
@@ -564,6 +591,12 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
               error={errorFor(`i-desc-${item.id}`)}
               onFocus={() => setBlank(`item:${item.id}`)}
               onNext={() => goOn(`item:${item.id}`)}
+              priceEmpty={emptyPrices.has(item.id)}
+              priceInvalid={errorFor(`i-price-${item.id}`) !== null}
+              onPrice={(cents) => {
+                markPrice(item.id, cents === '');
+                patchItem(item.id, { unitPriceCents: cents === '' ? 0 : cents });
+              }}
               onChange={(changes) => patchItem(item.id, changes)}
               onPick={(description, entry, leaving, unnamed) => pickItem(item.id, description, entry, leaving, unnamed)}
             />

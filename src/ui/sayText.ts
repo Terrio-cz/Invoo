@@ -28,11 +28,9 @@ export function dayShort(iso: string): string {
   return day ? `${Number(day)}. ${Number(month)}.` : '';
 }
 
-/** A price as it stands in a field of the sentence: "28 500", "950,50", nothing for zero. parseCents reads it back. */
+/** A price as it stands in a field of the sentence: "28 500", "950,50", "0". parseCents reads it back. */
 export function priceText(cents: number): string {
-  return cents === 0
-    ? ''
-    : formatCzk(cents)
-        .replace(/[\s\u00a0]*Kč$/, '')
-        .replace(/,00$/, '');
+  return formatCzk(cents)
+    .replace(/[\s\u00a0]*Kč$/, '')
+    .replace(/,00$/, '');
 }

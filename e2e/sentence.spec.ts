@@ -315,3 +315,36 @@ test('the browser asks before a reload only while a saved invoice is changed, an
   await navLink(page, 'Faktury').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Faktury' })).toBeVisible();
 });
+
+test('a cleared price is refused at its field and a typed 0 stays', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [
+    { description: 'Vývoj', quantity: '1', price: '100' },
+    { description: 'Konzultace', quantity: '1', price: '200' },
+  ]);
+  await saveInvoice(page);
+  await detailPage.edit(page).click();
+  const second = editor.price(page).nth(1);
+  await second.fill('');
+  await saveInvoice(page);
+  await expect(second).toBeFocused();
+  await expect(page.getByRole('alert')).toContainText('Oprav zvýrazněné číslo u položky.');
+  await second.fill('0');
+  await second.blur();
+  await expect(second).toHaveValue('0');
+  await saveInvoice(page);
+  await expect(detailPage.paper(page, '2026-09-001')).toContainText('0,00 Kč');
+  await detailPage.edit(page).click();
+  await expect(editor.price(page).nth(1)).toHaveValue('0');
+});
+
+test('a cleared price of a described item is still empty after a reload of the draft', async ({ page }) => {
+  await page.goto('./#nova-faktura');
+  await editor.description(page).fill('Vývoj');
+  await editor.price(page).fill('5');
+  await editor.price(page).fill('');
+  await page.reload();
+  await expect(editor.description(page)).toHaveValue('Vývoj');
+  await expect(editor.price(page)).toHaveValue('');
+});
