@@ -9,17 +9,6 @@ export const HELD_UPRIGHT = [
   [430, 740],
 ] as const;
 
-/** A test browser that draws in software is refused by the app; this lets it draw all the same. */
-export async function allowSoftwareDrawing(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    const original = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, options?: object) {
-      return original.call(this, kind, { ...options, failIfMajorPerformanceCaveat: false });
-    } as typeof original;
-  });
-}
-
 /** The first row of the window the drawn sheet covers; its shadow is too faint to count. -1: none yet. */
 function sheetTop(page: Page): Promise<number> {
   return page.locator('.story__scene canvas').evaluate(

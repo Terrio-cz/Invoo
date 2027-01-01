@@ -4,7 +4,7 @@ import { qrMatrix } from '../src/ui/qrMatrix';
 import { baselineOffsets } from './baselines';
 import { detailPage } from './detailPage';
 import { editor, saveInvoice, saveSupplier } from './forms';
-import { allowSoftwareDrawing, expectSheetUnderText, HELD_UPRIGHT } from './sheet';
+import { expectSheetUnderText, HELD_UPRIGHT } from './sheet';
 import { expect, test } from './test';
 
 const hero = {
@@ -133,41 +133,46 @@ test('a VAT payer is told that the price is without VAT', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 }).locator('..')).toContainText('Kč bez DPH');
 });
 
-test('the sheet is drawn, and gives way to the flat invoice when the browser takes the drawing away', async ({
-  page,
-}) => {
-  const errors: Error[] = [];
-  page.on('pageerror', (error) => errors.push(error));
-  await allowSoftwareDrawing(page);
-  await page.goto('./');
-  await expect(hero.canvas(page)).toHaveCount(1);
-  await expect(hero.flat(page)).toHaveCount(0);
-  await hero.canvas(page).evaluate((canvas: HTMLCanvasElement) => {
-    canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+test.describe('the drawn sheet', () => {
+  test.use({ sheet3d: true });
+
+  test('the sheet is drawn, and gives way to the flat invoice when the browser takes the drawing away', async ({
+    page,
+  }) => {
+    const errors: Error[] = [];
+    page.on('pageerror', (error) => errors.push(error));
+    await page.goto('./');
+    await expect(hero.canvas(page)).toHaveCount(1);
+    await expect(hero.flat(page)).toHaveCount(0);
+    await hero.canvas(page).evaluate((canvas: HTMLCanvasElement) => {
+      canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+    });
+    await expect(hero.flat(page)).toBeVisible();
+    await expect(hero.canvas(page)).toHaveCount(0);
+    await expect(page.locator('.story__sticky')).toHaveCount(0);
+    expect(errors).toEqual([]);
   });
-  await expect(hero.flat(page)).toBeVisible();
-  await expect(hero.canvas(page)).toHaveCount(0);
-  await expect(page.locator('.story__sticky')).toHaveCount(0);
-  expect(errors).toEqual([]);
+
+  for (const [width, height] of HELD_UPRIGHT) {
+    test(`the drawn sheet begins under the words at ${width} x ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('./');
+      await expectSheetUnderText(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(
+        0,
+      );
+    });
+  }
 });
 
-for (const [width, height] of HELD_UPRIGHT) {
-  test(`the drawn sheet begins under the words at ${width} x ${height}`, async ({ page }) => {
-    await allowSoftwareDrawing(page);
-    await page.setViewportSize({ width, height });
-    await page.goto('./');
-    await expectSheetUnderText(page);
-  });
-}
-
 test.describe('reduced motion', () => {
-  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+  test.use({ contextOptions: { reducedMotion: 'reduce' }, sheet3d: true });
 
   test('shows the flat invoice and does not load the 3D sheet', async ({ page }) => {
     const scripts: string[] = [];
     page.on('request', (request) => scripts.push(request.url()));
-    await allowSoftwareDrawing(page);
     await page.goto('./');
+    expect(await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')))).toBe(true);
     await expect(hero.flat(page)).toBeVisible();
     await page.getByRole('heading', { name: 'Zaplaceno' }).scrollIntoViewIfNeeded();
     await expect(page.getByRole('heading', { name: 'Zaplaceno' })).toBeVisible();
@@ -177,12 +182,13 @@ test.describe('reduced motion', () => {
 
 test.describe('a part of the app that does not load', () => {
   // The worker would serve the file from its own cache.
-  test.use({ serviceWorkers: 'block' });
+  test.use({ serviceWorkers: 'block', sheet3d: true });
 
   test('leaves the flat invoice on the landing', async ({ page }) => {
-    await allowSoftwareDrawing(page);
     await page.route('**/assets/StoryScene-*.js', (route) => route.abort());
+    const asked = page.waitForRequest('**/assets/StoryScene-*.js');
     await page.goto('./');
+    await asked;
     await expect(hero.flat(page)).toBeVisible();
     await expect(hero.submit(page)).toBeVisible();
   });
@@ -222,19 +228,23 @@ for (const width of [320, 360, 768, 1280]) {
   });
 }
 
-test('on an upright screen the words of a chapter stay below the header while it is read', async ({ page }) => {
-  await allowSoftwareDrawing(page);
-  await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto('./');
-  const heading = page.getByRole('heading', { name: 'Pošleš ji' });
-  // The middle of the chapter, where its words have scrolled past the top if they do not stick.
-  await heading.evaluate((element) => {
-    const chapter = element.closest('section')!;
-    const top = chapter.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + chapter.offsetHeight / 4, behavior: 'instant' });
+test.describe('the story on the drawn sheet', () => {
+  test.use({ sheet3d: true });
+
+  test('on an upright screen the words of a chapter stay below the header while it is read', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('./');
+    await expect(hero.canvas(page)).toHaveCount(1);
+    const heading = page.getByRole('heading', { name: 'Pošleš ji' });
+    // The middle of the chapter, where its words have scrolled past the top if they do not stick.
+    await heading.evaluate((element) => {
+      const chapter = element.closest('section')!;
+      const top = chapter.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: top + chapter.offsetHeight / 4, behavior: 'instant' });
+    });
+    const header = (await page.getByRole('banner').boundingBox())!;
+    await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
   });
-  const header = (await page.getByRole('banner').boundingBox())!;
-  await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
 });
 
 const STEPS = ['Zbytek doplní Invoo', 'Pošleš ji', 'Invoo hlídá termín', 'Zaplaceno'];
@@ -289,15 +299,18 @@ for (const [width, height] of [
   });
 }
 
-test('a reader deep in the story stays at their chapter when the drawing is taken away', async ({ page }) => {
-  await allowSoftwareDrawing(page);
-  await page.goto('./');
-  await expect(hero.canvas(page)).toHaveCount(1);
-  const heading = page.getByRole('heading', { name: 'Invoo hlídá termín' });
-  await heading.evaluate((element) => element.closest('section')!.scrollIntoView({ block: 'center' }));
-  await hero.canvas(page).evaluate((canvas: HTMLCanvasElement) => {
-    canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+test.describe('the drawing lost in the middle of the story', () => {
+  test.use({ sheet3d: true });
+
+  test('a reader deep in the story stays at their chapter when the drawing is taken away', async ({ page }) => {
+    await page.goto('./');
+    await expect(hero.canvas(page)).toHaveCount(1);
+    const heading = page.getByRole('heading', { name: 'Invoo hlídá termín' });
+    await heading.evaluate((element) => element.closest('section')!.scrollIntoView({ block: 'center' }));
+    await hero.canvas(page).evaluate((canvas: HTMLCanvasElement) => {
+      canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+    });
+    await expect(hero.flat(page)).toHaveCount(1);
+    await expect(heading).toBeInViewport();
   });
-  await expect(hero.flat(page)).toHaveCount(1);
-  await expect(heading).toBeInViewport();
 });

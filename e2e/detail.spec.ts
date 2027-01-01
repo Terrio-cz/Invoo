@@ -91,27 +91,31 @@ test('a complete reminder carries no warning', async ({ page }) => {
   await expect(page.getByText(/chybí účet nebo variabilní symbol/)).toHaveCount(0);
 });
 
-test('the headline takes the focus when the pressed button leaves, and keeps it through the flight', async ({
-  page,
-}) => {
-  await openReadyToFly(page);
-  await holdClock(page);
-  await sentButton(page).press('Enter');
-  await expect(headline(page)).toBeFocused();
-  await expect(flight(page)).toHaveCount(1);
-  await page.clock.runFor(4000);
-  await expect(flight(page)).toHaveCount(0);
-  await expect(headline(page)).toBeFocused();
-  await page.clock.resume();
+test.describe('the focus through the flight', () => {
+  test.use({ sheet3d: true });
 
-  await detailPage.markPaid(page).press('Enter');
-  await expect(headline(page)).toBeFocused();
+  test('the headline takes the focus when the pressed button leaves, and keeps it through the flight', async ({
+    page,
+  }) => {
+    await openReadyToFly(page);
+    await holdClock(page);
+    await sentButton(page).press('Enter');
+    await expect(headline(page)).toBeFocused();
+    await expect(flight(page)).toHaveCount(1);
+    await page.clock.runFor(4000);
+    await expect(flight(page)).toHaveCount(0);
+    await expect(headline(page)).toBeFocused();
+    await page.clock.resume();
 
-  // A repeated Enter on the focused headline must not undo or repeat anything.
-  await page.getByRole('button', { name: 'Vrátit mezi nezaplacené' }).press('Enter');
-  await expect(headline(page)).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(headline(page)).toHaveText(/^Na cestě je/);
+    await detailPage.markPaid(page).press('Enter');
+    await expect(headline(page)).toBeFocused();
+
+    // A repeated Enter on the focused headline must not undo or repeat anything.
+    await page.getByRole('button', { name: 'Vrátit mezi nezaplacené' }).press('Enter');
+    await expect(headline(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(headline(page)).toHaveText(/^Na cestě je/);
+  });
 });
 
 test('a refused date correction leaves the focus on the headline', async ({ page }) => {
@@ -136,46 +140,51 @@ test('a refused date correction leaves the focus on the headline', async ({ page
   await expect(detailPage.paidDate(page)).toHaveCount(0);
 });
 
-test('the paper is hidden only while the sheet is in the air', async ({ page }) => {
-  await openReadyToFly(page);
-  await holdClock(page);
-  await sentButton(page).click();
-  await expect(flight(page)).toHaveCount(1);
-  expect(await paperOpacity(page)).toBe('0');
+test.describe('the flight and the paper', () => {
+  test.use({ sheet3d: true });
 
-  // Printing in the middle of a flight gives the whole paper.
-  await page.emulateMedia({ media: 'print' });
-  await expect(flight(page)).toBeHidden();
-  expect(await paperOpacity(page)).toBe('1');
-  await page.emulateMedia({ media: null });
+  test('the paper is hidden only while the sheet is in the air', async ({ page }) => {
+    await openReadyToFly(page);
+    await holdClock(page);
+    await sentButton(page).click();
+    await expect(flight(page)).toHaveCount(1);
+    expect(await paperOpacity(page)).toBe('0');
 
-  await page.clock.runFor(4000);
-  await expect(flight(page)).toHaveCount(0);
-  await expect.poll(() => paperOpacity(page)).toBe('1');
-});
+    // Printing in the middle of a flight gives the whole paper.
+    await page.emulateMedia({ media: 'print' });
+    await expect(flight(page)).toBeHidden();
+    expect(await paperOpacity(page)).toBe('1');
+    await page.emulateMedia({ media: null });
 
-test('an undone mark ends its flight and the paper is whole', async ({ page }) => {
-  await openReadyToFly(page);
-  await sentButton(page).click();
-  await detailPage.markPaid(page).click();
-  await page.getByRole('button', { name: 'Vrátit mezi nezaplacené' }).click();
-  await expect(flight(page)).toHaveCount(0);
-  await expect.poll(() => paperOpacity(page)).toBe('1');
-});
+    await page.clock.runFor(4000);
+    await expect(flight(page)).toHaveCount(0);
+    await expect.poll(() => paperOpacity(page)).toBe('1');
+  });
 
-test('leaving the page ends the flight', async ({ page }) => {
-  await openReadyToFly(page);
-  await sentButton(page).click();
-  await expect(flight(page)).toHaveCount(1);
-  await detailPage.allInvoices(page).click();
-  await expect(flight(page)).toHaveCount(0);
+  test('an undone mark ends its flight and the paper is whole', async ({ page }) => {
+    await openReadyToFly(page);
+    await sentButton(page).click();
+    await detailPage.markPaid(page).click();
+    await page.getByRole('button', { name: 'Vrátit mezi nezaplacené' }).click();
+    await expect(flight(page)).toHaveCount(0);
+    await expect.poll(() => paperOpacity(page)).toBe('1');
+  });
+
+  test('leaving the page ends the flight', async ({ page }) => {
+    await openReadyToFly(page);
+    await sentButton(page).click();
+    await expect(flight(page)).toHaveCount(1);
+    await detailPage.allInvoices(page).click();
+    await expect(flight(page)).toHaveCount(0);
+  });
 });
 
 test.describe('without motion', () => {
-  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+  test.use({ contextOptions: { reducedMotion: 'reduce' }, sheet3d: true });
 
   test('nothing flies, the paper stays and the focus follows', async ({ page }) => {
     await openInvoice(page);
+    expect(await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')))).toBe(true);
     await sentButton(page).press('Enter');
     await expect(headline(page)).toBeFocused();
     await expect(flight(page)).toHaveCount(0);
@@ -212,7 +221,7 @@ test.describe('when the ISDOC writer does not load', () => {
 });
 
 test.describe('when the flight does not load', () => {
-  test.use({ serviceWorkers: 'block' });
+  test.use({ serviceWorkers: 'block', sheet3d: true });
 
   test('the paper is there', async ({ page }) => {
     await page.route(FLIGHT_CODE, (route) => route.abort());
@@ -227,7 +236,7 @@ test.describe('when the flight does not load', () => {
 });
 
 test.describe('when the flight comes late', () => {
-  test.use({ serviceWorkers: 'block' });
+  test.use({ serviceWorkers: 'block', sheet3d: true });
 
   test('it is fetched before any click, and a late one is dropped', async ({ page }) => {
     let deliver = () => {};
@@ -273,19 +282,23 @@ test('on a phone a paid invoice has its buttons in three rows, in the order they
   expect(inDom).toEqual(['Stáhnout PDF', 'Upravit', 'Kopírovat', 'Smazat', 'Vrátit mezi nezaplacené']);
 });
 
-test('nothing is fetched ahead for somebody who saves data', async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
-  const asked: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/FlightScene-')) asked.push(request.url());
+test.describe('the flight of somebody who saves data', () => {
+  test.use({ sheet3d: true });
+
+  test('nothing is fetched ahead for somebody who saves data', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/FlightScene-')) asked.push(request.url());
+    });
+    await openInvoice(page);
+    // Idle callbacks run in the order they were asked for, so the page's own has had its turn.
+    await page.evaluate(() => new Promise((resolve) => requestIdleCallback(resolve)));
+    expect(asked).toEqual([]);
+    // The click itself still fetches it.
+    await sentButton(page).click();
+    await expect.poll(() => asked.length).toBe(1);
   });
-  await openInvoice(page);
-  // Idle callbacks run in the order they were asked for, so the page's own has had its turn.
-  await page.evaluate(() => new Promise((resolve) => requestIdleCallback(resolve)));
-  expect(asked).toEqual([]);
-  // The click itself still fetches it.
-  await sentButton(page).click();
-  await expect.poll(() => asked.length).toBe(1);
 });
 
 test('deleting the invoice goes to the list without passing through "not found"', async ({ page }) => {

@@ -9,7 +9,7 @@ import { DRIVE_SCOPE } from '../src/storage/driveSignIn';
 import { FakeDrive } from '../src/test/fakeDrive';
 import { fixtureInvoice, fixtureProfile } from '../src/test/invoiceFixture';
 import { editor } from './forms';
-import { allowSoftwareDrawing, expectSheetUnderText, HELD_UPRIGHT } from './sheet';
+import { expectSheetUnderText, HELD_UPRIGHT } from './sheet';
 import { listPage } from './listPage';
 import { expect, fixClock, test } from './test';
 
@@ -145,17 +145,31 @@ function googleChecks(page: Page): string[] {
  */
 const looked = (page: Page) =>
   page.evaluate(async () => {
-    await new Promise<void>((resolve) => {
+    await new Promise<void>((resolve, reject) => {
+      const fail = (reason: string) => reject(new Error(`looked(): ${reason}`));
       const opening = indexedDB.open('invoo');
+      // A database made here would have no store and spoil the app's.
+      opening.onupgradeneeded = () => opening.transaction!.abort();
+      opening.onblocked = () => fail('opening the database is blocked');
+      opening.onerror = () => fail(`no database of the app: ${opening.error?.message}`);
       opening.onsuccess = () => {
         const database = opening.result;
-        const store = database.objectStoreNames[0]!;
-        const reading = database.transaction(store);
-        reading.objectStore(store).count();
-        reading.oncomplete = () => {
+        try {
+          const store = database.objectStoreNames[0]!;
+          const reading = database.transaction(store);
+          reading.objectStore(store).count();
+          reading.oncomplete = () => {
+            database.close();
+            resolve();
+          };
+          reading.onabort = () => {
+            database.close();
+            fail(`reading was aborted: ${reading.error?.message}`);
+          };
+        } catch (error) {
           database.close();
-          resolve();
-        };
+          fail(String(error));
+        }
       };
     });
     await fetch('https://www.googleapis.com/').catch(() => undefined);
@@ -252,15 +266,18 @@ test.describe('with Google Drive', () => {
     appUrl = `http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}/`;
   });
 
-  for (const [width, height] of HELD_UPRIGHT) {
-    test(`the drawn sheet begins under the line about Google Drive at ${width} x ${height}`, async ({ page }) => {
-      await allowSoftwareDrawing(page);
-      await page.setViewportSize({ width, height });
-      await page.goto(`${appUrl}#uvod`);
-      await expect(returning(page)).toBeVisible();
-      await expectSheetUnderText(page);
-    });
-  }
+  test.describe('on the drawn sheet', () => {
+    test.use({ sheet3d: true });
+
+    for (const [width, height] of HELD_UPRIGHT) {
+      test(`the drawn sheet begins under the line about Google Drive at ${width} x ${height}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto(`${appUrl}#uvod`);
+        await expect(returning(page)).toBeVisible();
+        await expectSheetUnderText(page);
+      });
+    }
+  });
 
   test('one click saves the invoices there, and after an hour it goes on without another', async ({ context }) => {
     const google = new Google(new FakeDrive());
