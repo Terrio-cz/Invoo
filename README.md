@@ -106,8 +106,8 @@ sám: IČO do registru ARES, když chceš načíst údaje firmy, a faktury na tv
 
 ## Soukromí
 
-Faktury, odběratelé, položky ani tvoje údaje z prohlížeče samy neodcházejí. Ven se něco dostane jen ve třech
-případech, vždy až na tvoje kliknutí nebo Enter:
+Bez tvého svolení z prohlížeče neodchází nic. Ven se něco dostane jen ve třech případech a žádný z nich nezačne bez
+tvého kliknutí nebo Enteru (připojený Google Disk se pak ukládá už sám):
 
 - **Načtení údajů z ARES**: po kliknutí na **Doplnit údaje** nebo po Enteru v poli IČO odejde na `https://ares.gov.cz`
   zadané IČO, a to jen když projde kontrolou číslic. Nic jiného se neposílá, ani cookies. Jako každý server vidí ARES
