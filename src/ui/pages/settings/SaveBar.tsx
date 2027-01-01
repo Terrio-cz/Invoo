@@ -11,7 +11,7 @@ function focusWhatIsLeft(): void {
 /** At hand wherever the page is scrolled: the way to save, or else back to the invoice that waits. */
 export function SaveBar({ settings }: { settings: SettingsState }) {
   const onClick = useFocusAfterRemoval(focusWhatIsLeft);
-  const shown = settings.dirty || settings.invoiceWaits;
+  const { barShown: shown } = settings;
   return (
     <div
       className={`settings-bar${shown ? ' savebar savebar--quiet' : ''}${shown && !settings.dirty ? ' savebar--back' : ''}`}

@@ -28,7 +28,8 @@ export function DataSection({ settings }: { settings: SettingsState }) {
         {storedWhere(file.link, storing, file.place)}: {czechPlural(data.invoices.length, INVOICES)}, tvoje údaje,
         uložení odběratelé a položky. {afterClearing(file.link, storing, file.place)}
       </p>
-      <DriveCard />
+      {/* One highlighted step at a time: the bar has it while it is shown. */}
+      <DriveCard quiet={settings.barShown} />
       <div className="vault" onClick={onBackupClick}>
         <h3 ref={backupTitle} tabIndex={-1}>
           Záloha do souboru

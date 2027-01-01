@@ -81,10 +81,10 @@ export function SupplierSection({ settings }: { settings: SettingsState }) {
           />
         </Field>
         <Field
-          label="Kde máš zápis (nepovinné)"
+          label="Zápis v rejstříku (nepovinné)"
           className="span-2"
           htmlFor="s-note"
-          hint="Třeba „Fyzická osoba zapsaná v živnostenském rejstříku“. Vytiskne se dole na faktuře."
+          hint="Opiš ho z živnostenského listu nebo z rejstříku, třeba „Fyzická osoba zapsaná v živnostenském rejstříku“."
         >
           <input
             id="s-note"

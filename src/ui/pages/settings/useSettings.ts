@@ -242,6 +242,8 @@ export function useSettings() {
     clearFile();
   };
 
+  const invoiceWaits = draftWaits && isCompleteSupplier(snapshotOf(saved));
+
   return {
     data,
     storing,
@@ -258,7 +260,8 @@ export function useSettings() {
     stay,
     discardAndGo,
     saveAndGo,
-    invoiceWaits: draftWaits && isCompleteSupplier(snapshotOf(saved)),
+    invoiceWaits,
+    barShown: dirty || invoiceWaits,
     ares,
     patch,
     patchParty,
