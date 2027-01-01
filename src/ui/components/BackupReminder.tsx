@@ -7,8 +7,10 @@ import { readBackupSnooze, saveBackupSnooze } from '../backupSnooze';
 import { browserStorage } from '../browserStorage';
 import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
-import { useLinkedFile } from '../LinkedFileProvider';
+import { DRIVE_CONNECT } from '../driveText';
+import { useLinkedFile } from '../linkedFileContext';
 import { useStore } from '../StoreProvider';
+import { useDriveActions } from '../useDriveActions';
 import '../styles/backupReminder.css';
 import { IconDownload, IconShield } from './Icons';
 import { useToast } from './Toast';
@@ -23,7 +25,8 @@ interface BackupReminderProps {
 /** A gentle nudge to download a backup. */
 export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
   const { data, dispatch, persistent, canWrite, legacyBlocking } = useStore();
-  const { link } = useLinkedFile();
+  const file = useLinkedFile();
+  const drive = useDriveActions();
   const toast = useToast();
   const { storage } = browserStorage();
   const [snoozedOn, setSnoozedOn] = useState(() => readBackupSnooze(storage));
@@ -37,7 +40,7 @@ export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
     persistent,
     canWrite,
     legacyBlocking,
-    fileSaved: isFileSaved(link),
+    fileSaved: isFileSaved(file, new Date()),
   });
   if (hidden || reason === null) return null;
 
@@ -57,6 +60,8 @@ export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
     onClose();
   };
 
+  const toDrive = file.place === null ? drive : null;
+
   return (
     <section className="container banner" aria-label="Připomenutí zálohy">
       <IconShield size={18} />
@@ -64,16 +69,26 @@ export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
         <p>
           {data.lastBackupAt === null
             ? `Máš tu ${czechPlural(data.invoices.length, INVOICES)} a zatím žádnou zálohu. Kdyby se smazala data ` +
-              'prohlížeče, přijdeš o ně. Zálohu si ulož do souboru.'
-            : `Poslední záloha je z ${formatCzechDate(data.lastBackupAt)}. Stáhni si novou, ať o nic nepřijdeš, ` +
+              `prohlížeče, přijdeš o ně. ${toDrive ? 'Nech si faktury ukládat na Google Disk.' : 'Zálohu si ulož do souboru.'}`
+            : `Poslední záloha je z ${formatCzechDate(data.lastBackupAt)}. ` +
+              `${toDrive ? 'Nech si faktury ukládat na Google Disk' : 'Stáhni si novou'}, ať o nic nepřijdeš, ` +
               'kdyby se smazala data prohlížeče.'}
         </p>
         <div className="banner__actions">
-          <button type="button" className="btn btn--primary btn--sm" onClick={takeBackup}>
+          {toDrive ? (
+            <button type="button" className="btn btn--primary btn--sm" onClick={toDrive.connect}>
+              {DRIVE_CONNECT}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={`btn ${toDrive ? 'btn--outline' : 'btn--primary'} btn--sm`}
+            onClick={takeBackup}
+          >
             <IconDownload size={16} />
             Stáhnout zálohu
           </button>
-          <button type="button" className="btn btn--outline btn--sm" onClick={snooze}>
+          <button type="button" className={`btn ${toDrive ? 'btn--ghost' : 'btn--outline'} btn--sm`} onClick={snooze}>
             Připomenout později
           </button>
         </div>

@@ -58,11 +58,21 @@ export function join(one: SyncVector, other: SyncVector | null): SyncVector {
 }
 
 /**
- * The vector of the next write of `writer`, whose last one was `counter`, over a file with the vector `over`: all the
- * writer has seen, the file it replaces, and one more of its own.
+ * The number of the write after `counter`, the last one of a writer. It moves on by a step that `id`, random in the
+ * app, decides: a copy of the browser profile counts on from the same number, and with steps of one two different
+ * contents written in the same moment would be one version, loaded elsewhere without a question.
  */
-export function nextVector(seen: SyncVector, over: SyncVector | null, writer: string, counter: number): SyncVector {
-  const write = { [writer]: counter + 1 };
+export function nextCount(counter: number, id: string): number {
+  const step = Number.parseInt(id.replace(/[^0-9a-f]/g, '').slice(-5), 16);
+  return counter + 1 + (Number.isNaN(step) ? 0 : step);
+}
+
+/**
+ * The vector of the write number `count` of `writer` over a file with the vector `over`: all the writer has seen, the
+ * file it replaces, and this write of its own.
+ */
+export function nextVector(seen: SyncVector, over: SyncVector | null, writer: string, count: number): SyncVector {
+  const write = { [writer]: count };
   const next = { ...join(seen, over), ...write };
   // More writers than a file may name: only this one stays, and the other computers ask once.
   return Object.keys(next).length > MAX_WRITERS ? write : next;

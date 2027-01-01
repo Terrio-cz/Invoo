@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { defaultIncomeYear, incomeSummary, incomeYears } from '../../domain/incomeSummary';
 import type { Invoice } from '../../domain/invoice';
 import { LUMP_SUM_RATES, type LumpSumRate } from '../../domain/lumpSum';
@@ -7,6 +7,7 @@ import type { SupplierProfile } from '../../domain/supplierProfile';
 import { downloadText } from '../../storage/backupFile';
 import { czechPlural, INVOICES } from '../czechPlural';
 import { incomeSummaryCsv, incomeSummaryFileName } from '../incomeSummaryCsv';
+import { isFlag, isOneOf, isWholeWithin, usePanelChoice, type ChoiceChecks } from '../panelChoice';
 import { printElement } from '../printElement';
 import { LUMP_SUM_ACTIVITY } from '../texts';
 import { Field } from './Field';
@@ -22,13 +23,24 @@ interface IncomeSummaryProps {
   today: string;
 }
 
+/** Only what the user picked: an untouched year moves on with the day. */
+interface Choice {
+  open: boolean;
+  year: number;
+  rate: LumpSumRate;
+}
+
+const CHECKS: ChoiceChecks<Choice> = { open: isFlag, year: isWholeWithin(1, 9999), rate: isOneOf(LUMP_SUM_RATES) };
+
 /** The yearly income for the tax return with the lump-sum estimate, collapsed until asked for. */
 export function IncomeSummary({ invoices, profile, profileSaved, today }: IncomeSummaryProps) {
   const toast = useToast();
   const panel = useRef<HTMLDetailsElement>(null);
-  const [year, setYear] = useState(() => defaultIncomeYear(today));
-  const [open, setOpen] = useState(false);
-  const [rate, setRate] = useState<LumpSumRate>(60);
+  // Kept over a page that opens anew, as after the access to Google Drive was renewed.
+  const [choice, choose] = usePanelChoice('incomeSummary', CHECKS);
+  const year = choice.year ?? defaultIncomeYear(today);
+  const open = choice.open ?? false;
+  const rate = choice.rate ?? 60;
   const ico = profile?.party.ico ?? '';
   const summary = useMemo(() => incomeSummary(invoices, ico, year), [invoices, ico, year]);
   // The chosen year stays on offer when its last payment is unmarked.
@@ -41,11 +53,21 @@ export function IncomeSummary({ invoices, profile, profileSaved, today }: Income
   };
 
   return (
-    <details className="card income-summary" ref={panel} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details
+      className="card income-summary"
+      ref={panel}
+      open={open}
+      onToggle={(event) => choose({ open: event.currentTarget.open })}
+    >
       <summary>Příjmy pro daňové přiznání</summary>
       <div className="income-summary__controls">
         <Field label="Rok" htmlFor="is-year">
-          <select id="is-year" className="input" value={year} onChange={(event) => setYear(Number(event.target.value))}>
+          <select
+            id="is-year"
+            className="input"
+            value={year}
+            onChange={(event) => choose({ year: Number(event.target.value) })}
+          >
             {years.map((option) => (
               <option key={option} value={option}>
                 {String(option).padStart(4, '0')}
@@ -58,7 +80,7 @@ export function IncomeSummary({ invoices, profile, profileSaved, today }: Income
             id="is-rate"
             className="input"
             value={rate}
-            onChange={(event) => setRate(Number(event.target.value) as LumpSumRate)}
+            onChange={(event) => choose({ rate: Number(event.target.value) as LumpSumRate })}
           >
             {LUMP_SUM_RATES.map((option) => (
               <option key={option} value={option}>

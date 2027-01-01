@@ -1,10 +1,15 @@
+import type { ReactNode } from 'react';
+import { DrivePrivacyLink } from '../components/DrivePrivacyLink';
+import { DriveReturning } from '../components/DriveReturning';
 import { Eyes } from '../components/Eyes';
 import { IconBolt, IconDownload, IconEye, IconList, IconQr, IconShield } from '../components/Icons';
+import { useLinkedFile } from '../linkedFileContext';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { useDocumentTitle } from '../useDocumentTitle';
 
-const FEATURES = [
+// `withDrive` and `titleWithDrive` are said where Google Drive can be connected: the text must stay true there as well.
+const FEATURES: { icon: ReactNode; title: string; titleWithDrive?: string; text: string; withDrive?: string }[] = [
   {
     icon: <IconBolt />,
     title: 'Bez registrace',
@@ -18,7 +23,10 @@ const FEATURES = [
   {
     icon: <IconShield />,
     title: 'Data jen u tebe',
+    titleWithDrive: 'Data u tebe',
     text: 'Faktury, odběratelé i tvoje údaje zůstávají v prohlížeči na tvém zařízení, případně v souboru, který si připojíš. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.',
+    withDrive:
+      'Faktury, odběratelé i tvoje údaje zůstávají v prohlížeči na tvém zařízení. Když si připojíš svůj Google Disk, ukládají se i tam a nikam jinam. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.',
   },
   {
     icon: <IconEye />,
@@ -52,7 +60,7 @@ const STEPS = [
   },
 ];
 
-const FAQ = [
+const FAQ: { q: string; a: string; withDrive?: string }[] = [
   {
     q: 'Je Invoo opravdu zdarma?',
     a: 'Ano. Vystavování faktur, QR platba i záloha dat jsou zdarma a bez registrace.',
@@ -60,10 +68,14 @@ const FAQ = [
   {
     q: 'Kde jsou moje faktury uložené?',
     a: 'V prohlížeči na tvém zařízení, a když chceš, i v souboru, který si připojíš v nastavení. Invoo faktury nikam neposílá. Když si vyžádáš údaje z ARES, odejde do tohoto registru zadané IČO a nic jiného.',
+    withDrive:
+      'V prohlížeči na tvém zařízení. Když si v nastavení připojíš svůj Google Disk, ukládají se i tam, do tvého účtu u Googlu, a nikam jinam. Invoo žádný vlastní server nemá. Když si vyžádáš údaje z ARES, odejde do tohoto registru zadané IČO a nic jiného.',
   },
   {
     q: 'Co když změním počítač nebo prohlížeč?',
     a: 'Stáhni si v nastavení zálohu do souboru a v novém prohlížeči ji obnov. V Chromu a Edgi na počítači si můžeš připojit soubor ve složce synchronizované s cloudem a data se přenášejí sama. Stejně se chráníš i pro případ, že si smažeš data prohlížeče.',
+    withDrive:
+      'Připoj si v nastavení Google Disk. Na novém počítači nebo v telefonu se pak přihlásíš ke stejnému účtu Google a faktury se načtou samy. Stejně se chráníš i pro případ, že si smažeš data prohlížeče. Kdo Google nechce, stáhne si v nastavení zálohu do souboru a v novém prohlížeči ji obnoví.',
   },
   {
     q: 'Jsem plátce DPH. Poradí si s tím?',
@@ -74,6 +86,7 @@ const FAQ = [
 export function Landing() {
   const { data } = useStore();
   const hasInvoices = data.invoices.length > 0;
+  const offered = useLinkedFile().drive !== null;
   useDocumentTitle('');
 
   return (
@@ -82,8 +95,8 @@ export function Landing() {
         <div className="hero__text">
           <h1>Faktury pod dohledem.</h1>
           <p className="hero__lead">
-            Vystav fakturu s QR platbou za pár minut. Bez účtu a bez čekání. Faktury zůstávají v tvém prohlížeči a Invoo
-            pohlídá, co je po splatnosti.
+            Vystav fakturu s QR platbou za pár minut. Bez účtu a bez čekání. Faktury zůstávají{' '}
+            {offered ? 'u tebe' : 'v tvém prohlížeči'} a Invoo pohlídá, co je po splatnosti.
           </p>
           <div className="hero__actions">
             <a className="btn btn--primary btn--lg" href={toHash({ name: 'nova' })}>
@@ -95,6 +108,7 @@ export function Landing() {
               </a>
             ) : null}
           </div>
+          <DriveReturning />
           <ul className="hero__points">
             <li>Zdarma a bez registrace</li>
             <li>QR platba podle SPAYD</li>
@@ -115,8 +129,8 @@ export function Landing() {
           {FEATURES.map((feature) => (
             <div key={feature.title} className="feature">
               <span className="feature__icon">{feature.icon}</span>
-              <dt>{feature.title}</dt>
-              <dd>{feature.text}</dd>
+              <dt>{(offered && feature.titleWithDrive) || feature.title}</dt>
+              <dd>{(offered && feature.withDrive) || feature.text}</dd>
             </div>
           ))}
         </dl>
@@ -128,20 +142,24 @@ export function Landing() {
             <Eyes size={88} mood="follow" variant="solid" />
           </div>
           <div>
-            <h2>Tvoje faktury nikam neposíláme.</h2>
+            <h2>{offered ? 'Tvoje faktury k nám nikdy nejdou.' : 'Tvoje faktury nikam neposíláme.'}</h2>
             <p>
-              Invoo nemá server, na který by doklady odcházely. Údaje o tobě, odběratelích i fakturách se ukládají jen
-              do prohlížeče na tvém zařízení.
+              Invoo nemá server, na který by doklady odcházely. Údaje o tobě, odběratelích i fakturách se ukládají{' '}
+              {offered
+                ? 'do prohlížeče na tvém zařízení. Jen když si sám připojíš svůj Google Disk, ukládají se i tam.'
+                : 'jen do prohlížeče na tvém zařízení.'}{' '}
+              {offered ? <DrivePrivacyLink text="Soukromí: co se kam posílá" /> : null}
             </p>
             <ul className="privacy__points">
               <li>
-                <strong>Žádné přihlášení.</strong> Není co zapomenout ani co ukrást.
+                <strong>{offered ? 'Žádná registrace.' : 'Žádné přihlášení.'}</strong> Není co zapomenout ani co ukrást.
               </li>
               <li>
                 <strong>Záloha jedním kliknutím.</strong> Celá data v jednom souboru, který si uložíš, kam chceš.
               </li>
               <li>
-                <strong>Počítej s tím:</strong> když smažeš data prohlížeče, zmizí i faktury. Proto je tu záloha.
+                <strong>Počítej s tím:</strong> když smažeš data prohlížeče, zmizí i faktury. Proto je tu záloha
+                {offered ? ' a Google Disk' : ''}.
               </li>
             </ul>
           </div>
@@ -167,7 +185,7 @@ export function Landing() {
           {FAQ.map((item) => (
             <details key={item.q}>
               <summary>{item.q}</summary>
-              <p>{item.a}</p>
+              <p>{(offered && item.withDrive) || item.a}</p>
             </details>
           ))}
         </div>

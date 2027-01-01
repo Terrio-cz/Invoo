@@ -12,6 +12,7 @@ import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { dueDateLabel, dueLabel, issuedLabel, sentLabel, withStoredNote } from '../texts';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
+import { DriveReturning } from './DriveReturning';
 import { Eyes } from './Eyes';
 import { IconCheck, IconCopy, IconEye, IconPencil, IconSearch, IconUndo } from './Icons';
 import { StatusChip } from './StatusChip';
@@ -191,6 +192,7 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange }: I
               Zobrazit všechny
             </button>
           )}
+          {rows.length === 0 ? <DriveReturning /> : null}
         </div>
       ) : (
         <ul className="invoices" ref={list}>

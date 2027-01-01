@@ -38,7 +38,15 @@ export interface UpdateStore {
   getSnapshot(): UpdateState;
   apply(): void;
   dismiss(): void;
+  /**
+   * Looks for a newer version, waits until it is installed and opens it. `none`: there is none, or it could not be
+   * reached, and a reload would bring this one again. `held`: `mayOpen` said no right before the page was to be opened
+   * anew, as the looking and the installing take a while and the user may have begun to type meanwhile.
+   */
+  openNewest(mayOpen: () => boolean): Promise<NewestVersion>;
 }
+
+export type NewestVersion = 'opened' | 'none' | 'held';
 
 // Hash routing means the page never navigates, so the browser's own update check would rarely run.
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -50,6 +58,8 @@ export function createUpdateStore(options: UpdateStoreOptions): UpdateStore {
   let registration: RegistrationLike | null = null;
   let applying = false;
   let reloaded = false;
+  // Another tab took the new version, so a reload opens it.
+  let replaced = false;
   let lastCheck = now();
 
   function setState(next: UpdateState): void {
@@ -86,8 +96,25 @@ export function createUpdateStore(options: UpdateStoreOptions): UpdateStore {
       .catch(() => undefined);
   }
 
+  const installed = (worker: WorkerLike) =>
+    new Promise<boolean>((resolve) => {
+      const check = () => {
+        if (worker.state !== 'installing') resolve(worker.state !== 'redundant');
+      };
+      worker.addEventListener('statechange', check);
+      check();
+    });
+
+  function apply(): void {
+    applying = true;
+    const waiting = registration?.waiting;
+    if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });
+    else reloadOnce();
+  }
+
   if (container) {
     container.addEventListener('controllerchange', () => {
+      replaced = true;
       if (applying) reloadOnce();
       else setState('ready');
     });
@@ -106,14 +133,23 @@ export function createUpdateStore(options: UpdateStoreOptions): UpdateStore {
       return () => listeners.delete(listener);
     },
     getSnapshot: () => state,
-    apply() {
-      applying = true;
-      const waiting = registration?.waiting;
-      if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });
-      else reloadOnce();
-    },
+    apply,
     dismiss() {
       setState('idle');
+    },
+    async openNewest(mayOpen) {
+      // Without a worker the page comes from the network.
+      if (registration && container?.controller && !replaced) {
+        const found = await registration.update().then(
+          () => registration?.waiting ?? registration?.installing ?? null,
+          () => null,
+        );
+        const ready = replaced || (found !== null && (await installed(found)));
+        if (!ready) return 'none';
+      }
+      if (!mayOpen()) return 'held';
+      apply();
+      return 'opened';
     },
   };
 }

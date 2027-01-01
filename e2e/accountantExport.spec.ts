@@ -1,4 +1,7 @@
 import { readFile } from 'node:fs/promises';
+import { emptyAppData } from '../src/storage/appData';
+import { DATA_KEY } from '../src/storage/appDataStorage';
+import { fixtureInvoice } from '../src/test/invoiceFixture';
 import { blobTypes, recordBlobTypes } from './blobTypes';
 import { fillNewInvoice, saveInvoice, saveSupplier } from './forms';
 import { expect, test } from './test';
@@ -55,4 +58,48 @@ test('the accountant export downloads the chosen month, whatever the list is sea
   await to.fill('');
   await expect(page.getByRole('status').filter({ hasText: 'období' })).toHaveText('Vyplň začátek i konec období.');
   await expect(button).toBeDisabled();
+});
+
+test('a picked period stays the same period when the tab lives into the next month', async ({ page, context }) => {
+  const on = (day: string) => context.clock.setFixedTime(new Date(`${day}T10:00:00+02:00`));
+  const year = page.locator('#ae-year');
+  const month = page.getByLabel('Měsíc', { exact: true });
+  const kept = () => page.evaluate(() => sessionStorage.getItem('invoo.panel.accountantExport') ?? '');
+
+  await on('2026-06-15');
+  await page.goto('./');
+  await page.evaluate(([key, data]) => localStorage.setItem(key, data), [
+    DATA_KEY,
+    JSON.stringify({ ...emptyAppData(), invoices: [fixtureInvoice()] }),
+  ] as const);
+  await page.goto('./#faktury');
+  await page.reload();
+  await page.getByText('Export pro účetní').click();
+  await expect(month).toHaveValue('5');
+  // The year alone is picked: what is shown is May 2025, and that is what was chosen.
+  await year.selectOption('2025');
+  await on('2026-07-15');
+  await page.reload();
+  await expect(year).toHaveValue('2025');
+  await expect(month).toHaveValue('5');
+
+  // The month alone, in January: November of last year, also when seen in February.
+  await page.evaluate(() => sessionStorage.clear());
+  await on('2027-01-15');
+  await page.reload();
+  await page.getByText('Export pro účetní').click();
+  await expect(year).toHaveValue('2026');
+  await month.selectOption({ label: 'Listopad' });
+  await expect.poll(kept).toContain('"month":11');
+  await on('2027-02-15');
+  await page.reload();
+  await expect(month).toHaveValue('11');
+  await expect(year).toHaveValue('2026');
+
+  // What was never touched goes on following the day.
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await page.getByText('Export pro účetní').click();
+  await expect(month).toHaveValue('1');
+  await expect(year).toHaveValue('2027');
 });

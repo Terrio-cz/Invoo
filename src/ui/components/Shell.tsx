@@ -1,9 +1,11 @@
 import { useCallback, useRef, type ReactNode } from 'react';
+import { useLinkedFile } from '../linkedFileContext';
 import { toHash, type Route } from '../router';
 import { BackupReminder } from './BackupReminder';
 import { IconList, IconPlus, IconSettings, IconShield } from './Icons';
 import { LinkedFileNotice } from './LinkedFileNotice';
 import { Logo } from './Logo';
+import { PrivacyNote } from './PrivacyNote';
 import { StorageNotice } from './StorageNotice';
 
 interface ShellProps {
@@ -14,6 +16,8 @@ interface ShellProps {
 /** The app frame: header, content, footer and the bottom bar on mobile. */
 export function Shell({ route, children }: ShellProps) {
   const inApp = route.name !== 'uvod';
+  const { place, drive } = useLinkedFile();
+  const onDrive = place === 'drive';
   const main = useRef<HTMLElement>(null);
   const focusMain = useCallback(() => main.current?.focus({ preventScroll: true }), []);
   const current = (...names: Route['name'][]) => (names.includes(route.name) ? 'page' : undefined);
@@ -35,10 +39,14 @@ export function Shell({ route, children }: ShellProps) {
             <a
               className="local-pill"
               href={toHash({ name: 'nastaveni' })}
-              title="Data jsou v tomhle prohlížeči, případně v souboru, který si připojíš."
+              title={
+                onDrive
+                  ? 'Data jsou v tomhle prohlížeči a na tvém Google Disku.'
+                  : 'Data jsou v tomhle prohlížeči, případně v souboru, který si připojíš.'
+              }
             >
               <IconShield size={16} />
-              Data jen u tebe
+              {onDrive ? 'Data u tebe a na Disku' : 'Data jen u tebe'}
             </a>
             <a className="btn btn--primary btn--sm" href={toHash({ name: 'nova' })}>
               <IconPlus size={18} />
@@ -59,9 +67,9 @@ export function Shell({ route, children }: ShellProps) {
       <footer className="footer">
         <div className="container footer__in">
           <Logo size={24} />
-          <p>Faktury s QR platbou. Zdarma, bez registrace, s daty jen u tebe.</p>
+          <p>Faktury s QR platbou. Zdarma, bez registrace, s daty {drive ? 'u tebe' : 'jen u tebe'}.</p>
           <p className="footer__note">
-            Invoo nemá server a faktury nikam neposílá. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.
+            <PrivacyNote />
           </p>
         </div>
       </footer>

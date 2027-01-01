@@ -16,11 +16,12 @@ import { newRowId, todayIso } from '../clock';
 import { CUSTOMERS, czechPlural, INVOICES } from '../czechPlural';
 import { AdSlot } from '../components/AdSlot';
 import { AresLookup } from '../components/AresLookup';
+import { DriveCard } from '../components/DriveCard';
 import { FakturoidImport } from '../components/FakturoidImport';
 import { Field } from '../components/Field';
 import { IconDownload, IconShield, IconUpload } from '../components/Icons';
 import { InvoicePaper } from '../components/InvoicePaper';
-import { LinkedFileCard } from '../components/LinkedFileCard';
+import { LinkedFileOption } from '../components/LinkedFileOption';
 import { SavedRecords } from '../components/SavedRecords';
 import { TemplatePicker } from '../components/TemplatePicker';
 import { useToast } from '../components/Toast';
@@ -29,8 +30,8 @@ import { LOGO_ERRORS, readLogoFile } from '../logoFile';
 import { onEnter } from '../onEnter';
 import { previewInvoice } from '../previewInvoice';
 import { navigate } from '../router';
-import { useLinkedFile, useLoadHold } from '../LinkedFileProvider';
-import { afterClearing, storedWhere } from '../linkedFileText';
+import { useLinkedFile, useLoadHold } from '../linkedFileContext';
+import { afterClearing, logoStays, storedWhere } from '../linkedFileText';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
 import { useAresLookup } from '../useAresLookup';
@@ -108,7 +109,8 @@ export function Settings() {
     }
     setFollowed({ profile: saved, logo: savedLogo });
   }
-  useLoadHold(dirty);
+  // A restore waiting for its answer was read from the data as it is now, too.
+  useLoadHold(dirty || pending !== null);
   const banks =
     form.bankCode && !BANKS.some(([code]) => code === form.bankCode)
       ? [...BANKS, [form.bankCode, 'jiná banka'] as [string, string]]
@@ -457,8 +459,7 @@ export function Settings() {
                 </p>
               ) : (
                 <p className="field__hint" id="s-logo-hint">
-                  PNG, JPEG nebo WebP do 5 MB, zmenší se samo. Zůstane jen v tomto prohlížeči, v záloze a v připojeném
-                  souboru.
+                  PNG, JPEG nebo WebP do 5 MB, zmenší se samo. {logoStays(file.drive !== null)}
                 </p>
               )}
             </div>
@@ -490,14 +491,16 @@ export function Settings() {
         </form>
 
         <aside className="settings__side">
+          <DriveCard />
+
           <section className="card card--dark">
             <h2 className="card__title">
               <IconShield />
               Data a záloha
             </h2>
             <p>
-              {storedWhere(file.link, storing)}: {czechPlural(data.invoices.length, INVOICES)}, tvoje údaje, uložení
-              odběratelé a položky. {afterClearing(file.link, storing)}
+              {storedWhere(file.link, storing, file.place)}: {czechPlural(data.invoices.length, INVOICES)}, tvoje údaje,
+              uložení odběratelé a položky. {afterClearing(file.link, storing, file.place)}
             </p>
             <p className="backup__last">
               {data.lastBackupAt
@@ -526,7 +529,8 @@ export function Settings() {
                   Soubor <strong>{pending.fileName}</strong>: {czechPlural(pending.data.invoices.length, INVOICES)},{' '}
                   {czechPlural(pending.data.customers.length, CUSTOMERS)}. Obnovit data? Přepíše to všechno, co je teď
                   uložené.
-                  {linkedName !== null ? ' Změní se i připojený soubor.' : null}
+                  {file.place === 'drive' ? ' Změní se i faktury na Google Disku.' : null}
+                  {file.place !== 'drive' && linkedName !== null ? ' Změní se i připojený soubor.' : null}
                   {canWrite || newer ? null : ' Přepíše to i původní nečitelná data: nejdřív si je nahoře stáhni.'}
                 </p>
                 <div className="restore__actions">
@@ -549,7 +553,7 @@ export function Settings() {
             <p className="backup__last">Před obnovou si raději stáhni zálohu současných dat.</p>
           </section>
 
-          <LinkedFileCard support={file.support} sync={file.sync} link={file.link} replaced={file.replaced} />
+          <LinkedFileOption />
 
           <FakturoidImport />
 

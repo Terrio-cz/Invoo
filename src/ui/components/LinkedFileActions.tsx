@@ -2,17 +2,19 @@ import { memo } from 'react';
 import type { AppData } from '../../storage/appData';
 import { backupText, downloadText } from '../../storage/backupFile';
 import type { LinkState } from '../../storage/linkedFileState';
-import type { LinkedFileSync, LinkKind } from '../../storage/linkedFileSync';
+import type { LinkedFileSync } from '../../storage/linkedFileSync';
+import type { LinkTarget } from '../../storage/linkTarget';
 import type { VersionSource } from '../../storage/syncChoice';
 import { todayIso } from '../clock';
 import { choiceText, versionDifference, versionFileName, versionSummary } from '../linkedFileText';
+import { useLinkFile } from '../useLinkFile';
 import { useToast } from './Toast';
 import { Unbroken } from './Unbroken';
 import './linkedFile.css';
 
 interface LinkedFileActionsProps {
   link: LinkState;
-  sync: LinkedFileSync<FileSystemFileHandle>;
+  sync: LinkedFileSync<LinkTarget>;
   /** The class of the less important buttons, which depends on the background. */
   plain: string;
 }
@@ -39,9 +41,7 @@ export function LinkedFileActions({ link, sync, plain }: LinkedFileActionsProps)
   const toast = useToast();
   const secondary = `btn ${plain} btn--sm`;
 
-  const connect = async (kind: LinkKind) => {
-    if ((await sync.link(kind)) === 'failed') toast('Výběr souboru se nepodařilo otevřít. Zkus to znovu.');
-  };
+  const connect = useLinkFile(sync);
 
   const choose = async (choice: VersionSource) => {
     const outcome = await sync.resolve(choice);

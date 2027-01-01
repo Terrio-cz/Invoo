@@ -20,19 +20,38 @@ export type LinkState =
    */
   | { kind: 'conflict'; name: string; local: AppData; file: AppData; fileText: string; foreign: boolean }
   /** `text` is the content of an empty or invalid file, which the user may let be overwritten. */
-  | { kind: 'problem'; name: string; problem: RemoteProblem | 'write'; text: string | null }
+  | { kind: 'problem'; name: string; problem: RemoteProblem | 'write' | 'offline' | 'full'; text: string | null }
   /** The browser storage says a file is linked, but the browser no longer has its record. */
   | { kind: 'forgotten' }
   /** The browser refuses the storage that remembers the file; `linked`: one was linked before. */
   | { kind: 'unavailable'; linked: boolean };
 
+/** What a link leads to: a file on the disk, or the file on the user's Google Drive. */
+export type LinkPlace = 'file' | 'drive';
+
 export interface LinkedFileSnapshot {
   link: LinkState;
+  /** Null while nothing is linked, or it is not known yet. */
+  place: LinkPlace | null;
+  /** The account the file on Google Drive is in; null when there is none, or Google does not say. */
+  email: string | null;
+  /** When file and browser last held the same data, in every state; ISO date and time. */
+  savedAt: string | null;
   /** The version kept from the last load or choice, without its text. */
   replaced: Pick<ReplacedCopy, 'source' | 'at'> | null;
 }
 
-/** The linked file holds the data, or is just getting it. */
-export function isFileSaved(link: LinkState): boolean {
-  return link.kind === 'starting' || link.kind === 'saving' || link.kind === 'saved';
+const DAY_MS = 86_400_000;
+const DRIVE_DAYS = 7;
+
+/**
+ * The linked file holds the data, or is just getting it, so it does the work of a backup. Google Drive catches up by
+ * itself after a while without the internet, so there a few days make no difference.
+ */
+export function isFileSaved({ link, place, savedAt }: LinkedFileSnapshot, now: Date): boolean {
+  if (link.kind === 'starting' || link.kind === 'saving' || link.kind === 'saved') return true;
+  if (place !== 'drive' || savedAt === null) return false;
+  const days = (now.getTime() - Date.parse(savedAt)) / DAY_MS;
+  // Further ahead than time-zone travel is a wrong date, which would keep the reminder silent for good.
+  return days > -1 && days < DRIVE_DAYS;
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { invoiceSearchText } from '../../domain/invoiceSearch';
 import { getStatus, type InvoiceStatus } from '../../domain/invoiceStatus';
 import { invoiceTotals } from '../../domain/invoiceTotals';
@@ -7,6 +7,7 @@ import { savedProfile } from '../../domain/supplierProfile';
 import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
 import { AccountantExport } from '../components/AccountantExport';
+import { DriveOffer } from '../components/DriveOffer';
 import { InvoiceBrowser } from '../components/InvoiceBrowser';
 import { Eyes } from '../components/Eyes';
 import { StatsPanel } from '../components/StatsPanel';
@@ -18,6 +19,7 @@ export function InvoiceList() {
   const today = todayIso();
   // Typing renders only the browser. Its view changes report the day here, so a new day renders the page again.
   const [, setDay] = useState(today);
+  const heading = useRef<HTMLHeadingElement>(null);
   useDocumentTitle('Faktury');
 
   const rows = useMemo(
@@ -42,7 +44,9 @@ export function InvoiceList() {
     <div className="page container">
       <header className="page__head">
         <div>
-          <h1>Faktury</h1>
+          <h1 ref={heading} tabIndex={-1}>
+            Faktury
+          </h1>
           <p className="page__lead">
             {stats.overdue.count > 0
               ? `${czechPlural(stats.overdue.count, INVOICES)} po splatnosti. Stojí za to se připomenout.`
@@ -50,6 +54,8 @@ export function InvoiceList() {
           </p>
         </div>
       </header>
+
+      <DriveOffer onClose={() => heading.current?.focus({ preventScroll: true })} />
 
       <section className="stats" aria-label="Souhrn">
         <div className="stat">

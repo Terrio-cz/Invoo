@@ -10,7 +10,14 @@ export interface LinkVersion {
   seen: SyncVector;
 }
 
-/** The linked file as this browser remembers it. `H` is what names the file: a file handle, the only kind so far. */
+/** A write given to the file whose outcome is not known yet: the reply may be lost although the file got it. */
+export interface SentWrite {
+  /** The browser storage holds the same id once its data holds what was sent (syncMarker.ts). */
+  id: string;
+  text: string;
+}
+
+/** The linked file as this browser remembers it. `H` is what names the file: a file handle or a file on Google Drive. */
 export interface LinkedFileRecord<H> extends LinkVersion {
   /** New with every base; the browser storage holds the same id while the base belongs to its data (syncMarker.ts). */
   id: string;
@@ -25,6 +32,8 @@ export interface LinkedFileRecord<H> extends LinkVersion {
    * change that side no longer looks empty, and saving or loading it would answer for the user.
    */
   pending: boolean;
+  /** Missing once the file is known to hold the last write, or to hold something else. */
+  sent?: SentWrite | undefined;
 }
 
 /** The version the last load or conflict choice replaced. */

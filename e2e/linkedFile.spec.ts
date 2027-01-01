@@ -141,7 +141,7 @@ test('an untouched settings form follows newer data, one with changes keeps them
   });
   await returnToTab(page);
   await expect(card(page)).toContainText(
-    'jsou novější data. Načtu je, jakmile zavřeš rozepsanou úpravu, tady nebo v jiné záložce.',
+    'jsou novější data. Načtu je, jakmile dokončíš, co máš rozepsané, tady nebo v jiné záložce.',
   );
   await expect(name).toHaveValue('Rozepsaný název s.r.o.');
 
@@ -188,7 +188,7 @@ test('the version of the file is refused while an invoice is open for editing', 
   const notice = page.getByRole('region', { name: 'Připojený soubor' });
   await notice.getByRole('button', { name: 'Načíst data ze souboru' }).click();
   await expect(
-    page.getByText('Nejdřív ulož nebo zavři rozepsanou úpravu, tady nebo v jiné záložce, pak data ze souboru načtu.'),
+    page.getByText('Nejdřív dokonči, co máš rozepsané, tady nebo v jiné záložce, pak data ze souboru načtu.'),
   ).toBeVisible();
   await expect(notice.getByRole('alert')).toContainText('se změnil jinde');
   await expect(page.getByLabel('Název nebo jméno')).toHaveValue('Odběratel Test a.s.');
@@ -214,6 +214,8 @@ test('focus stays on the page when the button used from the keyboard disappears'
 
 test('a focused button of the settings card is on the screen', async ({ page }) => {
   await page.goto('./#nastaveni');
+  // Only where Google Drive can be connected the card steps aside (drive.spec.ts); here it is in plain sight.
+  await expect(page.getByText('Další možnosti')).toHaveCount(0);
   const button = card(page).getByRole('button', { name: 'Založit nový soubor' });
   await button.focus();
   await expect(button).toBeInViewport({ ratio: 1 });
