@@ -220,7 +220,10 @@ export function drawInvoice(
   };
   if (invoice.discount && totals.discount) {
     recap(payer ? 'Součet položek bez DPH' : 'Součet položek', [formatCzk(totals.discount.beforeCents)]);
-    recap('Sleva', [formatCzk(0 - totals.discount.cents)]);
+    const { kind } = invoice.discount;
+    recap(kind === 'percent' ? `Sleva ${formatDiscount(invoice.discount)}` : 'Sleva', [
+      formatCzk(0 - totals.discount.cents),
+    ]);
   }
   if (payer) {
     recap('Sazba DPH', ['Základ', 'DPH'], LABEL, muted);
@@ -259,18 +262,41 @@ export function drawInvoice(
     if (method) text(`Způsob úhrady: ${method}`, LEFT + 168, y + 108, PLAIN, ink, 'left', RIGHT - LEFT - 168);
     y += side + 40;
   } else {
-    const iban = czechAccountToIban(invoice.supplier.bankAccount);
+    const account = invoice.supplier.bankAccount.trim();
+    const iban = czechAccountToIban(account);
     text(invoice.paymentMethod.trim() || 'Platba převodem', LEFT, y + 22, `800 14px ${BODY}`, ink, 'left', 500);
-    if (iban) text(`IBAN ${formatIban(iban)}`, LEFT, y + 44, SMALL, muted);
-    else ghost(LEFT, y + 44, 230, 11);
-    y += 62;
+    // As the page shows it on screen, a missing value included.
+    const where = `Účet ${account || '…'}, variabilní symbol ${invoice.variableSymbol || '…'}`;
+    text(where, LEFT, y + 44, PLAIN, ink, 'left', RIGHT - LEFT);
+    let line = y + 44;
+    if (iban) text(`IBAN ${formatIban(iban)}`, LEFT, (line += 22), SMALL, muted);
+    if (payment.problem) text(payment.problem, LEFT, (line += 22), SMALL, muted, 'left', RIGHT - LEFT);
+    y = line + 18;
   }
   if (invoice.note.trim()) text(invoice.note.trim(), LEFT, y + 6, PLAIN, ink, 'left', RIGHT - LEFT);
 
   c.translate(0, -row - below);
   rule(1050);
   text(invoice.supplier.registryNote, LEFT, 1072, SMALL, muted, 'left', 450);
-  if (invoice.appearance.brandFooter) text('Vystaveno v Invoo · invoo.cz', RIGHT, 1072, SMALL, muted, 'right');
+  if (invoice.appearance.brandFooter) {
+    const brand = 'Vystaveno v Invoo · invoo.cz';
+    text(brand, RIGHT, 1072, SMALL, muted, 'right');
+    // The page's small outlined eyes, looking up and to the right.
+    if (look.template === 'invoo') {
+      const right = RIGHT - c.measureText(brand).width - 13;
+      for (const x of [right - 13, right]) {
+        c.strokeStyle = '#111413';
+        c.lineWidth = 1.3;
+        c.beginPath();
+        c.arc(x, 1068, 5.3, 0, 2 * Math.PI);
+        c.stroke();
+        c.fillStyle = '#111413';
+        c.beginPath();
+        c.arc(x + 1.1, 1067.3, 2.4, 0, 2 * Math.PI);
+        c.fill();
+      }
+    }
+  }
 
   if (!stamp) return;
   const { color, round, tilted, eyes } = look.stamp;
