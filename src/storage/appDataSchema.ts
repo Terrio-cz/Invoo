@@ -1,8 +1,22 @@
 import { isIsoDate } from '../domain/dates';
 import type { Discount } from '../domain/discount';
-import type { CatalogItem, Invoice, InvoiceItem, Party, SupplierSnapshot, VatTreatment } from '../domain/invoice';
+import {
+  isCreditNote,
+  type CatalogItem,
+  type CreditOrigin,
+  type Invoice,
+  type InvoiceItem,
+  type Party,
+  type SupplierSnapshot,
+  type VatTreatment,
+} from '../domain/invoice';
 import { defaultAppearance, isAccent, isTemplateId, type InvoiceAppearance } from '../domain/invoiceAppearance';
-import { isInvoiceDiscountTooHigh, isItemDiscountTooHigh, lineBeforeDiscountCents } from '../domain/invoiceTotals';
+import {
+  invoiceTotals,
+  isInvoiceDiscountTooHigh,
+  isItemDiscountTooHigh,
+  lineBeforeDiscountCents,
+} from '../domain/invoiceTotals';
 import { FILE_TOO_LARGE, LIMITS } from '../domain/limits';
 import { isLogoDataUrl } from '../domain/logoImage';
 import { LOGO_ID, pruneLogos, type StoredLogo } from '../domain/logos';
@@ -27,10 +41,14 @@ const ID = /^[A-Za-z0-9-]{1,64}$/;
 const NOT_INVOO = 'Soubor není záloha Invoo.';
 const NEWER_INVOO = 'Záloha je z novější verze Invoo. Načti novou verzi aplikace a zkus to znovu.';
 
-type DataVersion = 2 | 3 | 4 | 5 | 6;
+const DATA_VERSIONS = [2, 3, 4, 5, 6, 7] as const;
+type DataVersion = (typeof DATA_VERSIONS)[number];
 
 /** The version of the data an invoice is read from (1 is migrated first), or the stored draft, which names none. */
 type InvoiceSource = DataVersion | 'draft';
+
+/** Whether the source may hold what version `added` brought; a draft is always read as the current version. */
+const since = (source: InvoiceSource, added: DataVersion) => source === 'draft' || source >= added;
 
 /** The look of an invoice or profile: required (since v3), always the default (v2), the default when missing (draft). */
 type AppearanceMode = 'required' | 'default' | 'optional';
@@ -62,7 +80,7 @@ function readMarkDate(record: JsonRecord, key: string, path: string): string | n
 }
 
 // No older Invoo writes the reverse charge, so in its data the value is damage, not a mark.
-const hasReverseCharge = (source: InvoiceSource) => source === 6 || source === 'draft';
+const hasReverseCharge = (source: InvoiceSource) => since(source, 6);
 
 function readVatRate(record: JsonRecord, path: string, source: InvoiceSource): VatTreatment {
   const value = own(record, 'vatRate');
@@ -154,7 +172,7 @@ function readDiscount(record: JsonRecord, path: string): Discount | undefined {
 }
 
 // Before version 5 a `discount` key meant nothing; reading it there would change the total of an issued invoice.
-const hasDiscounts = (source: InvoiceSource) => source === 5 || source === 6 || source === 'draft';
+const hasDiscounts = (source: InvoiceSource) => since(source, 5);
 
 function readItem(value: unknown, path: string, source: InvoiceSource): InvoiceItem {
   const r = asRecord(value, path);
@@ -183,9 +201,43 @@ function rejectNonPayerReverseCharge({ supplier, items }: Invoice, path: string)
   if (!supplier.vatPayer && marked >= 0) invalidData(`${path}, položka ${marked + 1}, vatRate`);
 }
 
+/** VAT of a credit note's rates, each one the document has and within the rounding of its credits. */
+function readCreditVat(record: JsonRecord, path: string, invoice: Invoice): CreditOrigin['vatCents'] {
+  const value = own(record, 'vatCents');
+  if (value === undefined) return undefined;
+  const at = `${path}, vatCents`;
+  const r = asRecord(value, at);
+  const { rates } = invoiceTotals(invoice);
+  const vatCents: NonNullable<CreditOrigin['vatCents']> = {};
+  for (const key of Object.keys(r)) {
+    const computed = rates.find(({ rate }) => String(rate) === key);
+    if (!computed || computed.rate === 0) return invalidData(at);
+    const cents = readInteger(r, key, at, Number.MAX_SAFE_INTEGER);
+    if (Math.abs(cents - computed.vatCents) > LIMITS.creditVatCents) return invalidData(`${at}, ${key}`);
+    vatCents[computed.rate] = cents;
+  }
+  return Object.keys(vatCents).length > 0 ? vatCents : undefined;
+}
+
+/** What makes an invoice a credit note; `invoice` is the rest of the document, read already. */
+function readCreditOrigin(value: unknown, path: string, invoice: Invoice): CreditOrigin {
+  const r = asRecord(value, path);
+  const filled = (key: string, text: string) => (text.trim() === '' ? invalidData(`${path}, ${key}`) : text);
+  const vatCents = readCreditVat(r, path, invoice);
+  return {
+    id: matching(r, 'id', path, ID),
+    number: filled('number', readString(r, 'number', path, LIMITS.text)),
+    issueDate: filled('issueDate', readDate(r, 'issueDate', path)),
+    taxableSupplyDate: readDate(r, 'taxableSupplyDate', path),
+    reason: filled('reason', readString(r, 'reason', path, LIMITS.text)),
+    refund: readBoolean(r, 'refund', path),
+    ...(vatCents ? { vatCents } : {}),
+  };
+}
+
 // A draft may hold a line over the limit or a discount above its base while it is typed; the editor refuses to save
 // it, the draft still loads. Likewise a reverse charge item after the supplier became a non-payer: saving turns it
-// into 0 %.
+// into 0 %. A draft is always an invoice: a credit note is issued at once and never edited.
 function readInvoice(value: unknown, path: string, source: InvoiceSource): Invoice {
   const r = asRecord(value, path);
   const items = readArray(r, 'items', path, LIMITS.itemsPerInvoice, `${path} má příliš mnoho položek.`);
@@ -214,7 +266,13 @@ function readInvoice(value: unknown, path: string, source: InvoiceSource): Invoi
   if (source === 'draft') return invoice;
   if (isInvoiceDiscountTooHigh(invoice)) return invalidData(`${path}, sleva`);
   rejectNonPayerReverseCharge(invoice, path);
-  return invoice;
+  const creditOf = own(r, 'creditOf');
+  if (creditOf === undefined) return invoice;
+  const at = `${path}, dobropis`;
+  // No older Invoo writes the key. It is damage, and dropping it would turn a credit note into income.
+  if (!since(source, 7)) return invalidData(at);
+  const credit: Invoice = { ...invoice, creditOf: readCreditOrigin(creditOf, at, invoice) };
+  return invoiceTotals(credit).totalCents < 0 ? credit : invalidData(`${at}, částka`);
 }
 
 function readCatalogItem(value: unknown, path: string, version: DataVersion): CatalogItem {
@@ -233,6 +291,17 @@ function rejectDuplicates(invoices: Invoice[]): void {
   if (ids.size !== invoices.length || numbers.size !== invoices.length) {
     throw new Error('Záloha obsahuje dvě faktury se stejným číslem nebo id.');
   }
+}
+
+/**
+ * A credit note corrects an invoice, never itself or another credit note. Its invoice may be missing: the credit note
+ * still prints alone, and refusing it would lose the whole file.
+ */
+function rejectCreditOfCredit(invoices: Invoice[]): void {
+  const credits = new Set(invoices.filter(isCreditNote).map((invoice) => invoice.id));
+  invoices.forEach(({ creditOf }, i) => {
+    if (creditOf && credits.has(creditOf.id)) invalidData(`faktura ${i + 1}, dobropis, id`);
+  });
 }
 
 function readLogo(value: unknown, path: string): StoredLogo {
@@ -254,8 +323,8 @@ function rejectUnknownLogos(data: AppData): void {
 }
 
 /**
- * A version 3 to 6 object (or a version 2 one, which gets the default look and no logos) rebuilt field by field as
- * version 6: unknown keys are dropped, nothing of the input is kept by reference, and logos nothing uses are left out.
+ * A version 3 to 7 object (or a version 2 one, which gets the default look and no logos) rebuilt field by field as
+ * version 7: unknown keys are dropped, nothing of the input is kept by reference, and logos nothing uses are left out.
  */
 function readAppData(value: unknown, version: DataVersion): AppData {
   const r = asRecord(value, 'záloha');
@@ -274,6 +343,7 @@ function readAppData(value: unknown, version: DataVersion): AppData {
     lastBackupAt: readNullableDate(r, 'lastBackupAt', 'záloha'),
   };
   rejectDuplicates(data.invoices);
+  rejectCreditOfCredit(data.invoices);
   rejectUnknownLogos(data);
   return pruneLogos(data);
 }
@@ -289,18 +359,18 @@ function parseJson(text: string): unknown {
 }
 
 /**
- * Reads stored data or a backup file as version 6: version 6 as is, version 5 without the reverse charge, version 4
- * also without discounts, version 3 also with no invoice sent or reminded, version 2 also with the default look (Invoo,
- * no accent, no logo, footer on), version 1 migrated (and then checked as version 6). Throws a Czech message for
- * anything else, its own one for a newer version; the caller keeps its current data.
+ * Reads stored data or a backup file as version 7: version 7 as is, version 6 without credit notes, version 5 also
+ * without the reverse charge, version 4 also without discounts, version 3 also with no invoice sent or reminded,
+ * version 2 also with the default look (Invoo, no accent, no logo, footer on), version 1 migrated (and then checked as
+ * version 7). Throws a Czech message for anything else, its own one for a newer version; the caller keeps its current
+ * data.
  */
 export function parseAppData(text: string): AppData {
   const value = parseJson(text);
   if (!isRecord(value)) throw new Error(NOT_INVOO);
   const version = own(value, 'version');
-  if (version === 6 || version === 5 || version === 4 || version === 3 || version === 2) {
-    return readAppData(value, version);
-  }
+  const known = DATA_VERSIONS.find((supported) => supported === version);
+  if (known !== undefined) return readAppData(value, known);
   if (version === 1) return readAppData(migrateV1(parseAppDataV1(value)), CURRENT_VERSION);
   if (typeof version === 'number' && version > CURRENT_VERSION) throw new Error(NEWER_INVOO);
   throw new Error(NOT_INVOO);
