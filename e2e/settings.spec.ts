@@ -133,7 +133,7 @@ test('Tab goes from the last field of the look to the save button', async ({ pag
   await saveInvoice(page);
   await navLink(page, 'Nastavení').click();
   await settingsPage.supplierName(page).fill('Nový název s.r.o.');
-  await settingsPage.lookOptions(page).focus();
+  await page.locator('#sekce-vzhled summary').focus();
 
   await page.keyboard.press('Tab');
 
