@@ -9,7 +9,6 @@ import { DRIVE_SCOPE } from '../src/storage/driveSignIn';
 import { FakeDrive } from '../src/test/fakeDrive';
 import { fixtureInvoice, fixtureProfile } from '../src/test/invoiceFixture';
 import { editor } from './forms';
-import { navLink } from './navigation';
 import { allowSoftwareDrawing, expectSheetUnderText, HELD_UPRIGHT } from './sheet';
 import { listPage } from './listPage';
 import { expect, fixClock, test } from './test';
