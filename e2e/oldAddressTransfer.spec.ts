@@ -1,10 +1,15 @@
 import { readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
+import { IMPORTED_ITEM_ID } from '../src/domain/importedItems';
+import { importInvoices } from '../src/domain/importedRecords';
 import { emptyAppData, type AppData } from '../src/storage/appData';
-import { DATA_KEY, PREVIOUS_DATA_KEY } from '../src/storage/appDataStorage';
+import { parseAppData } from '../src/storage/appDataSchema';
+import { DATA_KEY, DRAFT_KEY, PREVIOUS_DATA_KEY } from '../src/storage/appDataStorage';
 import { DRIVE_ACCESS_KEY } from '../src/storage/driveAccess';
 import { SYNC_MARKER_KEY } from '../src/storage/syncMarker';
-import { fixtureInvoice, fixtureItem, fixtureProfile } from '../src/test/invoiceFixture';
+import { fixtureImported, fixtureInvoice, fixtureItem, fixtureProfile } from '../src/test/invoiceFixture';
+import { saveInvoice } from './forms';
 import { APP_BUILD, buildOldAddress } from './oldAddressBuild';
 import { expect, test } from './test';
 
@@ -121,6 +126,7 @@ test('an invoice already at the new address under the same number stays next to 
   await page.goto(`${OLD}#faktura-2026-09-001`);
   const receiver = await moveInvoices(page);
   await expect(receiver.getByRole('listitem')).toHaveText('2026-09-001 (stará adresa)');
+  await expect(receiver.getByText('Zákazník má každou z nich pod původním číslem')).toBeVisible();
   // The link leads to the invoice it meant, which has another id here.
   await showInvoices(receiver).click();
   await expect(receiver.getByRole('article', { name: 'Faktura 2026-09-001 (stará adresa)' })).toContainText(
@@ -128,6 +134,85 @@ test('an invoice already at the new address under the same number stays next to 
   );
   await receiver.goto(`${NEW}#faktury`);
   await expect(row(receiver, '2026-09-001')).toContainText('Zdejší s.r.o.');
+});
+
+test('imported invoices renumbered in the editor are known when they come again', async ({ context, page }) => {
+  await serveAddresses(context);
+  const v1 = await readFile(join(import.meta.dirname, 'fixtures', 'backup-v1.json'), 'utf8');
+  const fromFakturoid = fixtureImported({
+    number: '2026-07-001',
+    variableSymbol: '202607001',
+    items: [fixtureItem('Vývoj webu', '1', 100_000, 0, IMPORTED_ITEM_ID.summary)],
+  });
+  const data = importInvoices(parseAppData(v1), [fromFakturoid], '2026-09-01T10:00:00.000Z');
+  await store(context, OLD, { [DATA_KEY]: JSON.stringify(data) });
+  await page.goto(OLD);
+  const first = await moveInvoices(page);
+  await expect(first.getByRole('status')).toHaveText('Hotovo, 2 faktury ze staré adresy jsou na invoo.cz.');
+  for (const [id, number] of [
+    ['2025-03-001', '2026-09-051'],
+    ['2026-07-001', '2026-09-052'],
+  ] as const) {
+    await first.goto(`${NEW}#upravit-${id}`);
+    await first.getByLabel('Číslo faktury').fill(number);
+    await saveInvoice(first);
+    await expect(first.getByRole('article', { name: `Faktura ${number}` })).toBeVisible();
+  }
+  const renumbered = await storedAt(first);
+  await first.close();
+
+  const again = await moveInvoices(page);
+  await expect(again.getByRole('status')).toContainText('2 už tu byly, podruhé se nepřidaly.');
+  expect(await storedAt(again)).toEqual(renumbered);
+});
+
+test('an unsaved invoice that stays at the old address is named there', async ({ context, page }) => {
+  await serveAddresses(context);
+  const draft = (note: string) => JSON.stringify(fixtureInvoice({ number: '2026-09-009', note }));
+  await store(context, NEW, { [DRAFT_KEY]: draft('zdejší') });
+  await store(context, OLD, { [DATA_KEY]: JSON.stringify(TWO), [DRAFT_KEY]: draft('ze staré adresy') });
+  await page.goto(OLD);
+  const receiver = await moveInvoices(page);
+  await expect(receiver.getByRole('status')).toContainText('Rozepsaná faktura zůstala na staré adrese');
+  await expect(page.getByRole('status')).toContainText('rozepsaná faktura zůstala jen tady');
+  await expect(page.getByText('Starou ikonu odeber')).toBeHidden();
+});
+
+test('from an icon on an iPhone the file is the way offered first', async ({ context, page }) => {
+  await serveAddresses(context);
+  await store(context, OLD, { [DATA_KEY]: JSON.stringify(TWO) });
+  await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  await page.goto(OLD);
+  await expect(page.getByText('Z ikony na ploše faktury přeneseš souborem:')).toBeVisible();
+  await expect(page.getByText('jedním tlačítkem')).toHaveCount(0);
+  await expect(page.getByRole('button')).toHaveText(['Stáhnout zálohu', 'Přenést faktury na invoo.cz']);
+});
+
+test('the receiving page inside another page asks nobody for data', async ({ context, page }) => {
+  await serveAddresses(context);
+  // A window of the old address can name the frame as the target of window.open, which makes it the opener of the frame.
+  const body = '<iframe name="inner"></iframe>';
+  await page.route(OLD, (route) => route.fulfill({ contentType: 'text/html', body }));
+  await page.goto(OLD);
+  await page.evaluate((url) => {
+    addEventListener('message', () => (document.title = 'asked'));
+    window.open(url, 'inner');
+  }, `${NEW}prenos.html`);
+  const frame = page.frameLocator('iframe');
+  await expect(frame.getByRole('heading', { name: 'Přenes si faktury ze staré adresy' })).toBeVisible();
+  await expect(frame.getByRole('status')).toBeEmpty();
+  await expect(page).not.toHaveTitle('asked');
+});
+
+test('every click from the receiving page asks the old address anew', async ({ context, page }) => {
+  await serveAddresses(context);
+  await store(context, OLD, { [DATA_KEY]: JSON.stringify(TWO) });
+  await page.goto(`${NEW}prenos.html#nastaveni`);
+  const time = new Date('2026-09-02T10:05:00+02:00');
+  await context.clock.setFixedTime(time);
+  await page.getByRole('link', { name: 'Přenést ze staré adresy' }).click();
+  await expect(page).toHaveURL(`${OLD}?prenos=${time.getTime()}#nastaveni`);
+  await expect(moveButton(page)).toBeVisible();
 });
 
 test('with the new window blocked the invoices go by a file, next to those already there', async ({
