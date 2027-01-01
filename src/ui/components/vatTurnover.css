@@ -1,11 +1,40 @@
 .vat-turnover {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vat-turnover h3 {
+  margin-bottom: 0;
+}
+
+.gauge {
+  height: 26px;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--r-s);
+  background: var(--mist-2);
+}
+
+.gauge i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.gauge i[data-state='near'] {
+  background: var(--wait);
+}
+
+.gauge i[data-state='over'],
+.gauge i[data-state='immediate'] {
+  background: var(--late);
 }
 
 .vat-turnover__note {
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--muted);
-  font-size: 13px;
 }

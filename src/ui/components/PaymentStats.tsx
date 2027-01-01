@@ -28,7 +28,7 @@ export function PaymentStats({ invoices }: { invoices: Invoice[] }) {
 
   return (
     <div className="payment-stats">
-      <h3 className="stats-panel__subtitle">Jak odběratelé platí</h3>
+      <h3>Jak odběratelé platí</h3>
       {stats.averageDays === null ? (
         <p>Zatím tu není zaplacená faktura s datem vystavení i úhrady, ze které by šlo počítat.</p>
       ) : (

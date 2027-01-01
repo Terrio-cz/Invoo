@@ -1,0 +1,309 @@
+/* The two once-a-year summaries: output VAT and income. Each is closed under a heading that says what it is for. */
+
+.yearly summary {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding-right: 40px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.yearly summary::-webkit-details-marker {
+  display: none;
+}
+
+.yearly summary::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  top: 14px;
+  width: 10px;
+  height: 10px;
+  border-right: 2.5px solid var(--ink);
+  border-bottom: 2.5px solid var(--ink);
+  transform: rotate(45deg);
+}
+
+.yearly[open] summary::after {
+  top: 20px;
+  transform: rotate(-135deg);
+}
+
+.yearly__title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.yearly__for {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.yearly__controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  margin: 8px 0 16px;
+}
+
+.yearly__controls .field,
+.yearly__controls .input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.yearly__report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.yearly__subtitle {
+  font-size: 18px;
+}
+
+.income-report__figures {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.income-report__figures div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.income-report__figures dd {
+  margin: 0 0 0 auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A table scrolls inside the card, never the page. */
+.yearly__scroll {
+  overflow-x: auto;
+}
+
+.yearly table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.yearly th,
+.yearly td {
+  padding: 8px 6px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+/* The report's `overflow-wrap: anywhere` would let a long number squeeze a header into one letter per line. */
+.yearly th {
+  white-space: nowrap;
+}
+
+.yearly th.num,
+.yearly td.num {
+  text-align: right;
+}
+
+.yearly__date,
+.yearly__amount,
+.yearly__base,
+.yearly__vat {
+  white-space: nowrap;
+}
+
+.yearly__total td {
+  font-weight: 700;
+}
+
+.yearly__number {
+  overflow-wrap: anywhere;
+}
+
+/* The minimum sits on the link: a table cell ignores its own. It keeps an ordinary number on one line. */
+.yearly__number a {
+  display: inline-block;
+  min-width: 7.5em;
+}
+
+.yearly__customer {
+  min-width: 8em;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A narrow screen cannot hold the columns: a row becomes its name, then the labelled values. In an income row the number
+ * and amount lead and the dates follow the customer; a VAT row reads number, date, customer, base, VAT.
+ */
+@media screen and (max-width: 760px) {
+  .yearly table,
+  .yearly tbody {
+    display: block;
+  }
+
+  .yearly thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .yearly tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 12px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .yearly td {
+    padding: 2px 0;
+    border-top: 0;
+  }
+
+  .yearly__label,
+  .yearly__customer {
+    flex-basis: 100%;
+  }
+
+  .yearly__number {
+    flex: 1 1 0;
+    order: 1;
+  }
+
+  .yearly td.yearly__number {
+    min-width: 0;
+  }
+
+  .yearly__amount,
+  .vat-summary .yearly__date {
+    order: 2;
+  }
+
+  .yearly__customer {
+    order: 3;
+  }
+
+  .yearly__paid,
+  .yearly__base {
+    order: 4;
+  }
+
+  .yearly__issued,
+  .yearly__vat {
+    order: 5;
+  }
+
+  .yearly__vat {
+    margin-left: auto;
+  }
+
+  .vat-summary .yearly__date::before {
+    content: 'DUZP ';
+  }
+
+  .yearly__base::before {
+    content: 'Základ ';
+  }
+
+  .yearly__vat::before {
+    content: 'DPH ';
+  }
+
+  .yearly__paid::before {
+    content: 'Zaplaceno ';
+  }
+
+  .yearly__issued::before {
+    content: 'Vystaveno ';
+  }
+}
+
+.yearly__note {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.yearly__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/*
+ * On paper a panel exists only while its own print button is printing it; then nothing beside it does. A VAT mark that
+ * a missing `afterprint` left here gives way to the panel marked later.
+ */
+@media print {
+  .card.vat-summary {
+    display: none;
+  }
+
+  .page:has(> .vat-summary[data-printing]):not(:has(> [data-printing]:not(.vat-summary))) > .card.vat-summary {
+    display: block;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .page:has(> .vat-summary[data-printing]):not(:has(> [data-printing]:not(.vat-summary))) > :not(.vat-summary) {
+    display: none !important;
+  }
+
+  .card.income-summary {
+    display: none;
+  }
+
+  .card.income-summary[data-printing] {
+    display: block;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .page:has(> .income-summary[data-printing]) > :not(.income-summary) {
+    display: none !important;
+  }
+
+  .yearly summary,
+  .yearly__controls,
+  .yearly__actions,
+  .yearly [role='status'] {
+    display: none;
+  }
+
+  .yearly__scroll {
+    overflow: visible;
+  }
+
+  .yearly thead {
+    display: table-header-group;
+  }
+
+  .yearly tr,
+  .yearly__note {
+    break-inside: avoid;
+  }
+
+  .yearly h3 {
+    break-after: avoid;
+  }
+}

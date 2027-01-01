@@ -14,7 +14,7 @@ import { Field } from './Field';
 import { IconDownload } from './Icons';
 import { useToast } from './Toast';
 import { VatReport } from './VatReport';
-import './vatSummary.css';
+import './yearlySummary.css';
 
 const KINDS: [VatPeriodKind, string][] = [
   ['month', 'Měsíčně'],
@@ -60,7 +60,7 @@ function Body({ invoices, profile, profileSaved, today, panel, kind, onKind, per
 
   return (
     <>
-      <div className="vat-summary__controls">
+      <div className="yearly__controls vat-summary__controls">
         <div className="field">
           <span className="field__label" id="vs-kind">
             Přiznání k DPH podávám
@@ -93,11 +93,11 @@ function Body({ invoices, profile, profileSaved, today, panel, kind, onKind, per
         {formatCzk(summary.counted.vatCents)}
       </p>
       <VatReport summary={summary} profile={profile} profileSaved={profileSaved} today={today} />
-      <div className="vat-summary__actions">
-        <button type="button" className="btn btn--primary" onClick={print}>
+      <div className="yearly__actions vat-summary__actions">
+        <button type="button" className="btn btn--dark" onClick={print}>
           Vytisknout nebo uložit PDF
         </button>
-        <button type="button" className="btn btn--outline" onClick={download}>
+        <button type="button" className="btn btn--light" onClick={download}>
           <IconDownload />
           Stáhnout přehled CSV
         </button>
@@ -119,8 +119,11 @@ export function VatSummary(props: VatSummaryProps) {
   const today = todayIso();
 
   return (
-    <details className="card vat-summary" ref={panel} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>DPH za měsíc nebo čtvrtletí</summary>
+    <details className="card yearly vat-summary" ref={panel} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>
+        <span className="yearly__title">DPH za měsíc nebo čtvrtletí</span>
+        <span className="yearly__for">Čísla k přiznání, která po plátci chce finanční úřad nebo účetní.</span>
+      </summary>
       {open && (
         <Body
           {...props}

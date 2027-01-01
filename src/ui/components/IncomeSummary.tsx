@@ -13,7 +13,7 @@ import { Field } from './Field';
 import { IconDownload } from './Icons';
 import { IncomeReport } from './IncomeReport';
 import { useToast } from './Toast';
-import './incomeSummary.css';
+import './yearlySummary.css';
 
 interface IncomeSummaryProps {
   invoices: Invoice[];
@@ -41,9 +41,12 @@ export function IncomeSummary({ invoices, profile, profileSaved, today }: Income
   };
 
   return (
-    <details className="card income-summary" ref={panel} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>Příjmy pro daňové přiznání</summary>
-      <div className="income-summary__controls">
+    <details className="card yearly income-summary" ref={panel} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>
+        <span className="yearly__title">Příjmy pro daňové přiznání</span>
+        <span className="yearly__for">Jednou za rok: kolik peněz ti přišlo a odhad výdajů paušálem.</span>
+      </summary>
+      <div className="yearly__controls income-summary__controls">
         <Field label="Rok" htmlFor="is-year">
           <select id="is-year" className="input" value={year} onChange={(event) => setYear(Number(event.target.value))}>
             {years.map((option) => (
@@ -75,15 +78,15 @@ export function IncomeSummary({ invoices, profile, profileSaved, today }: Income
       {open && (
         <IncomeReport summary={summary} rate={rate} profile={profile} profileSaved={profileSaved} today={today} />
       )}
-      <div className="income-summary__actions">
+      <div className="yearly__actions income-summary__actions">
         <button
           type="button"
-          className="btn btn--primary"
+          className="btn btn--dark"
           onClick={() => panel.current && printElement(panel.current, `Přehled příjmů ${year}`)}
         >
           Vytisknout nebo uložit PDF
         </button>
-        <button type="button" className="btn btn--outline" onClick={download}>
+        <button type="button" className="btn btn--light" onClick={download}>
           <IconDownload />
           Stáhnout přehled CSV
         </button>

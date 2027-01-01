@@ -36,8 +36,33 @@ describe('invoiceStats', () => {
   it('buckets the last 12 months ending with the current one', () => {
     expect(stats.months).toHaveLength(12);
     expect(stats.months[0]?.month).toBe('2025-11');
-    expect(stats.months[11]).toEqual({ month: '2026-10', cents: 250_000 });
+    expect(stats.months[11]).toEqual({
+      month: '2026-10',
+      cents: 250_000,
+      byStatus: { paid: 0, pending: 50_000, overdue: 200_000 },
+    });
     expect(stats.months.find((m) => m.month === '2025-12')?.cents).toBe(30_000);
+  });
+
+  it('splits a month into paid, waiting and late parts that add up, also below and at zero', () => {
+    const month = (items: [number, string, boolean][]) =>
+      invoiceStats(
+        items.map(([cents, dueDate, paid]) => saved('2026-10-02', dueDate, cents, paid, 'Acme')),
+        '2026-10-30',
+      ).months[11];
+    expect(
+      month([
+        [100_000, '2026-10-16', true],
+        [20_000, '2026-11-16', false],
+        [3_000, '2026-10-16', false],
+      ]),
+    ).toMatchObject({ cents: 123_000, byStatus: { paid: 100_000, pending: 20_000, overdue: 3_000 } });
+    expect(
+      month([
+        [10_000, '2026-10-16', true],
+        [-10_000, '2026-11-16', false],
+      ]),
+    ).toMatchObject({ cents: 0, byStatus: { paid: 10_000, pending: -10_000, overdue: 0 } });
   });
 
   it('ranks customers by total over all time', () => {
