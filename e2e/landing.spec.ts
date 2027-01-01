@@ -82,11 +82,13 @@ test('a sentence never replaces a written draft without asking, and both answers
   await expect(hero.question(page)).toBeFocused();
   // Nothing is written before the answer.
   await page.reload();
+  await expect(hero.customer(page)).toHaveValue('Druhý s.r.o.');
+  await expect(hero.price(page)).toHaveValue('200');
+  await expect(hero.description(page)).toHaveValue('druhá práce');
   await page.goto('./#nova-faktura');
   await expect(editor.customerName(page)).toHaveValue('První s.r.o.');
 
   await page.goto('./#uvod');
-  await write(page, 'Druhý s.r.o.', '200', 'druhá práce');
   await hero.submit(page).click();
   await page.getByRole('button', { name: 'Otevřít rozepsanou' }).click();
   await expect(editor.description(page)).toHaveValue('první práce');

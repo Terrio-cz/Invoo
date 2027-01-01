@@ -21,6 +21,7 @@ import { navigate, toHash } from '../router';
 import { priceText } from '../sayText';
 import { useStore } from '../StoreProvider';
 import { useDocumentTitle } from '../useDocumentTitle';
+import { readUnsent, writeUnsent } from '../unsentSentence';
 import { useTone } from '../useTone';
 
 const FACTS: { picture: Fact; title: string; text: string }[] = [
@@ -82,14 +83,14 @@ const EXAMPLE: Sentence = {
   unitPriceCents: 850_000,
 };
 
-/** What was written and not yet turned into a draft: another page and back does not lose it. */
+/** What was written and not yet turned into a draft: another page, back or a reload does not lose it. */
 let unsent: Sentence = { customer: '', description: '', unitPriceCents: 0 };
 
 export function Landing() {
   const { data, loadDraft, saveDraft } = useStore();
   const hasInvoices = data.invoices.length > 0;
   const vatPayer = savedProfile(data)?.vatPayer ?? false;
-  const [sentence, setSentence] = useState(unsent);
+  const [sentence, setSentence] = useState(() => readUnsent() ?? unsent);
   /** The customer of the stored draft the user is asked about, null while nothing is asked. */
   const [asked, setAsked] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -98,6 +99,7 @@ export function Landing() {
   useTone('pending');
   useEffect(() => {
     unsent = sentence;
+    writeUnsent(sentence);
   }, [sentence]);
 
   // The sheet beside the sentence shows an example until its place is taken by what the user writes.
@@ -140,6 +142,7 @@ export function Landing() {
     const [first] = written.items;
     writeEmptyPrices(first && sentence.unitPriceCents === 0 ? [first.id] : []);
     unsent = { customer: '', description: '', unitPriceCents: 0 };
+    writeUnsent(unsent);
     navigate({ name: 'nova' });
   };
   const blankDraft = () => {
