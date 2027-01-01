@@ -864,11 +864,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
             onChange={(showQr) => patch({ showQr })}
             label="QR platba na faktuře"
             hint={
-              account
-                ? `Z účtu ${account}, částky a variabilního symbolu.`
-                : isNew
-                  ? 'Nejdřív doplň číslo účtu v nastavení.'
-                  : 'Vystavená faktura nemá číslo účtu.'
+              account ? `Z účtu ${account}, částky a variabilního symbolu.` : 'Nejdřív doplň číslo účtu v nastavení.'
             }
           />
           <TemplatePicker
