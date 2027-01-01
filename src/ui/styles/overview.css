@@ -1091,4 +1091,13 @@
   .list-more button {
     display: none;
   }
+
+  /* A page must not end with a month's heading, nor split a row. */
+  .month {
+    break-after: avoid;
+  }
+
+  .invoice-row {
+    break-inside: avoid;
+  }
 }

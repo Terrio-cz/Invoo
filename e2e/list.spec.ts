@@ -2,6 +2,7 @@ import { fillNewInvoice, restoreBackup, saveInvoice, saveSupplier } from './form
 import { manyInvoices } from './manyInvoices';
 import { detailPage } from './detailPage';
 import { listPage } from './listPage';
+import { pdfPages } from './pdf';
 import { expect, test } from './test';
 
 test('search and sorting survive opening an invoice and returning, outside the URL', async ({ page }) => {
@@ -169,4 +170,38 @@ test('late cards keep their width on a wide screen with nothing on the way', asy
   const cards = page.getByRole('list', { name: 'Po splatnosti' }).getByRole('listitem');
   await expect(cards).toHaveCount(2);
   expect((await cards.first().boundingBox())!.width).toBeLessThanOrEqual(470);
+});
+
+test('in the printed list a month heading stays on the page of its first invoice', async ({ page }) => {
+  // Months of one and two invoices, so that headings fall all over the pages.
+  const MONTHS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen'];
+  const backup = manyInvoices(60, 60);
+  const data = JSON.parse(backup.buffer.toString()) as {
+    invoices: { id: string; number: string; issueDate: string; dueDate: string }[];
+  };
+  const firstRows = new Map<string, string>();
+  let next = 0;
+  for (let i = 0; next < data.invoices.length; i++) {
+    const [year, month] = [2024 + Math.floor(i / MONTHS.length), i % MONTHS.length];
+    const date = `${year}-${String(month + 1).padStart(2, '0')}`;
+    for (const invoice of data.invoices.slice(next, next + 1 + (i % 2))) {
+      invoice.number = invoice.id = `${date}-${invoice.number.slice(-3)}`;
+      invoice.issueDate = `${date}-02`;
+      invoice.dueDate = `${date}-16`;
+      // The list begins with the highest number.
+      firstRows.set(`${MONTHS[month]}${year}`, invoice.number);
+    }
+    next += 1 + (i % 2);
+  }
+  await page.goto('./');
+  await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
+  await listPage.open(page);
+  await expect(page.locator('.invoice-row')).toHaveCount(60);
+
+  const pages = (await pdfPages(page)).map((sheet) => sheet.text.toLowerCase());
+  expect(pages.length).toBeGreaterThan(3);
+  for (const [heading, number] of firstRows) {
+    const sheet = pages.find((text) => text.includes(heading));
+    expect(sheet, `${heading} with ${number}`).toContain(number);
+  }
 });
