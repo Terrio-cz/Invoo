@@ -1,4 +1,7 @@
 import { editor, fillNewInvoice, saveSupplier } from './forms';
+import { emptyAppData } from '../src/storage/appData';
+import { DATA_KEY } from '../src/storage/appDataStorage';
+import { fixtureInvoice, fixtureProfile } from '../src/test/invoiceFixture';
 import { expect, test } from './test';
 
 test.use({ contextOptions: { forcedColors: 'active' } });
@@ -27,4 +30,45 @@ test('in forced colours the focused field keeps an outline and the controls keep
   await expect(chosen).toHaveCSS('border-top-style', 'solid');
   await expect(chosen).toHaveCSS('border-top-width', '3px');
   await expect(other).toHaveCSS('border-top-width', '1px');
+});
+
+test('in forced colours the charts keep their bars and tell paid, waiting and late apart', async ({ page }) => {
+  const data = {
+    ...emptyAppData(),
+    supplier: fixtureProfile(),
+    invoices: [
+      fixtureInvoice({ id: '1', number: '1', paid: true, paidAt: '2026-09-02' }),
+      fixtureInvoice({ id: '2', number: '2', issueDate: '2026-08-01', dueDate: '2026-08-15' }),
+      fixtureInvoice({ id: '3', number: '3', issueDate: '2026-09-02', dueDate: '2026-09-16' }),
+    ],
+  };
+  await page.goto('./');
+  await page.evaluate(([key, stored]) => localStorage.setItem(key, stored), [DATA_KEY, JSON.stringify(data)] as const);
+  await page.goto('./#faktury');
+  await page.reload();
+
+  const stats = page.getByRole('region', { name: 'Rok 2026' });
+  const fill = (selector: string) =>
+    stats
+      .locator(selector)
+      .first()
+      .evaluate((node) => {
+        const { backgroundColor, backgroundImage, borderTopStyle } = getComputedStyle(node);
+        return { colour: backgroundColor, image: backgroundImage, edge: borderTopStyle };
+      });
+  for (const bar of ['.months__bar', '.ranks__bar', '.gauge']) expect((await fill(bar)).edge).toBe('solid');
+  for (const [part, track] of [
+    ['.ranks__bar i', '.ranks__bar'],
+    ['.gauge i', '.gauge'],
+  ] as const) {
+    expect((await fill(part)).colour).not.toBe((await fill(track)).colour);
+  }
+  for (const of of ['.months__bar', '.legend']) {
+    const [done, waiting, overdue] = await Promise.all(
+      ['s-paid', 's-pending', 's-overdue'].map((state) => fill(`${of} .${state}`)),
+    );
+    expect(done!.colour).not.toBe(waiting!.colour);
+    expect(overdue!.image).toContain('repeating-linear-gradient');
+    expect([done!.image, waiting!.image]).toEqual(['none', 'none']);
+  }
 });

@@ -52,4 +52,28 @@
   .search:focus-within {
     outline: 3px solid Highlight;
   }
+
+  /* The charts are backgrounds alone. Paid is solid, waiting empty, overdue striped: told apart without colours. */
+  :is(.months__bar, .ranks__bar, .gauge, .legend i) {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  :is(.months__bar i, .legend i).s-paid,
+  .ranks .ranks__bar i,
+  .vat-turnover .gauge i {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  :is(.months__bar i, .legend i).s-pending {
+    forced-color-adjust: none;
+    background: Canvas;
+  }
+
+  :is(.months__bar i, .legend i).s-overdue {
+    forced-color-adjust: none;
+    background: repeating-linear-gradient(45deg, CanvasText 0 2px, Canvas 2px 5px);
+  }
 }
