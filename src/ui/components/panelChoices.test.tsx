@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from '../../storage/memoryStorage';
 import { fixtureInvoice, fixtureProfile } from '../../test/invoiceFixture';
+import { useAccountantChoice } from '../accountantChoice';
 import { AccountantExport } from './AccountantExport';
+import { AccountantExportBody } from './AccountantExportBody';
 import { IncomeSummary } from './IncomeSummary';
 import { ToastProvider } from './Toast';
 import { VatSummary } from './VatSummary';
@@ -23,10 +25,16 @@ afterEach(() => {
 });
 
 describe('the export for the accountant on a page opened anew', () => {
+  /** The opened panel's fields over what the tab kept; the panel itself fetches them only in a browser. */
+  function Fields({ today }: { today: string }) {
+    const [choice, choose] = useAccountantChoice();
+    return <AccountantExportBody invoices={invoices} vatPayer={false} today={today} choice={choice} choose={choose} />;
+  }
   const render = (today: string) =>
     renderToStaticMarkup(
       <ToastProvider>
         <AccountantExport invoices={invoices} vatPayer={false} today={today} />
+        <Fields today={today} />
       </ToastProvider>,
     );
 
