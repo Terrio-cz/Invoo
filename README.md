@@ -72,7 +72,7 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   soubor uvádí, jen když ji Invoo pozná z DIČ, nebo z IČO a českého PSČ. Na sazbu 0 %, kterou po převodu z Invokitu
   nikdo nepotvrdil, Invoo při stažení upozorní. Když faktuře něco chybí, řekne místo souboru co a kde to doplnit
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
-- rozepsaná nová faktura přežije zavření stránky
+- rozepsaná nová faktura přežije zavření stránky; když odcházíš od upravované uložené faktury se změnami, Invoo se zeptá, jestli je uložit
 - data se můžou sama ukládat do souboru, který si připojíš, a při dalším otevření se z něj načíst; ve složce
   synchronizované s cloudem tak máš stejná data na víc počítačích (Chrome a Edge na počítači, viz
   [Připojený soubor](#připojený-soubor))
