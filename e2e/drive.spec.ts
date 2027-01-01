@@ -205,7 +205,7 @@ test.describe('with Google Drive', () => {
     expect(await page.evaluate(() => localStorage.getItem('invoo.drive.offer.v1'))).toBe('closed');
 
     await anHourLater(context, page);
-    await expect.poll(() => google.signIns).toEqual(['consent select_account', 'none']);
+    await expect.poll(() => google.signIns).toEqual(['select_account', 'none']);
     await expect(invoiceLink(page, '001')).toBeVisible();
     await expect(notice(page)).toHaveCount(0);
     expect(page.url()).toBe(`${appUrl}#faktury`);
@@ -222,7 +222,7 @@ test.describe('with Google Drive', () => {
     await expect(notice(page)).toContainText('Google chce, aby ses znovu přihlásil. Faktury zatím ukládám jen tady.');
     await page.reload();
     await expect(notice(page).getByRole('button')).toHaveText(['Přihlásit se znovu']);
-    expect(google.signIns).toEqual(['consent select_account', 'none']);
+    expect(google.signIns).toEqual(['select_account', 'none']);
 
     google.answer = { account: 'jana' };
     await notice(page).getByRole('button').click();
@@ -265,7 +265,7 @@ test.describe('with Google Drive', () => {
     await page.waitForTimeout(Math.max(0, 17_000 - (Date.now() - started)));
     await expect(note).toHaveValue('Rozepsaná poznámka');
     expect(page.url()).toBe(`${appUrl}#upravit-002`);
-    expect(google.signIns).toEqual(['consent select_account', 'none']);
+    expect(google.signIns).toEqual(['select_account', 'none']);
   });
 
   test('coming back to a new invoice being written does not leave for Google', async ({ context }) => {
@@ -283,7 +283,7 @@ test.describe('with Google Drive', () => {
     expect(page.url()).toBe(`${appUrl}#nova-faktura`);
 
     await page.goto(`${appUrl}#faktury`);
-    await expect.poll(() => google.signIns).toEqual(['consent select_account', 'none']);
+    await expect.poll(() => google.signIns).toEqual(['select_account', 'none']);
   });
 
   test('invoices deleted on Google Drive are saved there again after a click', async ({ context }) => {
@@ -414,14 +414,14 @@ test.describe('with Google Drive', () => {
     await page.goto(`${appUrl}#faktury`);
     await expect(invoiceLink(page, '001')).toBeVisible();
     await expect(notice(page)).toHaveCount(0);
-    expect(google.signIns).toEqual(['consent select_account']);
+    expect(google.signIns).toEqual(['select_account']);
     expect(google.drive.requests).toHaveLength(sent);
 
     await page.goto(`${appUrl}#nastaveni`);
     await card.getByRole('button', { name: 'Zálohovat na Google Disk' }).click();
     await expect(page.getByText(CONNECTED)).toBeVisible();
     expect(page.url()).toBe(`${appUrl}#nastaveni`);
-    expect(google.signIns).toEqual(['consent select_account', 'consent select_account']);
+    expect(google.signIns).toEqual(['select_account', 'select_account']);
     expect(numbersOn(google.drive)).toEqual([['001', '002', '003']]);
     await expect(card.getByRole('button', { name: 'Odpojit Google Disk' })).toBeVisible();
   });
@@ -500,7 +500,7 @@ test.describe('with Google Drive', () => {
 
     await card.getByRole('button', { name: /^(Zrušit|Zavřít)$/ }).click();
     await comeBack(page);
-    await expect.poll(() => google.signIns).toEqual(['consent select_account', 'none']);
+    await expect.poll(() => google.signIns).toEqual(['select_account', 'none']);
   });
 
   test('a period picked in a panel stands in no way, and is there again after the access was renewed', async ({
@@ -550,7 +550,7 @@ test.describe('with Google Drive', () => {
     // An hour later the page leaves for Google by itself and opens anew: every pick is there again.
     await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
     await comeBack(page);
-    await expect.poll(() => google.signIns).toEqual(['consent select_account', 'consent select_account', 'none']);
+    await expect.poll(() => google.signIns).toEqual(['select_account', 'select_account', 'none']);
     await expect(invoiceLink(page, '001')).toBeVisible();
     await expect(exportPanel).toHaveAttribute('open', '');
     await expect(exportPanel.getByLabel('Období')).toHaveValue('year');

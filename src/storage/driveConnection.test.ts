@@ -127,6 +127,18 @@ describe('connecting Google Drive', () => {
     expect(drive.requests).toEqual([]);
   });
 
+  it('let in without the access to files keeps nothing, and the next click goes to Google again', async () => {
+    const drive = new FakeDrive();
+    const here = await DriveComputer.open(drive, withInvoices('001'));
+    await here.connection.connect('');
+    const withoutFiles = { access_token: drive.issue('jana'), expires_in: '3599', scope: 'openid' };
+    await here.comeBack(withoutFiles);
+    expect(here.said).toEqual(['cancelled']);
+    expect(drive.requests).toEqual([]);
+    expect(await here.connection.connect('')).toBe('left');
+    expect(here.left).toHaveLength(2);
+  });
+
   it('that failed after the sign-in goes on without another one', async () => {
     const drive = new FakeDrive();
     drive.onRequest = (kind) => (kind === 'list' ? new Response('', { status: 503 }) : null);

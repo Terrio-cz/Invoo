@@ -40,16 +40,19 @@ describe('beginSignIn', () => {
       response_type: 'token',
       scope: 'https://www.googleapis.com/auth/drive.file',
       state: 'state-1',
-      prompt: 'consent select_account',
+      prompt: 'select_account',
     });
   });
 
-  it.each([
-    ['a repeated click', 'click', 'consent'],
-    ['an automatic renewal', 'auto', 'none'],
-  ] as const)('for %s names the account connected before', (_case, mode, prompt) => {
-    expect(begun({ mode, email: 'jana@example.test' }).query).toMatchObject({
-      prompt,
+  it('for a repeated click names the account connected before and leaves the questions to Google', () => {
+    const { query } = begun({ mode: 'click', email: 'jana@example.test' });
+    expect(query).toMatchObject({ login_hint: 'jana@example.test' });
+    expect(query).not.toHaveProperty('prompt');
+  });
+
+  it('for an automatic renewal names the account connected before and lets Google ask nothing', () => {
+    expect(begun({ mode: 'auto', email: 'jana@example.test' }).query).toMatchObject({
+      prompt: 'none',
       login_hint: 'jana@example.test',
     });
   });
