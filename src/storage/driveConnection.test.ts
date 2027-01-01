@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_URL, DriveComputer } from '../test/driveComputer';
-import { FakeDrive } from '../test/fakeDrive';
+import { FakeDrive, refusal } from '../test/fakeDrive';
 import { FakeFileHandle, passTime } from '../test/fakeLinkedFile';
 import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
 import { emptyAppData, type AppData } from './appData';
@@ -43,6 +43,20 @@ async function expired() {
   await passTime(HOUR);
   await made.here.tab.sync.retry();
   return made;
+}
+
+/** The browser refuses to forget the link (`unlink`), or to note a new one (`link`); the rest it does. */
+function refuse(what: 'unlink' | 'link', { browser }: DriveComputer): void {
+  const { records } = browser;
+  const write = records.writeLink.bind(records);
+  records.writeLink = (record) =>
+    (record === null) === (what === 'unlink') ? Promise.reject(new Error('refused')) : write(record);
+}
+
+/** What another tab does first when the user disconnects there; its unlink is refused, or the tab is closed before it. */
+function disconnectElsewhere({ access, automatic }: DriveComputer): void {
+  access.clear();
+  automatic.forget();
 }
 
 beforeEach(() => {
@@ -298,6 +312,27 @@ describe('the access to Google Drive after an hour', () => {
     expect(new URL(here.left.at(-1)!).searchParams.get('prompt')).toBe('none');
   });
 
+  it('that Google takes back at once is asked for once in ten minutes at most', async () => {
+    const { drive, here } = await expired();
+    // Google says who it is, and refuses the access at the files.
+    drive.onRequest = (kind) => (kind === 'about' || kind === 'google' ? null : refusal(401, 'authError'));
+    const before = here.left.length;
+    const redirects: number[] = [];
+    for (let minute = 0; minute < 30; minute += 1) {
+      await here.connection.look(safe, '');
+      if (here.connection.getState().phase === 'renewing') {
+        redirects.push(minute);
+        await here.letIn('jana');
+      }
+      await passTime(MINUTE);
+    }
+    expect(here.left.length - before).toBe(redirects.length);
+    expect(redirects.length).toBeLessThanOrEqual(3);
+    for (const [index, minute] of redirects.entries()) {
+      expect(minute - (redirects[index - 1] ?? -10)).toBeGreaterThanOrEqual(10);
+    }
+  });
+
   it('that the browser cannot keep after a click is said so, and the page does not leave again by itself', async () => {
     const { here } = await expired();
     here.storage.failingKeys.add(DRIVE_ACCESS_KEY);
@@ -379,6 +414,18 @@ describe('an access of another account', () => {
     here.online = false;
     expect(await here.connection.takeOtherAccount('')).toBe('offline');
     here.online = true;
+    expect(here.tab.sync.getState().email).toBe('jana@example.test');
+    await passTime(HOUR);
+    const before = here.left.length;
+    await here.connection.look(safe, '');
+    expect(here.left).toHaveLength(before);
+    expect(here.connection.getState().needsUser).toBe(true);
+  });
+
+  it('whose link the browser refused to note is not renewed by itself: the link is still with the first account', async () => {
+    const { here } = await other();
+    refuse('link', here);
+    await here.connection.takeOtherAccount('');
     expect(here.tab.sync.getState().email).toBe('jana@example.test');
     await passTime(HOUR);
     const before = here.left.length;
@@ -502,6 +549,47 @@ describe('disconnecting that the browser refuses', () => {
     const { here } = await refused();
     expect(await here.connection.disconnect()).toBe(true);
     expect(here.browser.records.link).toBeNull();
+  });
+});
+
+describe('disconnecting in another tab that did not get to forget the link', () => {
+  it('while Google says who signed in here leaves nothing that signs in by itself', async () => {
+    const { drive, here } = await expired();
+    await here.connection.connect('');
+    refuse('unlink', here);
+    drive.onRequest = (kind) => {
+      if (kind === 'about') disconnectElsewhere(here);
+      return null;
+    };
+    await here.letIn('jana');
+    drive.onRequest = null;
+    expect(here.browser.records.link).not.toBeNull();
+    const before = here.left.length;
+    await passTime(MINUTE);
+    await here.connection.look(safe, '');
+    expect(here.left).toHaveLength(before);
+    expect(here.connection.getState().needsUser).toBe(true);
+  });
+
+  it('while the file is looked at for the first time leaves nothing that signs in by itself', async () => {
+    const drive = new FakeDrive();
+    const here = await DriveComputer.open(drive, withInvoices('001'));
+    await here.connection.connect('');
+    refuse('unlink', here);
+    let looks = 0;
+    drive.onRequest = (kind) => {
+      if (kind === 'state' && (looks += 1) === 1) disconnectElsewhere(here);
+      return null;
+    };
+    await here.letIn('jana');
+    drive.onRequest = null;
+    expect(looks).toBeGreaterThan(0);
+    expect(here.browser.records.link).not.toBeNull();
+    const before = here.left.length;
+    await passTime(MINUTE);
+    await here.connection.look(safe, '');
+    expect(here.left).toHaveLength(before);
+    expect(here.connection.getState().needsUser).toBe(true);
   });
 });
 

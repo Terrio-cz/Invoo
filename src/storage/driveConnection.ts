@@ -231,8 +231,8 @@ export class DriveConnection {
 
   /**
    * Google let the user in: finds out who it is, and gives the engine the file, or the access to the one it has.
-   * The renewal asks Google for the account of the link, so it is switched on only here and in `open`, once the
-   * access held is known to be of that account, and off while it is of another.
+   * The renewal asks Google for the account of the link, so it is switched on only here and in `open`, through
+   * `renewAlone`, and off while the access is of another account.
    * `byUser`: after a click, so the page says that it is working; without one it stays as it is. `switchTo`: the
    * account the user chose instead of the one with the data.
    */
@@ -252,7 +252,7 @@ export class DriveConnection {
       }
       this.update({ other: null, needsUser: false });
       if (linked) {
-        automatic.switchOn();
+        await this.renewAlone(account);
         await sync.retry();
         return this.settled();
       }
@@ -270,13 +270,24 @@ export class DriveConnection {
     return outcome;
   }
 
+  /**
+   * Switches the renewal on when the link is of the account whose access is held. Both are looked at with nothing
+   * awaited before the note is made: a disconnection meanwhile, also one whose link the browser refused to forget, or
+   * a link it refused to write must not leave the browser signing in by itself.
+   */
+  private async renewAlone(account: DriveAccount): Promise<void> {
+    const { access, automatic } = this.deps;
+    const linked = await this.linkedFile();
+    if (linked?.accountId === account.id && access.tokenFor(account.id) !== null) automatic.switchOn();
+  }
+
   private async open(account: DriveAccount): Promise<ConnectOutcome> {
-    const { access, api, automatic, sync } = this.deps;
+    const { access, api, sync } = this.deps;
     const file = await openDriveFile(api, account);
     // Looked at when the link's turn comes: after a disconnection in another tab meanwhile it must not come back.
     const linked = await sync.connect(file, false, () => access.tokenFor(account.id) !== null);
     if (!linked) return 'cancelled';
-    automatic.switchOn();
+    await this.renewAlone(account);
     this.update({ other: null, needsUser: false });
     return this.settled();
   }

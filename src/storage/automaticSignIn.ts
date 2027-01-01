@@ -15,8 +15,6 @@ interface Memory {
   refusedAt: number | null;
 }
 
-const FRESH: Memory = { off: false, triedAt: null, refusedAt: null };
-
 export interface AutomaticSignInDeps extends SignInDeps {
   access: DriveAccess;
   fetch: (url: string, init: RequestInit) => Promise<Response>;
@@ -91,9 +89,12 @@ export class AutomaticSignIn {
     return true;
   }
 
-  /** The access held is of the account of the link: from now on it is renewed without the user. */
+  /**
+   * The access held is of the account of the link: from now on it is renewed without the user. When the last attempt
+   * was stays: an access Google takes back at once must not send the browser there again and again.
+   */
   switchOn(): void {
-    this.remember(FRESH);
+    this.remember({ off: false, refusedAt: null });
   }
 
   switchOff(): void {
