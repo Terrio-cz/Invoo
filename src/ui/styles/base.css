@@ -415,11 +415,6 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
-.input--mono {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-}
-
 .textarea {
   min-height: 104px;
   padding: 12px 14px;
@@ -1264,36 +1259,17 @@ select.input {
   pointer-events: none;
 }
 
-/* Page heading and column of the pages that stand on cards. */
+/* The column of the pages that stand on cards. */
 .page {
   display: flex;
   flex-direction: column;
   gap: 24px;
   padding-block: 28px 56px;
 }
-.page__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-}
-.page__head h1 {
-  overflow-wrap: anywhere;
-  font-size: clamp(32px, 4.4vw, 48px);
-}
-.page__lead {
-  margin-top: 6px;
-  color: var(--text-2);
-}
-
 @media (max-width: 760px) {
   .page {
     gap: 18px;
     padding-top: 16px;
-  }
-  .page__head > .btn {
-    width: 100%;
   }
 }
 
