@@ -85,15 +85,16 @@ export function beginSignIn(
 ): string | null {
   const pending: PendingSignIn = { state: deps.newState(), mode, at: deps.now(), returnTo, switchTo };
   if (!writeStoredRecord(deps.storage, KEY, pending)) return null;
-  const again = email === null ? 'consent select_account' : 'consent';
   const query = new URLSearchParams({
     client_id: deps.clientId,
     redirect_uri: deps.appUrl,
     response_type: 'token',
     scope: DRIVE_SCOPE,
     state: pending.state,
-    prompt: mode === 'auto' ? 'none' : again,
   });
+  // No consent is asked for: Google shows it by itself when the access is missing or was taken back.
+  if (mode === 'auto') query.set('prompt', 'none');
+  else if (email === null) query.set('prompt', 'select_account');
   if (email !== null) query.set('login_hint', email);
   return `${SIGN_IN_URL}?${query}`;
 }

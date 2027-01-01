@@ -78,7 +78,7 @@ po návratu hned uklidí a výsledek by nebyl vidět.
 2. Otevři první adresu, přihlas se a povol přístup:
 
    ```text
-   https://accounts.google.com/o/oauth2/v2/auth?client_id=CLIENT_ID&redirect_uri=https%3A%2F%2Fterrio-cz.github.io%2FInvoo%2F&response_type=token&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file&state=zkouska&prompt=consent
+   https://accounts.google.com/o/oauth2/v2/auth?client_id=CLIENT_ID&redirect_uri=https%3A%2F%2Fterrio-cz.github.io%2FInvoo%2F&response_type=token&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file&state=zkouska&prompt=select_account
    ```
 
 3. Ve stejném prohlížeči otevři druhou adresu:
