@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { defaultAppearance } from '../domain/invoiceAppearance';
 import { logoUrl, TOO_MANY_LOGOS } from '../domain/logos';
 import { ID_TAKEN, MARK_GONE } from '../domain/records';
+import { creditRequest, type CreditRequest } from '../domain/creditNote';
+import { incomeSummary } from '../domain/incomeSummary';
+import type { Invoice } from '../domain/invoice';
 import { createBlankInvoice } from '../domain/newInvoice';
 import { fullLogoData, printedLogos } from '../test/fullLogoData';
-import { FIXTURE_LOGO, fixtureInvoice, fixtureLogo, fixtureProfile } from '../test/invoiceFixture';
+import { FIXTURE_LOGO, fixtureInvoice, fixtureItem, fixtureLogo, fixtureProfile } from '../test/invoiceFixture';
 import { emptyAppData, type AppData } from './appData';
 import { parseAppData } from './appDataSchema';
 import { appReducer, applyAppAction, INVOICE_GONE, type AppAction } from './appReducer';
@@ -263,5 +266,157 @@ describe('logos the invoices print, with every logo slot taken', () => {
     const saved = appReducer(without, { type: 'supplier/save', supplier: fixtureProfile(), logo: fixtureLogo(21) });
     expect(printedLogos(saved)).toEqual(others);
     expect(profileLogo(saved)).toBe(fixtureLogo(21));
+  });
+});
+
+describe('credit notes', () => {
+  const NOW = '2027-01-05T10:00:00Z';
+  const ID = '2026-09-001';
+  const CREDIT = 'd2027-001';
+  const original = fixtureInvoice({ items: [fixtureItem('Práce', '1', 100_000)] });
+  const stored = (invoice: Partial<Invoice> = {}): AppData => ({
+    ...emptyAppData(),
+    invoices: [{ ...original, ...invoice }],
+  });
+  const PART: CreditRequest['amounts'] = [{ treatment: 0, baseCents: 40_000 }];
+  const issue = (data: AppData, amounts: CreditRequest['amounts'], expectedTotalCents: number): AppAction => ({
+    type: 'creditNote/issue',
+    request: {
+      ...creditRequest(
+        data.invoices.find(({ id }) => id === ID)!,
+        data,
+        '2027-01-05',
+      ),
+      amounts,
+    },
+    expectedTotalCents,
+    now: NOW,
+  });
+  const credited = (invoice: Partial<Invoice> = {}) => {
+    const data = stored(invoice);
+    return appReducer(data, issue(data, PART, -40_000));
+  };
+  const PAID = { paid: true, paidAt: '2026-09-10' };
+  const find = (data: AppData, id: string) => data.invoices.find((invoice) => invoice.id === id);
+
+  it('are added to data that loads again, without touching saved customers and items', () => {
+    const data = saved();
+    const next = appReducer(data, issue(data, 'rest', -800_000));
+    expect(next.invoices.map(({ number }) => number)).toEqual(['D2027-001', '2026-09-001']);
+    expect([next.customers, next.items]).toEqual([data.customers, data.items]);
+    expect(parseAppData(JSON.stringify(next))).toEqual(next);
+  });
+
+  it('are refused when another tab changed the invoice since the preview', () => {
+    const action = issue(stored(), 'rest', -100_000);
+    const changed = stored({ items: [fixtureItem('Práce', '1', 90_000)] });
+    const applied = applyAppAction(changed, action);
+    expect(applied.data).toBe(changed);
+    expect(applied.problem).toBe('Faktura se mezitím změnila, zkontroluj dobropis znovu.');
+  });
+
+  it('are refused when another tab credited the same invoice first', () => {
+    const data = stored();
+    const action = issue(data, 'rest', -100_000);
+    const first = appReducer(data, action);
+    const applied = applyAppAction(first, action);
+    expect(applied.data).toBe(first);
+    expect(applied.problem).toBe('Na faktuře už nic nezbývá, dobropisy ji zrušily celou.');
+  });
+
+  it.each<[string, AppAction, string]>([
+    [
+      'an edit',
+      { type: 'invoice/save', invoice: { ...original, note: 'Jinak' }, now: NOW, create: false },
+      'Faktura má dobropis, proto ji nejde upravit. Nejdřív smaž dobropis D2027-001.',
+    ],
+    [
+      'a delete',
+      { type: 'invoice/delete', id: ID },
+      'Faktura má dobropis, proto ji nejde smazat. Nejdřív smaž dobropis D2027-001.',
+    ],
+  ])('lock their invoice against %s until they are deleted', (_, action, problem) => {
+    const data = credited();
+    const refused = applyAppAction(data, action);
+    expect(refused.data).toBe(data);
+    expect(refused.problem).toBe(problem);
+    const free = appReducer(data, { type: 'invoice/delete', id: CREDIT });
+    expect(free.invoices).toHaveLength(1);
+    expect(applyAppAction(free, action).problem).toBeNull();
+  });
+
+  it.each<[string, Partial<Invoice>]>([
+    ['edited', {}],
+    ['turned into an invoice', { creditOf: undefined }],
+  ])('cannot be %s by a save', (_, change) => {
+    const data = credited();
+    const invoice = { ...find(data, CREDIT)!, ...change };
+    const applied = applyAppAction(data, { type: 'invoice/save', invoice, now: NOW, create: false });
+    expect(applied.data).toBe(data);
+    expect(applied.problem).toBe('Vystavený dobropis nejde upravit. Smaž ho a vystav nový.');
+  });
+
+  it('of an unpaid invoice are settled with it, on every day it is given', () => {
+    const paid = appReducer(credited(), { type: 'invoice/setPaid', id: ID, paidAt: '2027-01-05' });
+    expect(incomeSummary(paid.invoices, '', 2027).counted.cents).toBe(60_000);
+    const earlier = appReducer(paid, {
+      type: 'invoice/correctMarkDate',
+      id: ID,
+      mark: 'paid',
+      date: '2026-12-31',
+      today: '2027-01-05',
+    });
+    expect(incomeSummary(earlier.invoices, '', 2026).counted.cents).toBe(60_000);
+    expect(incomeSummary(earlier.invoices, '', 2027).counted.cents).toBe(0);
+    const unpaid = appReducer(earlier, { type: 'invoice/setPaid', id: ID, paidAt: null });
+    expect(find(unpaid, CREDIT)).toMatchObject({ paid: false, paidAt: null });
+  });
+
+  it('of a paid invoice have their own day the money went back', () => {
+    const data = appReducer(credited(PAID), { type: 'invoice/setPaid', id: CREDIT, paidAt: '2027-01-10' });
+    expect(incomeSummary(data.invoices, '', 2026).counted.cents).toBe(100_000);
+    expect(incomeSummary(data.invoices, '', 2027).counted.cents).toBe(-40_000);
+    const moved = appReducer(data, {
+      type: 'invoice/correctMarkDate',
+      id: ID,
+      mark: 'paid',
+      date: '2026-09-12',
+      today: '2027-01-10',
+    });
+    expect(find(moved, CREDIT)?.paidAt).toBe('2027-01-10');
+  });
+
+  const FOLLOWS = 'Tenhle dobropis jen snižuje, kolik zbývá zaplatit. Zaplacení označ u faktury 2026-09-001.';
+
+  it.each<[string, Partial<Invoice>, AppAction, string]>([
+    [
+      'marking the credit of an unpaid invoice paid by itself',
+      {},
+      { type: 'invoice/setPaid', id: CREDIT, paidAt: '2027-01-05' },
+      FOLLOWS,
+    ],
+    [
+      'moving the paid date of a credit that follows its invoice',
+      {},
+      { type: 'invoice/correctMarkDate', id: CREDIT, mark: 'paid', date: '2027-01-04', today: '2027-01-05' },
+      FOLLOWS,
+    ],
+    [
+      'marking an invoice unpaid while its money goes back',
+      PAID,
+      { type: 'invoice/setPaid', id: ID, paidAt: null },
+      'Za tuhle fakturu vracíš peníze, proto musí zůstat zaplacená. Nejdřív smaž dobropis D2027-001, pak zaplacení zruš.',
+    ],
+    [
+      'a reminder of a credit note',
+      PAID,
+      { type: 'invoice/setReminded', id: CREDIT, remindedAt: '2027-01-05' },
+      'U dobropisu není co upomínat, zákazník podle něj nic neplatí.',
+    ],
+  ])('refuse %s', (_, invoice, action, problem) => {
+    const data = credited(invoice);
+    const applied = applyAppAction(data, action);
+    expect(applied.data).toBe(data);
+    expect(applied.problem).toBe(problem);
   });
 });
