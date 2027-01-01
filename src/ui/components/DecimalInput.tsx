@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { onEnter } from '../onEnter';
 
 interface DecimalInputProps<T> {
   id: string;
@@ -10,6 +11,10 @@ interface DecimalInputProps<T> {
   onCommit: (value: T) => void;
   /** Czech message shown while the text does not parse. */
   invalidHint: string;
+  placeholder?: string;
+  /** Enter in a valid field leads on. */
+  onNext?: () => void;
+  'aria-label'?: string;
   'aria-describedby'?: string;
   /** The number parses but does not fit the form, as Field says for its control. */
   'aria-invalid'?: boolean;
@@ -21,7 +26,7 @@ interface DecimalInputProps<T> {
  * text is invalid the input carries data-invalid-number, which the editor checks before it saves.
  */
 export function DecimalInput<T>(props: DecimalInputProps<T>) {
-  const { id, value, format, parse, onCommit, invalidHint } = props;
+  const { id, value, format, parse, onCommit, onNext, invalidHint } = props;
   const [text, setText] = useState(() => format(value));
   const [committed, setCommitted] = useState(value);
   if (committed !== value) {
@@ -40,6 +45,8 @@ export function DecimalInput<T>(props: DecimalInputProps<T>) {
         inputMode="decimal"
         autoComplete="off"
         value={text}
+        placeholder={props.placeholder}
+        aria-label={props['aria-label']}
         aria-invalid={invalid || props['aria-invalid'] === true}
         data-invalid-number={invalid ? '' : undefined}
         aria-describedby={describedBy || undefined}
@@ -52,6 +59,7 @@ export function DecimalInput<T>(props: DecimalInputProps<T>) {
             onCommit(parsed);
           }
         }}
+        onKeyDown={onNext && !invalid ? (event) => onEnter(event, onNext) : undefined}
         onBlur={() => {
           if (!invalid) setText(format(committed));
         }}

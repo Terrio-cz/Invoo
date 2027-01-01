@@ -1,11 +1,15 @@
+import { useRef, type ReactNode } from 'react';
 import type { CatalogItem, Party, VatTreatment } from '../../domain/invoice';
 import { centsToInput } from '../../domain/money';
 import { vatLabel } from '../../domain/vatTreatment';
+import { useFocusAfterRemoval } from '../useFocusAfterRemoval';
 import { IconPlus, IconTrash } from './Icons';
 
 interface SavedRecordsProps {
   customers: Party[];
   items: CatalogItem[];
+  /** What is asked about a new invoice for one of the customers; shown in that customer's row. */
+  asked?: { customer: Party; question: ReactNode } | null;
   onNewInvoice: (customer: Party) => void;
   onDeleteCustomer: (customer: Party) => void;
   onDeleteItem: (item: CatalogItem) => void;
@@ -16,19 +20,51 @@ function vatText(treatment: VatTreatment): string {
   return treatment === 'reverseCharge' ? ` · ${vatLabel(treatment)}` : ` · DPH ${vatLabel(treatment)}`;
 }
 
+/**
+ * Keeps the focus in a list of saved records when a bin takes its own row away: on the bin that moved into its place,
+ * after the last row on the heading of the list.
+ */
+function useFocusAfterBin() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const removedAt = useRef(0);
+  const onClick = useFocusAfterRemoval(() => {
+    const bins = heading.current?.parentElement?.querySelectorAll<HTMLElement>('.icon-btn');
+    (bins?.[removedAt.current] ?? heading.current)?.focus();
+  });
+  const mark = (index: number) => {
+    removedAt.current = index;
+  };
+  return [heading, onClick, mark] as const;
+}
+
 /** The customers and items remembered from saved invoices, with a way to remove them. */
-export function SavedRecords({ customers, items, onNewInvoice, onDeleteCustomer, onDeleteItem }: SavedRecordsProps) {
+export function SavedRecords({
+  customers,
+  items,
+  asked = null,
+  onNewInvoice,
+  onDeleteCustomer,
+  onDeleteItem,
+}: SavedRecordsProps) {
+  const [customerHeading, onCustomerClick, markCustomer] = useFocusAfterBin();
+  const [itemHeading, onItemClick, markItem] = useFocusAfterBin();
   return (
     <>
-      <section className="card saved" aria-labelledby="saved-customers">
-        <h2 className="card__title" id="saved-customers">
+      <section
+        className="card saved"
+        id="sekce-ulozene"
+        tabIndex={-1}
+        aria-labelledby="saved-customers"
+        onClick={onCustomerClick}
+      >
+        <h2 className="card__title" id="saved-customers" ref={customerHeading} tabIndex={-1}>
           Uložení odběratelé
         </h2>
         {customers.length === 0 ? (
           <p className="field__hint">Odběratel se uloží sám, když uložíš fakturu.</p>
         ) : (
           <ul className="saved__list">
-            {customers.map((customer) => (
+            {customers.map((customer, index) => (
               <li key={`${customer.ico}-${customer.name}`} className="saved__row">
                 <div className="saved__text">
                   <strong>{customer.name}</strong>
@@ -43,25 +79,31 @@ export function SavedRecords({ customers, items, onNewInvoice, onDeleteCustomer,
                   className="icon-btn"
                   aria-label={`Smazat odběratele ${customer.name}`}
                   title="Smazat"
-                  onClick={() => onDeleteCustomer(customer)}
+                  onClick={() => {
+                    markCustomer(index);
+                    onDeleteCustomer(customer);
+                  }}
                 >
                   <IconTrash />
                 </button>
+                {asked && asked.customer.ico === customer.ico && asked.customer.name === customer.name
+                  ? asked.question
+                  : null}
               </li>
             ))}
           </ul>
         )}
       </section>
 
-      <section className="card saved" aria-labelledby="saved-items">
-        <h2 className="card__title" id="saved-items">
+      <section className="card saved" aria-labelledby="saved-items" onClick={onItemClick}>
+        <h2 className="card__title" id="saved-items" ref={itemHeading} tabIndex={-1}>
           Uložené položky
         </h2>
         {items.length === 0 ? (
           <p className="field__hint">Položky se uloží samy, když uložíš fakturu. V editoru je pak nabídne popis.</p>
         ) : (
           <ul className="saved__list">
-            {items.map((item) => (
+            {items.map((item, index) => (
               <li key={item.description} className="saved__row">
                 <div className="saved__text">
                   <strong>{item.description}</strong>
@@ -75,7 +117,10 @@ export function SavedRecords({ customers, items, onNewInvoice, onDeleteCustomer,
                   className="icon-btn"
                   aria-label={`Smazat položku ${item.description}`}
                   title="Smazat"
-                  onClick={() => onDeleteItem(item)}
+                  onClick={() => {
+                    markItem(index);
+                    onDeleteItem(item);
+                  }}
                 >
                   <IconTrash />
                 </button>

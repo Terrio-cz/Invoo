@@ -1,7 +1,7 @@
 /* An in-flow strip at the top of the page: it pushes the page down and so never covers toasts or actions. */
 .update-prompt {
   background: var(--ink);
-  color: var(--on-dark);
+  color: var(--on-ink);
 }
 
 .update-prompt__inner {
@@ -23,7 +23,7 @@
 
 .update-prompt__text strong {
   margin-right: 6px;
-  color: var(--surface);
+  color: var(--white);
 }
 
 .update-prompt__actions {
@@ -34,12 +34,16 @@
 
 .update-prompt__later {
   background: transparent;
-  border-color: var(--muted-on-dark);
-  color: var(--on-dark);
+  border-color: var(--muted-on-ink);
+  color: var(--on-ink);
 }
 
 .update-prompt__later:hover {
   background: var(--ink-3);
+}
+
+.update-prompt :focus-visible {
+  outline-color: var(--white);
 }
 
 @media print {

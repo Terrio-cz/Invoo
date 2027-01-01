@@ -23,9 +23,9 @@ describe('PaymentStats', () => {
   it('shows the figures in a captioned table with column and row headers', () => {
     const html = render([paid('Acme', '2026-09-11'), paid('Acme', '2026-09-16')]);
     expect(html).toContain('<caption id="payment-stats-caption">Platby podle odběratelů</caption>');
-    expect(html).toContain('<th scope="col">Odběratel</th>');
-    expect(html).toContain('<th scope="row">Acme</th>');
-    expect(html).toContain('<td class="num">12,5 dne</td>');
+    expect(html).toContain('<th scope="col" role="columnheader">Odběratel</th>');
+    expect(html).toContain('<th scope="row" role="rowheader">Acme</th>');
+    expect(html).toContain('<td role="cell" class="num">12,5 dne</td>');
     expect(html).toContain('50 % (1 z 2)');
   });
 

@@ -64,7 +64,7 @@ export function DriveQuestion({ local, onDrive, sync }: DriveQuestionProps) {
     <>
       <ul className="drive-choices" ref={choices} tabIndex={-1} aria-label="Faktury na výběr">
         {order.map((source) => (
-          <li key={source} className="drive-choice">
+          <li key={source} className={`drive-choice${source === recommended ? ' drive-choice--recommended' : ''}`}>
             <p id={`${id}-${source}`} className="drive-choice__title">
               {TITLES[source]}
             </p>

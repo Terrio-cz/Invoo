@@ -19,8 +19,8 @@ import {
 
 function RateTable({ group }: { group: VatGroup }) {
   return (
-    <div className="vat-summary__scroll" role="region" aria-labelledby="vs-rates" tabIndex={0}>
-      <h3 className="stats-panel__subtitle" id="vs-rates">
+    <div className="yearly__scroll" role="region" aria-labelledby="vs-rates" tabIndex={0}>
+      <h3 className="yearly__subtitle" id="vs-rates">
         Součty podle sazeb
       </h3>
       <table role="table">
@@ -40,25 +40,25 @@ function RateTable({ group }: { group: VatGroup }) {
         <tbody role="rowgroup">
           {group.rows.map(({ treatment, baseCents, vatCents }) => (
             <tr key={treatment} role="row">
-              <td role="cell" className="vat-summary__label">
+              <td role="cell" className="yearly__label">
                 {vatRowLabel(treatment)}
               </td>
-              <td role="cell" className="num vat-summary__base">
+              <td role="cell" className="num yearly__base">
                 {formatCzk(baseCents)}
               </td>
-              <td role="cell" className="num vat-summary__vat">
+              <td role="cell" className="num yearly__vat">
                 {vatCents === null ? '–' : formatCzk(vatCents)}
               </td>
             </tr>
           ))}
-          <tr role="row" className="vat-summary__total">
-            <td role="cell" className="vat-summary__label">
+          <tr role="row" className="yearly__total">
+            <td role="cell" className="yearly__label">
               Celkem
             </td>
-            <td role="cell" className="num vat-summary__base">
+            <td role="cell" className="num yearly__base">
               {formatCzk(group.baseCents)}
             </td>
-            <td role="cell" className="num vat-summary__vat">
+            <td role="cell" className="num yearly__vat">
               {formatCzk(group.vatCents)}
             </td>
           </tr>
@@ -70,8 +70,8 @@ function RateTable({ group }: { group: VatGroup }) {
 
 function InvoiceTable({ titleId, title, entries }: { titleId: string; title: string; entries: VatEntry[] }) {
   return (
-    <div className="vat-summary__scroll" role="region" aria-labelledby={titleId} tabIndex={0}>
-      <h3 className="stats-panel__subtitle" id={titleId}>
+    <div className="yearly__scroll" role="region" aria-labelledby={titleId} tabIndex={0}>
+      <h3 className="yearly__subtitle" id={titleId}>
         {title}
       </h3>
       <table role="table">
@@ -97,19 +97,19 @@ function InvoiceTable({ titleId, title, entries }: { titleId: string; title: str
         <tbody role="rowgroup">
           {entries.map(({ invoice, totals, baseCents }) => (
             <tr key={invoice.id} role="row">
-              <td role="cell" className="vat-summary__date">
+              <td role="cell" className="yearly__date">
                 {formatCzechDate(invoice.taxableSupplyDate) || '–'}
               </td>
-              <td role="cell" className="vat-summary__number">
+              <td role="cell" className="yearly__number">
                 <a href={toHash({ name: 'faktura', id: invoice.id })}>{invoice.number}</a>
               </td>
-              <td role="cell" className="vat-summary__customer">
+              <td role="cell" className="yearly__customer">
                 {invoice.customer.name}
               </td>
-              <td role="cell" className="num vat-summary__base">
+              <td role="cell" className="num yearly__base">
                 {formatCzk(baseCents)}
               </td>
-              <td role="cell" className="num vat-summary__vat">
+              <td role="cell" className="num yearly__vat">
                 {formatCzk(totals.vatCents)}
               </td>
             </tr>
@@ -138,7 +138,7 @@ export function VatReport({ summary, profile, profileSaved, today }: VatReportPr
     .join(', ');
 
   return (
-    <div className="vat-summary__report">
+    <div className="yearly__report">
       <h2 className="card__title">{vatSummaryTitle(period)}</h2>
       <p>
         {supplier && `${supplier} · `}Stav k {formatCzechDate(today)}
@@ -175,7 +175,7 @@ export function VatReport({ summary, profile, profileSaved, today }: VatReportPr
         </>
       )}
       {nonPayerCount > 0 && <p>{nonPayerText(nonPayerCount)}</p>}
-      <p className="vat-summary__note">{VAT_NOTE}</p>
+      <p className="yearly__note">{VAT_NOTE}</p>
     </div>
   );
 }

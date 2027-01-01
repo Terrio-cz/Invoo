@@ -1,0 +1,480 @@
+/* The invoice paper keeps its own look: the tokens of the app never reach it. */
+.paper-wrap {
+  --ink: #111413;
+  --paper: #f1f2ee;
+  --paper-2: #e7e9e3;
+  --line: #d6d9d1;
+  --line-strong: #b9beb5;
+  --text: #111413;
+  --text-2: #3b413e;
+  --muted: #636a66;
+  --accent: #ff5b1f;
+  --accent-text: #b83b0b;
+  --ok-ink: #14532d;
+  --font-display: 'Baloo 2 Variable', ui-rounded, system-ui, sans-serif;
+  --font-body: 'Nunito Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --shadow: 0 1px 2px rgb(17 20 19 / 0.12), 0 24px 48px -12px rgb(17 20 19 / 0.28);
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-stretch: normal;
+  letter-spacing: normal;
+  font-synthesis: weight style small-caps;
+}
+:where(.paper) :is(h2, h3) {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-stretch: normal;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+}
+/* ---------- Papír faktury (A4) ----------
+   Všechny rozměry jsou v em. Velikost písma se odvozuje od šířky rámu (cqw),
+   takže se faktura zmenšuje jako celek. 1em = 10 px při šířce 794 px (A4 na 96 dpi). */
+
+.paper-wrap {
+  container-type: inline-size;
+  width: 100%;
+}
+
+.paper {
+  display: flex;
+  flex-direction: column;
+  gap: 2.4em;
+  min-height: 141.4cqw;
+  padding: 5.6em 5.6em 4em;
+  border-radius: 0.8em;
+  background: #fff;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-size: 1.26cqw;
+  line-height: 1.45;
+}
+
+.paper > *,
+.paper__end > * {
+  font-size: 1.3em;
+}
+
+/* Only a wrapper: its sections are sized and spaced like the paper's own, the footer still sits at the bottom. */
+.paper > .paper__end {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  gap: inherit;
+  font-size: 1em;
+}
+
+.paper__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2em;
+}
+
+.paper__title {
+  font-size: 3.2em;
+  line-height: 1;
+}
+
+.paper__kind {
+  margin-top: 0.4em;
+  color: var(--muted);
+}
+
+.paper__number {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.paper__number span,
+.paper__meta span,
+.paper__parties h3 {
+  font-family: var(--font-body);
+  font-size: 0.86em;
+  font-weight: 800;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.paper__number strong {
+  font-size: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.paper__parties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.4em;
+}
+
+.paper__parties > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.paper__parties h3 {
+  margin-bottom: 0.3em;
+}
+
+.paper__parties strong {
+  font-size: 1.15em;
+}
+
+.paper .is-empty,
+.paper .is-empty strong {
+  color: var(--line-strong);
+}
+
+.paper__meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1em;
+  padding: 1.2em 1.4em;
+  border-radius: 1em;
+  background: var(--paper);
+}
+
+.paper__meta div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.paper__meta strong {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.paper__items {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.paper__items th {
+  padding: 0 0 0.6em;
+  font-size: 0.86em;
+  font-weight: 800;
+  text-align: left;
+  color: var(--muted);
+}
+
+.paper__items th.num,
+.paper__items td.num {
+  padding-left: 1em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.paper__items td {
+  padding: 0.75em 0;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.paper__totals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1em;
+}
+
+.paper__sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2em;
+  width: 100%;
+  padding: 0.9em 1.4em;
+  border-radius: 1em;
+  /* A chosen accent (see paperAppearance.ts) with black or white text, whichever reads better on it. */
+  background: var(--paper-accent, var(--accent));
+  color: var(--paper-on-accent, var(--ink));
+  font-weight: 800;
+}
+
+.paper__sum strong {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.9em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.paper__pay {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4em;
+}
+
+.paper__qr {
+  display: flex;
+  align-items: center;
+  gap: 1.6em;
+}
+
+.paper__qr > div:last-child {
+  display: flex;
+  flex-direction: column;
+}
+
+.paper__iban {
+  margin-top: 0.4em;
+  font-size: 0.9em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.qr {
+  position: relative;
+  flex-shrink: 0;
+  width: 9.4em;
+  height: 9.4em;
+  padding: 0.5em;
+  border: 1px solid var(--line);
+  border-radius: 0.6em;
+  background: #fff;
+}
+
+.qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: var(--ink);
+}
+
+.paper__note {
+  white-space: pre-line;
+  color: var(--text-2);
+}
+
+.paper__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6em 2em;
+  margin-top: auto;
+  padding-top: 1.2em;
+  border-top: 1px solid var(--line);
+  font-size: 1.05em;
+  color: var(--muted);
+}
+
+.paper__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.paper .paper__brand .eyes {
+  --eye: 1em !important;
+}
+
+.paper__head,
+.paper__stamp {
+  order: -1;
+}
+
+/* A row of its own in the flow, right under the header: a header or a name of any height never runs under it. */
+.paper__stamp {
+  align-self: flex-end;
+  margin: -0.6em 1em -0.6em 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.5em 1.1em;
+  border: 0.18em solid var(--ok-ink);
+  border-radius: 99em;
+  color: var(--ok-ink);
+  font-weight: 800;
+  transform: rotate(-6deg);
+}
+
+.paper .paper__stamp .eyes {
+  --eye: 1.3em !important;
+}
+
+/* The supplier's logo next to the title; never taller than the title block, so the header keeps its height. */
+.paper__heading {
+  display: flex;
+  align-items: center;
+  gap: 1.4em;
+  min-width: 0;
+}
+
+.paper__logo {
+  display: block;
+  flex-shrink: 1;
+  width: auto;
+  height: auto;
+  max-width: 18em;
+  max-height: 4em;
+  object-fit: contain;
+}
+
+/* ---------- Šablony faktury ----------
+   Invoo is the base above. The other templates only recolour and tighten it: every spacing stays at most the Invoo
+   one, so whatever fits one A4 page in Invoo fits in each of them. The printed data is the same in all three. */
+
+/* Klasik: sober black and white, lines instead of fills; it ignores the accent. */
+.paper[data-template='klasik'] {
+  color: #000;
+}
+
+.paper[data-template='klasik'] .paper__title,
+.paper[data-template='minimal'] .paper__title {
+  font-family: var(--font-body);
+  font-size: 2.6em;
+}
+
+.paper[data-template='klasik'] .paper__title {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.paper[data-template='klasik'] .paper__kind,
+.paper[data-template='klasik'] .paper__number span,
+.paper[data-template='klasik'] .paper__meta span,
+.paper[data-template='klasik'] .paper__parties h3,
+.paper[data-template='klasik'] .paper__items th,
+.paper[data-template='klasik'] .paper__vat th,
+.paper[data-template='klasik'] .paper__iban,
+.paper[data-template='klasik'] .paper__note,
+.paper[data-template='klasik'] .paper__foot {
+  color: #000;
+}
+
+.paper[data-template='klasik'] .paper__meta {
+  padding: 0.7em 0;
+  border-top: 1px solid #000;
+  border-bottom: 1px solid #000;
+  border-radius: 0;
+  background: none;
+}
+
+.paper[data-template='klasik'] .paper__items th {
+  border-bottom: 1px solid #000;
+}
+
+.paper[data-template='klasik'] .paper__items td {
+  border-top-color: #9a9a9a;
+}
+
+.paper[data-template='klasik'] .paper__sum {
+  padding: 0.5em 0;
+  border-top: 2px solid #000;
+  border-bottom: 2px solid #000;
+  border-radius: 0;
+  background: none;
+  color: #000;
+}
+
+.paper[data-template='klasik'] .paper__sum strong {
+  font-family: var(--font-body);
+  font-weight: 800;
+}
+
+.paper[data-template='klasik'] .paper__vat tfoot th,
+.paper[data-template='klasik'] .paper__vat tfoot td,
+.paper[data-template='klasik'] .paper__foot {
+  border-top-color: #000;
+}
+
+.paper[data-template='klasik'] .qr {
+  border-color: #000;
+  border-radius: 0;
+}
+
+.paper[data-template='klasik'] .qr svg {
+  fill: #000;
+}
+
+.paper[data-template='klasik'] .paper__logo {
+  filter: grayscale(1);
+}
+
+/* Paid stays visible in every template; outside Invoo the stamp is neutral and has no eyes. */
+.paper[data-template='klasik'] .paper__stamp,
+.paper[data-template='minimal'] .paper__stamp {
+  border-color: currentcolor;
+  color: #000;
+}
+
+.paper[data-template='klasik'] .paper__stamp {
+  border-radius: 0.2em;
+  transform: none;
+}
+
+/* Minimal: white space and hairlines; the accent, if any, is the rule above the total. */
+.paper[data-template='minimal'] .paper__title {
+  font-weight: 700;
+}
+
+.paper[data-template='minimal'] .paper__meta {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.paper[data-template='minimal'] .paper__items td,
+.paper[data-template='minimal'] .paper__vat tfoot th,
+.paper[data-template='minimal'] .paper__vat tfoot td,
+.paper[data-template='minimal'] .paper__foot {
+  border-top-color: var(--paper-2);
+}
+
+.paper[data-template='minimal'] .paper__sum {
+  padding: 0.6em 0 0;
+  border-top: 0.25em solid var(--paper-accent, var(--ink));
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+}
+
+.paper[data-template='minimal'] .qr {
+  border-color: var(--paper-2);
+}
+
+/* Plátce DPH má v hlavičce faktury navíc DUZP. */
+.paper__meta--payer {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.paper__vat {
+  min-width: 52%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.paper__vat th {
+  font-weight: 800;
+  text-align: left;
+  color: var(--muted);
+}
+
+.paper__vat th,
+.paper__vat td {
+  padding: 0.2em 0;
+}
+
+.paper__vat .num {
+  padding-left: 1.6em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.paper__vat tfoot th,
+.paper__vat tfoot td {
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.paper__qr-why {
+  margin-top: 0.4em;
+  color: var(--accent-text);
+  font-weight: 700;
+}

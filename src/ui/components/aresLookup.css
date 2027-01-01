@@ -1,6 +1,6 @@
-/* The button is as high as the IČO input beside it: both are 48px in app.css. */
+/* The button is as high as the IČO input beside it. */
 .ares-lookup .btn {
-  padding: 0 14px;
+  min-height: 50px;
 }
 
 .ares-lookup .btn[aria-disabled='true'] {
@@ -10,8 +10,8 @@
 
 .ares-lookup__status {
   color: var(--text-2);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   line-height: 1.4;
 }
 
