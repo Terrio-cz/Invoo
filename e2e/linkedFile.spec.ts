@@ -30,6 +30,14 @@ function readLinked(page: Page): Promise<string> {
   }, FILE);
 }
 
+/**
+ * Waits until the file holds this. The browser swaps the file when the app closes its writing, so a read at that moment
+ * throws, which `expect.poll` would not repeat.
+ */
+function expectLinked(page: Page, part: string): Promise<void> {
+  return expect(async () => expect(await readLinked(page)).toContain(part)).toPass({ timeout: 10_000 });
+}
+
 function writeLinked(page: Page, content: string): Promise<void> {
   return page.evaluate(
     async ([name, text]) => {
@@ -86,7 +94,7 @@ test('a linked file gets a saved invoice and brings one from another computer on
   await saveSupplier(page);
   await linkNewFile(page);
   await createInvoice(page);
-  await expect.poll(() => readLinked(page)).toContain('"number":"2026-09-001"');
+  await expectLinked(page, '"number":"2026-09-001"');
 
   await changeElsewhere(page, (data) => {
     data.invoices[0]!.customer.name = 'Odběratel z druhého počítače';
@@ -160,7 +168,7 @@ test('an invoice open for editing in one tab holds back newer data in all tabs u
   await saveSupplier(page);
   await linkNewFile(page);
   await createInvoice(page);
-  await expect.poll(() => readLinked(page)).toContain('"number":"2026-09-001"');
+  await expectLinked(page, '"number":"2026-09-001"');
   const other = await context.newPage();
   await other.goto('./#nastaveni');
   await expect(card(other)).toContainText('Naposledy uloženo');
@@ -229,7 +237,7 @@ test('an open date form on the invoice detail makes newer data wait until it is 
   await linkNewFile(page);
   await createInvoice(page);
   await detailPage.markPaid(page).click();
-  await expect.poll(() => readLinked(page)).toContain('"paidAt":"2026-09-02"');
+  await expectLinked(page, '"paidAt":"2026-09-02"');
   await detailPage.changePaidDate(page).click();
   await changeElsewhere(page, (data) => {
     data.invoices[0]!.customer.name = 'Odběratel z druhého počítače';
@@ -248,7 +256,7 @@ test('a date form whose invoice another tab deleted does not keep newer data wai
   await linkNewFile(page);
   await createInvoice(page);
   await detailPage.markPaid(page).click();
-  await expect.poll(() => readLinked(page)).toContain('"paidAt":"2026-09-02"');
+  await expectLinked(page, '"paidAt":"2026-09-02"');
   await detailPage.changePaidDate(page).click();
 
   const other = await context.newPage();
@@ -256,7 +264,7 @@ test('a date form whose invoice another tab deleted does not keep newer data wai
   other.on('dialog', (dialog) => void dialog.accept());
   await detailPage.remove(other).click();
   await expect(page.getByRole('heading', { name: 'Tuhle fakturu jsem nenašel' })).toBeVisible();
-  await expect.poll(() => readLinked(page)).toContain('"invoices":[]');
+  await expectLinked(page, '"invoices":[]');
 
   await settingsPage.open(other);
   await changeElsewhere(other, (data) => {
@@ -271,10 +279,10 @@ test('an earlier file the folder brings back is not loaded over a change saved s
   await saveSupplier(page);
   await linkNewFile(page);
   await createInvoice(page);
-  await expect.poll(() => readLinked(page)).toContain('"number":"2026-09-001"');
+  await expectLinked(page, '"number":"2026-09-001"');
   const earlier = await readLinked(page);
   await detailPage.markPaid(page).click();
-  await expect.poll(() => readLinked(page)).toContain('"paidAt":"2026-09-02"');
+  await expectLinked(page, '"paidAt":"2026-09-02"');
 
   await writeLinked(page, earlier);
   await returnToTab(page);
@@ -291,7 +299,7 @@ test('data removed from the browser while the page is open does not reach the fi
   await saveSupplier(page);
   await linkNewFile(page);
   await createInvoice(page);
-  await expect.poll(() => readLinked(page)).toContain('"number":"2026-09-001"');
+  await expectLinked(page, '"number":"2026-09-001"');
   const before = await readLinked(page);
 
   await page.evaluate(() => localStorage.removeItem('invoo.data.v3'));
