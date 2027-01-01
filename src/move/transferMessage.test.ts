@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { readTransferMessage } from './transferMessage';
+import type { MergeReport } from '../storage/mergeAppData';
+import type { DraftOutcome } from '../storage/receiveTransfer';
+import { readTransferMessage, transferResult } from './transferMessage';
 
 const data = (overrides: object = {}) => ({
   type: 'invoo.transfer',
@@ -27,15 +29,47 @@ describe('readTransferMessage', () => {
     expect(readTransferMessage(value)).toBeNull();
   });
 
-  it.each<[object, string, string]>([
-    [{ outcome: 'stored', left: 'draft' }, 'stored', 'draft'],
-    [{ outcome: 'stored', left: 'nothing', more: 1 }, 'stored', 'nothing'],
-    [{ outcome: 'stored', left: 'pictures' }, 'stored', 'unknown'],
+  it.each<[object, string, string[] | string]>([
+    [{ outcome: 'stored', left: ['draft'] }, 'stored', ['draft']],
+    [{ outcome: 'stored', left: [], more: 1 }, 'stored', []],
+    [{ outcome: 'stored', left: ['versions', 'draft', 'versions'] }, 'stored', ['draft', 'versions']],
+    [{ outcome: 'stored', left: ['draft', 'pictures'] }, 'stored', 'unknown'],
+    [{ outcome: 'stored', left: 'draft' }, 'stored', 'unknown'],
+    [{ outcome: 'stored', left: { 0: 'draft', length: 1 } }, 'stored', 'unknown'],
     [{ outcome: 'stored' }, 'stored', 'unknown'],
-    [{ outcome: 'partly', left: 'nothing' }, 'unknown', 'nothing'],
+    [{ outcome: 'partly', left: [] }, 'unknown', []],
   ])('reads the answer %j of a later Invoo as far as it knows it', (answer, outcome, left) => {
     const message = { type: 'invoo.transfer', version: 1, step: 'result', ...answer };
     expect(readTransferMessage(message)).toEqual({ step: 'result', outcome, left });
+  });
+
+  it.each<[string, Partial<MergeReport>, DraftOutcome, string[]]>([
+    ['nothing', {}, 'stored', []],
+    ['an unsaved invoice another one stood in the way of', {}, 'kept', ['draft']],
+    ['an unsaved invoice that did not fit', {}, 'failed', ['draft']],
+    ['another version of an invoice', { kept: [{ number: '001', from: '001' }] }, 'none', ['versions']],
+    ['a mark of an invoice', { marked: [{ number: '001', marks: ['paid'] }] }, 'finished', ['versions']],
+    ['an unsaved invoice and a version', { kept: [{ number: '001', from: '001' }] }, 'kept', ['draft', 'versions']],
+  ])('tells the old address that %s is left there only', (_, report, draft, left) => {
+    const all: MergeReport = {
+      invoices: 1,
+      alreadyHere: 0,
+      kept: [],
+      marked: [],
+      renumbered: [{ from: '002', to: '002 (stará adresa)' }],
+      movedIds: new Map(),
+      profile: 'kept',
+      withoutLogo: 1,
+      ...report,
+    };
+    expect(transferResult({ result: 'stored', report: all, draft, linked: false })).toEqual({
+      outcome: 'stored',
+      left,
+    });
+  });
+
+  it('tells the old address of a refusal without a word on what is left', () => {
+    expect(transferResult({ result: 'refused', reason: 'noRoom' })).toEqual({ outcome: 'refused', left: [] });
   });
 
   it('takes only the known keys of the stored texts', () => {

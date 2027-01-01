@@ -8,7 +8,15 @@ import { todayIso } from '../ui/clock';
 import { olderTabFileName } from '../ui/olderTabNotice';
 import { newAddress, RECEIVER_PAGE, routeHash } from './addresses';
 import { element, paragraph } from './element';
-import { ASIDE_BUTTON, ASIDE_NOTE, ONLY_ASIDE, SENDER_TEXT, STORAGE_BLOCKED_HERE, storedText } from './moveTexts';
+import {
+  ASIDE_BUTTON,
+  ASIDE_NOTE,
+  ONLY_ASIDE,
+  senderReport,
+  STORAGE_BLOCKED_HERE,
+  storedText,
+  type AsideKind,
+} from './moveTexts';
 import { TransferSender, type SenderState } from './transferSender';
 
 const DATABASE = 'invoo';
@@ -35,7 +43,19 @@ function withPatience<T>(answer: Promise<T | null>): Promise<T | null> {
   return Promise.race([answer, new Promise<null>((resolve) => setTimeout(() => resolve(null), DATABASE_PATIENCE_MS))]);
 }
 
-function offerAside(kind: keyof typeof ASIDE_BUTTON, text: string, fileName: string, type?: string): void {
+const offered: AsideKind[] = [];
+let answer: SenderState = 'idle';
+
+/** Said again when another file is offered after the answer: the advice on the old icon depends on it. */
+function showAnswer(): void {
+  if (answer === 'idle') return;
+  const { text, advice } = senderReport(answer, offered);
+  element('status', HTMLDivElement).replaceChildren(paragraph(text));
+  element('after', HTMLElement).hidden = !advice;
+  element('after-linked', HTMLLIElement).hidden = !isLinked();
+}
+
+function offerAside(kind: AsideKind, text: string, fileName: string, type?: string): void {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'button';
@@ -45,13 +65,14 @@ function offerAside(kind: keyof typeof ASIDE_BUTTON, text: string, fileName: str
   entry.append(button, paragraph(ASIDE_NOTE[kind]));
   element('aside', HTMLUListElement).append(entry);
   element('aside-section', HTMLElement).hidden = false;
+  offered.push(kind);
+  showAnswer();
 }
 
 /** The ways to take the data along, for data that is there. */
 function offerTransfer(content: ReturnType<typeof readOldData>, source: string | null, byFile: boolean): void {
   const moveSection = element('move-section', HTMLElement);
   const move = element('move', HTMLButtonElement);
-  const status = element('status', HTMLDivElement);
   const fileSection = element('file-section', HTMLElement);
   const download = element('download', HTMLButtonElement);
   const fileIntro = element('file-intro', HTMLParagraphElement);
@@ -71,10 +92,8 @@ function offerTransfer(content: ReturnType<typeof readOldData>, source: string |
       },
     },
     (state: SenderState) => {
-      status.replaceChildren(paragraph(SENDER_TEXT[state]));
-      // Only once nothing is left here: removing the icon may remove what is stored with it.
-      element('after', HTMLElement).hidden = state !== 'done';
-      element('after-linked', HTMLLIElement).hidden = !isLinked();
+      answer = state;
+      showAnswer();
     },
   );
   move.addEventListener('click', () => sender.start());

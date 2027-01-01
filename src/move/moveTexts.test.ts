@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { MergeReport } from '../storage/mergeAppData';
 import type { DraftOutcome } from '../storage/receiveTransfer';
-import { resultParts } from './moveTexts';
+import type { SenderState } from './transferSender';
+import { resultParts, senderReport } from './moveTexts';
 
 function result(report: Partial<MergeReport>, draft: DraftOutcome = 'none', linked = false, wasLinked = false) {
   const nothing: MergeReport = {
     invoices: 0,
     alreadyHere: 0,
     kept: [],
+    marked: [],
     renumbered: [],
     movedIds: new Map(),
     profile: 'same',
@@ -50,6 +52,19 @@ describe('resultParts', () => {
     );
   });
 
+  it('names the invoices marked at the old address and not here, each with all its marks', () => {
+    const marked: MergeReport['marked'] = [
+      { number: '002', marks: ['paid'] },
+      { number: '003', marks: ['sent', 'reminded'] },
+    ];
+    expect(result({ invoices: 2, alreadyHere: 2, marked }).at(-1)).toEqual({
+      text:
+        'Tyhle faktury jsou na staré adrese označené, ale na invoo.cz ne. Tady zůstaly, jak byly. Pokud to označení ' +
+        'platí, nastav ho u nich na invoo.cz taky:',
+      entries: ['002 (zaplacená)', '003 (odeslaná, připomenutá)'],
+    });
+  });
+
   it('says 5 invoices were here already in the neuter', () => {
     expect(result({ invoices: 5, alreadyHere: 5 })[1]).toEqual({ text: '5 už tu bylo, podruhé se nepřidalo.' });
   });
@@ -58,5 +73,43 @@ describe('resultParts', () => {
     const again = 'Na staré adrese byl připojený soubor nebo Google Disk. Tady ho připojíš v Nastavení.';
     expect(result({ invoices: 1 }, 'none', false, true).map(({ text }) => text)).toContain(again);
     expect(result({ invoices: 1 }, 'none', true, true).map(({ text }) => text)).not.toContain(again);
+  });
+});
+
+describe('senderReport', () => {
+  const KEEP = 'Do té doby tu nic nemaž a starou ikonu Invoo neodebírej.';
+
+  it('calls it done and gives the advice on the old icon when nothing is left at the old address', () => {
+    expect(senderReport('done', [])).toEqual({
+      text: 'Hotovo, faktury jsou na invoo.cz. Tady zůstaly taky.',
+      advice: true,
+    });
+  });
+
+  it.each<[SenderState, string]>([
+    ['draftLeft', 'rozepsaná faktura zůstala jen tady'],
+    ['versionsLeft', 'Některé z nich jsou ale tady jiné než tam a tahle jejich podoba zůstala jen tady.'],
+    ['bothLeft', 'rozepsaná faktura zůstala jen tady. Některé faktury jsou navíc tady jiné než tam'],
+  ])('after %s says what stayed, to keep everything, and neither Hotovo nor the advice', (state, stayed) => {
+    const { text, advice } = senderReport(state, []);
+    expect(text).toContain(stayed);
+    expect(text).toContain(`najdeš v druhém okně. ${KEEP}`);
+    expect(text).not.toContain('Hotovo');
+    expect(advice).toBe(false);
+  });
+
+  it.each<[SenderState]>([['refused'], ['unclear'], ['closed'], ['sent']])('gives no advice after %s', (state) => {
+    expect(senderReport(state, ['olderTab']).advice).toBe(false);
+    expect(senderReport(state, []).advice).toBe(false);
+  });
+
+  it('with other stored data offered names its buttons once each instead of Hotovo and the advice', () => {
+    expect(senderReport('done', ['olderTab', 'unreadable', 'unreadable', 'replaced'])).toEqual({
+      text:
+        'Faktury jsou na invoo.cz a tady zůstaly taky. Jen tady jsou ale pořád další uložená data, která se ' +
+        'nepřenáší. Stáhni si je níž na téhle stránce (Stáhnout data ze starší záložky, Stáhnout data, která nešla ' +
+        `přečíst, Stáhnout nahrazenou verzi faktur). ${KEEP}`,
+      advice: false,
+    });
   });
 });

@@ -1,16 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IMPORTED_ITEM_ID } from '../domain/importedItems';
-import { importInvoices, type ImportedInvoice } from '../domain/importedRecords';
+import { importInvoices } from '../domain/importedRecords';
 import { emptyParty, type Invoice, type Party } from '../domain/invoice';
 import { defaultAppearance } from '../domain/invoiceAppearance';
-import { nextNumber, variableSymbolFor } from '../domain/invoiceNumber';
+import { nextNumber } from '../domain/invoiceNumber';
 import { logoUrl } from '../domain/logos';
 import { duplicateInvoice } from '../domain/newInvoice';
-import { saveInvoice } from '../domain/records';
-import { withCheckedRows } from '../domain/uncheckedZero';
 import { fixtureImported, fixtureInvoice, fixtureItem, fixtureLogo, fixtureProfile } from '../test/invoiceFixture';
 import { emptyAppData, type AppData } from './appData';
-import { parseAppData } from './appDataSchema';
 import { mergeAppData } from './mergeAppData';
 
 const party = (name: string, overrides: Partial<Party> = {}): Party => ({ ...emptyParty(), name, ...overrides });
@@ -135,6 +131,7 @@ describe('mergeAppData', () => {
     it.each<[string, Partial<Invoice>]>([
       ['its customer was corrected', { customer: party('Odběratel Text a.s.') }],
       ['its date was corrected', { issueDate: '2026-09-01' }],
+      ['the IČO of its customer was filled in', { customer: party('Odběratel Test a.s.', { ico: '00001121' }) }],
       ['it got a row and another number', { number: '2026-09-008', items: rows('0a1b2c3d', '4e5f6a7b') }],
       [
         'it got another number and customer',
@@ -165,6 +162,26 @@ describe('mergeAppData', () => {
       expect(mergeAppData(book([here]), book(coming)).data.invoices).toHaveLength(1 + coming.length);
     });
 
+    it.each<[string, Invoice, Invoice]>([
+      [
+        'written apart under one number for one customer on one day',
+        invoice('2027-01-001', { items: [fixtureItem('Web', '1', 100_000, 0, '0a1b2c3d')] }),
+        invoice('2027-01-001', { items: [fixtureItem('Logo', '1', 900_000, 0, '4e5f6a7b')] }),
+      ],
+      [
+        'finished from one unsaved invoice on one day for two customers with an IČO each',
+        invoice('2027-01-001', { items: rows('0a1b2c3d'), customer: party('A', { ico: '00001121' }) }),
+        invoice('2027-01-001', { items: rows('0a1b2c3d'), customer: party('B', { ico: '90000005' }) }),
+      ],
+    ])('adds the second of two invoices %s under a marked number', (_, here, coming) => {
+      const { data, report } = mergeAppData(book([here]), book([coming]));
+      expect(data.invoices).toHaveLength(2);
+      expect(report).toMatchObject({
+        kept: [],
+        renumbered: [{ from: '2027-01-001', to: '2027-01-001 (stará adresa)' }],
+      });
+    });
+
     it('keeps the invoice whose only match belongs to another one', () => {
       const here = invoice('001', { items: rows('0a1b2c3d') });
       const coming = [invoice('001', { items: rows('4e5f6a7b') }), invoice('002', { items: rows('0a1b2c3d') })];
@@ -184,116 +201,58 @@ describe('mergeAppData', () => {
     });
   });
 
-  describe('an imported invoice renumbered here', () => {
-    const LATER = '2026-09-02T10:00:00.000Z';
-    /** What the editor does with a changed number: an automatic variable symbol follows it, and the rest is saved. */
-    const renumber = (data: AppData, from: string, number: string): AppData => {
-      const edited = data.invoices.find((i) => i.number === from) ?? fixtureInvoice();
-      const automatic = edited.variableSymbol === variableSymbolFor(from);
-      const variableSymbol = automatic ? variableSymbolFor(number) : edited.variableSymbol;
-      const items = edited.supplier.vatPayer ? withCheckedRows(edited.items, () => 'c0ffee00') : edited.items;
-      return saveInvoice(data, { ...edited, number, variableSymbol, items }, LATER);
-    };
-    const migrated = (vatPayer: boolean): AppData => {
-      const v1 = {
-        number: '2025-03-001',
-        issueDate: '2025-03-10',
-        dueDate: '2025-03-24',
-        variableSymbol: '202503001',
-        bankAccount: '19-2000145399/0800',
-        paymentMethod: 'Převodem',
-        supplier: { name: 'Ukázka s.r.o.', street: '', city: '', ico: '', dic: '' },
-        vatPayer,
-        registryNote: '',
-        customer: { name: 'Odběratel Test a.s.', street: '', city: '', ico: '', dic: '' },
-        items: [{ quantity: '2', unit: 'h', description: 'Konzultace', unitPrice: '1200' }],
-        savedAt: 'a',
-        paid: false,
-      };
-      return parseAppData(JSON.stringify({ version: 1, customers: [], items: [], invoices: [v1] }));
-    };
-    const fakturoid = (number: string, overrides: Partial<ImportedInvoice> = {}) =>
-      fixtureImported({
-        number,
-        variableSymbol: variableSymbolFor(number),
-        items: [fixtureItem('Vývoj webu', '1', 100_000, 0, IMPORTED_ITEM_ID.summary)],
-        ...overrides,
-      });
-    const importedBook = (...invoices: ImportedInvoice[]) => importInvoices(book([]), invoices, 'then');
+  it('keeps an import apart from one alike whose number only looks the same in an address', () => {
+    const alike = (number: string) =>
+      importInvoices(
+        book([]),
+        [
+          fixtureImported({
+            number,
+            variableSymbol: '7',
+            items: [fixtureItem('Vývoj webu', '1', 100_000, 0, 'souhrn')],
+          }),
+        ],
+        'then',
+      );
+    const [first, second] = [alike('2026/1'), alike('2026-1')];
+    expect(ids(first)).toEqual(ids(second));
+    expect(mergeAppData(first, second).data.invoices).toHaveLength(2);
+  });
 
-    it.each<[string, AppData, string]>([
-      ['from Fakturoid', importedBook(fakturoid('2026-07-001')), '2026-07-001'],
-      ['of before the rename', migrated(false), '2025-03-001'],
-      ['of before the rename, of a VAT payer whose rows the editor then checked', migrated(true), '2025-03-001'],
-      ['with a symbol of its own', importedBook(fakturoid('2026-07-001', { variableSymbol: '7' })), '2026-07-001'],
-    ])('is not added again: %s', (_, incoming, number) => {
-      const target = renumber(mergeAppData(book([HERE]), incoming).data, number, '2026-09-004');
-      const { data, report } = mergeAppData(target, incoming);
+  it('knows an import whose rows the editor checked here by its number, day and customer', () => {
+    const came = invoice('001');
+    const target = book([{ ...came, items: [fixtureItem('Vývoj', '10', 80_000, 0, 'c0ffee00')], note: 'Opraveno' }]);
+    const { data, report } = mergeAppData(target, book([came]));
+    expect(data).toBe(target);
+    expect(report.kept).toEqual([{ number: '001', from: '001' }]);
+  });
+
+  describe('a mark the invoice has where it comes from', () => {
+    it.each<[string, Partial<Invoice>, string[]]>([
+      ['paid', { paid: true, paidAt: '2026-09-10' }, ['paid']],
+      ['sent', { sentAt: '2026-09-03' }, ['sent']],
+      ['reminded', { remindedAt: '2026-09-20' }, ['reminded']],
+      ['sent and paid', { paid: true, paidAt: null, sentAt: '2026-09-03' }, ['paid', 'sent']],
+    ])('and lacks here is named and not taken over: %s', (_, there, marks) => {
+      const target = book([invoice('001')]);
+      const { data, report } = mergeAppData(target, book([invoice('001', there)]));
       expect(data).toBe(target);
-      expect(report).toMatchObject({ alreadyHere: 1, kept: [] });
+      expect(report).toMatchObject({ alreadyHere: 1, marked: [{ number: '001', marks }] });
     });
 
-    it('is not added again when it came under a number and id that were taken', () => {
-      const incoming = importedBook(fakturoid('2026-09-001', { customer: party('Přenesená a.s.') }));
-      const first = mergeAppData(book([HERE]), incoming).data;
-      const target = renumber(first, MARKED, '2026-09-004');
-      expect(mergeAppData(target, incoming).data).toBe(target);
-    });
-
-    it('is not added again when the editor completed its supplier', () => {
-      const incoming = migrated(false);
-      const target = renumber(mergeAppData(book([HERE]), incoming).data, '2025-03-001', '2026-09-004');
-      const complete = (i: Invoice): Invoice => ({
-        ...i,
-        supplier: { ...i.supplier, party: { ...i.supplier.party, ico: '00001121', city: 'Praha' } },
+    it('is named by the number the invoice has here, in the version kept here', () => {
+      const target = book([invoice('007', { id: '001', note: 'Opraveno' })]);
+      const { report } = mergeAppData(target, book([invoice('001', { paid: true })]), () => '001');
+      expect(report).toMatchObject({
+        kept: [{ number: '007', from: '001' }],
+        marked: [{ number: '007', marks: ['paid'] }],
       });
-      const completed = { ...target, invoices: target.invoices.map((i) => (i === HERE ? i : complete(i))) };
-      expect(mergeAppData(completed, incoming).data).toBe(completed);
     });
 
-    it('stays apart from one alike whose number only looks the same in an address', () => {
-      const first = importedBook(fakturoid('2026/1', { variableSymbol: '7' }));
-      const second = importedBook(fakturoid('2026-1', { variableSymbol: '7' }));
-      expect(ids(first)).toEqual(ids(second));
-      expect(mergeAppData(first, second).data.invoices).toHaveLength(2);
-    });
-
-    it('stays apart from one alike that another supplier issued', () => {
-      const incoming = importedBook(fakturoid('2026-07-001'));
-      const target = renumber(mergeAppData(book([HERE]), incoming).data, '2026-07-001', '2026-09-004');
-      const { supplier } = fixtureInvoice();
-      const another = fakturoid('2026-07-001', {
-        supplier: { ...supplier, party: { ...supplier.party, name: 'Druhá firma s.r.o.' } },
-      });
-      expect(mergeAppData(target, importedBook(another)).data.invoices).toHaveLength(3);
-    });
-
-    it('is matched once, so a second one alike is added', () => {
-      const alike = (number: string) => fakturoid(number, { variableSymbol: '7' });
-      const [came] = importedBook(alike('2026/1')).invoices;
-      const { supplier } = fixtureInvoice();
-      const other = { ...supplier, party: { ...supplier.party, name: 'Druhá firma s.r.o.' } };
-      const target = book([
-        { ...(came ?? HERE), id: '2026-1-2', number: '2026-09-004', supplier: other },
-        { ...(came ?? HERE), id: '2026-1-3', number: '2026-09-005' },
-      ]);
-      const { data, report } = mergeAppData(target, importedBook(alike('2026/1'), alike('2026-1')));
-      expect(report.alreadyHere).toBe(1);
-      expect(data.invoices).toHaveLength(3);
-    });
-
-    it.each<[string, Partial<ImportedInvoice>]>([
-      ['one symbol agreed for all', { variableSymbol: '7' }],
-      ['no symbol', { variableSymbol: '' }],
-      ['the symbols of their numbers', {}],
-    ])('two alike with %s stay two, whatever is renumbered', (_, symbol) => {
-      const both = importedBook(fakturoid('2026-07-001', symbol), fakturoid('2026-07-002', symbol));
-      const second = importedBook(fakturoid('2026-07-002', symbol));
-      const first = importedBook(fakturoid('2026-07-001', symbol));
-      expect(mergeAppData(first, second).data.invoices).toHaveLength(2);
-      expect(mergeAppData(renumber(first, '2026-07-001', '2026-09-004'), second).data.invoices).toHaveLength(2);
-      const target = renumber(mergeAppData(book([HERE]), both).data, '2026-07-001', '2026-09-004');
-      expect(mergeAppData(target, both).data).toBe(target);
+    it('is not named when the invoice has it here too, on whatever day', () => {
+      const target = book([invoice('001', { paid: true, paidAt: '2026-09-12', sentAt: '2026-09-04' })]);
+      const there = { paid: true, paidAt: '2026-09-10', sentAt: '2026-09-03' };
+      expect(mergeAppData(target, book([invoice('001', there)])).report.marked).toEqual([]);
     });
   });
 
@@ -476,6 +435,56 @@ describe('mergeAppData', () => {
       };
       expect(lookups(400) / lookups(200)).toBeLessThan(2.5);
     });
+  });
+
+  describe('invoices made to collide', () => {
+    const { supplier } = fixtureInvoice();
+    const other = { ...supplier, party: { ...supplier.party, name: 'Druhá firma s.r.o.' } };
+    const each = <T>(count: number, make: (i: number) => T) => Array.from({ length: count }, (_, i) => make(i));
+
+    it.each<[string, (count: number) => [AppData, AppData]]>([
+      [
+        // One content under the ids x-2, x-3… here, and as many numbers that all make the id x from another supplier.
+        'to look renumbered',
+        (count) => [
+          book(each(count, (i) => invoice(`n-${i}`, { id: `x-${i + 2}`, variableSymbol: '7' }))),
+          book(
+            each(count, (i) =>
+              invoice(`${'/'.repeat(i % 20)}x${'/'.repeat(Math.floor(i / 20))}`, {
+                id: `c-${i}`,
+                variableSymbol: '7',
+                supplier: other,
+              }),
+            ),
+          ),
+        ],
+      ],
+      [
+        'to be the same one',
+        (count) => [
+          book(each(count, (i) => invoice('x', { id: `x-${i}` }))),
+          book(each(count, (i) => invoice('x', { id: `c-${i}` }))),
+        ],
+      ],
+    ])('take twice the work when there are twice as many %s, not four times', (_, make) => {
+      const lookups = (count: number) => {
+        const [target, incoming] = make(count);
+        const has = vi.spyOn(Set.prototype, 'has');
+        mergeAppData(target, incoming);
+        const { length } = has.mock.calls;
+        has.mockRestore();
+        return length;
+      };
+      expect(lookups(400) / lookups(200)).toBeLessThan(2.5);
+    });
+  });
+
+  it('takes an invoice here for only one of two that came, though a transfer left both under its id', () => {
+    const target = book([invoice('001')]);
+    const coming = [invoice('002', { note: 'A' }), invoice('003', { note: 'B' })];
+    const { data, report } = mergeAppData(target, book(coming), () => '001');
+    expect(numbers(data)).toEqual(['003', '001']);
+    expect(report.kept).toEqual([{ number: '001', from: '002' }]);
   });
 
   it('fills the last free place among 10 000 invoices but refuses one more', () => {

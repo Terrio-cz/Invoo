@@ -3,18 +3,20 @@ import { readTransferMessage, transferMessage, type OldAddressContent, type Tran
 
 /**
  * `waiting` for the new address to open, `slow` when it takes long (it may still come), `sent` until it answers,
- * `closed` when its window went away before that, `blocked` when the browser opened none. The answers: `done`,
- * `draftLeft` when the unsaved invoice is still here only, `refused`, and `unclear` for one this page does not know.
+ * `closed` when its window went away before that, `blocked` when the browser opened none. The answers: `done`;
+ * `draftLeft`, `versionsLeft` and `bothLeft` when the unsaved invoice or other versions of invoices are still here
+ * only; `refused`; and `unclear` for one this page does not know.
  */
 export type SenderState = 'idle' | 'waiting' | 'slow' | 'sent' | 'blocked' | 'closed' | SenderAnswer;
-type SenderAnswer = 'done' | 'draftLeft' | 'refused' | 'unclear';
 
-const ANSWERS: readonly SenderState[] = ['done', 'draftLeft', 'refused', 'unclear'];
+const ANSWERS = ['done', 'draftLeft', 'versionsLeft', 'bothLeft', 'refused', 'unclear'] as const;
+type SenderAnswer = (typeof ANSWERS)[number];
 
 function answerOf({ outcome, left }: TransferResult): SenderAnswer {
   if (outcome === 'refused') return 'refused';
   if (outcome !== 'stored' || left === 'unknown') return 'unclear';
-  return left === 'draft' ? 'draftLeft' : 'done';
+  if (left.includes('draft')) return left.includes('versions') ? 'bothLeft' : 'draftLeft';
+  return left.includes('versions') ? 'versionsLeft' : 'done';
 }
 
 export interface PartnerWindow {
@@ -67,7 +69,7 @@ export class TransferSender {
       seconds += 1;
       if (partner.closed) {
         this.stop();
-        if (!ANSWERS.includes(this.state)) this.change('closed');
+        if (!ANSWERS.some((answer) => answer === this.state)) this.change('closed');
       } else if (seconds >= SLOW_AFTER_SECONDS && this.state === 'waiting') this.change('slow');
     });
     this.stop = () => {

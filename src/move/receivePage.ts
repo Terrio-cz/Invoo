@@ -1,10 +1,12 @@
 import { readBackup } from '../storage/backupFile';
-import { readOldData } from '../storage/oldAddressData';
+import { invoiceFingerprints } from '../storage/invoiceFingerprint';
+import { readOldData, type OldData } from '../storage/oldAddressData';
 import { openStorage } from '../storage/openStorage';
 import { receiveTransfer, type TransferOutcome, type TransferRefusal } from '../storage/receiveTransfer';
 import { appLink, oldAddress } from './addresses';
 import { element, list, paragraph } from './element';
 import { refusalText, resultParts, unreadableFileText, type TransferSource } from './moveTexts';
+import { transferResult } from './transferMessage';
 import { startReceiver } from './transferReceiver';
 import type { PartnerWindow } from './transferSender';
 
@@ -33,9 +35,9 @@ const SOLVED_IN_APP: readonly TransferRefusal[] = [
   'draftFailed',
 ];
 
-/** The unsaved invoice is at the old address only. Refused data never says so: all of it is. */
-function isDraftLeft(outcome: TransferOutcome): boolean {
-  return outcome.result === 'stored' && (outcome.draft === 'kept' || outcome.draft === 'failed');
+/** The fingerprints need a pause; all the reading and writing then runs without one. */
+async function receive(incoming: OldData): Promise<TransferOutcome> {
+  return receiveTransfer(storage, persistent, incoming, await invoiceFingerprints(incoming.data));
 }
 
 function showOutcome(outcome: TransferOutcome, source: TransferSource, wasLinked: boolean): void {
@@ -67,11 +69,11 @@ const asked = startReceiver({
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
   },
-  receive: ({ texts, linked }) => {
+  receive: async ({ texts, linked }) => {
     clearTimeout(patience);
-    const outcome = receiveTransfer(storage, persistent, readOldData(texts));
+    const outcome = await receive(readOldData(texts));
     showOutcome(outcome, 'oldAddress', linked);
-    return { outcome: outcome.result, left: isDraftLeft(outcome) ? 'draft' : 'nothing' };
+    return transferResult(outcome);
   },
 });
 const patience = setTimeout(
@@ -94,8 +96,9 @@ file.addEventListener('change', () => {
   const again = () => (file.value = '');
   if (!chosen) return;
   void readBackup(chosen)
+    .then((data) => receive({ state: 'ok', data, draft: null }))
     .then(
-      (data) => showOutcome(receiveTransfer(storage, persistent, { state: 'ok', data, draft: null }), 'file', false),
+      (outcome) => showOutcome(outcome, 'file', false),
       (error: unknown) => {
         next.hidden = true;
         const reason = error instanceof Error ? error.message : 'Soubor se nepodařilo přečíst.';

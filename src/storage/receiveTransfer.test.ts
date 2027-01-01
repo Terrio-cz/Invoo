@@ -164,6 +164,16 @@ describe('receiveTransfer', () => {
       expect(loadDraft(storage)).toMatchObject(change);
     });
 
+    it('takes one that was finished here on the same day for a customer with another IČO', () => {
+      const forCustomer = (ico: string) =>
+        draftOf('002', { items: row('4e5f6a7b'), customer: { ...emptyParty(), ico } });
+      const storage = storageWith({ [DATA_KEY]: text({ ...book(), invoices: [forCustomer('00001121')] }) });
+      expect(receiveTransfer(storage, true, came(book('001'), forCustomer('90000005')))).toMatchObject({
+        draft: 'stored',
+      });
+      expect(loadDraft(storage)?.customer.ico).toBe('90000005');
+    });
+
     it.each<[string, (storage: MemoryStorage) => void, string]>([
       ['another one is written here', (storage) => storage.setItem(DRAFT_KEY, text(filled)), 'draftKept'],
       ['it does not fit', (storage) => storage.failingKeys.add(DRAFT_KEY), 'draftFailed'],

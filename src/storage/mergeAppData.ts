@@ -6,7 +6,8 @@ import { LIMITS } from '../domain/limits';
 import { logoUrl, storeLogo, type StoredLogo } from '../domain/logos';
 import type { AppData } from './appData';
 import { parseAppData } from './appDataSchema';
-import { findMatches, numberOf } from './invoiceMatch';
+import { missingMarks, type InvoiceMark } from './invoiceMarks';
+import { findMatches, numberOf, type RememberedId } from './invoiceMatch';
 import { isBlank } from './syncDecision';
 
 export interface MergeReport {
@@ -16,6 +17,8 @@ export interface MergeReport {
   alreadyHere: number;
   /** Invoices of which the target holds another version, which stays: the number it has here, and the one it came with. */
   kept: { number: string; from: string }[];
+  /** Invoices the target has without a mark they have where they come from; here they stay as they are. */
+  marked: { number: string; marks: InvoiceMark[] }[];
   /** Different invoices under a number the target already uses: each is added under a marked one. */
   renumbered: { from: string; to: string }[];
   /** Where an invoice that came is now, for those that did not keep their id. */
@@ -146,14 +149,22 @@ function addInvoices(target: AppData, incoming: AppData, arriving: Invoice[], lo
 /**
  * The target with everything of `incoming` it lacks. What the target has stays as it is, and every invoice that is not
  * added is counted or named in the report. Throws the Czech reason, with nothing merged, when it does not fit.
+ * `remembered`: what an earlier transfer into this target brought, when that is known.
  */
-export function mergeAppData(target: AppData, incoming: AppData): MergedAppData {
+export function mergeAppData(target: AppData, incoming: AppData, remembered?: RememberedId): MergedAppData {
   const invoices = incoming.invoices.length;
-  const untouched = { alreadyHere: 0, kept: [], renumbered: [], movedIds: new Map<string, string>(), withoutLogo: 0 };
+  const untouched = {
+    alreadyHere: 0,
+    kept: [],
+    marked: [],
+    renumbered: [],
+    movedIds: new Map<string, string>(),
+    withoutLogo: 0,
+  };
   if (isBlank(incoming)) return { data: target, report: { ...untouched, invoices, profile: 'same' } };
   if (isBlank(target)) return { data: incoming, report: { ...untouched, invoices, profile: 'taken' } };
 
-  const matches = findMatches(target, incoming);
+  const matches = findMatches(target, incoming, remembered);
   const arriving = incoming.invoices.filter((invoice) => !matches.has(invoice));
   if (target.invoices.length + arriving.length > LIMITS.invoices) throw new Error(TOO_MANY_INVOICES);
 
@@ -178,6 +189,9 @@ export function mergeAppData(target: AppData, incoming: AppData): MergedAppData 
     kept: [...matches]
       .filter(([, { same }]) => !same)
       .map(([from, { invoice }]) => ({ number: numberOf(invoice), from: numberOf(from) })),
+    marked: [...matches]
+      .map(([from, { invoice }]) => ({ number: numberOf(invoice), marks: missingMarks(invoice, from) }))
+      .filter(({ marks }) => marks.length > 0),
     renumbered,
     movedIds,
     profile: supplier !== target.supplier ? 'taken' : sameProfile(supplier, incoming.supplier) ? 'same' : 'kept',

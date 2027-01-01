@@ -1,3 +1,4 @@
+import type { InvoiceMark } from '../storage/invoiceMarks';
 import type { AsideText, OldData } from '../storage/oldAddressData';
 import type { TransferOutcome, TransferRefusal } from '../storage/receiveTransfer';
 import { czechPlural, type PluralForms } from '../ui/czechPlural';
@@ -30,7 +31,10 @@ export const STORAGE_BLOCKED_HERE =
 
 export const ONLY_ASIDE = 'Faktury k přenesení tu nejsou, zbyla tu jen další uložená data. Můžeš si je stáhnout.';
 
-export const SENDER_TEXT: Record<SenderState, string> = {
+const KEEP_ALL_HERE = 'Do té doby tu nic nemaž a starou ikonu Invoo neodebírej.';
+const IN_OTHER_WINDOW = `najdeš v druhém okně. ${KEEP_ALL_HERE}`;
+
+const SENDER_TEXT: Record<SenderState, string> = {
   idle: '',
   waiting: 'Otevírám invoo.cz v novém okně…',
   slow:
@@ -38,9 +42,13 @@ export const SENDER_TEXT: Record<SenderState, string> = {
     'postup máš na téhle stránce.',
   sent: 'Přenáším faktury…',
   done: 'Hotovo, faktury jsou na invoo.cz. Tady zůstaly taky.',
-  draftLeft:
-    'Ostatní je na invoo.cz, ale rozepsaná faktura zůstala jen tady. Jak ji přenést, najdeš v druhém okně. ' +
-    'Do té doby tu nic nemaž a starou ikonu Invoo neodebírej.',
+  draftLeft: `Ostatní je na invoo.cz, ale rozepsaná faktura zůstala jen tady. Jak ji přenést, ${IN_OTHER_WINDOW}`,
+  versionsLeft:
+    'Faktury jsou na invoo.cz. Některé z nich jsou ale tady jiné než tam a tahle jejich podoba zůstala jen tady. ' +
+    `Které to jsou a co s nimi, ${IN_OTHER_WINDOW}`,
+  bothLeft:
+    'Ostatní je na invoo.cz, ale rozepsaná faktura zůstala jen tady. Některé faktury jsou navíc tady jiné než tam a ' +
+    `tahle jejich podoba zůstala taky jen tady. Co s tím, ${IN_OTHER_WINDOW}`,
   refused: 'Na invoo.cz se nic neuložilo. Proč a co s tím, najdeš v druhém okně. Tady zůstalo všechno, jak bylo.',
   unclear: 'Invoo.cz odpovědělo. Jak přenos dopadl a co dál, najdeš v druhém okně. Tady nic nemaž.',
   blocked:
@@ -49,7 +57,10 @@ export const SENDER_TEXT: Record<SenderState, string> = {
   closed: 'Okno s invoo.cz se zavřelo dřív, než přenos skončil. Klikni na tlačítko znovu.',
 };
 
-export const ASIDE_BUTTON: Record<AsideText['kind'] | 'replaced', string> = {
+/** Stored data the old address offers as a file, as no transfer takes it. */
+export type AsideKind = AsideText['kind'] | 'replaced';
+
+export const ASIDE_BUTTON: Record<AsideKind, string> = {
   unreadable: 'Stáhnout data, která nešla přečíst',
   olderTab: 'Stáhnout data ze starší záložky',
   replaced: 'Stáhnout nahrazenou verzi faktur',
@@ -61,13 +72,28 @@ const ADD_AS_BACKUP =
   'které jsi mezitím smazal.';
 
 /** What the file is good for. */
-export const ASIDE_NOTE: Record<keyof typeof ASIDE_BUTTON, string> = {
+export const ASIDE_NOTE: Record<AsideKind, string> = {
   unreadable:
     'Invoo je přečíst neumí, na invoo.cz se přidat nedají. Soubor si nech pro případ, že ti nějaká faktura chybí.',
   olderTab: ADD_AS_BACKUP,
   replaced: ADD_AS_BACKUP,
   draft: 'Ta se přenést nedá. Otevři si soubor jako text a na invoo.cz ji podle něj vyplň znovu.',
 };
+
+/**
+ * What the old address says of the transfer. `advice`: it may say what to do with the old icon, with which the
+ * browser can remove all that is stored here. Not while `aside` is offered: that is here only, whatever was moved.
+ */
+export function senderReport(state: SenderState, aside: readonly AsideKind[]): { text: string; advice: boolean } {
+  if (state !== 'done' || aside.length === 0) return { text: SENDER_TEXT[state], advice: state === 'done' };
+  const buttons = [...new Set(aside.map((kind) => ASIDE_BUTTON[kind]))].join(', ');
+  return {
+    text:
+      'Faktury jsou na invoo.cz a tady zůstaly taky. Jen tady jsou ale pořád další uložená data, která se ' +
+      `nepřenáší. Stáhni si je níž na téhle stránce (${buttons}). ${KEEP_ALL_HERE}`,
+    advice: false,
+  };
+}
 
 /** Where what is being taken over comes from. */
 export type TransferSource = 'oldAddress' | 'file';
@@ -82,6 +108,7 @@ const ALREADY_HERE: PluralForms = [
   'už tu bylo, podruhé se nepřidalo',
 ];
 const WITHOUT_LOGO: PluralForms = ['faktuře', 'fakturám', 'fakturám'];
+const MARK: Record<InvoiceMark, string> = { paid: 'zaplacená', sent: 'odeslaná', reminded: 'připomenutá' };
 const NOTHING_CHANGED = 'Nic se nepřeneslo a na obou adresách zůstalo všechno, jak bylo.';
 
 const REFUSAL: Record<Exclude<TransferRefusal, 'notMergeable'>, string> = {
@@ -129,7 +156,7 @@ export function resultParts(
   /** A file or Google Drive was linked where the invoices come from. */
   wasLinked: boolean,
 ): ResultPart[] {
-  const { invoices, alreadyHere, renumbered, kept, profile, withoutLogo } = report;
+  const { invoices, alreadyHere, renumbered, kept, marked, profile, withoutLogo } = report;
   const parts: ResultPart[] = [];
   const say = (applies: boolean, text: string, entries?: string[]) => {
     if (applies) parts.push(entries ? { text, entries } : { text });
@@ -165,6 +192,12 @@ export function resultParts(
       ? 'Jejich druhá podoba zůstala v souboru a další přenos ji nepřidá. Soubor si nech.'
       : 'Jejich druhá podoba zůstala na staré adrese a další přenos ji nepřidá. Chceš-li ji mít, klikni tam na ' +
           'Stáhnout zálohu a soubor si nech.',
+  );
+  say(
+    marked.length > 0,
+    `Tyhle faktury jsou ${stays} označené, ale na invoo.cz ne. Tady zůstaly, jak byly. Pokud to označení platí, ` +
+      'nastav ho u nich na invoo.cz taky:',
+    marked.map(({ number, marks }) => `${number} (${marks.map((mark) => MARK[mark]).join(', ')})`),
   );
   say(withoutLogo > 0, `${czechPlural(withoutLogo, WITHOUT_LOGO)} chybí logo, Invoo jich víc než 20 různých nepojme.`);
   say(profile === 'kept', 'Tvoje údaje v Nastavení zůstaly ty z invoo.cz.');

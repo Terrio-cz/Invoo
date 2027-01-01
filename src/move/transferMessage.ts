@@ -1,4 +1,5 @@
 import { TRANSFER_KEYS, type StoredTexts } from '../storage/oldAddressData';
+import type { TransferOutcome } from '../storage/receiveTransfer';
 import { isRecord, own } from '../storage/untrustedJson';
 
 // The page at the old address is published by hand and may stay at this version for years: whatever changes here,
@@ -14,13 +15,31 @@ export interface OldAddressContent {
 }
 
 /**
+ * What is still at the old address only, though the rest was stored: the unsaved invoice, or other versions of invoices
+ * (another content, or a mark the new address lacks).
+ */
+const LEFT = ['draft', 'versions'] as const;
+export type LeftBehind = (typeof LEFT)[number];
+
+/**
  * What became of it, for the old address; the details are shown at the new one. `unknown`: a word of a later Invoo, so
  * the old address can only point there.
  */
 export interface TransferResult {
   outcome: 'stored' | 'refused' | 'unknown';
-  /** What still is at the old address only, though the rest may have been stored. */
-  left: 'nothing' | 'draft' | 'unknown';
+  /** Read only with `stored`; empty when all is at the new address too. */
+  left: readonly LeftBehind[] | 'unknown';
+}
+
+/** The answer to the old address. Refused data says nothing of what is left: all of it is. */
+export function transferResult(outcome: TransferOutcome): TransferResult {
+  if (outcome.result !== 'stored') return { outcome: 'refused', left: [] };
+  const { draft, report } = outcome;
+  const left: Record<LeftBehind, boolean> = {
+    draft: draft === 'kept' || draft === 'failed',
+    versions: report.kept.length > 0 || report.marked.length > 0,
+  };
+  return { outcome: 'stored', left: LEFT.filter((what) => left[what]) };
 }
 
 export type TransferMessage =
@@ -29,6 +48,14 @@ export type TransferMessage =
 
 export function transferMessage(message: TransferMessage): object {
   return { type: TYPE, version: VERSION, ...message };
+}
+
+function readLeft(value: unknown): TransferResult['left'] {
+  if (!Array.isArray(value)) return 'unknown';
+  const words = value as unknown[];
+  return words.every((word) => LEFT.some((known) => known === word))
+    ? LEFT.filter((known) => words.includes(known))
+    : 'unknown';
 }
 
 function readTexts(value: unknown): StoredTexts | null {
@@ -49,11 +76,11 @@ export function readTransferMessage(value: unknown): TransferMessage | null {
   const step = own(value, 'step');
   if (step === 'ready') return { step };
   if (step === 'result') {
-    const [outcome, left] = [own(value, 'outcome'), own(value, 'left')];
+    const outcome = own(value, 'outcome');
     return {
       step,
       outcome: outcome === 'stored' || outcome === 'refused' ? outcome : 'unknown',
-      left: left === 'nothing' || left === 'draft' ? left : 'unknown',
+      left: readLeft(own(value, 'left')),
     };
   }
   if (step !== 'data') return null;

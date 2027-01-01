@@ -17,23 +17,24 @@ function receivingPage(opener: FakeWindow | null) {
     listen: inbox.listen,
     receive: (content) => {
       received.push(content);
-      return { outcome: 'stored', left: 'draft' };
+      return Promise.resolve({ outcome: 'stored', left: ['draft'] });
     },
   });
   return { inbox, received, asked };
 }
 
 describe('startReceiver', () => {
-  it('asks the window that opened it, takes its data once and answers', () => {
+  it('asks the window that opened it, takes its data once and answers when that is stored', async () => {
     const opener = new FakeWindow();
     const { inbox, received } = receivingPage(opener);
     expect(opener.posted).toEqual([READY]);
     inbox.deliver({ origin: OLD, source: opener, data: data('first') });
     inbox.deliver({ origin: OLD, source: opener, data: data('second') });
     expect(received).toEqual([{ texts: { 'invoo.data.v3': 'first' }, linked: false }]);
+    await Promise.resolve();
     expect(opener.posted).toEqual([
       READY,
-      { message: message('result', { outcome: 'stored', left: 'draft' }), origin: OLD },
+      { message: message('result', { outcome: 'stored', left: ['draft'] }), origin: OLD },
     ]);
   });
 

@@ -3,11 +3,13 @@ import { filledItems } from '../domain/invoiceTotals';
 import { loadAppData, loadDraft, saveDraft } from './appDataStorage';
 import { changeAppStore, openAppStore, storedState, syncAppStore } from './appStore';
 import { isBlankDraft } from './blankDraft';
+import type { InvoiceFingerprints } from './invoiceFingerprint';
 import { haveOneOrigin } from './invoiceMatch';
 import { mergeAppData, type MergedAppData, type MergeReport } from './mergeAppData';
 import { readOldData, readStoredTexts, type OldData } from './oldAddressData';
 import { isBlank } from './syncDecision';
 import { syncMarker } from './syncMarker';
+import { readTransferMemory, writeTransferMemory } from './transferMemory';
 
 /** Why nothing was taken over. */
 export type TransferRefusal =
@@ -80,9 +82,16 @@ function receiveDraft(storage: Storage, incoming: Invoice | null, invoices: read
  * Adds what came from the old address to what this browser storage holds. It runs without a pause, so no other tab
  * writes in between, and it stores everything or nothing; only the unsaved invoice can be refused apart.
  *
- * `persistent`: false when the browser blocks its storage, so nothing would outlive the visit.
+ * `persistent`: false when the browser blocks its storage, so nothing would outlive the visit. `fingerprints`: of the
+ * invoices that came, made beforehand as that needs a pause. With them the invoices are known again the next time,
+ * whatever is changed here meanwhile; without them that is guessed (invoiceMatch.ts).
  */
-export function receiveTransfer(storage: Storage, persistent: boolean, incoming: OldData): TransferOutcome {
+export function receiveTransfer(
+  storage: Storage,
+  persistent: boolean,
+  incoming: OldData,
+  fingerprints: InvoiceFingerprints | null = null,
+): TransferOutcome {
   if (!persistent) return refused('storageBlocked');
   if (incoming.state !== 'ok') return refused(INCOMING_REFUSAL[incoming.state]);
   if (isBlank(incoming.data) && incoming.draft === null) return refused('incomingEmpty');
@@ -97,9 +106,11 @@ export function receiveTransfer(storage: Storage, persistent: boolean, incoming:
   if (loaded.nothingStored) syncMarker(storage).remove();
   const store = syncAppStore(storage, openAppStore(loaded));
   if (!store.canWrite) return refused(store.newer ? 'targetNewer' : 'targetUnreadable');
+  // Read only now: another tab of this page may have written it during the pause.
+  const memory = fingerprints === null ? new Map<string, string>() : readTransferMemory(storage);
   let merged: MergedAppData;
   try {
-    merged = mergeAppData(store.data, incoming.data);
+    merged = mergeAppData(store.data, incoming.data, (invoice) => memory.get(fingerprints?.get(invoice) ?? ''));
   } catch (error) {
     return { result: 'refused', reason: 'notMergeable', message: error instanceof Error ? error.message : '' };
   }
@@ -112,6 +123,12 @@ export function receiveTransfer(storage: Storage, persistent: boolean, incoming:
   const draft = receiveDraft(storage, incoming.draft, data.invoices);
   if (isBlank(incoming.data) && draft === 'kept') return refused('draftKept');
   if (isBlank(incoming.data) && draft === 'failed') return refused('draftFailed');
+  if (fingerprints !== null) {
+    // After the invoices, so that it names none that is not stored. Refused by a full storage, it is only missing the
+    // next time: the invoices stay.
+    const came = [...fingerprints].map(([{ id }, print]) => [print, report.movedIds.get(id) ?? id] as const);
+    writeTransferMemory(storage, memory, came, new Set(data.invoices.map(({ id }) => id)));
+  }
   return {
     result: 'stored',
     report,

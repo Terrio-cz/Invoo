@@ -8,7 +8,7 @@ export interface ReceiverPorts {
   /** Returns how to stop listening. */
   listen(handler: (message: WindowMessage) => void): () => void;
   /** Stores what came and says what became of it. */
-  receive(content: OldAddressContent): TransferResult;
+  receive(content: OldAddressContent): Promise<TransferResult>;
 }
 
 /**
@@ -23,8 +23,9 @@ export function startReceiver(ports: ReceiverPorts): boolean {
     const message = readTransferMessage(data);
     if (message?.step !== 'data') return;
     stop();
-    const result = ports.receive({ texts: message.texts, linked: message.linked });
-    opener.postMessage(transferMessage({ step: 'result', ...result }), OLD_ORIGIN);
+    void ports
+      .receive({ texts: message.texts, linked: message.linked })
+      .then((result) => opener.postMessage(transferMessage({ step: 'result', ...result }), OLD_ORIGIN));
   });
   opener.postMessage(transferMessage({ step: 'ready' }), OLD_ORIGIN);
   return true;

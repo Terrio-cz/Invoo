@@ -42,13 +42,20 @@ describe('TransferSender', () => {
     expect(receiver.posted).toEqual([]);
     inbox.deliver({ origin: NEW, source: receiver, data: message('ready') });
     expect(receiver.posted).toEqual([sentData('first')]);
-    inbox.deliver({ origin: NEW, source: receiver, data: message('result', { outcome: 'stored', left: 'nothing' }) });
+    inbox.deliver({ origin: NEW, source: receiver, data: message('result', { outcome: 'stored', left: [] }) });
     expect(states).toEqual(['waiting', 'sent', 'done']);
   });
 
   it.each<[string, object, SenderState]>([
-    ['the unsaved invoice stayed here', { outcome: 'stored', left: 'draft' }, 'draftLeft'],
-    ['something stayed here that it does not know', { outcome: 'stored', left: 'pictures' }, 'unclear'],
+    ['the unsaved invoice stayed here', { outcome: 'stored', left: ['draft'] }, 'draftLeft'],
+    ['other versions of invoices stayed here', { outcome: 'stored', left: ['versions'] }, 'versionsLeft'],
+    [
+      'the unsaved invoice and other versions stayed here',
+      { outcome: 'stored', left: ['versions', 'draft'] },
+      'bothLeft',
+    ],
+    ['something stayed here that it does not know', { outcome: 'stored', left: ['pictures'] }, 'unclear'],
+    ['it is told what stayed here in a way it does not know', { outcome: 'stored', left: 'nothing' }, 'unclear'],
     ['it ended in a way it does not know', { outcome: 'partly' }, 'unclear'],
   ])('does not call it done when %s', (_, answer, state) => {
     const receiver = new FakeWindow();
@@ -80,7 +87,7 @@ describe('TransferSender', () => {
     const { sender, inbox, states, stored } = oldPage(receiver);
     sender.start();
     inbox.deliver({ origin: NEW, source: receiver, data: message('ready') });
-    inbox.deliver({ origin: NEW, source: receiver, data: message('result', { outcome: 'refused', left: 'nothing' }) });
+    inbox.deliver({ origin: NEW, source: receiver, data: message('result', { outcome: 'refused', left: [] }) });
     stored['invoo.data.v3'] = 'second';
     inbox.deliver({ origin: NEW, source: receiver, data: message('ready') });
     expect(receiver.posted).toEqual([sentData('first'), sentData('second')]);
@@ -121,7 +128,7 @@ describe('TransferSender', () => {
     const { sender, inbox, states, pass } = oldPage(receiver);
     sender.start();
     inbox.deliver({ origin: NEW, source: receiver, data: message('ready') });
-    inbox.deliver({ origin: NEW, source: receiver, data: message('result', { outcome: 'stored', left: 'nothing' }) });
+    inbox.deliver({ origin: NEW, source: receiver, data: message('result', { outcome: 'stored', left: [] }) });
     receiver.closed = true;
     pass(1);
     expect(states.at(-1)).toBe('done');
