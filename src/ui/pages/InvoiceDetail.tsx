@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { formatCzechDate } from '../../domain/dates';
+import type { Invoice } from '../../domain/invoice';
 import type { InvoiceMark } from '../../domain/invoiceMark';
 import { getStatus } from '../../domain/invoiceStatus';
 import { invoiceTotals } from '../../domain/invoiceTotals';
@@ -54,7 +55,8 @@ export function InvoiceDetail({ id }: { id: string }) {
   const duplicateOf = useDuplicateInvoice();
   // Once used, the switch stays for this visit: switching it off must not remove the focused control.
   const [remindedUsed, setRemindedUsed] = useState(false);
-  const invoice = data.invoices.find((item) => item.id === id);
+  const [removed, setRemoved] = useState<Invoice>();
+  const invoice = data.invoices.find((item) => item.id === id) ?? removed;
   const [editing, setEditing] = useState<InvoiceMark | null>(null);
   // The open date form was filled from the current data, so newer data from the linked file waits for it. A form
   // whose invoice is gone is not shown any more, and must not keep the data waiting.
@@ -210,6 +212,8 @@ export function InvoiceDetail({ id }: { id: string }) {
 
   const remove = () => {
     if (!window.confirm(`Smazat fakturu ${invoice.number}? Nejde to vrátit.`)) return;
+    // The page is left after the data changed: until then it keeps showing what it removed.
+    setRemoved(invoice);
     const done = dispatch({ type: 'invoice/delete', id: invoice.id });
     toast(withStoredNote(`Faktura ${invoice.number} je smazaná.`, done));
     navigate({ name: 'faktury' });

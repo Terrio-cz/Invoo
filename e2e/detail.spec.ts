@@ -287,3 +287,17 @@ test('nothing is fetched ahead for somebody who saves data', async ({ page }) =>
   await sentButton(page).click();
   await expect.poll(() => asked.length).toBe(1);
 });
+
+test('deleting the invoice goes to the list without passing through "not found"', async ({ page }) => {
+  await openInvoice(page);
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('h1')?.textContent?.includes('nenašel')) document.body.dataset.flashed = 'yes';
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  page.once('dialog', (dialog) => void dialog.accept());
+  await detailPage.remove(page).click();
+  await expect(detailPage.paper(page, '2026-09-001')).toHaveCount(0);
+  await expect(page.locator('h1')).toBeFocused();
+  await expect(page.locator('body')).not.toHaveAttribute('data-flashed', 'yes');
+});

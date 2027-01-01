@@ -1,4 +1,5 @@
 import { useCallback, useRef, type ReactNode } from 'react';
+import { useFocusOnNewPage } from '../useFocusOnNewPage';
 import { toHash, type Route } from '../router';
 import { BackupReminder } from './BackupReminder';
 import { IconList, IconPlus, IconSettings, IconShield } from './Icons';
@@ -17,6 +18,7 @@ export function Shell({ route, children }: ShellProps) {
   const editing = route.name === 'nova' || route.name === 'upravit';
   const main = useRef<HTMLElement>(null);
   const focusMain = useCallback(() => main.current?.focus({ preventScroll: true }), []);
+  useFocusOnNewPage(main, 'id' in route ? `${route.name}-${route.id}` : route.name);
   const current = (...names: Route['name'][]) => (names.includes(route.name) ? 'page' : undefined);
   const kind = `${inApp ? ' shell--app' : ''}${editing ? ' shell--editor' : ''}${route.name === 'nastaveni' ? ' shell--settings' : ''}${route.name === 'faktury' ? ' shell--list' : ''}`;
 

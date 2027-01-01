@@ -76,6 +76,7 @@ textarea {
   outline-color: var(--white);
 }
 
+.main h1[tabindex='-1']:focus,
 .main:focus-visible {
   outline: none;
 }
