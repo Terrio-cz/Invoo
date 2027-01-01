@@ -311,7 +311,15 @@ test.describe('with Google Drive', () => {
     await expect(what).toHaveValue('káva');
 
     await what.fill('');
-    await what.blur();
+    const price = page.getByRole('textbox', { name: 'Kolik korun', exact: true });
+    await price.fill('abc');
+    await price.blur();
+    await comeBack(page);
+    await page.waitForTimeout(3_000);
+    expect(checks).toEqual([]);
+
+    await price.fill('');
+    await price.blur();
     await comeBack(page);
     await expect.poll(() => google.signIns).toEqual(['select_account', 'none']);
   });

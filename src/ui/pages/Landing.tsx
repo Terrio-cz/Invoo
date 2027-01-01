@@ -103,9 +103,11 @@ export function Landing() {
   const form = useRef<HTMLFormElement>(null);
   const question = useRef<HTMLDivElement>(null);
   const offered = useLinkedFile().drive !== null;
+  /** A price left in its field that cannot be read: typed text which never reaches the sentence. */
+  const [unread, setUnread] = useState(false);
   useDocumentTitle('');
   // The way back from Google leads to the list: a sentence not yet sent, and its question, must not be left for it.
-  useLoadHold(!isEmptySentence(sentence) || asked !== null);
+  useLoadHold(!isEmptySentence(sentence) || unread || asked !== null);
   useTone('pending');
   useEffect(() => {
     unsent = sentence;
@@ -195,7 +197,13 @@ export function Landing() {
   const opening = (
     <div className="hero">
       <h1>Napiš jednu větu. Faktura je hotová.</h1>
-      <form className="hero__say" ref={form} onSubmit={submit} noValidate>
+      <form
+        className="hero__say"
+        ref={form}
+        onSubmit={submit}
+        onBlur={(event) => setUnread(event.currentTarget.querySelector('[data-invalid-number]') !== null)}
+        noValidate
+      >
         <p className="say say--card">
           <span className="say__word">Fakturuju </span>
           <Grow text={sentence.customer || 'komu'}>
