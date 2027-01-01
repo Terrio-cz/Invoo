@@ -276,7 +276,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   };
   const shownHints = heldHints ?? hints;
 
-  const pickItem = (id: string, description: string, entry: CatalogItem, leaving: boolean) => {
+  const pickItem = (id: string, description: string, entry: CatalogItem, leaving: boolean, unnamed: boolean) => {
     if (leaving && afterPress(() => setHeldHints(null))) setHeldHints(hints);
     let { vatRate } = entry;
     // Only a 0 % nobody confirmed leaves the question open; any other pick answers it for this row.
@@ -291,7 +291,9 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
       }
     }
     setQuestion(id, question);
-    patchItem(id, { description, unit: entry.unit, unitPriceCents: entry.unitPriceCents, vatRate });
+    // The sentence asks for the price first: naming the item afterwards must not replace it.
+    const typed = unnamed ? (draft.items.find((item) => item.id === id)?.unitPriceCents ?? 0) : 0;
+    patchItem(id, { description, unit: entry.unit, unitPriceCents: typed || entry.unitPriceCents, vatRate });
   };
 
   const changeNumber = (number: string) => {
@@ -508,7 +510,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
               onFocus={() => setBlank(`item:${item.id}`)}
               onNext={() => goOn(`item:${item.id}`)}
               onChange={(changes) => patchItem(item.id, changes)}
-              onPick={(description, entry, leaving) => pickItem(item.id, description, entry, leaving)}
+              onPick={(description, entry, leaving, unnamed) => pickItem(item.id, description, entry, leaving, unnamed)}
             />
           ))}
           <span className="say__word">. Peníze chci do </span>
@@ -594,7 +596,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                   patchItem(item.id, changes);
                 }}
                 onPick={(entry) => {
-                  flushSync(() => pickItem(item.id, entry.description, entry, false));
+                  flushSync(() => pickItem(item.id, entry.description, entry, false, true));
                   focusOn(`i-qty-${item.id}`);
                 }}
                 onRemove={() => removeItem(item.id)}

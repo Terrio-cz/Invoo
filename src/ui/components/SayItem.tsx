@@ -20,8 +20,11 @@ interface SayItemProps {
   onFocus: () => void;
   onNext: () => void;
   onChange: (changes: Partial<InvoiceItem>) => void;
-  /** The user chose a catalog item, or left the field with another one's name in it. */
-  onPick: (description: string, entry: CatalogItem, leaving: boolean) => void;
+  /**
+   * The user chose a catalog item, or left the field with another one's name in it. `unnamed`: the item had no name
+   * when the field was entered.
+   */
+  onPick: (description: string, entry: CatalogItem, leaving: boolean, unnamed: boolean) => void;
   error: string | null;
 }
 
@@ -42,8 +45,9 @@ export function SayItem(props: SayItemProps) {
     const chosen = !(event instanceof InputEvent) || !event.inputType || event.inputType === 'insertReplacementText';
     const entry = chosen ? catalogEntry(description) : undefined;
     if (!entry) return onChange({ description });
+    const unnamed = (enteredName.current ?? nameKey(item.description)) === '';
     enteredName.current = nameKey(description);
-    onPick(description, entry, false);
+    onPick(description, entry, false, unnamed);
   };
 
   const leaveDescription = (input: HTMLInputElement) => {
@@ -53,7 +57,7 @@ export function SayItem(props: SayItemProps) {
     enteredName.current = null;
     if (entered === null || nameKey(item.description) === entered) return;
     const entry = catalogEntry(item.description);
-    if (entry) onPick(item.description, entry, true);
+    if (entry) onPick(item.description, entry, true, entered === '');
   };
 
   return (

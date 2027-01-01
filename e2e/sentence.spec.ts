@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { baselineOffsets } from './baselines';
 import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
 import { detailPage } from './detailPage';
@@ -114,5 +114,60 @@ for (const width of [360, 768, 1280]) {
     await editor.price(page).fill('1234567,50');
     await editor.description(page).fill('Vizuální identita a sazba výroční zprávy');
     await expectOneLine();
+  });
+}
+
+const NAME = 'Návrh a úpravy webu';
+const ZRNKO = { name: 'Zrnko a Pára s.r.o.', street: 'Kávová 3', ico: '90000005' };
+const KOLO = { name: 'Kolo pro Evu s.r.o.', street: 'Řetězová 8', ico: '90001010' };
+
+/** One saved invoice for the customer, so that the customer and the item are known. */
+async function invoiced(page: Page, who: { name: string; street: string; ico: string }): Promise<void> {
+  await editor.open(page);
+  await editor.customerName(page).fill(who.name);
+  await editor.customerName(page).press('Tab');
+  if (await editor.street(page).isHidden()) await page.getByRole('button', { name: 'Někdo nový' }).click();
+  await editor.ico(page).fill(who.ico);
+  await editor.street(page).fill(who.street);
+  await editor.price(page).fill('950');
+  await editor.description(page).fill(NAME);
+  await saveInvoice(page);
+  await expect(page.getByRole('article')).toBeVisible();
+}
+
+/** What the field is left holding after a choice from its suggestions: no typing, one event. */
+const suggest = (field: Locator, value: string) =>
+  field.evaluate((input: HTMLInputElement, chosen) => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, chosen);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, value);
+
+for (const [way, pick] of [
+  [
+    'typed and left by Tab',
+    async (page: Page) => {
+      await editor.description(page).pressSequentially(NAME);
+      await page.keyboard.press('Tab');
+    },
+  ],
+  ['chosen from the suggestions', (page: Page) => suggest(editor.description(page), NAME)],
+  [
+    'picked in the tray',
+    async (page: Page) => {
+      await editor.openItem(page);
+      await page.getByRole('button', { name: new RegExp(NAME) }).click();
+    },
+  ],
+] as const) {
+  test(`a price typed first stays when a saved item is ${way}`, async ({ page }) => {
+    await page.goto('./');
+    await saveSupplier(page);
+    await invoiced(page, ZRNKO);
+    await editor.open(page);
+    await editor.price(page).fill('28500');
+    await pick(page);
+    await expect(editor.total(page)).toContainText('28 500,00 Kč');
+    await expect(editor.description(page)).toHaveValue(NAME);
   });
 }
