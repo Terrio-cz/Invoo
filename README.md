@@ -1,9 +1,9 @@
 # Invoo
 
 Faktury s QR platbou zdarma, bez registrace, na [invoo.cz](https://invoo.cz). Invoo běží celé ve tvém prohlížeči:
-nemá server a písma ani skripty nenačítá z cizích serverů. Jinam posílá něco jen ve dvou případech, o které si řekneš
-sám: IČO do registru ARES, když chceš načíst údaje firmy, a faktury na tvůj vlastní Google Disk, když si ho připojíš
-(viz [Soukromí](#soukromí)).
+nemá server a písma ani skripty nenačítá z cizích serverů. Ven se něco dostane jen ve třech případech, o které si řekneš
+sám: IČO do registru ARES, když chceš načíst údaje firmy, text připomínky platby do tvého poštovního programu, když
+klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připojíš (viz [Soukromí](#soukromí)).
 
 ## Co umí
 
@@ -96,13 +96,13 @@ sám: IČO do registru ARES, když chceš načíst údaje firmy, a faktury na tv
 - **DPH za měsíc nebo čtvrtletí** v přehledu faktur, jen pro plátce DPH: podle DUZP sečte základ a daň po sazbách z
   faktur vystavených jako plátce, vypíše je a ukáže poslední skončený měsíc, po přepnutí poslední skončené čtvrtletí.
   Přenesená daňová povinnost má vlastní řádek bez daně, oddělený od sazby 0 %. Zaokrouhlení faktury přenesené
-  z Fakturoidu do základu nepočítá a uvede ho zvlášť, stejně jako Export pro účetní. Faktury plátce bez DUZP nebo
+  z Fakturoidu do základu nepočítá a uvede ho zvlášť, stejně jako **Pro účetní**. Faktury plátce bez DUZP nebo
   s jiným IČO dodavatele vypíše zvlášť se součtem a nezapočítá, u vlastních faktur vystavených jako neplátce uvede jen
   jejich počet podle data vystavení. Nemáš-li v Nastavení nic uloženého, vychází z údajů dodavatele na tvých fakturách a
   upozorní na to. Nemá-li uložený dodavatel IČO, počítá faktury všech dodavatelů a upozorní na to. Přehled jde
   vytisknout nebo uložit do PDF a stáhnout jako CSV. Chybí v něm přijaté faktury a odpočet, přijaté zálohy a co v Invoo
   nefakturuješ; není to přiznání k DPH ani daňová rada. Faktury z Fakturoidu s odečtenou zálohou počítáme celé, DPH ze zálohy si ověř, ať ji nepřiznáš dvakrát. Po přepnutí na neplátce panel zmizí a poslední období jde dostat
-  přes Export pro účetní podle DUZP.
+  přes **Pro účetní** podle DUZP.
 
 ## Soukromí
 
@@ -295,7 +295,7 @@ Přihlásit se** pro toho, kdo přišel na nový počítač nebo telefon. Jinde 
 - Povolení od Googlu platí asi hodinu. Invoo si ho obnovuje samo krátkým přechodem ke Googlu a zpět, nikdy ale přes
   rozepsaný formulář, otevřenou otázku, vybraný soubor k importu nebo tisk. Když to Google bez kliknutí nedovolí, zůstane
   jedno tlačítko **Přihlásit se znovu** a do té doby se ukládá jen do prohlížeče.
-- Stránka se při obnovení povolení otevře znovu. Co sis vybral v Exportu pro účetní, v přehledu DPH a v příjmech pro
+- Stránka se při obnovení povolení otevře znovu. Co sis vybral v části Pro účetní, v přehledu DPH a v příjmech pro
   daňové přiznání (období, rok, sazba a že je panel otevřený), si proto pamatuje do zavření karty v `sessionStorage`
   (`invoo.panel.accountantExport`, `invoo.panel.vatSummary`, `invoo.panel.incomeSummary`). Co jsi nevybral, se dál řídí
   dnešním dnem. Hledání a filtr seznamu se nepamatují. Stejně do zavření karty drží `sessionStorage` větu z úvodní
