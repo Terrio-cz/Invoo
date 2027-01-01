@@ -26,7 +26,7 @@ export function clickedPart(target: Element): PaperPart | null {
   return null;
 }
 
-/** The field that holds what the clicked part says, `settings` for what Nastavení holds, null for nothing. */
+/** The field that holds what the clicked part says, `settings` for what NastavenÃ­ holds, null for nothing. */
 export function paperTarget({ part, index }: PaperPart, vatPayer: boolean, items: InvoiceItem[]): string | null {
   switch (part) {
     case 'number':
