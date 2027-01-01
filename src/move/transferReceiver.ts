@@ -1,5 +1,5 @@
 import { OLD_ORIGIN } from './addresses';
-import { readTransferMessage, transferMessage, type OldAddressContent } from './transferMessage';
+import { readTransferMessage, transferMessage, type OldAddressContent, type TransferResult } from './transferMessage';
 import type { PartnerWindow, WindowMessage } from './transferSender';
 
 export interface ReceiverPorts {
@@ -7,8 +7,8 @@ export interface ReceiverPorts {
   opener: Pick<PartnerWindow, 'postMessage'> | null;
   /** Returns how to stop listening. */
   listen(handler: (message: WindowMessage) => void): () => void;
-  /** Stores what came and says whether it is stored. */
-  receive(content: OldAddressContent): 'stored' | 'refused';
+  /** Stores what came and says what became of it. */
+  receive(content: OldAddressContent): TransferResult;
 }
 
 /**
@@ -23,8 +23,8 @@ export function startReceiver(ports: ReceiverPorts): boolean {
     const message = readTransferMessage(data);
     if (message?.step !== 'data') return;
     stop();
-    const outcome = ports.receive({ texts: message.texts, linked: message.linked });
-    opener.postMessage(transferMessage({ step: 'result', outcome }), OLD_ORIGIN);
+    const result = ports.receive({ texts: message.texts, linked: message.linked });
+    opener.postMessage(transferMessage({ step: 'result', ...result }), OLD_ORIGIN);
   });
   opener.postMessage(transferMessage({ step: 'ready' }), OLD_ORIGIN);
   return true;

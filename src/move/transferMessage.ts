@@ -13,12 +13,19 @@ export interface OldAddressContent {
   linked: boolean;
 }
 
+/**
+ * What became of it, for the old address; the details are shown at the new one. `unknown`: a word of a later Invoo, so
+ * the old address can only point there.
+ */
+export interface TransferResult {
+  outcome: 'stored' | 'refused' | 'unknown';
+  /** What still is at the old address only, though the rest may have been stored. */
+  left: 'nothing' | 'draft' | 'unknown';
+}
+
 export type TransferMessage =
   /** The new address waits for the data. */
-  | { step: 'ready' }
-  | ({ step: 'data' } & OldAddressContent)
-  /** What became of it; the details are shown at the new address. */
-  | { step: 'result'; outcome: 'stored' | 'refused' };
+  { step: 'ready' } | ({ step: 'data' } & OldAddressContent) | ({ step: 'result' } & TransferResult);
 
 export function transferMessage(message: TransferMessage): object {
   return { type: TYPE, version: VERSION, ...message };
@@ -42,8 +49,12 @@ export function readTransferMessage(value: unknown): TransferMessage | null {
   const step = own(value, 'step');
   if (step === 'ready') return { step };
   if (step === 'result') {
-    const outcome = own(value, 'outcome');
-    return outcome === 'stored' || outcome === 'refused' ? { step, outcome } : null;
+    const [outcome, left] = [own(value, 'outcome'), own(value, 'left')];
+    return {
+      step,
+      outcome: outcome === 'stored' || outcome === 'refused' ? outcome : 'unknown',
+      left: left === 'nothing' || left === 'draft' ? left : 'unknown',
+    };
   }
   if (step !== 'data') return null;
   const [texts, linked] = [readTexts(own(value, 'texts')), own(value, 'linked')];

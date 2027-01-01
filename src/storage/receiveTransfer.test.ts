@@ -54,6 +54,13 @@ describe('receiveTransfer', () => {
     expect(receiveTransfer(storage, true, came(book('002')))).toMatchObject({ linked: true });
   });
 
+  it('forgets what the linked file had in common with data that is gone here', () => {
+    // Otherwise the app would take the transferred invoices for a change of that data and save them over the file.
+    const storage = storageWith({ [SYNC_MARKER_KEY]: 'base-1' });
+    expect(receiveTransfer(storage, true, came(book('002')))).toMatchObject({ result: 'stored', linked: false });
+    expect(storage.getItem(SYNC_MARKER_KEY)).toBeNull();
+  });
+
   it.each<[string, Record<string, string>, OldData, string]>([
     ['unreadable data here', { [DATA_KEY]: '{"version":' }, came(book('002')), 'targetUnreadable'],
     ['newer data here', { [DATA_KEY]: text({ ...book('001'), version: 99 }) }, came(book('002')), 'targetNewer'],
@@ -125,10 +132,45 @@ describe('receiveTransfer', () => {
       expect(loadDraft(storage)?.note).toBe(note);
     });
 
-    it('does not bring back one that was finished here meanwhile', () => {
-      const storage = storageWith({ [DATA_KEY]: text(book('002')) });
-      expect(receiveTransfer(storage, true, came(book('001'), incoming))).toMatchObject({ draft: 'none' });
+    const row = (id: string) => [fixtureItem('Vývoj', '10', 80_000, 0, id)];
+
+    it.each<[string, Partial<Invoice>, Partial<Invoice>]>([
+      ['as it was', {}, {}],
+      [
+        'after it got another number and note',
+        { items: row('0a1b2c3d') },
+        { items: row('0a1b2c3d'), number: '9', note: 'x' },
+      ],
+    ])('does not bring back one that was finished here %s', (_, draft, finished) => {
+      const saved = { ...draftOf('002', { variableSymbol: '2' }), ...finished };
+      const storage = storageWith({ [DATA_KEY]: text({ ...book(), invoices: [saved] }) });
+      const unsaved = draftOf('002', { variableSymbol: '2', ...draft });
+      expect(receiveTransfer(storage, true, came(book('001'), unsaved))).toMatchObject({ draft: 'finished' });
       expect(loadDraft(storage)).toBeNull();
+    });
+
+    it.each<[string, Partial<Invoice>]>([
+      [
+        'says something else under the same number, day and customer',
+        { items: [fixtureItem('Kurz', '1', 10_000, 0, '0a1b2c3d')] },
+      ],
+      ['is for somebody else on another day', { issueDate: '2026-09-09', customer: { ...emptyParty(), name: 'Jiný' } }],
+    ])('takes one that %s than the invoice saved here', (_, change) => {
+      const storage = storageWith({
+        [DATA_KEY]: text({ ...book(), invoices: [draftOf('002', { items: row('4e5f6a7b') })] }),
+      });
+      const unsaved = draftOf('002', { items: row('4e5f6a7b'), ...change });
+      expect(receiveTransfer(storage, true, came(book('001'), unsaved))).toMatchObject({ draft: 'stored' });
+      expect(loadDraft(storage)).toMatchObject(change);
+    });
+
+    it.each<[string, (storage: MemoryStorage) => void, string]>([
+      ['another one is written here', (storage) => storage.setItem(DRAFT_KEY, text(filled)), 'draftKept'],
+      ['it does not fit', (storage) => storage.failingKeys.add(DRAFT_KEY), 'draftFailed'],
+    ])('reports no success when it came alone and %s', (_, prepare, reason) => {
+      const storage = storageWith({ [DATA_KEY]: text(book('001')) });
+      prepare(storage);
+      expect(receiveTransfer(storage, true, came(emptyAppData(), incoming))).toEqual({ result: 'refused', reason });
     });
 
     it('says apart that it did not fit though the invoices did', () => {

@@ -6,6 +6,7 @@ import { LIMITS } from '../domain/limits';
 import { logoUrl, storeLogo, type StoredLogo } from '../domain/logos';
 import type { AppData } from './appData';
 import { parseAppData } from './appDataSchema';
+import { findMatches, numberOf } from './invoiceMatch';
 import { isBlank } from './syncDecision';
 
 export interface MergeReport {
@@ -13,8 +14,8 @@ export interface MergeReport {
   invoices: number;
   /** Those the target had under the same number with the same content, or had taken over before. */
   alreadyHere: number;
-  /** Numbers of which the target holds another version of the same invoice, which stays. */
-  kept: string[];
+  /** Invoices of which the target holds another version, which stays: the number it has here, and the one it came with. */
+  kept: { number: string; from: string }[];
   /** Different invoices under a number the target already uses: each is added under a marked one. */
   renumbered: { from: string; to: string }[];
   /** Where an invoice that came is now, for those that did not keep their id. */
@@ -38,110 +39,30 @@ const UNREADABLE_RESULT =
   'Faktury se nepodařilo spojit tak, aby je Invoo zase přečetlo. Nic se nepřeneslo a na obou adresách zůstalo ' +
   'všechno, jak bylo. Na staré adrese si stáhni zálohu.';
 
-// The number is no longer one of a series (invoiceNumber.ts), so the next invoice is numbered as if it was not there.
-const MARK = / \(stará adresa(?: \d+)?\)$/;
+// Room for the longest mark, so that a number is always cut at the same place.
+const MAX_MARKED = LIMITS.text - ` (stará adresa ${LIMITS.invoices * 2})`.length;
 
-// An id Invoo makes for a row is random and stays through every edit; an import and the migration give fixed ones.
-const RANDOM_ROW_ID = /^[0-9a-f]{8}$/;
-
-function markedNumber(number: string, n: number): string {
-  const mark = n === 1 ? ' (stará adresa)' : ` (stará adresa ${n})`;
-  return number.slice(0, LIMITS.text - mark.length) + mark;
+/**
+ * Gives a taken number a mark (invoiceMatch.ts knows it again) no number of `taken` has. Such a number is none of a
+ * series (invoiceNumber.ts), so the next invoice is numbered as if it was not there.
+ */
+function freeMarkedNumbers(taken: ReadonlySet<string>): (number: string) => string {
+  // Remembered per number: many that differ only in spaces would otherwise search from the start each time.
+  const last = new Map<string, number>();
+  return (number) => {
+    const start = number.slice(0, MAX_MARKED);
+    let n = last.get(start) ?? 0;
+    let marked: string;
+    do {
+      n += 1;
+      marked = `${start} (stará adresa${n === 1 ? '' : ` ${n}`})`;
+    } while (taken.has(marked));
+    last.set(start, n);
+    return marked;
+  };
 }
 
-const numberOf = (invoice: Invoice) => invoice.number.trim();
-/** The same for two invoices only when one was made from the other; empty when the rows do not tell. */
-const rowsOf = ({ items }: Invoice) =>
-  items.some(({ id }) => RANDOM_ROW_ID.test(id)) ? items.map(({ id }) => id).join() : '';
 const norm = (text: string) => text.trim().toLowerCase();
-
-function groupBy(invoices: readonly Invoice[], keyOf: (invoice: Invoice) => string): Map<string, Invoice[]> {
-  const groups = new Map<string, Invoice[]>();
-  for (const invoice of invoices) {
-    const key = keyOf(invoice);
-    const group = groups.get(key);
-    if (group) group.push(invoice);
-    else groups.set(key, [invoice]);
-  }
-  return groups;
-}
-
-/**
- * What an invoice says, as comparable text: without what Invoo gives it (ids, number, time of saving) and the marks the
- * user adds later. Both sides come from parseAppData, so the order of keys is the same. A logo counts by its picture,
- * as one id means another logo on each side; the pictures are numbered, not copied into ten thousand texts.
- */
-function contentReader(): (logos: readonly StoredLogo[]) => (invoice: Invoice) => string {
-  const pictures = new Map<string, string>();
-  const nameOf = (dataUrl: string) => {
-    const name = pictures.get(dataUrl) ?? String(pictures.size);
-    pictures.set(dataUrl, name);
-    return name;
-  };
-  return (logos) => {
-    const names = new Map(logos.map((logo) => [logo.id, nameOf(logo.dataUrl)]));
-    return (invoice) =>
-      JSON.stringify({
-        ...invoice,
-        id: '',
-        number: '',
-        savedAt: '',
-        paid: false,
-        paidAt: null,
-        sentAt: null,
-        remindedAt: null,
-        items: invoice.items.map((item) => ({ ...item, id: '' })),
-        appearance: { ...invoice.appearance, logoId: names.get(invoice.appearance.logoId ?? '') ?? null },
-      });
-  };
-}
-
-interface Match {
-  invoice: Invoice;
-  same: boolean;
-}
-
-/**
- * Finds the invoices the target already has: by number, then under the number an earlier transfer marked, then those
- * renumbered since, by their rows (the variable symbol follows the number) or by content. Every invoice goes through one
- * step before any goes through the next, and each of the target's is matched once, so a looser match never takes the
- * one that belongs to another.
- */
-function findMatches(target: AppData, incoming: AppData): Map<Invoice, Match> {
-  const contentOf = contentReader();
-  const [targetContent, incomingContent] = [contentOf(target.logos), contentOf(incoming.logos)];
-  const contents = new Map(target.invoices.map((invoice) => [invoice, targetContent(invoice)]));
-  const byNumber = groupBy(target.invoices, numberOf);
-  const marked = target.invoices.filter((invoice) => MARK.test(numberOf(invoice)));
-  const byUnmarked = groupBy(marked, (invoice) => numberOf(invoice).replace(MARK, ''));
-  const byRows = groupBy(target.invoices, rowsOf);
-  const byContent = groupBy(target.invoices, (invoice) => contents.get(invoice) ?? '');
-  const matches = new Map<Invoice, Match>();
-  const used = new Set<Invoice>();
-
-  const match = (candidatesFor: (invoice: Invoice, content: string) => Invoice[], orVersion: boolean) => {
-    for (const invoice of incoming.invoices) {
-      if (matches.has(invoice)) continue;
-      const content = incomingContent(invoice);
-      const free = candidatesFor(invoice, content).filter((candidate) => !used.has(candidate));
-      const same = free.find((candidate) => contents.get(candidate) === content);
-      const isVersion = (candidate: Invoice) =>
-        candidate.issueDate === invoice.issueDate && customerKey(candidate.customer) === customerKey(invoice.customer);
-      const found = same ?? (orVersion ? free.find(isVersion) : undefined);
-      if (!found) continue;
-      used.add(found);
-      matches.set(invoice, { invoice: found, same: found === same });
-    }
-  };
-  match((invoice) => byNumber.get(numberOf(invoice)) ?? [], true);
-  match((invoice) => byUnmarked.get(numberOf(invoice)) ?? [], true);
-  const madeHere = (invoice: Invoice) => rowsOf(invoice) !== '';
-  match((invoice) => (madeHere(invoice) ? (byRows.get(rowsOf(invoice)) ?? []) : []), true);
-  // Without rows that tell, only a variable symbol says that two invoices of one content are not two alike.
-  const byContentOnly = (invoice: Invoice) => !madeHere(invoice) && invoice.variableSymbol !== '';
-  match((invoice, content) => (byContentOnly(invoice) ? (byContent.get(content) ?? []) : []), false);
-  return matches;
-}
 
 /** Takes logos over into `logos`, each once, until they are full. */
 class LogoTransfer {
@@ -198,7 +119,7 @@ function commonBackup(a: string | null, b: string | null): string | null {
 /** Keeps the numbers and ids that are free; a taken one is replaced, so nothing of the target is. */
 function addInvoices(target: AppData, incoming: AppData, arriving: Invoice[], logos: LogoTransfer) {
   const numbers = new Set(target.invoices.map(numberOf));
-  const reserved = new Set(incoming.invoices.map(numberOf));
+  const markedFor = freeMarkedNumbers(new Set([...numbers, ...incoming.invoices.map(numberOf)]));
   const targetIds = new Set(target.invoices.map(({ id }) => id));
   const freeId = freeInvoiceIds(new Set([...targetIds, ...arriving.map(({ id }) => id)]));
   const renumbered: MergeReport['renumbered'] = [];
@@ -207,9 +128,7 @@ function addInvoices(target: AppData, incoming: AppData, arriving: Invoice[], lo
   const freeNumber = (invoice: Invoice): string => {
     const from = numberOf(invoice);
     if (!numbers.has(from)) return invoice.number;
-    let n = 1;
-    while (numbers.has(markedNumber(from, n)) || reserved.has(markedNumber(from, n))) n += 1;
-    const to = markedNumber(from, n);
+    const to = markedFor(from);
     renumbered.push({ from, to });
     return to;
   };
@@ -256,7 +175,9 @@ export function mergeAppData(target: AppData, incoming: AppData): MergedAppData 
   const report: MergeReport = {
     invoices,
     alreadyHere: found.filter(({ same }) => same).length,
-    kept: [...matches].filter(([, { same }]) => !same).map(([invoice]) => numberOf(invoice)),
+    kept: [...matches]
+      .filter(([, { same }]) => !same)
+      .map(([from, { invoice }]) => ({ number: numberOf(invoice), from: numberOf(from) })),
     renumbered,
     movedIds,
     profile: supplier !== target.supplier ? 'taken' : sameProfile(supplier, incoming.supplier) ? 'same' : 'kept',

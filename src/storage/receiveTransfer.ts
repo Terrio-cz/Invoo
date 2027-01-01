@@ -1,8 +1,9 @@
-import { customerKey } from '../domain/customerKey';
 import type { Invoice } from '../domain/invoice';
+import { filledItems } from '../domain/invoiceTotals';
 import { loadAppData, loadDraft, saveDraft } from './appDataStorage';
 import { changeAppStore, openAppStore, storedState, syncAppStore } from './appStore';
 import { isBlankDraft } from './blankDraft';
+import { haveOneOrigin } from './invoiceMatch';
 import { mergeAppData, type MergedAppData, type MergeReport } from './mergeAppData';
 import { readOldData, readStoredTexts, type OldData } from './oldAddressData';
 import { isBlank } from './syncDecision';
@@ -18,10 +19,16 @@ export type TransferRefusal =
   | 'targetUnreadable'
   | 'targetNewer'
   | 'noRoom'
+  /** There was only an unsaved invoice, and it stayed where it was: DraftOutcome `kept` and `failed`. */
+  | 'draftKept'
+  | 'draftFailed'
   | 'notMergeable';
 
-/** `kept`: the target has an unsaved invoice of its own. `failed`: the browser refused to store the one that came. */
-export type DraftOutcome = 'none' | 'stored' | 'kept' | 'failed';
+/**
+ * `kept`: the target has an unsaved invoice of its own. `failed`: the browser refused to store the one that came. In both
+ * cases it stays at the old address only. `finished`: it is among the saved ones here.
+ */
+export type DraftOutcome = 'none' | 'stored' | 'finished' | 'kept' | 'failed';
 
 export type TransferOutcome =
   | {
@@ -47,15 +54,19 @@ const INCOMING_REFUSAL = {
   tooLarge: 'incomingTooLarge',
 } as const;
 
+/** What the user filled in; the look, supplier and ids come from Invoo. */
+function draftText({ number, customer, items, discount, note, ...rest }: Invoice): string {
+  const { issueDate, dueDate, taxableSupplyDate, variableSymbol, paymentMethod } = rest;
+  const rows = filledItems(items).map((item) => ({ ...item, id: '' }));
+  const dates = [issueDate, dueDate, taxableSupplyDate];
+  return JSON.stringify([number.trim(), customer, rows, discount, note, dates, variableSymbol, paymentMethod]);
+}
+
 function receiveDraft(storage: Storage, incoming: Invoice | null, invoices: readonly Invoice[]): DraftOutcome {
   if (incoming === null) return 'none';
-  const finished = invoices.some(
-    (invoice) =>
-      invoice.number.trim() === incoming.number.trim() &&
-      invoice.issueDate === incoming.issueDate &&
-      customerKey(invoice.customer) === customerKey(incoming.customer),
-  );
-  if (finished) return 'none';
+  // Only what is certain: brought again by mistake it can be thrown away, left out by mistake it is missing.
+  const text = draftText(incoming);
+  if (invoices.some((invoice) => haveOneOrigin(invoice, incoming) || draftText(invoice) === text)) return 'finished';
   // The logo id means another logo here; the editor takes the one of the profile anyway.
   const draft = { ...incoming, appearance: { ...incoming.appearance, logoId: null } };
   const present = loadDraft(storage);
@@ -80,7 +91,11 @@ export function receiveTransfer(storage: Storage, persistent: boolean, incoming:
   if (state === 'newer') return refused('targetNewer');
   if (state === 'unreadable' || state === 'tooLarge') return refused('targetUnreadable');
 
-  const store = syncAppStore(storage, openAppStore(loadAppData(storage)));
+  const loaded = loadAppData(storage);
+  // The data that belonged to the linked file is gone, and the app would say so. Once there is data again it no longer
+  // can, and would save it over the whole content of the file: without the marker it asks.
+  if (loaded.nothingStored) syncMarker(storage).remove();
+  const store = syncAppStore(storage, openAppStore(loaded));
   if (!store.canWrite) return refused(store.newer ? 'targetNewer' : 'targetUnreadable');
   let merged: MergedAppData;
   try {
@@ -94,10 +109,13 @@ export function receiveTransfer(storage: Storage, persistent: boolean, incoming:
     const { store: next } = changeAppStore(storage, store, { type: 'backup/restore', data });
     if (storedState(storage, next) !== 'stored') return refused('noRoom');
   }
+  const draft = receiveDraft(storage, incoming.draft, data.invoices);
+  if (isBlank(incoming.data) && draft === 'kept') return refused('draftKept');
+  if (isBlank(incoming.data) && draft === 'failed') return refused('draftFailed');
   return {
     result: 'stored',
     report,
-    draft: receiveDraft(storage, incoming.draft, data.invoices),
+    draft,
     linked: changed && syncMarker(storage).read() !== null,
   };
 }

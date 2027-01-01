@@ -25,7 +25,18 @@ const { storage, persistent } = openStorage(() => window.localStorage);
 const { search, hash } = window.location;
 
 /** The app itself says what to do with the data it cannot use. */
-const SOLVED_IN_APP: readonly TransferRefusal[] = ['targetUnreadable', 'noRoom', 'notMergeable'];
+const SOLVED_IN_APP: readonly TransferRefusal[] = [
+  'targetUnreadable',
+  'noRoom',
+  'notMergeable',
+  'draftKept',
+  'draftFailed',
+];
+
+/** The unsaved invoice is at the old address only. Refused data never says so: all of it is. */
+function isDraftLeft(outcome: TransferOutcome): boolean {
+  return outcome.result === 'stored' && (outcome.draft === 'kept' || outcome.draft === 'failed');
+}
 
 function showOutcome(outcome: TransferOutcome, source: TransferSource, wasLinked: boolean): void {
   const stored = outcome.result === 'stored';
@@ -60,7 +71,7 @@ const asked = startReceiver({
     clearTimeout(patience);
     const outcome = receiveTransfer(storage, persistent, readOldData(texts));
     showOutcome(outcome, 'oldAddress', linked);
-    return outcome.result;
+    return { outcome: outcome.result, left: isDraftLeft(outcome) ? 'draft' : 'nothing' };
   },
 });
 const patience = setTimeout(
@@ -72,7 +83,10 @@ const patience = setTimeout(
 );
 if (asked) status.replaceChildren(paragraph(WAITING));
 
-fromOld.href = oldAddress(hash);
+const refreshLink = () => (fromOld.href = oldAddress(hash, Date.now()));
+refreshLink();
+// The middle button opens it too.
+for (const press of ['click', 'auxclick']) fromOld.addEventListener(press, refreshLink);
 retry.addEventListener('click', () => window.location.reload());
 file.addEventListener('change', () => {
   const chosen = file.files?.[0];

@@ -5,8 +5,8 @@ import type { SenderState } from './transferSender';
 
 const STORED: PluralForms = ['fakturu', 'faktury', 'faktur'];
 
-/** What lies at the old address and what to do with it. */
-export function storedText({ state, data, draft }: OldData): string {
+/** What lies at the old address and what to do with it. `byFile`: the file is the way to go, not the button. */
+export function storedText({ state, data, draft }: OldData, byFile: boolean): string {
   if (state === 'unreadable') {
     return (
       'Uložená data se tu nedají přečíst, proto je nejde přenést. Stáhni si je do souboru a nech si ho. Máš-li ' +
@@ -18,7 +18,10 @@ export function storedText({ state, data, draft }: OldData): string {
   const stored = state === 'newer' ? 'uložené faktury' : count > 0 ? czechPlural(count, STORED) : '';
   const unsaved = stored ? 'jednu rozepsanou' : 'rozepsanou fakturu';
   const what = [stored, draft ? unsaved : ''].filter(Boolean).join(' a ');
-  return `Máš tu ${what || 'uložené svoje údaje'}. Přeneseš všechno jedním tlačítkem. Tady zůstanou taky, nic se nesmaže.`;
+  const way = byFile ? 'Z ikony na ploše faktury přeneseš souborem:' : 'Přeneseš všechno jedním tlačítkem.';
+  const stays = 'Tady zůstane všechno taky, nic se nesmaže.';
+  const found = `Máš tu ${what || 'uložené svoje údaje'}.`;
+  return byFile ? `${found} ${stays} ${way}` : `${found} ${way} ${stays}`;
 }
 
 export const STORAGE_BLOCKED_HERE =
@@ -35,7 +38,11 @@ export const SENDER_TEXT: Record<SenderState, string> = {
     'postup máš na téhle stránce.',
   sent: 'Přenáším faktury…',
   done: 'Hotovo, faktury jsou na invoo.cz. Tady zůstaly taky.',
+  draftLeft:
+    'Ostatní je na invoo.cz, ale rozepsaná faktura zůstala jen tady. Jak ji přenést, najdeš v druhém okně. ' +
+    'Do té doby tu nic nemaž a starou ikonu Invoo neodebírej.',
   refused: 'Na invoo.cz se nic neuložilo. Proč a co s tím, najdeš v druhém okně. Tady zůstalo všechno, jak bylo.',
+  unclear: 'Invoo.cz odpovědělo. Jak přenos dopadl a co dál, najdeš v druhém okně. Tady nic nemaž.',
   blocked:
     'Prohlížeč neotevřel nové okno. Povol téhle stránce vyskakovací okna a klikni znovu, nebo faktury přenes ' +
     'souborem, postup máš na téhle stránce.',
@@ -46,6 +53,20 @@ export const ASIDE_BUTTON: Record<AsideText['kind'] | 'replaced', string> = {
   unreadable: 'Stáhnout data, která nešla přečíst',
   olderTab: 'Stáhnout data ze starší záložky',
   replaced: 'Stáhnout nahrazenou verzi faktur',
+  draft: 'Stáhnout rozepsanou fakturu',
+};
+
+const ADD_AS_BACKUP =
+  'Chybí-li ti na invoo.cz něco, co tu je, přidej tam ten soubor stejně jako zálohu. Můžou se tak vrátit i faktury, ' +
+  'které jsi mezitím smazal.';
+
+/** What the file is good for. */
+export const ASIDE_NOTE: Record<keyof typeof ASIDE_BUTTON, string> = {
+  unreadable:
+    'Invoo je přečíst neumí, na invoo.cz se přidat nedají. Soubor si nech pro případ, že ti nějaká faktura chybí.',
+  olderTab: ADD_AS_BACKUP,
+  replaced: ADD_AS_BACKUP,
+  draft: 'Ta se přenést nedá. Otevři si soubor jako text a na invoo.cz ji podle něj vyplň znovu.',
 };
 
 /** Where what is being taken over comes from. */
@@ -58,7 +79,7 @@ const FROM: Record<TransferSource, PluralForms> = {
 const ALREADY_HERE: PluralForms = [
   'už tu byla, podruhé se nepřidala',
   'už tu byly, podruhé se nepřidaly',
-  'už tu bylo, podruhé se nepřidaly',
+  'už tu bylo, podruhé se nepřidalo',
 ];
 const WITHOUT_LOGO: PluralForms = ['faktuře', 'fakturám', 'fakturám'];
 const NOTHING_CHANGED = 'Nic se nepřeneslo a na obou adresách zůstalo všechno, jak bylo.';
@@ -78,6 +99,11 @@ const REFUSAL: Record<Exclude<TransferRefusal, 'notMergeable'>, string> = {
   targetNewer:
     'Data, která už na invoo.cz máš, uložila novější verze Invoo. Obnov tuhle stránku a přenes faktury znovu.',
   noRoom: 'Do prohlížeče se faktury nevešly. Smaž na invoo.cz faktury, které nepotřebuješ, a přenes je znovu.',
+  draftKept:
+    'Na staré adrese je jen rozepsaná faktura a tady máš rozepsanou jinou. Otevři Invoo, ulož ji přes Nová faktura a ' +
+    'potom přenes tu ze staré adresy znovu.',
+  draftFailed:
+    'Rozepsaná faktura se do prohlížeče nevešla. Smaž na invoo.cz faktury, které nepotřebuješ, a přenes ji znovu.',
 };
 
 export function refusalText(outcome: Extract<TransferOutcome, { result: 'refused' }>): string {
@@ -108,22 +134,45 @@ export function resultParts(
   const say = (applies: boolean, text: string, entries?: string[]) => {
     if (applies) parts.push(entries ? { text, entries } : { text });
   };
-  const other = draft === 'stored' ? 'rozepsaná faktura je' : 'uložené údaje jsou';
-  say(true, `Hotovo, ${invoices > 0 ? czechPlural(invoices, FROM[source]) : other} na invoo.cz.`);
+  const others: Partial<Record<typeof draft, string>> = {
+    stored: 'rozepsaná faktura je',
+    finished: 'rozepsaná faktura už je uložená',
+  };
+  const stays = source === 'file' ? 'v souboru' : 'na staré adrese';
+  say(
+    true,
+    `Hotovo, ${invoices > 0 ? czechPlural(invoices, FROM[source]) : (others[draft] ?? 'uložené údaje jsou')} na invoo.cz.`,
+  );
   say(alreadyHere > 0, `${czechPlural(alreadyHere, ALREADY_HERE)}.`);
   say(
     renumbered.length > 0,
-    'Tahle čísla už má na invoo.cz jiná faktura. Přenesené proto mají za číslem označení, změníš ho v úpravě faktury:',
+    'Tahle čísla už má na invoo.cz jiná faktura, proto mají přenesené za číslem označení:',
     renumbered.map(({ to }) => to),
   );
-  say(kept.length > 0, 'Tyhle faktury už na invoo.cz byly, ale liší se. Zůstaly tak, jak jsou na invoo.cz:', kept);
+  say(
+    renumbered.length > 0,
+    'Zákazník má každou z nich pod původním číslem, bez označení. Porovnej obě faktury se stejným číslem, a pokud ' +
+      'platí obě, dej té přenesené v úpravě vlastní číslo a pošli ji zákazníkovi znovu.',
+  );
+  say(
+    kept.length > 0,
+    `Tyhle faktury už na invoo.cz byly, ale ${stays} jsou jiné. Zůstaly tak, jak jsou na invoo.cz:`,
+    kept.map(({ number, from }) => (number === from ? number : `${number} (${stays} ${from})`)),
+  );
+  say(
+    kept.length > 0,
+    source === 'file'
+      ? 'Jejich druhá podoba zůstala v souboru a další přenos ji nepřidá. Soubor si nech.'
+      : 'Jejich druhá podoba zůstala na staré adrese a další přenos ji nepřidá. Chceš-li ji mít, klikni tam na ' +
+          'Stáhnout zálohu a soubor si nech.',
+  );
   say(withoutLogo > 0, `${czechPlural(withoutLogo, WITHOUT_LOGO)} chybí logo, Invoo jich víc než 20 různých nepojme.`);
   say(profile === 'kept', 'Tvoje údaje v Nastavení zůstaly ty z invoo.cz.');
   say(draft === 'stored' && invoices > 0, 'Rozepsaná faktura je tu taky, pokračuj v ní přes Nová faktura.');
   say(
     draft === 'kept',
-    'Rozepsaná faktura zůstala na staré adrese, protože tady máš rozepsanou jinou. Až tu zdejší uložíš, přenes ' +
-      'faktury znovu.',
+    'Rozepsaná faktura zůstala na staré adrese, protože tady máš rozepsanou jinou. Ulož ji přes Nová faktura a potom ' +
+      'přenes faktury znovu. Nic se nezdvojí.',
   );
   say(
     draft === 'failed',

@@ -43,9 +43,12 @@ export interface OldData {
   draft: Invoice | null;
 }
 
-/** Stored data the transfer leaves out: unreadable, or saved by an older Invoo next to the current data. */
+/**
+ * Stored data the transfer leaves out: unreadable, saved by an older Invoo next to the current data, or an unsaved
+ * invoice whose data is unreadable, so that nothing is sent.
+ */
 export interface AsideText {
-  kind: 'unreadable' | 'olderTab';
+  kind: 'unreadable' | 'olderTab' | 'draft';
   text: string;
 }
 
@@ -69,10 +72,11 @@ export function sourceText(texts: StoredTexts): string | null {
  */
 export function readOldData(texts: StoredTexts): OldData {
   const nothing = { data: emptyAppData(), draft: null };
-  const size = Object.values(texts).reduce((sum, text) => sum + text.length, 0);
+  const entries = Object.entries(texts).filter((entry): entry is [string, string] => entry[1] !== undefined);
+  const size = entries.reduce((sum, [, text]) => sum + text.length, 0);
   if (size > LIMITS.fileBytes) return { ...nothing, state: 'tooLarge' };
   const copy = new MemoryStorage();
-  for (const [key, text] of Object.entries(texts)) copy.setItem(key, text);
+  for (const [key, text] of entries) copy.setItem(key, text);
   const { data, recovered, newer } = loadAppData(copy);
   if (newer) return { ...nothing, state: 'newer' };
   if (recovered) return { ...nothing, state: 'unreadable' };
@@ -90,8 +94,20 @@ export function leftAside(storage: ReadableStorage): AsideText[] {
   const texts = readStoredTexts(storage);
   const source = sourceText(texts);
   if (source !== null && readStoredChange(source).kind === 'unreadable') add('unreadable', source);
+  const legacy = texts[LEGACY_DATA_KEY] ?? null;
+  if (legacy !== null && readStoredChange(legacy).kind === 'unreadable') add('unreadable', legacy);
   add('unreadable', storage.getItem(BROKEN_DATA_KEY));
   add('unreadable', storage.getItem(PREVIOUS_BROKEN_KEY));
   if (texts[DATA_KEY] !== undefined) add('olderTab', texts[PREVIOUS_DATA_KEY] ?? null);
+  if (readOldData(texts).state === 'unreadable') {
+    const { draft } = readOldData({
+      ...texts,
+      [DATA_KEY]: undefined,
+      [PREVIOUS_DATA_KEY]: undefined,
+      [LEGACY_DATA_KEY]: undefined,
+    });
+    // For the user to read: no Invoo takes an unsaved invoice from a file.
+    if (draft) add('draft', JSON.stringify(draft, null, 2));
+  }
   return aside;
 }

@@ -1,11 +1,21 @@
 import { NEW_ORIGIN } from './addresses';
-import { readTransferMessage, transferMessage, type OldAddressContent } from './transferMessage';
+import { readTransferMessage, transferMessage, type OldAddressContent, type TransferResult } from './transferMessage';
 
 /**
  * `waiting` for the new address to open, `slow` when it takes long (it may still come), `sent` until it answers,
- * `closed` when its window went away before that, `blocked` when the browser opened none.
+ * `closed` when its window went away before that, `blocked` when the browser opened none. The answers: `done`,
+ * `draftLeft` when the unsaved invoice is still here only, `refused`, and `unclear` for one this page does not know.
  */
-export type SenderState = 'idle' | 'waiting' | 'slow' | 'sent' | 'done' | 'refused' | 'blocked' | 'closed';
+export type SenderState = 'idle' | 'waiting' | 'slow' | 'sent' | 'blocked' | 'closed' | SenderAnswer;
+type SenderAnswer = 'done' | 'draftLeft' | 'refused' | 'unclear';
+
+const ANSWERS: readonly SenderState[] = ['done', 'draftLeft', 'refused', 'unclear'];
+
+function answerOf({ outcome, left }: TransferResult): SenderAnswer {
+  if (outcome === 'refused') return 'refused';
+  if (outcome !== 'stored' || left === 'unknown') return 'unclear';
+  return left === 'draft' ? 'draftLeft' : 'done';
+}
 
 export interface PartnerWindow {
   readonly closed: boolean;
@@ -57,7 +67,7 @@ export class TransferSender {
       seconds += 1;
       if (partner.closed) {
         this.stop();
-        if (this.state !== 'done' && this.state !== 'refused') this.change('closed');
+        if (!ANSWERS.includes(this.state)) this.change('closed');
       } else if (seconds >= SLOW_AFTER_SECONDS && this.state === 'waiting') this.change('slow');
     });
     this.stop = () => {
@@ -73,7 +83,7 @@ export class TransferSender {
       partner.postMessage(transferMessage({ step: 'data', ...this.ports.read() }), NEW_ORIGIN);
       this.change('sent');
     } else if (message?.step === 'result' && this.state === 'sent') {
-      this.change(message.outcome === 'stored' ? 'done' : 'refused');
+      this.change(answerOf(message));
     }
   }
 

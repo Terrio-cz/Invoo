@@ -23,18 +23,27 @@ describe('resultParts', () => {
     [{ invoices: 3 }, 'none', 'Hotovo, 3 faktury ze staré adresy jsou na invoo.cz.'],
     [{ invoices: 5 }, 'none', 'Hotovo, 5 faktur ze staré adresy je na invoo.cz.'],
     [{}, 'stored', 'Hotovo, rozepsaná faktura je na invoo.cz.'],
+    [{}, 'finished', 'Hotovo, rozepsaná faktura už je uložená na invoo.cz.'],
     [{}, 'none', 'Hotovo, uložené údaje jsou na invoo.cz.'],
   ])('a transfer without a complication is one sentence: %j, draft %s', (report, draft, text) => {
     expect(result(report, draft)).toEqual([{ text }]);
   });
 
-  it('names the invoices that are not here as they came', () => {
+  it('names the invoices that are not here as they came, by the numbers they have here', () => {
     const renumbered = [{ from: '001', to: '001 (stará adresa)' }];
-    expect(result({ invoices: 2, renumbered, kept: ['002'] }).map(({ entries }) => entries)).toEqual([
-      undefined,
-      ['001 (stará adresa)'],
-      ['002'],
+    const kept = [
+      { number: '002', from: '002' },
+      { number: '007', from: '003' },
+    ];
+    expect(result({ invoices: 3, renumbered, kept }).flatMap(({ entries }) => entries ?? [])).toEqual([
+      '001 (stará adresa)',
+      '002',
+      '007 (na staré adrese 003)',
     ]);
+  });
+
+  it('says 5 invoices were here already in the neuter', () => {
+    expect(result({ invoices: 5, alreadyHere: 5 })[1]).toEqual({ text: '5 už tu bylo, podruhé se nepřidalo.' });
   });
 
   it('asks to connect Google Drive or the file again only when none is connected here', () => {

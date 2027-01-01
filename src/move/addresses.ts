@@ -6,7 +6,7 @@ export const NEW_ADDRESS = `${NEW_ORIGIN}/`;
 
 /** The page of the new address that takes the invoices over. */
 export const RECEIVER_PAGE = 'prenos.html';
-/** In links to the old address: a browser may remember its former redirect for the address without it. */
+/** In links to the old address: a browser may remember its former redirect for an address it has asked for before. */
 export const PAST_REDIRECT = 'prenos';
 
 const MAX_SEARCH = 200;
@@ -36,9 +36,12 @@ export function newAddress(page: '' | typeof RECEIVER_PAGE, search: string, hash
   return url.href;
 }
 
-/** The page of the old address that hands the invoices over, for the same place in the app. */
-export function oldAddress(hash: string): string {
-  return `${OLD_ADDRESS}?${PAST_REDIRECT}${routeHash(hash)}`;
+/**
+ * The page of the old address that hands the invoices over, for the same place in the app. `now` makes it an address
+ * the browser has not asked for yet.
+ */
+export function oldAddress(hash: string, now: number): string {
+  return `${OLD_ADDRESS}?${PAST_REDIRECT}=${now}${routeHash(hash)}`;
 }
 
 /**

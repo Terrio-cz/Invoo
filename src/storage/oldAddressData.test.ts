@@ -121,6 +121,19 @@ describe('leftAside', () => {
     ]);
   });
 
+  it('offers damaged data of before the rename though there is current data', () => {
+    const storage = storageWith({ 'invoo.data.v3': text(withInvoice('001')), 'invokit.data.v1': CORRUPT });
+    expect(leftAside(storage)).toEqual([{ kind: 'unreadable', text: CORRUPT }]);
+  });
+
+  it.each<[string, Record<string, string>, string]>([
+    ['the current one', { 'invoo.data.v3': CORRUPT, 'invoo.draft.v3': text(fixtureInvoice({ number: '009' })) }, '009'],
+    ['one of before the rename', { 'invokit.data.v1': CORRUPT, 'invokit.draft.v1': text(v1Invoice('008')) }, '008'],
+  ])('with damaged data offers the unsaved invoice too: %s', (_, entries, number) => {
+    const draft = leftAside(storageWith(entries)).find(({ kind }) => kind === 'draft');
+    expect(JSON.parse(draft?.text ?? '{}')).toMatchObject({ number });
+  });
+
   it('offers nothing of what the transfer takes', () => {
     expect(leftAside(storageWith({ 'invoo.data.v2': olderAppData(withInvoice('001')) }))).toEqual([]);
   });

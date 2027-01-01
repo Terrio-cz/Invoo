@@ -21,6 +21,7 @@
       <div id="content" hidden>
         <p id="stored"></p>
         <section id="move-section">
+          <p id="move-intro" hidden>Nebo to zkus v novém okně:</p>
           <button id="move" class="button button--primary" type="button">Přenést faktury na invoo.cz</button>
           <div id="status" class="status" role="status" aria-live="polite"></div>
         </section>
@@ -32,7 +33,10 @@
           <li>Změň si záložku v prohlížeči na invoo.cz.</li>
           <li>
             Máš-li Invoo jako ikonu na ploše, otevři invoo.cz a nainstaluj si ho odtud znovu. Starou ikonu odeber až
-            potom.
+            potom<span id="after-backup"
+              >, a než to uděláš, klikni tady na Stáhnout zálohu a soubor si nech: na iPhonu s ikonou zmizí i to, co tu
+              zůstalo</span
+            >.
           </li>
           <li id="after-linked" hidden>
             Ke starému Invoo byl připojený Google Disk nebo soubor. Na invoo.cz ho připoj znovu v Nastavení.
@@ -60,10 +64,7 @@
 
       <section id="aside-section" class="card" aria-labelledby="aside-title" hidden>
         <h2 id="aside-title">Další uložená data</h2>
-        <p>
-          Tohle se samo nepřenáší. Když ti na invoo.cz něco chybí, stáhni si to a přidej tam stejně jako zálohu. Můžou
-          se tak vrátit i faktury, které jsi mezitím smazal.
-        </p>
+        <p>Tohle se na invoo.cz samo nepřenáší. Stáhnout si to můžeš tady.</p>
         <ul id="aside" class="buttons"></ul>
       </section>
 

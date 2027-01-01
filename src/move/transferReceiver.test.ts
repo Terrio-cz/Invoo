@@ -17,7 +17,7 @@ function receivingPage(opener: FakeWindow | null) {
     listen: inbox.listen,
     receive: (content) => {
       received.push(content);
-      return 'stored';
+      return { outcome: 'stored', left: 'draft' };
     },
   });
   return { inbox, received, asked };
@@ -31,7 +31,10 @@ describe('startReceiver', () => {
     inbox.deliver({ origin: OLD, source: opener, data: data('first') });
     inbox.deliver({ origin: OLD, source: opener, data: data('second') });
     expect(received).toEqual([{ texts: { 'invoo.data.v3': 'first' }, linked: false }]);
-    expect(opener.posted).toEqual([READY, { message: message('result', { outcome: 'stored' }), origin: OLD }]);
+    expect(opener.posted).toEqual([
+      READY,
+      { message: message('result', { outcome: 'stored', left: 'draft' }), origin: OLD },
+    ]);
   });
 
   it.each([
