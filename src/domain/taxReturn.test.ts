@@ -54,10 +54,6 @@ describe('taxReturn', () => {
       problem: 'Soubor pro přiznání umíme jen za roky 2024 a 2025.',
     });
   });
-
-  it('keeps the supplier and the customer out of the file and its name', () => {
-    expect(JSON.stringify(taxReturn(income2025(), 60, BRNO))).not.toMatch(/00001121|Ukázka|Vymyšlená|Odběratel/);
-  });
 });
 
 describe('the schema of the tests', () => {

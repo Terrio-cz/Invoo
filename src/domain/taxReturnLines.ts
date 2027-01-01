@@ -8,7 +8,7 @@ export interface TaxReturnLines {
   income: number;
   /** Line 102. */
   expenses: number;
-  /** Lines 104, 113 and 37. */
+  /** Line 104; also 113 and 37 while lines 105 to 112 are empty. */
   difference: number;
 }
 

@@ -1,7 +1,8 @@
 /**
  * The tax office of each region, from the official list "ufo" valid on 2027-01-01
  * (https://mojedane.gov.cz/pmd/dokumentace/ciselniky/ukazka/ufo). A person belongs to the office of the region of
- * their permanent residence, § 13(1) of Act 280/2009 Sb.
+ * their permanent residence, without one of the region where they mostly stay: § 13 of Act 280/2009 Sb. and the note to
+ * c_ufo_cil in the description of the return (see taxReturnForm.ts).
  */
 export const TAX_OFFICES = [
   { region: 'Hlavní město Praha', code: 451 },

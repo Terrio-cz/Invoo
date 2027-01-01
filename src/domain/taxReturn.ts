@@ -1,9 +1,9 @@
 import type { IncomeSummary } from './incomeSummary';
 import type { LumpSumRate } from './lumpSum';
 import type { TaxOfficeCode } from './taxOffice';
-import { taxReturnForm, type TaxReturnForm } from './taxReturnForm';
-import { taxReturnLines, type TaxReturnLines } from './taxReturnLines';
-import { taxReturnProblem } from './taxReturnProblem';
+import { taxReturnFigures } from './taxReturnFigures';
+import type { TaxReturnForm } from './taxReturnForm';
+import type { TaxReturnLines } from './taxReturnLines';
 import { element, xmlDocument } from './xml';
 
 export type TaxReturn =
@@ -16,14 +16,16 @@ function returnXml(
   rate: LumpSumRate,
   office: TaxOfficeCode,
 ): string {
-  // The schema fixes the order of the sentences: D, O, B, T.
+  // The schema fixes the order of the sentences: D, O, B, T. Lines 113 and 37 equal line 104 only while the
+  // adjustments on lines 105 to 112 are empty, as Invoo leaves them.
   const sentences = [
     element('VetaD', [], {
       rok: String(year),
       dokument: form.document,
       k_uladis: 'DPF',
       c_ufo_cil: String(office),
-      // An ordinary return, without an audit and a tax adviser.
+      // Required, but not known to Invoo. Assumed: an ordinary return, no audit of the accounts, filed without an
+      // adviser; the user changes it in the portal.
       dap_typ: 'B',
       audit: 'N',
       pln_moc: 'N',
@@ -57,11 +59,9 @@ function returnXml(
  */
 export function taxReturn(summary: IncomeSummary, rate: LumpSumRate, office: TaxOfficeCode): TaxReturn {
   const { year } = summary;
-  const problem = taxReturnProblem(summary, rate);
-  if (problem !== null) return { ok: false, problem };
-  const form = taxReturnForm(year);
-  const lines = taxReturnLines(summary, rate);
-  if (form === null || form === 'unpublished' || lines === null) throw new Error(`No tax return for ${year}`);
+  const figures = taxReturnFigures(summary, rate);
+  if (!figures.ok) return figures;
+  const { form, lines } = figures;
   return {
     ok: true,
     xml: returnXml(form, year, lines, rate, office),
