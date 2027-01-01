@@ -1,5 +1,5 @@
 import type { ImportedInvoice } from '../domain/importedRecords';
-import type { Invoice, InvoiceItem, VatTreatment } from '../domain/invoice';
+import type { CreditOrigin, Invoice, InvoiceItem, VatTreatment } from '../domain/invoice';
 import { defaultAppearance } from '../domain/invoiceAppearance';
 import type { SupplierProfile } from '../domain/supplierProfile';
 
@@ -65,6 +65,32 @@ export function fixtureInvoice(overrides: Partial<Invoice> = {}): Invoice {
     sentAt: null,
     remindedAt: null,
     savedAt: '',
+    ...overrides,
+  };
+}
+
+/** A credit note of `original` issued on 5. 1. 2027, for all of it unless `overrides` has other items. */
+export function fixtureCredit(
+  original: Invoice,
+  overrides: Partial<Invoice> = {},
+  origin: Partial<CreditOrigin> = {},
+): Invoice {
+  const { id, number, issueDate, taxableSupplyDate, paid } = original;
+  return {
+    ...original,
+    id: 'd2027-001',
+    number: 'D2027-001',
+    issueDate: '2027-01-05',
+    dueDate: '',
+    taxableSupplyDate: '2027-01-05',
+    note: '',
+    paymentMethod: '',
+    showQr: false,
+    paid: false,
+    paidAt: null,
+    sentAt: null,
+    remindedAt: null,
+    creditOf: { id, number, issueDate, taxableSupplyDate, reason: 'Zrušení faktury', refund: paid, ...origin },
     ...overrides,
   };
 }

@@ -1,14 +1,8 @@
 import { splitDiscount } from './discount';
 import { formatDiscount } from './discountInput';
 import type { Invoice, VatTreatment } from './invoice';
-import { filledItems, invoiceTotals, itemTotalCents, lineBeforeDiscountCents } from './invoiceTotals';
-
-/** One VAT rate or the reverse charge of a VAT payer's invoice; a non-payer's invoice is a single group at 0 %. */
-export interface TaxGroup {
-  treatment: VatTreatment;
-  baseCents: number;
-  vatCents: number;
-}
+import { filledItems, itemTotalCents, lineBeforeDiscountCents } from './invoiceTotals';
+import { taxGroups, type TaxGroup } from './taxGroups';
 
 export interface IsdocLine {
   description: string;
@@ -23,21 +17,6 @@ export interface IsdocLine {
 }
 
 type LineBase = Omit<IsdocLine, 'vatCents'>;
-
-/** The groups of invoiceTotals in the order the invoice prints them. */
-export function taxGroups(invoice: Invoice): TaxGroup[] {
-  const { baseCents, rates, reverseChargeCents } = invoiceTotals(invoice);
-  if (!invoice.supplier.vatPayer) return [{ treatment: 0, baseCents, vatCents: 0 }];
-  const groups: TaxGroup[] = rates.map((total) => ({
-    treatment: total.rate,
-    baseCents: total.baseCents,
-    vatCents: total.vatCents,
-  }));
-  if (reverseChargeCents !== undefined) {
-    groups.push({ treatment: 'reverseCharge', baseCents: reverseChargeCents, vatCents: 0 });
-  }
-  return groups;
-}
 
 function printedLines({ items, supplier }: Invoice): LineBase[] {
   return filledItems(items).map((item) => ({

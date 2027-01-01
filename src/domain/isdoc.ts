@@ -2,9 +2,10 @@ import { formatCzechDate } from './dates';
 import type { Invoice, VatTreatment } from './invoice';
 import { invoiceSlug } from './invoiceNumber';
 import { invoiceTotals } from './invoiceTotals';
-import { isdocLines, taxGroups, type IsdocLine, type TaxGroup } from './isdocLines';
+import { isdocLines, type IsdocLine } from './isdocLines';
 import { customerParty, supplierParty } from './isdocParty';
 import { isdocPayment } from './isdocPayment';
+import { taxGroups, type TaxGroup } from './taxGroups';
 import { uuidV5 } from './uuid';
 import { element, xmlDocument, type XmlElement } from './xml';
 
