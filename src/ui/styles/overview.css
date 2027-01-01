@@ -47,8 +47,9 @@
   padding-top: 26px;
 }
 
+/* The board clips what reaches above it: the sun keeps its whole halo inside. */
 .shell--list:has(.notices > *) .board__sun {
-  top: 34px;
+  top: 62px;
 }
 
 .shell--list:has(.notices > *) .board--overdue .board__sun {
