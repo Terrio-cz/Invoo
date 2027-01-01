@@ -127,8 +127,8 @@ původním.
    staré adresy uložené v prohlížeči, přihlašuje se pořád přes ně.
 5. Klikni na **Save**. Změna může začít platit až za 5 minut až několik hodin.
 
-Výsledek: na <https://invoo.cz/> se po **Připojit Google Disk** otevře přihlášení. `Error 400: redirect_uri_mismatch`
-znamená, že adresa v kroku 3 nesedí přesně, nebo změna ještě neplatí.
+Výsledek: připojení Google Disku v nastavení Invoo na <https://invoo.cz/> otevře přihlášení. Stránka s
+`Error 400: redirect_uri_mismatch` znamená, že adresa v kroku 3 nesedí přesně, nebo změna ještě neplatí.
 
 Potom v **Branding** změň úvodní stránku a odkaz na Soukromí podle tabulky v kroku 2 a do **Authorized domains** přidej
 `invoo.cz`. Data v prohlížeči na novou adresu sama nepřejdou: kdo má připojený Disk, připojí ho tam znovu, ostatní
