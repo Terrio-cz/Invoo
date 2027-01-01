@@ -1,5 +1,5 @@
 import { isFilled } from './csvCell';
-import { columnWord, headingKey } from './customerWords';
+import { columnWord, headingKey, type ColumnRole } from './customerWords';
 import { isLegalForm } from './legalForm';
 
 type Row = readonly string[];
@@ -11,6 +11,9 @@ type Row = readonly string[];
 type FormPlace = 'own' | 'name' | undefined;
 
 const LEGAL_FORM_HEADINGS = new Set(['pravni forma', 'forma', 'legal form']);
+
+// A company may stand in a column for people too.
+const NAME_ROLES: ReadonlySet<ColumnRole | undefined> = new Set(['name', 'person', 'firstName', 'surname']);
 
 const joined = (name: string, form: string) => `${name.trim()}, ${form.trim()}`;
 
@@ -70,7 +73,7 @@ export function rowsUnderHeading(rows: readonly Row[], heading: Row): readonly R
   const places = keys.map((key, index): FormPlace => {
     if (LEGAL_FORM_HEADINGS.has(key)) return 'own';
     // Right behind the name it is the rest of the name: no town, street, PSČ, IČO or DIČ is a legal form.
-    if (columnWord(key)) return columnWord(keys[index - 1] ?? '')?.role === 'name' ? 'name' : undefined;
+    if (columnWord(key)) return NAME_ROLES.has(columnWord(keys[index - 1] ?? '')?.role) ? 'name' : undefined;
     const holdsForms = someTooLong && kept.some((row) => row.length <= width && isLegalForm(row[index] ?? ''));
     return holdsForms ? 'own' : undefined;
   });

@@ -159,6 +159,20 @@ describe('recogniseCustomerColumns', () => {
       ],
     ],
     [
+      'a gap above the IČO of the others',
+      [
+        ['Jan Vzorný', '', 'Brno'],
+        ['Petr Zkušební', '90000013', 'Praha'],
+      ],
+    ],
+    [
+      'a legal form and a word above an IČO',
+      [
+        ['Ukázka s.r.o.', 'nemá'],
+        ['Petr Zkušební', '90000005'],
+      ],
+    ],
+    [
       'no digit above a town with a number',
       [
         ['Jan Vzorný', 'Brno'],

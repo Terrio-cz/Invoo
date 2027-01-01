@@ -5,9 +5,12 @@ describe('isLegalForm', () => {
   it.each([
     's.r.o.',
     ' spol. s r. o.',
-    'as',
+    'sro',
+    'spol sro',
+    'a. s',
     'A.S.',
     'z.ú.',
+    'z.u.',
     'p.o.',
     's.p.',
     'státní podnik',
@@ -21,12 +24,25 @@ describe('isLegalForm', () => {
     expect(isLegalForm(cell)).toBe(true);
   });
 
-  it.each(['se', 'Se', 'Praha', 'likvidaci', 's.r.o. Praha', 'Ukázka s.r.o.', ' '])(
-    'takes %j for no legal form',
-    (cell) => {
-      expect(isLegalForm(cell)).toBe(false);
-    },
-  );
+  it.each([
+    'as',
+    'As',
+    'Aš',
+    'a.š.',
+    'VOŠ',
+    'vos',
+    'ZŠ',
+    'ks',
+    'se',
+    'Se',
+    'Praha',
+    'likvidaci',
+    's.r.o. Praha',
+    'Ukázka s.r.o.',
+    ' ',
+  ])('takes %j for no legal form', (cell) => {
+    expect(isLegalForm(cell)).toBe(false);
+  });
 });
 
 describe('endsWithLegalForm', () => {
@@ -45,10 +61,18 @@ describe('endsWithLegalForm', () => {
     expect(endsWithLegalForm(text)).toBe(true);
   });
 
-  it.each(['Počet ks', 'Známe se', 'Jméno po', 'Also known as', 'Kód', 's.r.o.', 'Ukázka s.r.o. Praha'])(
-    'finds none at the end of %j',
-    (text) => {
-      expect(endsWithLegalForm(text)).toBe(false);
-    },
-  );
+  it.each([
+    'Město Aš',
+    'Gymnázium a VOŠ',
+    'Lhota ZŠ',
+    'Počet ks',
+    'Známe se',
+    'Jméno po',
+    'Also known as',
+    'Kód',
+    's.r.o.',
+    'Ukázka s.r.o. Praha',
+  ])('finds none at the end of %j', (text) => {
+    expect(endsWithLegalForm(text)).toBe(false);
+  });
 });

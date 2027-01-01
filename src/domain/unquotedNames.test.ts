@@ -57,8 +57,17 @@ describe('a company name with an unquoted comma', () => {
       ],
     ],
     ['Název,Město,IČO,DIČ\nUkázka, s.r.o.,Praha,90000005\n', [['Ukázka, s.r.o.', 'Praha', '90000005']]],
+    ['Jméno a příjmení,Město,Poznámka\nUkázka, s.r.o.,Praha\n', [['Ukázka, s.r.o.', 'Praha']]],
+    ['Název,Město,Poznámka\nUkázka, a.s.,Aš\n', [['Ukázka, a.s.', 'Aš']]],
   ])('takes a legal form out of the town in a row no longer than the heading: %j', (csv, rows) => {
     expect(body(csv)).toEqual(rows);
+  });
+
+  it.each([
+    ['under a heading', 'Název;Město;PSČ;IČO\nUkázka s.r.o.;Aš;352 01;90000005\n'],
+    ['without a heading', 'Ukázka s.r.o.;Aš;352 01;90000005\n'],
+  ])('leaves the town Aš %s in its column', (_, csv) => {
+    expect(body(csv)).toEqual([['Ukázka s.r.o.', 'Aš', '352 01', '90000005']]);
   });
 
   it('does not join a legal form to the value of another column than the name', () => {
