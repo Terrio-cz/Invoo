@@ -59,6 +59,8 @@ async function twoMillions(page: Page) {
 test('a million widens neither its column nor the sheet', async ({ page }) => {
   await twoMillions(page);
   await page.setViewportSize({ width: 1280, height: 800 });
+  // The year's sheet is loaded after the list.
+  await expect(page.locator('.months__bar')).toHaveCount(12);
   const widths = await page
     .locator('.months__bar')
     .evaluateAll((bars) => bars.map((bar) => bar.parentElement!.getBoundingClientRect().width));

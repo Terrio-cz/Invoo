@@ -89,8 +89,31 @@ function arrive(at: number): void {
   window.history?.replaceState({ at }, '');
 }
 
+/** How long the old page stays for the code of the next one before that one says it is opening. */
+const PAGE_WAIT_MS = 300;
+
+/** The fetch of what a route needs before it can be drawn; null when nothing is missing. */
+export type PagePreparation = (route: Route | null) => Promise<unknown> | null;
+
+let prepare: PagePreparation = () => null;
+let changes = 0;
+
+export function preparePages(next: PagePreparation): void {
+  prepare = next;
+}
+
 // One listener for all subscribers: a transition per subscriber would skip the one before it.
 function show(hash: string): void {
+  const change = ++changes;
+  const missing = prepare(parseHash(hash));
+  if (!missing) return swap(hash);
+  void Promise.race([missing, new Promise((resolve) => setTimeout(resolve, PAGE_WAIT_MS))]).then(() => {
+    // A quicker second change has the page by now.
+    if (change === changes) swap(hash);
+  });
+}
+
+function swap(hash: string): void {
   // Only inside the fade: a render for another reason must still find the old page.
   const reveal = () => {
     shownHash = hash;

@@ -9,11 +9,14 @@ import { DriveOffer } from '../components/DriveOffer';
 import { DriveReturning } from '../components/DriveReturning';
 import { InvoiceBrowser } from '../components/InvoiceBrowser';
 import { SkyBoard } from '../components/SkyBoard';
-import { StatsPanel } from '../components/StatsPanel';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { useDocumentTitle } from '../useDocumentTitle';
+import { useLazyModule } from '../useLazyModule';
 import { useMarkPaid } from '../useMarkPaid';
+
+// Below the list and of no use before it is read, so not in the first load.
+const loadStats = () => import('../components/StatsPanel');
 
 export function InvoiceList() {
   const { data } = useStore();
@@ -23,6 +26,7 @@ export function InvoiceList() {
   const [, setDay] = useState(today);
   const page = useRef<HTMLDivElement>(null);
   useDocumentTitle('Faktury');
+  const yearly = useLazyModule(data.invoices.length > 0 ? loadStats : null);
 
   const rows = useMemo(
     () =>
@@ -75,7 +79,12 @@ export function InvoiceList() {
           }
         />
       )}
-      <StatsPanel invoices={data.invoices} today={today} />
+      {yearly.module ? <yearly.module.StatsPanel invoices={data.invoices} today={today} /> : null}
+      {yearly.failed ? (
+        <p className="container field__hint field__hint--error" role="alert">
+          Přehled za rok se nepodařilo načíst. Obnov stránku a zkus to znovu.
+        </p>
+      ) : null}
     </div>
   );
 }
