@@ -1,54 +1,47 @@
-import { Eyes } from '../components/Eyes';
-import { IconBolt, IconDownload, IconEye, IconList, IconQr, IconShield } from '../components/Icons';
-import { toHash } from '../router';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { addDays } from '../../domain/dates';
+import type { Invoice } from '../../domain/invoice';
+import { parseItemPrice } from '../../domain/itemInput';
+import { LIMITS } from '../../domain/limits';
+import { createBlankInvoice } from '../../domain/newInvoice';
+import { hasSentence, isEmptySentence, withSentence, type Sentence } from '../../domain/sentenceDraft';
+import { emptyProfile, savedProfile } from '../../domain/supplierProfile';
+import { newRowId, todayIso } from '../clock';
+import { Clouds } from '../components/Clouds';
+import { DecimalInput } from '../components/DecimalInput';
+import { FactPicture, type Fact } from '../components/FactPicture';
+import { Grow } from '../components/Grow';
+import { Plane } from '../components/Plane';
+import { Story } from '../components/Story';
+import { previewInvoice } from '../previewInvoice';
+import { NEW_INVOICE_DRAFT, raisedInvoices } from '../raisedInvoices';
+import { navigate, toHash } from '../router';
+import { priceText } from '../sayText';
 import { useStore } from '../StoreProvider';
 import { useDocumentTitle } from '../useDocumentTitle';
+import { useTone } from '../useTone';
 
-const FEATURES = [
+const FACTS: { picture: Fact; title: string; text: string }[] = [
   {
-    icon: <IconBolt />,
-    title: 'Bez registrace',
-    text: 'Žádný účet ani heslo. Otevřeš stránku a fakturuješ.',
-  },
-  {
-    icon: <IconQr />,
+    picture: 'qr',
     title: 'QR platba na každé faktuře',
-    text: 'Český QR kód podle standardu SPAYD z tvého účtu, částky a variabilního symbolu. Klient zaplatí jedním skenem.',
+    text: 'Zákazník ji naskenuje v aplikaci své banky. Účet, částka i variabilní symbol se vyplní samy.',
   },
   {
-    icon: <IconShield />,
-    title: 'Data jen u tebe',
-    text: 'Faktury, odběratelé i tvoje údaje zůstávají v prohlížeči na tvém zařízení, případně v souboru, který si připojíš. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.',
+    picture: 'vat',
+    title: 'Plátci i neplátci DPH',
+    text: 'Zvolíš to jednou v nastavení. Sazby, základ i daň pak Invoo počítá za tebe.',
   },
   {
-    icon: <IconEye />,
-    title: 'Náhled naživo',
-    text: 'Fakturu vidíš přesně tak, jak půjde do tisku nebo do PDF. Každá změna se hned projeví.',
+    picture: 'ico',
+    title: 'Vyplnění podle IČO',
+    text: 'Stačí osm číslic. Název a adresu firmy doplní veřejný registr.',
   },
   {
-    icon: <IconList />,
-    title: 'Přehled, který hlídá',
-    text: 'Kolik máš vystaveno, co čeká na platbu a co je po splatnosti. Na jeden pohled.',
-  },
-  {
-    icon: <IconDownload />,
-    title: 'Záloha do souboru',
-    text: 'Všechna data si stáhneš jako jeden soubor a kdykoli je z něj obnovíš.',
-  },
-];
-
-const STEPS = [
-  {
-    title: 'Vyplň údaje o sobě',
-    text: 'Jednou zadáš jméno nebo firmu, IČO, adresu a číslo účtu. Invoo si je pamatuje.',
-  },
-  {
-    title: 'Přidej odběratele a položky',
-    text: 'Pár řádků a je to. Součty, DPH, splatnost i variabilní symbol se dopočítají.',
-  },
-  {
-    title: 'Stáhni PDF nebo vytiskni',
-    text: 'Faktura s QR kódem je hotová. V přehledu pak vidíš, jestli už je zaplacená.',
+    picture: 'reminder',
+    title: 'Připomínka bez trapného psaní',
+    text: 'Když se platba zpozdí, čeká na tebe hotový zdvořilý text. Jen ho pošleš.',
   },
 ];
 
@@ -67,98 +60,235 @@ const FAQ = [
   },
   {
     q: 'Jsem plátce DPH. Poradí si s tím?',
-    a: 'Ano. V nastavení přepneš na plátce a u položek se objeví sazby DPH, na faktuře rozpis daně a datum zdanitelného plnění.',
+    a: 'Ano. V nastavení zvolíš, že jsi plátce, a na faktuře budou sazby, rozpis daně i datum zdanitelného plnění.',
   },
 ];
 
+// An invented supplier with the public sample account. The sheet's QR code holds a sentence, the flat invoice has none.
+const SAMPLE = {
+  ...emptyProfile(),
+  party: { name: 'Eliška Smyšlená', street: 'Náhledová 7', city: 'Praha 3', zip: '130 00', ico: '', dic: '' },
+  accountPrefix: '19',
+  accountNumber: '2000145399',
+  bankCode: '0800',
+};
+const EXAMPLE: Sentence = {
+  customer: 'Kavárna Smyšlenka',
+  description: 'Návrh letní nabídky',
+  unitPriceCents: 850_000,
+};
+
+/** What was written and not yet turned into a draft: another page and back does not lose it. */
+let unsent: Sentence = { customer: '', description: '', unitPriceCents: 0 };
+
 export function Landing() {
-  const { data } = useStore();
+  const { data, loadDraft, saveDraft } = useStore();
   const hasInvoices = data.invoices.length > 0;
+  const vatPayer = savedProfile(data)?.vatPayer ?? false;
+  const [sentence, setSentence] = useState(unsent);
+  /** The customer of the stored draft the user is asked about, null while nothing is asked. */
+  const [asked, setAsked] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const question = useRef<HTMLDivElement>(null);
   useDocumentTitle('');
+  useTone('pending');
+  useEffect(() => {
+    unsent = sentence;
+  }, [sentence]);
+
+  // The sheet beside the sentence shows an example until its place is taken by what the user writes.
+  const typed = !isEmptySentence(sentence);
+  const invoice = useMemo<Invoice>(() => {
+    const base = previewInvoice(SAMPLE, todayIso());
+    const shown = isEmptySentence(sentence) ? EXAMPLE : sentence;
+    const [first] = base.items;
+    const example = shown === EXAMPLE;
+    return {
+      ...base,
+      dueDate: addDays(base.issueDate, 14),
+      customer: {
+        ...base.customer,
+        name: shown.customer,
+        street: example ? 'Vymyšlená 3' : '',
+        zip: example ? '110 00' : '',
+        city: example ? 'Praha' : '',
+      },
+      items: first
+        ? [
+            {
+              ...first,
+              quantity: '1',
+              unit: 'ks',
+              description: shown.description,
+              unitPriceCents: shown.unitPriceCents,
+            },
+          ]
+        : [],
+    };
+  }, [sentence]);
+
+  const change = (changes: Partial<Sentence>) => setSentence((before) => ({ ...before, ...changes }));
+
+  /** Writes the sentence into the draft and opens it; nothing the user has written in either place is dropped. */
+  const openWith = (draft: Invoice) => {
+    saveDraft(withSentence(draft, sentence, data.customers));
+    unsent = { customer: '', description: '', unitPriceCents: 0 };
+    navigate({ name: 'nova' });
+  };
+  const blankDraft = () => {
+    // The mark of raised VAT rates belongs to the draft that is being replaced.
+    raisedInvoices.delete(NEW_INVOICE_DRAFT);
+    return createBlankInvoice(data, todayIso(), newRowId);
+  };
+
+  const start = () => {
+    const unreadable = form.current?.querySelector<HTMLElement>('[data-invalid-number]');
+    if (unreadable) {
+      unreadable.focus();
+      return;
+    }
+    if (!typed) {
+      navigate({ name: 'nova' });
+      return;
+    }
+    const draft = loadDraft();
+    if (draft && hasSentence(draft)) {
+      flushSync(() => setAsked(draft.customer.name.trim()));
+      question.current?.focus();
+      return;
+    }
+    openWith(draft ?? blankDraft());
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    start();
+  };
+  // The closing call leads to the same place; a written sentence goes there through the form.
+  const startFromBelow = (event: MouseEvent) => {
+    if (!typed) return;
+    event.preventDefault();
+    start();
+  };
+
+  const opening = (
+    <div className="hero">
+      <h1>Napiš jednu větu. Faktura je hotová.</h1>
+      <form className="hero__say" ref={form} onSubmit={submit} noValidate>
+        <p className="say say--card">
+          <span className="say__word">Fakturuju </span>
+          <Grow text={sentence.customer || 'komu'}>
+            <input
+              className="input"
+              aria-label="Komu fakturuješ"
+              placeholder="komu"
+              autoComplete="off"
+              maxLength={LIMITS.text}
+              value={sentence.customer}
+              onChange={(event) => change({ customer: event.target.value })}
+            />
+          </Grow>{' '}
+          <span className="say__keep">
+            <Grow text={priceText(sentence.unitPriceCents) || 'kolik'}>
+              <DecimalInput
+                id="hero-price"
+                aria-label={vatPayer ? 'Kolik korun bez DPH' : 'Kolik korun'}
+                placeholder="kolik"
+                value={sentence.unitPriceCents}
+                format={priceText}
+                parse={(text) => (text.trim() === '' ? 0 : parseItemPrice(text))}
+                onCommit={(unitPriceCents) => change({ unitPriceCents })}
+                invalidHint="Napiš částku číslem, třeba 8 500."
+              />
+            </Grow>
+            <span className="say__word"> Kč{vatPayer ? ' bez DPH' : ''}</span>
+          </span>
+          <span className="say__word"> za </span>
+          <Grow text={sentence.description || 'co'}>
+            <input
+              className="input"
+              aria-label="Za co fakturuješ"
+              placeholder="co"
+              autoComplete="off"
+              maxLength={LIMITS.text}
+              value={sentence.description}
+              onChange={(event) => change({ description: event.target.value })}
+            />
+          </Grow>
+        </p>
+        <div className="hero__actions">
+          <button type="submit" className="btn btn--primary btn--lg">
+            {typed ? 'Dokončit fakturu' : 'Vystavit fakturu'}
+          </button>
+          {hasInvoices ? (
+            <a className="btn btn--light btn--lg" href={toHash({ name: 'faktury' })}>
+              Moje faktury
+            </a>
+          ) : null}
+        </div>
+        {asked !== null && typed ? (
+          <div className="hero__ask" ref={question} tabIndex={-1} role="group" aria-labelledby="hero-ask">
+            <p id="hero-ask">{asked ? `Máš rozepsanou fakturu pro ${asked}.` : 'Máš rozepsanou fakturu.'} Co s ní?</p>
+            <div className="hero__ask-actions">
+              <button type="button" className="btn btn--light" onClick={() => navigate({ name: 'nova' })}>
+                Otevřít rozepsanou
+              </button>
+              <button type="button" className="btn btn--outline" onClick={() => openWith(blankDraft())}>
+                Zahodit ji a začít touhle větou
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </form>
+      <p className="hero__points">Zdarma a bez registrace. Faktury zůstávají jen u tebe.</p>
+    </div>
+  );
 
   return (
     <div className="landing">
-      <section className="hero container">
-        <div className="hero__text">
-          <h1>Faktury pod dohledem.</h1>
-          <p className="hero__lead">
-            Vystav fakturu s QR platbou za pár minut. Bez účtu a bez čekání. Faktury zůstávají v tvém prohlížeči a Invoo
-            pohlídá, co je po splatnosti.
-          </p>
-          <div className="hero__actions">
-            <a className="btn btn--primary btn--lg" href={toHash({ name: 'nova' })}>
-              {hasInvoices ? 'Vystavit fakturu' : 'Vystavit první fakturu'}
-            </a>
-            {hasInvoices ? (
-              <a className="btn btn--outline btn--lg" href={toHash({ name: 'faktury' })}>
-                Moje faktury
-              </a>
-            ) : null}
-          </div>
-          <ul className="hero__points">
-            <li>Zdarma a bez registrace</li>
-            <li>QR platba podle SPAYD</li>
-            <li>Plátci i neplátci DPH</li>
+      <Story invoice={invoice} opening={opening} />
+
+      <section className="facts" aria-labelledby="facts-title">
+        <div className="container">
+          <h2 id="facts-title">Na drobnosti myslí za tebe</h2>
+          <ul className="facts__list">
+            {FACTS.map((fact) => (
+              <li key={fact.title}>
+                <div>
+                  <h3>{fact.title}</h3>
+                  <p>{fact.text}</p>
+                </div>
+                <FactPicture fact={fact.picture} />
+              </li>
+            ))}
           </ul>
         </div>
-
-        <div className="hero__stage" aria-hidden="true">
-          <div className="hero__eyes">
-            <Eyes size={120} mood="follow" variant="solid" />
-          </div>
-        </div>
       </section>
 
-      <section className="features container" aria-labelledby="features-title">
-        <h2 id="features-title">Všechno, co faktura potřebuje. Nic, co by zdržovalo.</h2>
-        <dl className="features__list">
-          {FEATURES.map((feature) => (
-            <div key={feature.title} className="feature">
-              <span className="feature__icon">{feature.icon}</span>
-              <dt>{feature.title}</dt>
-              <dd>{feature.text}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section className="privacy">
-        <div className="container privacy__in">
-          <div className="privacy__eyes" aria-hidden="true">
-            <Eyes size={88} mood="follow" variant="solid" />
+      <section className="night" aria-labelledby="night-title">
+        <div className="container night__in">
+          <div className="lids" aria-hidden="true">
+            <i />
+            <i />
           </div>
-          <div>
-            <h2>Tvoje faktury nikam neposíláme.</h2>
-            <p>
-              Invoo nemá server, na který by doklady odcházely. Údaje o tobě, odběratelích i fakturách se ukládají jen
-              do prohlížeče na tvém zařízení.
-            </p>
-            <ul className="privacy__points">
-              <li>
-                <strong>Žádné přihlášení.</strong> Není co zapomenout ani co ukrást.
-              </li>
-              <li>
-                <strong>Záloha jedním kliknutím.</strong> Celá data v jednom souboru, který si uložíš, kam chceš.
-              </li>
-              <li>
-                <strong>Počítej s tím:</strong> když smažeš data prohlížeče, zmizí i faktury. Proto je tu záloha.
-              </li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <section className="steps container" aria-labelledby="steps-title">
-        <h2 id="steps-title">Od prázdné stránky k faktuře ve třech krocích</h2>
-        <ol className="steps__list">
-          {STEPS.map((step, index) => (
-            <li key={step.title}>
-              <span className="steps__num">{index + 1}</span>
-              <h3>{step.title}</h3>
-              <p>{step.text}</p>
+          <h2 id="night-title">Splatnost hlídáme. Do faktur ti nekoukáme.</h2>
+          <ul className="night__points">
+            <li>
+              <strong>Faktury nevidíme</strong>
+              Zůstávají v prohlížeči na tvém zařízení, případně v souboru, který si připojíš. Zákazníci i tvoje údaje
+              taky.
             </li>
-          ))}
-        </ol>
+            <li>
+              <strong>Ven odchází jen IČO</strong>A to jen tehdy, když si vyžádáš údaje z veřejného registru firem
+              (ARES).
+            </li>
+            <li>
+              <strong>Zálohu máš na jedno kliknutí</strong>
+              Kdyby se ti prohlížeč vymazal, vrátíš si z ní všechno zpátky.
+            </li>
+          </ul>
+        </div>
+        <Clouds />
       </section>
 
       <section className="faq container" aria-labelledby="faq-title">
@@ -173,13 +303,15 @@ export function Landing() {
         </div>
       </section>
 
-      <section className="container">
-        <div className="cta">
-          <h2>První faktura může odejít ještě dnes.</h2>
-          <a className="btn btn--dark btn--lg" href={toHash({ name: 'nova' })}>
+      <section className="cta">
+        <div className="container cta__in">
+          <h2>První faktura může odletět ještě dnes</h2>
+          <a className="btn btn--primary btn--lg" href={toHash({ name: 'nova' })} onClick={startFromBelow}>
             Vystavit fakturu
           </a>
+          <Plane size={190} className="cta__plane" />
         </div>
+        <Clouds />
       </section>
     </div>
   );

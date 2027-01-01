@@ -1,0 +1,39 @@
+import { emptyParty, type Invoice, type Party } from './invoice';
+
+/** What the sentence on the landing page says, before it is an invoice. */
+export interface Sentence {
+  customer: string;
+  description: string;
+  /** 0 when no price was written. */
+  unitPriceCents: number;
+}
+
+const norm = (text: string) => text.trim().toLowerCase();
+
+export function isEmptySentence({ customer, description, unitPriceCents }: Sentence): boolean {
+  return customer.trim() === '' && description.trim() === '' && unitPriceCents === 0;
+}
+
+/** Whether a draft holds something of what a sentence would replace: a customer detail, or an item's text or price. */
+export function hasSentence(invoice: Invoice): boolean {
+  return (
+    (Object.values(invoice.customer) as string[]).some((value) => value.trim() !== '') ||
+    invoice.items.some((item) => item.description.trim() !== '' || item.unitPriceCents !== 0)
+  );
+}
+
+/**
+ * The draft with the sentence written into it; everything else of the draft stays. A saved customer of the same name
+ * brings its details. The text and price go to the first item, the one the sentence shows.
+ */
+export function withSentence(draft: Invoice, sentence: Sentence, customers: readonly Party[]): Invoice {
+  const name = sentence.customer.trim();
+  const saved = customers.find((customer) => norm(customer.name) === norm(name));
+  const [first, ...rest] = draft.items;
+  const description = sentence.description.trim();
+  return {
+    ...draft,
+    customer: name === '' ? draft.customer : saved ? { ...saved } : { ...emptyParty(), name },
+    items: first ? [{ ...first, description, unitPriceCents: sentence.unitPriceCents }, ...rest] : draft.items,
+  };
+}

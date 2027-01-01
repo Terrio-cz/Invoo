@@ -1,0 +1,219 @@
+import type { Page } from '@playwright/test';
+import { baselineOffsets } from './baselines';
+import { detailPage } from './detailPage';
+import { editor, saveInvoice, saveSupplier } from './forms';
+import { expect, test } from './test';
+
+const hero = {
+  customer: (page: Page) => page.getByRole('textbox', { name: 'Komu fakturuješ', exact: true }),
+  price: (page: Page) => page.getByRole('textbox', { name: /^Kolik korun/ }),
+  description: (page: Page) => page.getByRole('textbox', { name: 'Za co fakturuješ', exact: true }),
+  submit: (page: Page) => page.getByRole('button', { name: /^(Vystavit|Dokončit) fakturu$/ }),
+  question: (page: Page) => page.getByRole('group', { name: /^Máš rozepsanou fakturu/ }),
+  /** The flat invoice beside the sentence; a picture, so it has no role of its own. */
+  flat: (page: Page) => page.locator('.story__flat'),
+  canvas: (page: Page) => page.locator('.story__scene canvas'),
+};
+
+async function write(page: Page, customer: string, price: string, description: string): Promise<void> {
+  await hero.customer(page).fill(customer);
+  await hero.price(page).fill(price);
+  await hero.description(page).fill(description);
+}
+
+/** The test browser draws in software, which the app refuses; this lets it draw all the same. */
+async function allowSoftwareDrawing(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, options?: object) {
+      return original.call(this, kind, { ...options, failIfMajorPerformanceCaveat: false });
+    } as typeof original;
+  });
+}
+
+test('without 3D and view transitions the landing shows the invoice and the sentence becomes one', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+    delete (Document.prototype as { startViewTransition?: unknown }).startViewTransition;
+  });
+  await page.goto('./');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(hero.flat(page)).toContainText('Kavárna Smyšlenka');
+  // The example must not be payable by scanning it.
+  await expect(hero.flat(page).locator('.qr')).toHaveCount(0);
+
+  await write(page, 'Odběratel Test a.s.', '8 500', 'Návrh letáku');
+  await expect(hero.flat(page)).toContainText('8 500,00 Kč');
+  await hero.submit(page).click();
+
+  await expect(editor.customerName(page)).toHaveValue('Odběratel Test a.s.');
+  await expect(editor.price(page)).toHaveValue(/^8\s500$/);
+  await expect(editor.description(page)).toHaveValue('Návrh letáku');
+  await saveSupplier(page);
+  await page.goto('./#nova-faktura');
+  await editor.openCustomer(page);
+  await editor.street(page).fill('Testovací 5');
+  await editor.zip(page).fill('110 00');
+  await editor.city(page).fill('Praha');
+  await saveInvoice(page);
+  await expect(detailPage.paper(page, '2026-09-001')).toContainText('8 500,00 Kč');
+});
+
+test('a sentence never replaces a written draft without asking, and both answers hold after a reload', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await write(page, 'První s.r.o.', '100', 'první práce');
+  await hero.submit(page).click();
+  await expect(editor.description(page)).toHaveValue('první práce');
+
+  await page.goto('./#uvod');
+  await write(page, 'Druhý s.r.o.', '200', 'druhá práce');
+  await hero.submit(page).click();
+  await expect(hero.question(page)).toHaveAccessibleName('Máš rozepsanou fakturu pro První s.r.o.. Co s ní?');
+  await expect(hero.question(page)).toBeFocused();
+  // Nothing is written before the answer.
+  await page.reload();
+  await page.goto('./#nova-faktura');
+  await expect(editor.customerName(page)).toHaveValue('První s.r.o.');
+
+  await page.goto('./#uvod');
+  await write(page, 'Druhý s.r.o.', '200', 'druhá práce');
+  await hero.submit(page).click();
+  await page.getByRole('button', { name: 'Otevřít rozepsanou' }).click();
+  await expect(editor.description(page)).toHaveValue('první práce');
+
+  // Going back, the unused sentence is still there.
+  await page.getByRole('link', { name: 'Invoo, úvodní stránka' }).click();
+  await expect(hero.description(page)).toHaveValue('druhá práce');
+  await hero.submit(page).click();
+  await page.getByRole('button', { name: 'Zahodit ji a začít touhle větou' }).click();
+  await expect(editor.description(page)).toHaveValue('druhá práce');
+  await page.reload();
+  await expect(editor.customerName(page)).toHaveValue('Druhý s.r.o.');
+  await expect(editor.price(page)).toHaveValue('200');
+});
+
+test('a draft with only a note takes the sentence without a question and keeps the note', async ({ page }) => {
+  await page.goto('./#nova-faktura');
+  await editor.openMore(page);
+  await editor.note(page).fill('Děkuji za spolupráci.');
+  await page.goto('./#uvod');
+  await write(page, 'Zrnko s.r.o.', '300', 'káva');
+  await hero.submit(page).click();
+  await expect(editor.description(page)).toHaveValue('káva');
+  await editor.openMore(page);
+  await expect(editor.note(page)).toHaveValue('Děkuji za spolupráci.');
+});
+
+test('a price that cannot be read keeps the user at its field', async ({ page }) => {
+  await page.goto('./');
+  await write(page, 'Zrnko s.r.o.', 'tisíc', 'káva');
+  await hero.submit(page).click();
+  await expect(hero.price(page)).toBeFocused();
+  await expect(hero.price(page)).toHaveValue('tisíc');
+  await expect(page.getByRole('alert').filter({ hasText: 'Napiš částku číslem' })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('');
+});
+
+test('a VAT payer is told that the price is without VAT', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page, { dic: 'CZ90000005' });
+  await page.goto('./#uvod');
+  await expect(hero.price(page)).toHaveAccessibleName('Kolik korun bez DPH');
+  await expect(page.getByRole('heading', { level: 1 }).locator('..')).toContainText('Kč bez DPH');
+});
+
+test('the sheet is drawn, and gives way to the flat invoice when the browser takes the drawing away', async ({
+  page,
+}) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  await allowSoftwareDrawing(page);
+  await page.goto('./');
+  await expect(hero.canvas(page)).toHaveCount(1);
+  await expect(hero.flat(page)).toHaveCount(0);
+  await hero.canvas(page).evaluate((canvas: HTMLCanvasElement) => {
+    canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+  });
+  await expect(hero.flat(page)).toBeVisible();
+  await expect(hero.canvas(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test.describe('reduced motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+  test('shows the flat invoice and does not load the 3D sheet', async ({ page }) => {
+    const scripts: string[] = [];
+    page.on('request', (request) => scripts.push(request.url()));
+    await allowSoftwareDrawing(page);
+    await page.goto('./');
+    await expect(hero.flat(page)).toBeVisible();
+    await page.getByRole('heading', { name: 'Zaplaceno' }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('heading', { name: 'Zaplaceno' })).toBeVisible();
+    expect(scripts.filter((url) => url.includes('StoryScene'))).toEqual([]);
+  });
+});
+
+test.describe('a part of the app that does not load', () => {
+  // The worker would serve the file from its own cache.
+  test.use({ serviceWorkers: 'block' });
+
+  test('leaves the flat invoice on the landing', async ({ page }) => {
+    await allowSoftwareDrawing(page);
+    await page.route('**/assets/StoryScene-*.js', (route) => route.abort());
+    await page.goto('./');
+    await expect(hero.flat(page)).toBeVisible();
+    await expect(hero.submit(page)).toBeVisible();
+  });
+
+  test('says so in the Fakturoid import', async ({ page }) => {
+    await page.route('**/assets/FakturoidPicked-*.js', (route) => route.abort());
+    await page.goto('./#nastaveni');
+    const card = page.getByRole('region', { name: 'Import z Fakturoidu' });
+    await card
+      .getByLabel('Vybrat soubor z Fakturoidu')
+      .setInputFiles({ name: 'export.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n') });
+    await expect(card.getByRole('alert')).toHaveText('Import se nepodařilo načíst. Obnov stránku a zkus to znovu.');
+  });
+});
+
+for (const width of [320, 360, 768, 1280]) {
+  test(`the landing sentence keeps one line of text and the page its width at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('./');
+    await page.evaluate(() => document.fonts.ready);
+    const check = async () => {
+      const offsets = await baselineOffsets(page);
+      expect(offsets).toHaveLength(3);
+      for (const offset of offsets) expect(Math.abs(offset)).toBeLessThanOrEqual(1.5);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(
+        0,
+      );
+    };
+    await check();
+    await write(page, 'N'.repeat(120), '999 999 999,99', 'Vizuální identita a sazba výroční zprávy za celý rok');
+    await check();
+    if (width <= 768) {
+      for (const field of [hero.customer(page), hero.price(page), hero.description(page)]) {
+        expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+}
+
+test('on an upright screen the words of a chapter stay below the header while it is read', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('./');
+  const heading = page.getByRole('heading', { name: 'Pošleš ji' });
+  // The middle of the chapter, where its words have scrolled past the top if they do not stick.
+  await heading.evaluate((element) => {
+    const chapter = element.closest('section')!;
+    const top = chapter.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: top + chapter.offsetHeight / 4, behavior: 'instant' });
+  });
+  const header = (await page.getByRole('banner').boundingBox())!;
+  await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+});

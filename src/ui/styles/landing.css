@@ -144,6 +144,30 @@
   font-weight: 500;
 }
 
+/* The question about a draft that the sentence would replace. */
+.hero__ask {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 18px 20px;
+  border-radius: var(--r-l);
+  background: var(--white);
+  box-shadow: var(--lift);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hero__ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hero__ask-actions .btn {
+  height: auto;
+  white-space: normal;
+}
+
 .facts {
   position: relative;
   padding-block: clamp(64px, 8vw, 120px);
@@ -202,6 +226,8 @@
 
 .pic--qr .qr {
   width: 100%;
+  /* The paper's own .qr is a square of a fixed size. */
+  height: auto;
   padding: 8px;
   border-radius: 22px;
   background: var(--white);
@@ -662,12 +688,13 @@
     margin-top: 14px;
     font-size: 15px;
   }
+  /* The container takes the whole height of its chapter: the words stick only inside it, and a percentage of a
+     min-height is no height. */
   .story__chapter {
-    display: block;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
     padding-top: 0;
-  }
-  .story__chapter > .container {
-    height: 100%;
   }
   .story__text {
     position: sticky;

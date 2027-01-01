@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { fillNewInvoice, saveInvoice, saveSupplier } from './forms';
 import { detailPage } from './detailPage';
 import { settingsPage } from './settingsPage';
@@ -31,7 +32,7 @@ test('a walk through the app requests nothing from another origin', async ({ pag
   );
 
   await page.goto('./');
-  await page.getByRole('link', { name: 'Vystavit první fakturu' }).click();
+  await page.getByRole('button', { name: 'Vystavit fakturu' }).click();
   await saveSupplier(page);
   await fillNewInvoice(page, [ITEM]);
   await saveInvoice(page);
@@ -64,4 +65,16 @@ test('a saved invoice opens offline after one visit', async ({ page, context }) 
   const paper = detailPage.paper(page, '2026-09-001');
   await expect(paper).toContainText('3 703,50 Kč');
   await expect(paper.getByRole('img', { name: 'QR Platba' })).toBeVisible();
+});
+
+test('the parts loaded on demand work offline after one visit', async ({ page, context }) => {
+  await page.goto('./#nastaveni');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await context.setOffline(true);
+  await page.reload();
+  const card = page.getByRole('region', { name: 'Import z Fakturoidu' });
+  await card
+    .getByLabel('Vybrat soubor z Fakturoidu')
+    .setInputFiles(join(import.meta.dirname, 'fixtures', 'fakturoid.csv'));
+  await expect(card.getByRole('button', { name: 'Importovat 2 faktury' })).toBeVisible();
 });

@@ -6,6 +6,8 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
 
 ## Co umí
 
+- první větu („Fakturuju komu kolik Kč za co“) jde napsat už na úvodní stránce; když je rozepsaná jiná faktura, Invoo se
+  nejdřív zeptá, jestli ji zahodit, a do té doby v ní nic nemění
 - faktura se píše jako věta „Fakturuju komu kolik Kč za co. Peníze chci do 14 dnů.“; množství, jednotka, sazba
   a sleva jsou pod právě psaným místem, číslo, datum, poznámka, QR a vzhled pod **Číslo, datum, poznámka a další**
 - údaje dodavatele vyplníš jednou v nastavení (IČO, DIČ, adresa, účet); každá uložená faktura si je uloží k sobě, takže
