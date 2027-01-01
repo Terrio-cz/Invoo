@@ -348,7 +348,7 @@ test.describe('with Google Drive', () => {
     // The reload ends only once the app is shown.
     await anHourLater(context, page);
     await left;
-    await expect(invoiceLink(page, '002')).toBeVisible({ timeout: 13_000 });
+    await expect(invoiceLink(page, '002')).toBeVisible();
     await expect(notice(page).getByRole('button')).toHaveText(['Přihlásit se znovu']);
     await page.goto(`${appUrl}#upravit-002`);
     await editor.openMore(page);

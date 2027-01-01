@@ -32,10 +32,11 @@ function readLinked(page: Page): Promise<string> {
 
 /**
  * Waits until the file holds this. The browser swaps the file when the app closes its writing, so a read at that moment
- * throws, which `expect.poll` would not repeat.
+ * throws, which `expect.poll` would not repeat. Ends before the app repeats a failed write after 30 s, which would hide
+ * that the first one failed.
  */
 function expectLinked(page: Page, part: string): Promise<void> {
-  return expect(async () => expect(await readLinked(page)).toContain(part)).toPass({ timeout: 10_000 });
+  return expect(async () => expect(await readLinked(page)).toContain(part)).toPass({ timeout: 25_000 });
 }
 
 function writeLinked(page: Page, content: string): Promise<void> {

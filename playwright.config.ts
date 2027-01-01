@@ -40,7 +40,7 @@ export default defineConfig({
   forbidOnly: ci,
   retries: 0,
   // The machine runs other builds at the same time; the default worker count and timeout are too tight under that load.
-  // The long waits are for an observable end on a loaded PC; how fast the app is gets measured by speed.mjs, not here.
+  // The long waits are for an observable end on a loaded PC; they say nothing about the speed of the app.
   workers: ci ? 2 : 4,
   timeout: 180_000,
   expect: { timeout: 30_000 },
