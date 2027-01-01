@@ -8,6 +8,7 @@ import { parseAppData } from '../src/storage/appDataSchema';
 import { DATA_KEY, DRAFT_KEY, PREVIOUS_DATA_KEY } from '../src/storage/appDataStorage';
 import { DRIVE_ACCESS_KEY } from '../src/storage/driveAccess';
 import { SYNC_MARKER_KEY } from '../src/storage/syncMarker';
+import { TRANSFER_MEMORY_KEY } from '../src/storage/transferMemory';
 import { fixtureImported, fixtureInvoice, fixtureItem, fixtureProfile } from '../src/test/invoiceFixture';
 import { saveInvoice } from './forms';
 import { APP_BUILD, buildOldAddress } from './oldAddressBuild';
@@ -107,7 +108,7 @@ test('the access to Google Drive stays at the old address, where nothing changes
   const receiver = await moveInvoices(page);
   await expect(receiver.getByRole('status')).toContainText('Tady ho připojíš v Nastavení.');
   await expect(page.getByText('Na invoo.cz ho připoj znovu v Nastavení.')).toBeVisible();
-  expect(Object.keys(await storedAt(receiver))).toEqual([DATA_KEY]);
+  expect(Object.keys(await storedAt(receiver)).sort()).toEqual([DATA_KEY, TRANSFER_MEMORY_KEY]);
   expect(JSON.stringify(await storedAt(receiver))).not.toContain('secret');
   expect(await storedAt(page)).toEqual(before);
   await showInvoices(receiver).click();
@@ -164,6 +165,54 @@ test('imported invoices renumbered in the editor are known when they come again'
   const again = await moveInvoices(page);
   await expect(again.getByRole('status')).toContainText('2 už tu byly, podruhé se nepřidaly.');
   expect(await storedAt(again)).toEqual(renumbered);
+});
+
+test('an import whose date was corrected in the editor comes again as a version that stays at the old address', async ({
+  context,
+  page,
+}) => {
+  await serveAddresses(context);
+  const fromFakturoid = fixtureImported({
+    number: '2026-07-001',
+    variableSymbol: '202607001',
+    items: [fixtureItem('Vývoj webu', '1', 100_000, 0, IMPORTED_ITEM_ID.summary)],
+  });
+  const data = importInvoices(book(), [fromFakturoid], '2026-09-01T10:00:00.000Z');
+  await store(context, OLD, { [DATA_KEY]: JSON.stringify(data) });
+  await page.goto(OLD);
+  const first = await moveInvoices(page);
+  await expect(first.getByRole('status')).toHaveText('Hotovo, 1 faktura ze staré adresy je na invoo.cz.');
+  await first.goto(`${NEW}#upravit-2026-07-001`);
+  await first.getByLabel('Datum vystavení').fill('2026-08-15');
+  await saveInvoice(first);
+  await expect(first.getByRole('article', { name: 'Faktura 2026-07-001' })).toBeVisible();
+  const corrected = await storedAt(first);
+  await first.close();
+
+  const again = await moveInvoices(page);
+  await expect(again.getByRole('status')).toContainText(
+    'Tyhle faktury už na invoo.cz byly, ale na staré adrese jsou jiné.',
+  );
+  await expect(again.getByRole('listitem')).toHaveText('2026-07-001');
+  expect(await storedAt(again)).toEqual(corrected);
+  await expect(page.getByRole('status')).toContainText('tahle jejich podoba zůstala jen tady');
+  await expect(page.getByText('Starou ikonu odeber')).toBeHidden();
+});
+
+test('with other stored data offered the old address names it and gives no advice on the old icon', async ({
+  context,
+  page,
+}) => {
+  await serveAddresses(context);
+  const older = JSON.stringify({ version: 2, note: 'older tab' });
+  await store(context, OLD, { [DATA_KEY]: JSON.stringify(TWO), [PREVIOUS_DATA_KEY]: older });
+  await page.goto(OLD);
+  const receiver = await moveInvoices(page);
+  await expect(receiver.getByRole('status')).toHaveText('Hotovo, 2 faktury ze staré adresy jsou na invoo.cz.');
+  await expect(page.getByRole('status')).toContainText(
+    'Stáhni si je níž na téhle stránce (Stáhnout data ze starší záložky).',
+  );
+  await expect(page.getByText('Starou ikonu odeber')).toBeHidden();
 });
 
 test('an unsaved invoice that stays at the old address is named there', async ({ context, page }) => {
