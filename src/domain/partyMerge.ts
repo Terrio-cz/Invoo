@@ -16,16 +16,17 @@ export interface PartyMerge {
   leftOut: Party[];
 }
 
+const isBlank = (text: string) => text.trim() === '';
+
 function withMissingDetails(saved: Party, incoming: Party): Party {
-  const noAddress = [saved.street, saved.city, saved.zip].every((value) => value.trim() === '');
-  const { street, city, zip, dic } = incoming;
-  const completed = {
-    ...saved,
-    ...(noAddress ? { street, city, zip } : {}),
-    ...(saved.dic.trim() === '' ? { dic } : {}),
-  };
-  const same = (Object.keys(completed) as (keyof Party)[]).every((field) => completed[field] === saved[field]);
-  return same ? saved : completed;
+  const address = ['street', 'city', 'zip'] as const;
+  const wanted: (keyof Party)[] = [
+    ...(address.every((field) => isBlank(saved[field])) ? address : []),
+    ...(isBlank(saved.dic) ? (['dic'] as const) : []),
+  ];
+  const filled = wanted.filter((field) => !isBlank(incoming[field]));
+  if (filled.length === 0) return saved;
+  return { ...saved, ...Object.fromEntries(filled.map((field) => [field, incoming[field]])) };
 }
 
 /**

@@ -30,6 +30,13 @@ describe('mergeParties', () => {
     expect(merge.added).toEqual([]);
   });
 
+  it('leaves a customer as saved when there is nothing to fill in', () => {
+    const saved = party({ name: 'Ukázka s.r.o.', street: ' ', dic: ' ' });
+    const merge = mergeParties([saved], [party({ name: 'Ukázka s.r.o.' })]);
+    expect(merge.customers).toEqual([saved]);
+    expect(merge.completed).toEqual([]);
+  });
+
   it('matches a saved IČO written with spaces', () => {
     const saved = { ...fromFile, ico: '000 01 121' };
     expect(mergeParties([saved], [fromFile]).customers).toEqual([saved]);
