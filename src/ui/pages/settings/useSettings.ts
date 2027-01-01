@@ -11,6 +11,7 @@ import type { AppData } from '../../../storage/appData';
 import { backupFileName, downloadBackup, readBackup } from '../../../storage/backupFile';
 import { newRowId, todayIso } from '../../clock';
 import { useToast } from '../../components/Toast';
+import { isStoring } from '../../isStoring';
 import { LOGO_ERRORS, readLogoFile } from '../../logoFile';
 import { NEW_INVOICE_DRAFT, raisedInvoices } from '../../raisedInvoices';
 import { guardLeave, navigate } from '../../router';
@@ -30,10 +31,10 @@ interface PendingRestore {
 
 /** Everything the sections of Settings read and change: the form of the profile and the restore that waits. */
 export function useSettings() {
-  const { data, dispatch, loadDraft, saveDraft, persistent, canWrite, lastWriteFailed, legacyBlocking, newer } =
-    useStore();
+  const store = useStore();
+  const { data, dispatch, loadDraft, saveDraft, canWrite, newer } = store;
   const toast = useToast();
-  const storing = persistent && canWrite && !lastWriteFailed && !legacyBlocking;
+  const storing = isStoring(store);
   const saved = savedProfile(data) ?? emptyProfile();
   const savedLogo = logoUrl(data.logos, saved.appearance.logoId);
   const [form, setForm] = useState<SupplierProfile>(saved);
