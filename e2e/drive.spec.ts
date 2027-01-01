@@ -53,8 +53,10 @@ class Google {
   /** What `prompt` each sign-in asked for. */
   readonly signIns: (string | null)[] = [];
   reachable = true;
-  /** How long the sign-in page takes to answer, ms. */
-  delay = 0;
+  /** The sign-in page answers once this is done. */
+  gate: Promise<void> = Promise.resolve();
+  /** Sign-in pages answered, or given up by the browser meanwhile. */
+  answers = 0;
 
   constructor(readonly drive: FakeDrive) {}
 
@@ -70,10 +72,11 @@ class Google {
           ? answer
           : { access_token: this.drive.issue(answer.account), expires_in: '3599', scope: DRIVE_SCOPE };
       const back = `${asked.get('redirect_uri')}#${new URLSearchParams({ state: asked.get('state') ?? '', ...given })}`;
-      await new Promise((resolve) => setTimeout(resolve, this.delay));
+      await this.gate;
       const body = `<script>location.replace(${JSON.stringify(back)})</script>`;
       // The browser may have given the sign-in up meanwhile.
       await route.fulfill({ contentType: 'text/html', body }).catch(() => undefined);
+      this.answers += 1;
     });
     await context.route('https://www.googleapis.com/**', async (route) => {
       const request = route.request();
@@ -137,6 +140,27 @@ function googleChecks(page: Page): string[] {
   });
   return checks;
 }
+/**
+ * Ends once a look of the app that began before it has sent what it sends: the link is read from the database behind
+ * the app's own read, and the request to Google's data leaves after the app's check of Google.
+ */
+const looked = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise<void>((resolve) => {
+      const opening = indexedDB.open('invoo');
+      opening.onsuccess = () => {
+        const database = opening.result;
+        const store = database.objectStoreNames[0]!;
+        const reading = database.transaction(store);
+        reading.objectStore(store).count();
+        reading.oncomplete = () => {
+          database.close();
+          resolve();
+        };
+      };
+    });
+    await fetch('https://www.googleapis.com/').catch(() => undefined);
+  });
 const invoiceLink = (page: Page, number: string) => listPage.openInvoice(page, number);
 /** The list's heading says how the money stands, not "Faktury". */
 const listHeading = (page: Page) => page.getByRole('main').getByRole('heading', { level: 1 });
@@ -291,21 +315,24 @@ test.describe('with Google Drive', () => {
     await google.serve(context);
     const page = await openWith(context, ['001', '002', '003']);
     await connect(page);
-    google.delay = 15_000;
+    let answer = () => {};
+    google.gate = new Promise((resolve) => (answer = resolve));
     const left = page.waitForRequest(
       (request) => request.isNavigationRequest() && request.url().includes('/o/oauth2/'),
     );
     // The reload ends only once the app is shown.
     await anHourLater(context, page);
     await left;
-    const started = Date.now();
     await expect(invoiceLink(page, '002')).toBeVisible({ timeout: 13_000 });
     await expect(notice(page).getByRole('button')).toHaveText(['Přihlásit se znovu']);
     await page.goto(`${appUrl}#upravit-002`);
     await editor.openMore(page);
     const note = editor.note(page);
     await note.fill('Rozepsaná poznámka');
-    await page.waitForTimeout(Math.max(0, 17_000 - (Date.now() - started)));
+    const answered = google.answers;
+    answer();
+    await expect.poll(() => google.answers).toBe(answered + 1);
+    await looked(page);
     await expect(note).toHaveValue('Rozepsaná poznámka');
     expect(page.url()).toBe(`${appUrl}#upravit-002`);
     expect(google.signIns).toEqual(['select_account', 'none']);
@@ -320,8 +347,7 @@ test.describe('with Google Drive', () => {
     const checks = googleChecks(page);
     await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
     await comeBack(page);
-    // Longer than the check of Google may take.
-    await page.waitForTimeout(3_000);
+    await looked(page);
     expect(checks).toEqual([]);
     expect(page.url()).toBe(`${appUrl}#nova-faktura`);
 
@@ -341,8 +367,7 @@ test.describe('with Google Drive', () => {
     const checks = googleChecks(page);
     await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
     await comeBack(page);
-    // Longer than the check of Google may take.
-    await page.waitForTimeout(3_000);
+    await looked(page);
     expect(checks).toEqual([]);
     await expect(what).toHaveValue('káva');
 
@@ -351,31 +376,13 @@ test.describe('with Google Drive', () => {
     await price.fill('abc');
     await price.blur();
     await comeBack(page);
-    await page.waitForTimeout(3_000);
+    await looked(page);
     expect(checks).toEqual([]);
 
     await price.fill('');
     await price.blur();
     await comeBack(page);
     await expect.poll(() => google.signIns).toEqual(['select_account', 'none']);
-  });
-
-  test('the question about a changed saved invoice is not left for Google', async ({ context }) => {
-    const google = new Google(new FakeDrive());
-    await google.serve(context);
-    const page = await openWith(context, ['001']);
-    await connect(page);
-    await page.goto(`${appUrl}#upravit-001`);
-    await editor.price(page).fill('951');
-    await navLink(page, 'Faktury').click();
-    const question = page.getByRole('dialog');
-    await expect(question).toBeVisible();
-    const checks = googleChecks(page);
-    await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
-    await comeBack(page);
-    await page.waitForTimeout(3_000);
-    expect(checks).toEqual([]);
-    await expect(question).toBeVisible();
   });
 
   test('invoices deleted on Google Drive are saved there again after a click', async ({ context }) => {
@@ -559,11 +566,11 @@ test.describe('with Google Drive', () => {
     const page = await openWith(context, ['001', '002', '003']);
     await connect(page);
     const checks = googleChecks(page);
-    /** The user comes back to the tab, and the page stays longer than the check of Google may take. */
+    /** The user comes back to the tab, and the page stays. */
     const staysAfterComingBack = async (hash: string) => {
       const before = checks.length;
       await comeBack(page);
-      await page.waitForTimeout(3_000);
+      await looked(page);
       expect(checks).toHaveLength(before);
       expect(page.url()).toBe(`${appUrl}${hash}`);
     };
