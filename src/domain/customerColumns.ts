@@ -1,9 +1,13 @@
-import { cleanText, cutText } from './importedText';
+import { cellText, isFilled } from './csvCell';
+import { findHeading } from './customerHeading';
+import { columnWord, headingKey, type ColumnRole } from './customerWords';
+import { cutText } from './importedText';
 import type { Party } from './invoice';
+import { rowsUnderHeading, rowsWithoutHeading } from './unquotedNames';
 
 export type CustomerField = keyof Party;
 
-/** Columns the user picked for the fields that were not recognised. */
+/** Columns the user picked, also instead of the recognised ones. */
 export type ChosenColumns = Partial<Record<CustomerField, number>>;
 
 export interface CustomerColumn {
@@ -15,6 +19,8 @@ export interface CustomerColumn {
 
 export interface CustomerTable {
   hasHeading: boolean;
+  /** Titles above the heading, left out. */
+  aboveHeading: string[];
   columns: CustomerColumn[];
   /** In order of preference, the first one filled in names the customer; a first name and a surname are one entry. */
   nameColumns: number[][];
@@ -22,177 +28,32 @@ export interface CustomerTable {
   found: ReadonlyMap<CustomerField, number>;
   missing: CustomerField[];
   unused: CustomerColumn[];
+  /** A row longer than `columns` has values in wrong places. */
   body: readonly (readonly string[])[];
-  /** Where the body starts in the file, counted from 1. */
-  firstRow: number;
 }
 
 export const CUSTOMER_LIMITS = { maxRows: 20_000, maxColumns: 200, maxCell: 10_000 } as const;
 
 const FIELDS: readonly CustomerField[] = ['name', 'street', 'city', 'zip', 'ico', 'dic'];
 
-type Role = CustomerField | 'person' | 'firstName' | 'surname' | 'houseNumber';
-
-// In order of preference, as `headingKey` writes them.
-const WORDS: Record<Role, readonly string[]> = {
-  name: [
-    'nazev',
-    'nazev firmy',
-    'nazev spolecnosti',
-    'obchodni firma',
-    'obchodni jmeno',
-    'obchodni nazev',
-    'firma',
-    'jmeno firmy',
-    'spolecnost',
-    'odberatel',
-    'nazev odberatele',
-    'jmeno odberatele',
-    'zakaznik',
-    'nazev zakaznika',
-    'jmeno zakaznika',
-    'klient',
-    'nazev klienta',
-    'partner',
-    'obchodni partner',
-    'subjekt',
-    'company',
-    'company name',
-    'organization',
-    'organization name',
-    'organisation',
-    'customer',
-    'customer name',
-    'client',
-    'client name',
-    'business name',
-    'name',
-  ],
-  person: ['jmeno a prijmeni', 'prijmeni a jmeno', 'full name', 'display name'],
-  firstName: ['jmeno', 'first name'],
-  surname: ['prijmeni', 'surname', 'last name'],
-  street: [
-    'ulice',
-    'ulice a cislo',
-    'ulice a cislo popisne',
-    'ulice a c p',
-    'ulice c p',
-    'ulice cislo',
-    'street',
-    'street address',
-    'fakturacni ulice',
-    'billing street',
-    'client street',
-    'adresa',
-    'fakturacni adresa',
-    'sidlo',
-    'address',
-    'address line 1',
-    'billing address',
-  ],
-  houseNumber: ['cislo popisne', 'c p', 'cp', 'cislo domu', 'house number'],
-  city: [
-    'mesto',
-    'obec',
-    'mesto obec',
-    'psc a mesto',
-    'psc mesto',
-    'misto',
-    'city',
-    'town',
-    'fakturacni mesto',
-    'billing city',
-    'client city',
-  ],
-  zip: [
-    'psc',
-    'postovni smerovaci cislo',
-    'zip',
-    'zip code',
-    'postal code',
-    'postcode',
-    'fakturacni psc',
-    'billing zip',
-    'client zip',
-  ],
-  ico: [
-    'ico',
-    'ic',
-    'i c o',
-    'i c',
-    'identifikacni cislo',
-    'ico odberatele',
-    'ico zakaznika',
-    'registration no',
-    'registration number',
-    'company id',
-    'company number',
-    'client registration no',
-  ],
-  dic: [
-    'dic',
-    'd i c',
-    'danove identifikacni cislo',
-    'dic odberatele',
-    'dic zakaznika',
-    'ic dph',
-    'vat',
-    'vat id',
-    'vat no',
-    'vat number',
-    'tax id',
-    'client vat no',
-  ],
-};
-
-// A Map, not an object: a heading such as `__proto__` must find nothing.
-const ROLES = new Map(
-  (Object.keys(WORDS) as Role[]).flatMap((role) => WORDS[role].map((word, rank) => [word, { role, rank }] as const)),
-);
-
 const SHOWN_TEXT = 40;
-const KEY_TEXT = 100;
 
-const shown = (text: string) => cutText(cleanText(text), SHOWN_TEXT);
-
-/** "Název (povinné)" → "nazev", "I.Č.O." → "i c o". */
-function headingKey(text: string): string {
-  return cutText(cleanText(text), KEY_TEXT)
-    .replace(/\([^)]*\)/g, ' ')
-    .normalize('NFD')
-    .replace(/\p{M}+/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-}
-
-/** The first value of each column, '' for a column without any. */
-function firstValues(rows: readonly (readonly string[])[]): string[] {
+/** The first value of each column, nothing behind the last column with one. */
+function firstValues(rows: CustomerTable['body']): string[] {
   const values: string[] = [];
   for (const row of rows) {
     row.forEach((cell, index) => {
-      if (!values[index]) values[index] = cell === '' ? '' : cleanText(cell);
+      if (!values[index] && isFilled(cell)) values[index] = cellText(cell);
     });
   }
-  return values;
-}
-
-/**
- * A first row with an unknown heading. It has to differ from the rows below in every way a heading does: taking a
- * customer for a heading would lose them, the other mistake only shows one more row in the preview.
- */
-function looksLikeHeading(first: readonly string[], values: readonly string[], body: CustomerTable['body']): boolean {
-  const cells = first.map(cleanText);
-  if (cells.filter((cell) => cell !== '').length < 2 || cells.some((cell) => /\d/.test(cell))) return false;
-  if (values.some((value, index) => value !== '' && !cells[index])) return false;
-  return body.some((row) => row.some((cell) => /\d/.test(cell)));
+  return Array.from(values, (value) => value ?? '');
 }
 
 /** The best column of each role: the preferred word, then the leftmost column. */
-function bestColumns(keys: readonly string[]): Map<Role, number> {
-  const best = new Map<Role, { index: number; rank: number }>();
+function bestColumns(keys: readonly string[]): Map<ColumnRole, number> {
+  const best = new Map<ColumnRole, { index: number; rank: number }>();
   keys.forEach((key, index) => {
-    const word = ROLES.get(key);
+    const word = columnWord(key);
     if (!word) return;
     const current = best.get(word.role);
     if (!current || word.rank < current.rank) best.set(word.role, { index, rank: word.rank });
@@ -200,34 +61,37 @@ function bestColumns(keys: readonly string[]): Map<Role, number> {
   return new Map([...best].map(([role, { index }]) => [role, index]));
 }
 
-/** What the columns of a customer list mean. Throws the Czech reason when the file is not one. */
-export function recogniseCustomerColumns(table: readonly (readonly string[])[]): CustomerTable {
-  const start = table.findIndex((row) => row.some((cell) => cleanText(cell) !== ''));
-  const first = table[start] ?? [];
-  const keys = first.map(headingKey);
+/**
+ * What the columns of a customer list mean. `heading` overrules the guess about the first row: false makes it a
+ * customer, true a heading. Throws the Czech reason when the file is no customer list.
+ */
+export function recogniseCustomerColumns(table: readonly (readonly string[])[], heading?: boolean): CustomerTable {
+  const rows = table.filter((row) => row.some(isFilled));
+  const guess = heading === false ? null : findHeading(rows);
+  const headingRow = heading === true ? (guess ?? 0) : guess;
+  const keys = (rows[headingRow ?? 0] ?? []).map(headingKey);
   if (keys.includes('client name') && keys.includes('your name')) {
     throw new Error(
       'Tohle je export faktur z Fakturoidu. Vyber ho v kartě Import z Fakturoidu, odběratele přidá taky.',
     );
   }
 
-  const below = table.slice(start + 1);
-  const valuesBelow = firstValues(below);
-  const hasHeading = keys.some((key) => ROLES.has(key)) || looksLikeHeading(first, valuesBelow, below);
-  const values = hasHeading ? valuesBelow : firstValues([first, ...below]);
+  const hasHeading = headingRow !== null;
+  const body = hasHeading ? rowsUnderHeading(rows.slice(headingRow + 1), keys) : rowsWithoutHeading(rows);
+  const values = firstValues(body);
   if (!values.some((value) => value !== '')) {
     throw new Error('V souboru není žádný odběratel. Zkontroluj, že vybíráš správný soubor.');
   }
 
-  const width = hasHeading ? first.length : Math.max(first.length, valuesBelow.length);
-  const columns = Array.from({ length: width }, (_, index) => ({
+  const names = hasHeading ? (rows[headingRow] ?? []) : values.map(() => '');
+  const columns = names.map((name, index) => ({
     index,
-    heading: hasHeading ? shown(first[index] ?? '') : '',
-    sample: shown(values[index] ?? ''),
+    heading: cutText(cellText(name), SHOWN_TEXT),
+    sample: cutText(values[index] ?? '', SHOWN_TEXT),
   }));
 
   const best = bestColumns(hasHeading ? keys : []);
-  const entry = (...roles: Role[]) => roles.flatMap((role) => best.get(role) ?? []);
+  const entry = (...roles: ColumnRole[]) => roles.flatMap((role) => best.get(role) ?? []);
   const nameColumns = [entry('name'), entry('person'), entry('firstName', 'surname')].filter(
     ({ length }) => length > 0,
   );
@@ -240,13 +104,13 @@ export function recogniseCustomerColumns(table: readonly (readonly string[])[]):
 
   return {
     hasHeading,
+    aboveHeading: rows.slice(0, headingRow ?? 0).map((row) => cellText(row.find(isFilled) ?? '')),
     columns,
     nameColumns,
     houseNumber: best.get('houseNumber') ?? null,
     found,
     missing: FIELDS.filter((field) => !found.has(field)),
-    unused: columns.filter(({ index, heading, sample }) => !used.has(index) && (heading !== '' || sample !== '')),
-    body: hasHeading ? below : [first, ...below],
-    firstRow: start + (hasHeading ? 2 : 1),
+    unused: columns.filter((column) => !used.has(column.index) && (column.heading !== '' || column.sample !== '')),
+    body: hasHeading ? body : body.map((row) => (row.length > columns.length ? row.slice(0, columns.length) : row)),
   };
 }

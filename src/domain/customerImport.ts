@@ -1,3 +1,4 @@
+import { compactIco } from '../czech/ico';
 import { customerKey } from './customerKey';
 import type { ReadCustomers, RowRemark, RowSkip } from './customerRows';
 import { cutText } from './importedText';
@@ -39,8 +40,9 @@ const OVER_LIMIT = 'Invoo pojme nejvýš 5 000 odběratelů. Tihle se už nevejd
 const REPEATED = 'V souboru jsou víckrát, bereme první řádek.';
 
 const SKIPPED: Record<RowSkip, string> = {
+  aboveHeading: 'Řádky nad nadpisem',
   noName: 'Řádky bez názvu',
-  broken: 'Řádky, které mají víc údajů než nadpis',
+  broken: 'Řádky s údaji navíc, nejspíš kvůli čárce v názvu',
   tooLong: 'Řádky s příliš dlouhým textem',
 };
 
@@ -62,7 +64,7 @@ interface Incoming {
 
 /**
  * An invalid IČO under several names, in the file or among the saved customers, is a filler ("12345678") that would make
- * one customer of them. Only the saved customer it belongs to keeps it.
+ * one customer of them. Only the saved customer it belongs to keeps it. A DIČ made of the filler goes with it.
  */
 function withoutFillers(customers: readonly Incoming[], saved: readonly Party[]): Incoming[] {
   const isInvalid = ({ remarks }: Incoming) => remarks.includes('icoInvalid');
@@ -83,10 +85,11 @@ function withoutFillers(customers: readonly Incoming[], saved: readonly Party[])
     const key = customerKey(party);
     const shared = isInvalid(customer) && (allNames.get(key)?.size ?? 0) > 1;
     if (!shared || savedNames.get(key)?.has(nameKey(party))) return customer;
-    return {
-      party: { ...party, ico: '' },
-      remarks: remarks.map((remark) => (remark === 'icoInvalid' ? 'icoShared' : remark)),
-    };
+    const shownRemarks = remarks.map((remark) => (remark === 'icoInvalid' ? 'icoShared' : remark));
+    if (compactIco(party.dic).replace(/^CZ/i, '') !== compactIco(party.ico)) {
+      return { party: { ...party, ico: '' }, remarks: shownRemarks };
+    }
+    return { party: { ...party, ico: '', dic: '' }, remarks: shownRemarks.filter((remark) => remark !== 'dicInvalid') };
   });
 }
 
@@ -141,7 +144,7 @@ export function planCustomerImport(read: ReadCustomers, saved: readonly Party[])
     added: merged.added,
     completed: merged.completed,
     unchanged: merged.unchanged.length,
-    skipped: filled([skipNote('noName'), skipNote('broken'), skipNote('tooLong')]),
+    skipped: filled([skipNote('aboveHeading'), skipNote('noName'), skipNote('broken'), skipNote('tooLong')]),
     warnings: filled([
       remarkNote('icoInvalid'),
       remarkNote('icoUnreadable'),

@@ -99,7 +99,108 @@ describe('recogniseCustomerColumns', () => {
       ['Ukázka s.r.o.', '90000005'],
     ]);
     expect(table.body).toEqual([['Ukázka s.r.o.', '90000005']]);
-    expect(table.firstRow).toBe(3);
+    expect(table.aboveHeading).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a kind beside an IČO',
+      [
+        ['Ukázka s.r.o.', 'Odběratel', '90000005'],
+        ['Zkouška a.s.', 'Dodavatel', '90000013'],
+      ],
+    ],
+    [
+      'a customer called Partner',
+      [
+        ['Partner', 'Brno', '90000005'],
+        ['Zkouška a.s.', 'Praha', '90000013'],
+      ],
+    ],
+    [
+      'a kind in a list without digits',
+      [
+        ['Ukázka', 'Firma', 'Brno'],
+        ['Jan Vzorný', 'Osoba', 'Praha'],
+      ],
+    ],
+    [
+      'a kind beside a legal form above digits',
+      [
+        ['Ukázka s.r.o.', 'Firma', 'Brno'],
+        ['Jan Vzorný', 'Osoba', 'Praha 1'],
+      ],
+    ],
+    [
+      'two known words beside an IČO',
+      [
+        ['Partner', 'Obec', '900 000 05'],
+        ['Zkouška a.s.', 'Praha', '90000013'],
+      ],
+    ],
+  ])('keeps a first customer with %s', (_, rows) => {
+    const table = recogniseCustomerColumns(rows);
+    expect(table.body).toEqual(rows);
+    expect(table.missing).toEqual(ALL_MISSING);
+  });
+
+  it.each([
+    ['one sure word', ['Název', 'Kód 1'], ['Ukázka s.r.o.', 'K1']],
+    ['a word that may be a kind above digits', ['Firma', 'Kód'], ['Ukázka s.r.o.', 'K1']],
+    ['a word that may be a kind above names alone', ['Odběratel'], ['Ukázka', ' s.r.o.']],
+  ])('takes %s for a heading', (_, heading, row) => {
+    const table = recogniseCustomerColumns([heading, row]);
+    expect(table.hasHeading).toBe(true);
+    expect([...table.found]).toEqual([['name', 0]]);
+  });
+
+  it('makes the first row a customer or a heading when told so', () => {
+    const rows = [['Partner'], ['Ukázka s.r.o.']];
+    expect(recogniseCustomerColumns(rows, false).body).toEqual(rows);
+    const unknown = [['Kdo'], ['Ukázka s.r.o.']];
+    expect(recogniseCustomerColumns(unknown, true).body).toEqual([['Ukázka s.r.o.']]);
+  });
+
+  it.each(['Seznam odběratelů', 'Zákazník'])('finds the heading below the title %s', (title) => {
+    const table = recogniseCustomerColumns([
+      [title, '', ''],
+      ['Název', 'Město', 'IČO'],
+      ['Ukázka s.r.o.', 'Praha', '90000005'],
+    ]);
+    expect([...table.found]).toEqual([
+      ['name', 0],
+      ['city', 1],
+      ['ico', 2],
+    ]);
+    expect(table.body).toEqual([['Ukázka s.r.o.', 'Praha', '90000005']]);
+    expect(table.aboveHeading).toEqual([title]);
+  });
+
+  it('looks for a heading in the first ten rows only', () => {
+    const below = (titles: number) =>
+      recogniseCustomerColumns([
+        ...Array<string[]>(titles).fill(['Titulek', '']),
+        ['Název', 'IČO'],
+        ['Ukázka', '90000005'],
+      ]);
+    expect(below(9).aboveHeading).toHaveLength(9);
+    expect(below(10).hasHeading).toBe(false);
+  });
+
+  it('takes no heading from below a row with more than a title', () => {
+    const rows = [
+      ['Ukázka s.r.o.', '90000005'],
+      ['Název', 'IČO'],
+    ];
+    expect(recogniseCustomerColumns(rows).body).toEqual(rows);
+  });
+
+  it('takes the Slovak IČ DPH with its country prefix before the DIČ', () => {
+    const table = recogniseCustomerColumns([
+      ['Názov', 'IČO', 'DIČ', 'IČ DPH'],
+      ['Ukážka s.r.o.', '90000005', '2020202020', 'SK2020202020'],
+    ]);
+    expect(table.found.get('dic')).toBe(3);
   });
 
   it('finds no field under the names every object has', () => {

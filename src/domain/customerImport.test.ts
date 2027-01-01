@@ -63,6 +63,18 @@ describe('planCustomerImport', () => {
     expect(warnings).toEqual([{ text: SHARED_ICO, names: ['Alfa', 'Beta'] }]);
   });
 
+  it('blanks a DIČ made of the shared IČO but no other', () => {
+    const { customers, warnings } = plan(
+      'Název;IČO;DIČ\nAlfa;12345678;12345678\nBeta;12345678;CZ12345678\nGama;12345678;CZ90000005\n',
+    );
+    expect(customers).toEqual([
+      party({ name: 'Alfa' }),
+      party({ name: 'Beta' }),
+      party({ name: 'Gama', dic: 'CZ90000005' }),
+    ]);
+    expect(warnings).toEqual([{ text: SHARED_ICO, names: ['Alfa', 'Beta', 'Gama'] }]);
+  });
+
   it('does not take a customer for the saved one with the same invalid IČO', () => {
     const alfa = party({ name: 'Alfa', ico: '12345678' });
     const { customers, warnings } = plan('Název;Město;IČO\nBeta;Brno;12345678\n', [alfa]);
@@ -93,11 +105,12 @@ describe('planCustomerImport', () => {
   it('tells about rows left out, rows repeated and zeros added', () => {
     const long = 'x'.repeat(301);
     const { skipped, notes } = plan(
-      `Název;Město;IČO\n;Brno;\nAlfa;a;b;c\n${long};;\nBeta;;1121\nBeta znovu;;00001121\n`,
+      `Seznam;;\nNázev;Město;IČO\n;Brno;\nAlfa;a;b;c\n${long};;\nBeta;;1121\nBeta znovu;;00001121\n`,
     );
     expect(skipped).toEqual([
-      { text: 'Řádky bez názvu', names: ['řádek 2'] },
-      { text: 'Řádky, které mají víc údajů než nadpis', names: ['Alfa'] },
+      { text: 'Řádky nad nadpisem', names: ['Seznam'] },
+      { text: 'Řádky bez názvu', names: ['řádek s údaji Brno'] },
+      { text: 'Řádky s údaji navíc, nejspíš kvůli čárce v názvu', names: ['Alfa'] },
       { text: 'Řádky s příliš dlouhým textem', names: [`${'x'.repeat(40)}…`] },
     ]);
     expect(notes).toEqual([

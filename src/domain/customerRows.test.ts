@@ -10,6 +10,9 @@ describe('readCustomers', () => {
   it.each([
     ['Vymyšlená 1, 110 00 Praha 1', { street: 'Vymyšlená 1', zip: '110 00', city: 'Praha 1' }],
     ['Vymyšlená 123 11000 Praha', { street: 'Vymyšlená 123', zip: '110 00', city: 'Praha' }],
+    ['Vymyšlená 1, PSČ 110 00 Praha', { street: 'Vymyšlená 1', zip: '110 00', city: 'Praha' }],
+    ['Vymyšlená 1, CZ-110 00 Praha', { street: 'Vymyšlená 1', zip: '110 00', city: 'Praha' }],
+    ['Vymyšlená 1, CZ 110 00 Praha', { street: 'Vymyšlená 1', zip: '110 00', city: 'Praha' }],
     ['Vymyšlená 1, Praha', { street: 'Vymyšlená 1, Praha', zip: '', city: '' }],
   ])('reads the address %s of one column', (address, expected) => {
     expect(parties(['Název', 'Adresa'], ['Ukázka s.r.o.', address])[0]).toMatchObject(expected);
@@ -20,10 +23,23 @@ describe('readCustomers', () => {
     expect(party).toMatchObject({ zip: '110 00', city: 'Praha 1' });
   });
 
+  it('takes a PSČ off the town only when its own column has the same one', () => {
+    const rows = parties(
+      ['Název', 'Město', 'PSČ'],
+      ['První', '110 00 Praha 1', '11000'],
+      ['Druhý', '110 00 Praha 1', '60200'],
+    );
+    expect(rows.map(({ zip, city }) => [zip, city])).toEqual([
+      ['110 00', 'Praha 1'],
+      ['602 00', '110 00 Praha 1'],
+    ]);
+  });
+
   it.each([
     ['11000', '110 00'],
     ['110 00', '110 00'],
     ['11000.0', '110 00'],
+    ['="11000"', '110 00'],
     ['D-10115', 'D-10115'],
   ])('writes the PSČ %s as %s', (zip, expected) => {
     expect(parties(['Název', 'PSČ'], ['Ukázka s.r.o.', zip])[0]?.zip).toBe(expected);
@@ -32,8 +48,14 @@ describe('readCustomers', () => {
   it.each([
     ['Vymyšlená', 'Vymyšlená 12'],
     ['17. listopadu', '17. listopadu 12'],
+    ['U 3 lvů', 'U 3 lvů 12'],
+    ['Vymyšlená 5', 'Vymyšlená 5 12'],
+    ['Vymyšlená 112', 'Vymyšlená 112 12'],
+    ['12. května', '12. května 12'],
     ['Vymyšlená 12', 'Vymyšlená 12'],
-  ])('puts the house number 12 behind the street %s only when it has none', (street, expected) => {
+    ['Vymyšlená 12/3', 'Vymyšlená 12/3'],
+    ['', '12'],
+  ])('puts the house number 12 behind the street %j unless it is there', (street, expected) => {
     expect(parties(['Název', 'Ulice', 'Číslo popisné'], ['Ukázka s.r.o.', street, '12'])[0]?.street).toBe(expected);
   });
 
@@ -47,23 +69,47 @@ describe('readCustomers', () => {
     expect(rows.map(({ name }) => name)).toEqual(['Ukázka s.r.o.', 'Jan Vzorný', 'Jan Zkušební']);
   });
 
-  it('reports a row without a name by its place in the file, a row of separators not at all', () => {
-    const { customers, skipped } = read(['Název', 'Město'], ['', ''], ['', 'Brno'], ['Ukázka s.r.o.', 'Praha']);
+  it('reports a row without a name by what it holds, a row of separators not at all', () => {
+    const { customers, skipped } = read(
+      ['Název', 'Město', 'PSČ'],
+      ['', '', ''],
+      ['', 'Brno', '602 00'],
+      ['Ukázka s.r.o.', 'Praha', ''],
+    );
     expect(customers.map(({ party }) => party.name)).toEqual(['Ukázka s.r.o.']);
-    expect(skipped).toEqual([{ reason: 'noName', label: 'řádek 3' }]);
+    expect(skipped).toEqual([{ reason: 'noName', label: 'řádek s údaji Brno, 602 00' }]);
   });
 
-  it('skips a row with more values than the heading but reads a short one', () => {
+  it('reports the titles above the heading', () => {
+    const { skipped } = read(['Seznam odběratelů', ''], ['Název', 'IČO'], ['Ukázka s.r.o.', '90000005']);
+    expect(skipped).toEqual([{ reason: 'aboveHeading', label: 'Seznam odběratelů' }]);
+  });
+
+  it('skips rows longer than the heading, also by a blank cell, but reads a short one', () => {
     const { customers, skipped } = read(
       ['Název', 'Město', 'IČO'],
-      ['Ukázka', ' s.r.o.', 'Praha', '90000005'],
+      ['Vzorný', ' Jan', 'Praha', '90000005'],
+      ['Vzorná', ' Jana', 'Praha', ''],
       ['Zkouška a.s.', 'Brno'],
-      ['Vzor a.s.', 'Brno', '90000013', ''],
     );
-    expect(skipped).toEqual([{ reason: 'broken', label: 'Ukázka' }]);
-    expect(customers.map(({ party }) => [party.name, party.ico])).toEqual([
-      ['Zkouška a.s.', ''],
-      ['Vzor a.s.', '90000013'],
+    expect(skipped).toEqual([
+      { reason: 'broken', label: 'Vzorný' },
+      { reason: 'broken', label: 'Vzorná' },
+    ]);
+    expect(customers.map(({ party }) => [party.name, party.city])).toEqual([['Zkouška a.s.', 'Brno']]);
+  });
+
+  it('skips a row with a value behind the heading although every row has one', () => {
+    const { customers, skipped } = read(['Název', 'Město'], ['Vzorný', ' Jan', 'Praha']);
+    expect(customers).toEqual([]);
+    expect(skipped).toEqual([{ reason: 'broken', label: 'Vzorný' }]);
+  });
+
+  it('accepts blank cells every row has behind the heading', () => {
+    const rows = parties(['Název', 'Město'], ['Ukázka', ' s.r.o.', 'Praha', ''], ['Vzor', 'Brno', '']);
+    expect(rows.map(({ name, city }) => [name, city])).toEqual([
+      ['Ukázka, s.r.o.', 'Praha'],
+      ['Vzor', 'Brno'],
     ]);
   });
 
@@ -109,12 +155,12 @@ describe('readCustomers', () => {
     ]);
   });
 
-  it('reads the columns the user picked but never instead of a recognised one', () => {
+  it('reads the columns the user picked, also instead of a recognised one', () => {
     const table = recogniseCustomerColumns([
-      ['Partnerka', 'IČO', 'Kód'],
-      ['Ukázka s.r.o.', '90000005', 'A1'],
+      ['Firma', 'IČO', 'Evidenční IČO'],
+      ['Ukázka s.r.o.', 'A1', '90000005'],
     ]);
-    const { customers } = readCustomers(table, { name: 0, ico: 2 });
+    const { customers } = readCustomers(table, { ico: 2 });
     expect(customers.map(({ party }) => [party.name, party.ico])).toEqual([['Ukázka s.r.o.', '90000005']]);
   });
 });
