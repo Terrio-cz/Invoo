@@ -6,7 +6,7 @@ import { listPage } from './listPage';
 import { fullOfLogosBackup, logoFile } from './logoFiles';
 import { navLink } from './navigation';
 import { settingsPage } from './settingsPage';
-import { expect, test } from './test';
+import { expect, fixClock, test } from './test';
 
 const LONG = 'Smyšlenásamostatnáspolečnostprovelmidlouhénázvybezjedinémezerynakonciřádku a pobočky v krajích';
 
@@ -233,4 +233,34 @@ test('in forced colours a section of Settings keeps an edge', async ({ page }) =
   const section = page.getByRole('region', { name: 'Tvoje údaje' });
 
   await expect(section).toHaveCSS('border-top-style', 'solid');
+});
+
+test('a new invoice from a saved customer says nothing of rates raised in a draft discarded elsewhere', async ({
+  page,
+  context,
+}) => {
+  const work = { description: 'Vývoj', quantity: '1', price: '100' };
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [work]);
+  await saveInvoice(page);
+  await fillNewInvoice(page, [work]);
+  await settingsPage.open(page);
+  await settingsPage.vatPayer(page).click();
+  await editor.requiredDic(page).fill('CZ90000005');
+  await settingsPage.save(page).click();
+  await editor.open(page);
+  await editor.openMore(page);
+  await editor.note(page).fill('Děkujeme.');
+  await expect(page.getByText(/Některé položky vznikly bez DPH/)).toBeVisible();
+  await settingsPage.open(page);
+
+  const other = await context.newPage();
+  await fixClock(context);
+  await other.goto('./#nova-faktura');
+  await editor.discard(other).click();
+
+  await newInvoiceAt(page, 'Odběratel Test a.s.').click();
+  await expect(editor.customerName(page)).toHaveValue('Odběratel Test a.s.');
+  await expect(page.getByText(/Některé položky vznikly bez DPH/)).toHaveCount(0);
 });

@@ -197,7 +197,11 @@ export function useSettings() {
     saveDraft({ ...draft, customer: { ...customer } });
     navigate({ name: 'nova' });
   };
-  const blankDraft = () => createBlankInvoice(data, todayIso(), newRowId);
+  const blankDraft = () => {
+    // The mark of raised VAT rates belongs to the draft that is being replaced.
+    raisedInvoices.delete(NEW_INVOICE_DRAFT);
+    return createBlankInvoice(data, todayIso(), newRowId);
+  };
   // Read through a ref: after "Uložit údaje" they must see the data as saved, not as it was at the press.
   const starts = useRef<Record<'keeping' | 'anew', (customer: Party) => void>>({ keeping: () => {}, anew: () => {} });
   useLayoutEffect(() => {
@@ -207,11 +211,7 @@ export function useSettings() {
         if (draft && hasSentence(draft)) setAsked({ ...customer });
         else writeDraftFor(draft ?? blankDraft(), customer);
       },
-      anew: (customer) => {
-        // The mark of raised VAT rates belongs to the draft that is being replaced.
-        raisedInvoices.delete(NEW_INVOICE_DRAFT);
-        writeDraftFor(blankDraft(), customer);
-      },
+      anew: (customer) => writeDraftFor(blankDraft(), customer),
     };
   });
   useEffect(() => draftQuestion.current?.focus(), [asked]);
