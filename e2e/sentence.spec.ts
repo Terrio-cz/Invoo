@@ -449,3 +449,22 @@ test('passing through the name does not bring back an address cleared on purpose
   await expect(editor.street(page)).toHaveValue('');
   await expect(paper(page)).not.toContainText(ZRNKO.street);
 });
+
+test('the details left under a new name stay said after the sentence goes on', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await invoiced(page, ZRNKO);
+  await editor.open(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await picked(page, ZRNKO.name).click();
+  await editor.customerName(page).fill('Nová firma');
+  await page.keyboard.press('Enter');
+  await expect(editor.price(page)).toBeFocused();
+  const left = page.getByRole('status').filter({ hasText: 'Adresa a IČO zůstaly od Zrnko a Pára s.r.o.' });
+  await expect(left).toBeVisible();
+  await expect(editor.customerName(page)).toBeInViewport();
+  await left.getByRole('button', { name: 'Vymazat je' }).click();
+  await expect(editor.ico(page)).toBeFocused();
+  await expect(editor.street(page)).toHaveValue('');
+  await expect(left).toHaveCount(0);
+});

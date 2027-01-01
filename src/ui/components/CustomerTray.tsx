@@ -33,26 +33,13 @@ interface CustomerTrayProps {
   onChange: (changes: Partial<Party>) => void;
   onPick: (customer: Party) => void;
   onNew: () => void;
-  onClearDetails: () => void;
   onLookUp: () => void;
 }
 
 /** Who the invoice is for: people already invoiced are one click away, somebody new needs only the IČO. */
 export function CustomerTray(props: CustomerTrayProps) {
-  const {
-    customer,
-    customers,
-    invoices,
-    ares,
-    dicRequired,
-    dicError,
-    openFields,
-    onChange,
-    onPick,
-    onNew,
-    onClearDetails,
-    onLookUp,
-  } = props;
+  const { customer, customers, invoices, ares, dicRequired, dicError, openFields, onChange, onPick, onNew, onLookUp } =
+    props;
   const [editing, setEditing] = useState(false);
   const [all, setAll] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -142,14 +129,6 @@ export function CustomerTray(props: CustomerTrayProps) {
         <button type="button" className="btn btn--ghost" onClick={edit}>
           Upravit adresu a údaje
         </button>
-      ) : null}
-      {stale ? (
-        <p className="tray__left">
-          <span>Adresa a IČO zůstaly od {stale.name.replace(/\.$/, '')}.</span>
-          <button type="button" className="btn btn--light btn--sm" onClick={onClearDetails}>
-            Vymazat je
-          </button>
-        </p>
       ) : null}
       {/* What is being typed into does not close under the hands, whatever it comes to match. */}
       {fields ? (

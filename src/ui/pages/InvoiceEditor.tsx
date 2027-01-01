@@ -12,7 +12,7 @@ import { logoUrl } from '../../domain/logos';
 import { nameKey } from '../../domain/nameKey';
 import { adoptSupplier, createBlankInvoice, newItem, refreshDraft } from '../../domain/newInvoice';
 import { byDescription, byName, saveProblem, zeroRateOrigin } from '../../domain/records';
-import { customersNamed, detailsOwner, noDetails, takenOver } from '../../domain/savedCustomer';
+import { customersNamed, detailsOwner, leftBehind, noDetails, takenOver } from '../../domain/savedCustomer';
 import { completeSupplierSnapshot, savedProfile, snapshotOf } from '../../domain/supplierProfile';
 import { asksToCheckZero, withCheckedRows, withQuestionsInIds, type RateQuestions } from '../../domain/uncheckedZero';
 import { defaultVatRate, raisesFilledRate, usesReverseCharge } from '../../domain/vatTreatment';
@@ -272,6 +272,8 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const totals = invoiceTotals(invoice);
   const term = diffDays(invoice.issueDate, invoice.dueDate);
   const { customer } = invoice;
+  // Not said of an issued invoice nobody renamed: its customer may have been renamed in the saved ones since.
+  const stale = isNew || customer.name !== initial.customer.name ? leftBehind(customer, customers) : null;
 
   const unpriced = draft.items.find((item) => emptyPrices.has(item.id) && item.description.trim() !== '');
 
@@ -304,6 +306,14 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     const picked = saved || detailsOwner(customer, customers) !== null;
     flushSync(() => patchCustomer({ ...(saved ? { name: '' } : {}), ...(picked ? noDetails : {}) }));
     focusOn('c-ico');
+  };
+  const clearDetails = () => {
+    flushSync(() => {
+      patchCustomer(noDetails);
+      setBlank('customer');
+    });
+    // The fields close when the name matches somebody saved by its part.
+    (document.getElementById('c-ico') ?? document.getElementById('c-name'))?.focus();
   };
   const lookUpCustomer = () =>
     ares.start(customer.ico, {
@@ -615,6 +625,17 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
               {DELETED_ELSEWHERE}
             </div>
           ) : null}
+          {/* Said in every step: saved so, the details replace the customer they belong to. */}
+          <div role="status">
+            {stale ? (
+              <p className="studio__left">
+                <span>Adresa a IČO zůstaly od {stale.name.replace(/\.$/, '')}.</span>
+                <button type="button" className="btn btn--light btn--sm" onClick={clearDetails}>
+                  Vymazat je
+                </button>
+              </p>
+            ) : null}
+          </div>
           {!supplierComplete ? (
             <div
               id="supplier-notice"
@@ -648,10 +669,6 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                 goOn('customer');
               }}
               onNew={newCustomer}
-              onClearDetails={() => {
-                flushSync(() => patchCustomer(noDetails));
-                focusOn('c-ico');
-              }}
               onLookUp={lookUpCustomer}
             />
           </section>
