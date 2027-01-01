@@ -17,8 +17,9 @@ test('a payment date is corrected by keyboard, refusing a future day, and surviv
   await detailPage.markPaid(summary).focus();
   await page.keyboard.press('Enter');
   await expect(summary.getByText('zaplaceno 02. 09. 2026')).toBeVisible();
-  await page.keyboard.press('Tab');
-  await expect(change).toBeFocused();
+  // The pressed button left with the change, so the sentence that says the new state has the focus.
+  await expect(detailPage.title(page, 'Zaplaceno')).toBeFocused();
+  await change.focus();
   await page.keyboard.press('Enter');
   await expect(input).toBeFocused();
 
@@ -82,7 +83,7 @@ test('a form whose mark another tab removed says why it closed and keeps the foc
   await detailPage.unpay(page).click();
 
   await expect(other.getByText('Označení mezitím zrušila jiná záložka, datum se nezměnilo.')).toBeVisible();
-  await expect(detailPage.title(other, /^Faktura 2026-/)).toBeFocused();
+  await expect(detailPage.title(other, 'Hotovo, teď ji pošli')).toBeFocused();
   await expect(detailPage.markPaid(other)).toBeVisible();
 });
 

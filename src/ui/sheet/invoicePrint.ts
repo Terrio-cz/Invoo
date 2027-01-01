@@ -118,8 +118,8 @@ export function drawInvoice(
   text('Číslo dokladu', RIGHT, 68, LABEL, muted, 'right');
   text(invoice.number, RIGHT, 92, `800 19.5px ${BODY}`, ink, 'right', 300);
 
-  // On the page the stamp has a row of its own and moves the rest down.
-  const row = stamp && !example ? 43 : 0;
+  // On the page the stamp has a row of its own and moves the rest down; without the eyes it is a little shorter.
+  const row = stamp && !example ? (look.stamp.eyes ? 43 : 35) : 0;
   c.translate(0, row);
 
   const party = (x: number, title: string, p: Party) => {
@@ -261,10 +261,10 @@ export function drawInvoice(
   const { color, round, tilted, eyes } = look.stamp;
   // In a flight it sits exactly where the invoice on the page has its stamp, so the two can change places unseen.
   const big = row === 0;
-  const [w, h] = big ? [300, 68] : [216, 32.8];
+  // Measured on the page's own stamp: narrower without the eyes, and its row sits higher.
+  const [w, h, x, top] = big ? [300, 68, 566, y + 60] : eyes ? [216, 32.8, 616, 155] : [175, 34, 638, 147.5];
   c.save();
-  if (big) c.translate(566, y + 60);
-  else c.translate(616, 155);
+  c.translate(x, top);
   if (tilted) c.rotate(-0.1047);
   frame(-w / 2, -h / 2, w, h, round ? h / 2 : 3, color, big ? 4 : 1.4);
   if (eyes && !big) {

@@ -1,11 +1,5 @@
 /* One invoice. */
 
-.sheet-scene {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
 /* ---------- Detail: the invoice under the sky ---------- */
 
 .desk {
@@ -47,15 +41,23 @@
   position: sticky;
   top: calc(var(--header-h) + 12px);
   min-width: 0;
-  transition:
-    opacity 0.7s var(--ease),
-    transform 0.9s var(--ease);
 }
 
-.case__paper.is-flying {
-  opacity: 0;
-  transform: translateY(26px);
-  transition: none;
+/* Hidden only once the sheet is really in the air: while its code loads, the paper stays. */
+
+@media screen {
+  /* On the screen only: printed in the middle of a transition, the paper would be half there. */
+  .case__paper {
+    transition:
+      opacity 0.7s var(--ease),
+      transform 0.9s var(--ease);
+  }
+
+  :root:has(.flight-overlay) .case__paper.is-flying {
+    opacity: 0;
+    transform: translateY(26px);
+    transition: none;
+  }
 }
 
 /* The one that landed lies exactly where the page has its own, so they change places at once. */
@@ -76,7 +78,15 @@
   letter-spacing: -0.025em;
 }
 
-.case__say h1:focus {
+/* An amount never breaks, so a very long one makes its sentence smaller; the longest of all may then wrap. */
+
+.case__say h1.case__sentence--long {
+  max-width: none;
+  font-size: clamp(24px, 6.4vw, 40px);
+  overflow-wrap: anywhere;
+}
+
+.case__say h1:focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -88,9 +98,12 @@
   line-height: 1.4;
 }
 
+.case__say p {
+  overflow-wrap: anywhere;
+}
+
 .case__say p strong {
   font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
 .case__path {
@@ -192,6 +205,17 @@
   font-size: 17px;
   font-weight: 500;
   text-wrap: pretty;
+}
+
+.case__warn {
+  max-width: 44ch;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: var(--r-m);
+  background: var(--white);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--late-deep);
 }
 
 .case__buttons {
@@ -307,12 +331,12 @@
   flex-direction: row-reverse;
   justify-content: space-between;
   width: 100%;
-  min-height: 34px;
-  margin-top: -3px;
+  min-height: 44px;
+  margin-top: -8px;
 }
 
 .trail .btn--ghost {
-  min-height: 32px;
+  min-height: 44px;
   margin-left: 0;
   padding: 0;
   font-size: 14px;
@@ -324,28 +348,7 @@
   text-decoration-thickness: 2.5px;
 }
 
-.mark-date {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 8px;
-  padding: 14px;
-  border-radius: var(--r-m);
-  background: var(--mist);
-}
-
-.mark-date__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.mark-date .btn--ghost {
-  min-height: 44px;
-  padding: 0 12px;
-}
-
-.sheet {
+.reminder-card {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -356,11 +359,11 @@
   box-shadow: var(--lift);
 }
 
-.sheet h2 {
+.reminder-card h2 {
   font-size: 24px;
 }
 
-.sheet .textarea {
+.reminder-card .textarea {
   min-height: 240px;
   line-height: 1.5;
 }
@@ -402,7 +405,7 @@
   .trail {
     padding: 20px 18px;
   }
-  .sheet {
+  .reminder-card {
     padding: 20px 18px;
   }
 }

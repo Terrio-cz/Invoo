@@ -203,7 +203,7 @@ test('long names without spaces and the largest total do not widen the pages or 
     await expect.poll(() => overflow(listPage.rowNumber), `list number at ${width}`).toBe(0);
 
     await open.click();
-    await expect(detailPage.title(page, `Faktura ${long('j')}`)).toBeVisible();
+    await expect(detailPage.number(page, long('j'))).toBeVisible();
     await expect(detailPage.total(page)).toHaveText(/^2\s420\s000\s000\s000,00\sKč$/);
     await expect.poll(() => overflow('html'), `detail at ${width}`).toBe(0);
     await expect.poll(() => overflow(detailPage.summarySelector), `summary card at ${width}`).toBe(0);
@@ -258,17 +258,17 @@ test('the last button of a tall side panel is reachable before the page end', as
   // Opening the detail scrolls the page back to the top; a position read before that ends belongs to the list.
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
-  // The page may move only until the panel sticks: from its starting place to its sticky `top`. The starting place
-  // is the grid's, in document coordinates: the panel itself moves once the page is scrolled.
-  const wayToSticky = await page
-    .locator(detailPage.sideSelector)
-    .evaluate(
-      (side) =>
-        side.parentElement!.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(side).top),
-    );
-  const last = detailPage.remove(page);
+  // The side scrolls with the page: its last button can be brought into view and nothing lies over it.
+  const last = detailPage.side(page).getByRole('button').last();
   await last.scrollIntoViewIfNeeded();
   // Not 1: the line heights of some fonts are fractional and leave a part of a pixel outside.
   await expect(last).toBeInViewport({ ratio: 0.95 });
-  expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(wayToSticky);
+  const under = () =>
+    last.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const over = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return button.contains(over) ? 'the button' : over?.outerHTML.slice(0, 120);
+    });
+  // Nothing can be hit while the fade of the navigation still runs.
+  await expect.poll(under).toBe('the button');
 });

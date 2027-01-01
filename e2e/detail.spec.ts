@@ -1,0 +1,206 @@
+import type { Page } from '@playwright/test';
+import { detailPage } from './detailPage';
+import { restoreBackup } from './forms';
+import { largestBackup } from './largestBackup';
+import { listPage } from './listPage';
+import { expect, test } from './test';
+
+interface StoredInvoice {
+  dueDate: string;
+  issueDate: string;
+  sentAt: string | null;
+  customer: { name: string };
+  supplier: { bankAccount: string; vatPayer: boolean };
+  items: { quantity: string; unitPriceCents: number; vatRate: number }[];
+}
+
+/** A restored invoice, not sent yet, opened; `change` edits it before the restore. */
+async function openInvoice(page: Page, change: (invoice: StoredInvoice) => void = () => {}): Promise<void> {
+  const backup = largestBackup('invoo');
+  const data = JSON.parse(backup.buffer.toString()) as { invoices: StoredInvoice[] };
+  data.invoices[0]!.sentAt = null;
+  change(data.invoices[0]!);
+  await page.goto('./');
+  await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
+  await listPage.open(page);
+  await listPage.openAnyInvoice(page).click();
+  await expect(detailPage.paper(page, '2026-09-001')).toBeVisible();
+}
+
+const overdue = (invoice: StoredInvoice) => {
+  Object.assign(invoice, { issueDate: '2026-08-03', dueDate: '2026-08-17', sentAt: '2026-08-03' });
+};
+
+const sentButton = (page: Page) => page.getByRole('button', { name: 'Odesláno' });
+const flight = (page: Page) => page.locator('.flight-overlay');
+const headline = (page: Page) => page.getByRole('heading', { level: 1 });
+const paperOpacity = (page: Page) =>
+  page.getByRole('article').evaluate((paper) => getComputedStyle(paper.closest('.paper-wrap')!.parentElement!).opacity);
+
+for (const width of [320, 360]) {
+  test(`a very long amount and customer are readable whole at ${width} px`, async ({ page }) => {
+    await openInvoice(page, (invoice) => {
+      invoice.sentAt = '2026-09-02';
+      invoice.customer.name = 'x'.repeat(200);
+      invoice.supplier.vatPayer = false;
+      invoice.items = [{ ...invoice.items[0]!, quantity: '1', unitPriceCents: 99_999_999_999, vatRate: 0 }];
+    });
+    await page.setViewportSize({ width, height: 700 });
+    await expect(headline(page)).toHaveText(/^Na cestě je 999\s999\s999,99\sKč$/);
+    const amount = await detailPage.total(page).evaluate((element) => {
+      const rects = [...element.getClientRects()];
+      return { lines: rects.length, left: rects[0]!.left, right: rects[0]!.right };
+    });
+    expect(amount.lines).toBe(1);
+    expect(amount.left).toBeGreaterThanOrEqual(0);
+    expect(amount.right).toBeLessThanOrEqual(width);
+    const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    await expect.poll(sideways).toBeLessThanOrEqual(0);
+  });
+}
+
+test('a missing account is said beside the button that opens the e-mail', async ({ page }) => {
+  await openInvoice(page, (invoice) => {
+    overdue(invoice);
+    invoice.supplier.bankAccount = '';
+  });
+  const mail = page.getByRole('link', { name: 'Napsat připomínku' });
+  await expect(mail).toHaveAttribute('href', /^mailto:\?subject=/);
+  await expect(mail).toHaveAccessibleDescription(/chybí účet nebo variabilní symbol/);
+});
+
+test('a complete reminder carries no warning', async ({ page }) => {
+  await openInvoice(page, overdue);
+  await expect(page.getByRole('link', { name: 'Napsat připomínku' })).toHaveAccessibleDescription('');
+  await expect(page.getByText(/chybí účet nebo variabilní symbol/)).toHaveCount(0);
+});
+
+test('the headline takes the focus when the pressed button leaves, and keeps it through the flight', async ({
+  page,
+}) => {
+  await openInvoice(page);
+  await sentButton(page).press('Enter');
+  await expect(headline(page)).toBeFocused();
+  await expect(flight(page)).toHaveCount(1);
+  await expect(flight(page)).toHaveCount(0);
+  await expect(headline(page)).toBeFocused();
+
+  await detailPage.markPaid(page).press('Enter');
+  await expect(headline(page)).toBeFocused();
+
+  // A repeated Enter on the focused headline must not undo or repeat anything.
+  await page.getByRole('button', { name: 'Vrátit mezi nezaplacené' }).press('Enter');
+  await expect(headline(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(headline(page)).toHaveText(/^Na cestě je/);
+});
+
+test('a refused date correction leaves the focus on the headline', async ({ page }) => {
+  await openInvoice(page);
+  await detailPage.markPaid(page).click();
+  await detailPage.changePaidDate(page).click();
+  await detailPage.paidDate(page).fill('2026-08-28');
+  // The stored mark goes away with no storage event, as when another tab's change has not arrived yet.
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) {
+      const value = localStorage.getItem(key)!;
+      if (value.includes('"paid":true')) {
+        localStorage.setItem(
+          key,
+          value.replace('"paid":true', '"paid":false').replace(/"paidAt":"[^"]+"/, '"paidAt":null'),
+        );
+      }
+    }
+  });
+  await detailPage.saveDate(page).click();
+  await expect(headline(page)).toBeFocused();
+  await expect(detailPage.paidDate(page)).toHaveCount(0);
+});
+
+test('the paper is hidden only while the sheet is in the air', async ({ page }) => {
+  await openInvoice(page);
+  await sentButton(page).click();
+  await expect(flight(page)).toHaveCount(1);
+  expect(await paperOpacity(page)).toBe('0');
+
+  // Printing in the middle of a flight gives the whole paper.
+  await page.emulateMedia({ media: 'print' });
+  await expect(flight(page)).toBeHidden();
+  expect(await paperOpacity(page)).toBe('1');
+  await page.emulateMedia({ media: null });
+
+  await expect(flight(page)).toHaveCount(0);
+  await expect.poll(() => paperOpacity(page)).toBe('1');
+});
+
+test('an undone mark ends its flight and the paper is whole', async ({ page }) => {
+  await openInvoice(page);
+  await sentButton(page).click();
+  await detailPage.markPaid(page).click();
+  await page.getByRole('button', { name: 'Vrátit mezi nezaplacené' }).click();
+  await expect(flight(page)).toHaveCount(0);
+  await expect.poll(() => paperOpacity(page)).toBe('1');
+});
+
+test('leaving the page ends the flight', async ({ page }) => {
+  await openInvoice(page);
+  await sentButton(page).click();
+  await expect(flight(page)).toHaveCount(1);
+  await detailPage.allInvoices(page).click();
+  await expect(flight(page)).toHaveCount(0);
+});
+
+test.describe('without motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+  test('nothing flies, the paper stays and the focus follows', async ({ page }) => {
+    await openInvoice(page);
+    await sentButton(page).press('Enter');
+    await expect(headline(page)).toBeFocused();
+    await expect(flight(page)).toHaveCount(0);
+    expect(await paperOpacity(page)).toBe('1');
+    await detailPage.markPaid(page).press('Enter');
+    await expect(headline(page)).toBeFocused();
+    await expect(flight(page)).toHaveCount(0);
+    expect(await paperOpacity(page)).toBe('1');
+  });
+});
+
+test('without 3D nothing flies and the paper stays', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await openInvoice(page);
+  await sentButton(page).click();
+  await expect(headline(page)).toHaveText(/^Na cestě je/);
+  await expect(flight(page)).toHaveCount(0);
+  expect(await paperOpacity(page)).toBe('1');
+});
+
+test.describe('when the ISDOC writer does not load', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('the page says that no file was made', async ({ page }) => {
+    await page.route('**/assets/isdoc-*.js', (route) => route.abort());
+    await openInvoice(page, (invoice) => {
+      invoice.sentAt = '2026-09-02';
+    });
+    await page.getByRole('button', { name: 'Stáhnout ISDOC' }).click();
+    await expect(page.getByRole('alert')).toContainText('Soubor se nepodařilo vytvořit.');
+  });
+});
+
+test.describe('when the flight does not load', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('the paper is there', async ({ page }) => {
+    await page.route('**/assets/FlightScene-*.js', (route) => route.abort());
+    await openInvoice(page);
+    const asked = page.waitForRequest('**/assets/FlightScene-*.js');
+    await sentButton(page).click();
+    await asked;
+    await expect(page.locator('.is-flying')).toHaveCount(0);
+    await expect(flight(page)).toHaveCount(0);
+    expect(await paperOpacity(page)).toBe('1');
+  });
+});

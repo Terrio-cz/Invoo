@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { Invoice } from '../../domain/invoice';
-import { isdocFileName, isdocUuid, isdocXml } from '../../domain/isdoc';
 import { isdocProblem, type IsdocProblem } from '../../domain/isdocProblem';
 import { isdocRemarks, type IsdocRemark } from '../../domain/isdocRemarks';
 import { downloadText } from '../../storage/backupFile';
@@ -23,11 +22,11 @@ export function IsdocDownload({ invoice }: { invoice: Invoice }) {
   const [last, setLast] = useState<Outcome | null>(null);
   const { problem, remarks } = last?.invoice === invoice ? last : {};
   const box = useRef<HTMLDivElement>(null);
-  // The button is the last thing in a scrolling panel, so the text under it can appear out of sight.
+  // The button can stand at the bottom of the screen, so the text under it can appear out of sight.
   useEffect(() => {
     if (!problem && !remarks?.length) return;
     // The page scrolls to its top smoothly when an invoice is opened. Still running, that scroll would go on after this
-    // one and push the end of the sticky panel below the screen again, so it is stopped where it is.
+    // one and push the text below the screen again, so it is stopped where it is.
     window.scrollTo({ top: window.scrollY, behavior: 'instant' });
     box.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [problem, remarks]);
@@ -39,6 +38,8 @@ export function IsdocDownload({ invoice }: { invoice: Invoice }) {
       return;
     }
     try {
+      // The writer of the file is loaded with the first download, not with the app.
+      const { isdocFileName, isdocUuid, isdocXml } = await import('../../domain/isdoc');
       const name = isdocFileName(invoice.number);
       downloadText(isdocXml(invoice, await isdocUuid(invoice)), name, 'application/xml;charset=utf-8');
       setLast({ invoice, remarks: isdocRemarks(invoice) });
@@ -53,7 +54,7 @@ export function IsdocDownload({ invoice }: { invoice: Invoice }) {
 
   return (
     <div className="isdoc-download" ref={box}>
-      <button type="button" className="btn btn--ghost" aria-describedby={hintId} onClick={() => void download()}>
+      <button type="button" className="btn btn--light" aria-describedby={hintId} onClick={() => void download()}>
         <IconDownload size={18} />
         Stáhnout ISDOC
       </button>
