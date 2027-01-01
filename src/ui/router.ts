@@ -97,6 +97,8 @@ export type PagePreparation = (route: Route | null) => Promise<unknown> | null;
 
 let prepare: PagePreparation = () => null;
 let changes = 0;
+/** What had the focus on the page that became inert. */
+let focused: HTMLElement | null = null;
 
 export function preparePages(next: PagePreparation): void {
   prepare = next;
@@ -108,7 +110,9 @@ function show(hash: string): void {
   const missing = prepare(parseHash(hash));
   if (!missing) return swap(hash);
   // The old page is about to go: what would be typed into it now would be gone with it.
-  document.querySelector?.('main')?.setAttribute('inert', '');
+  const main = document.querySelector?.('main');
+  if (main && !main.hasAttribute?.('inert')) focused = document.activeElement as HTMLElement | null;
+  main?.setAttribute('inert', '');
   void Promise.race([missing, new Promise((resolve) => setTimeout(resolve, PAGE_WAIT_MS))]).then(() => {
     // A quicker second change has the page by now.
     if (change === changes) swap(hash);
@@ -118,7 +122,11 @@ function show(hash: string): void {
 function swap(hash: string): void {
   // Only inside the fade: a render for another reason must still find the old page.
   const reveal = () => {
-    document.querySelector?.('main')?.removeAttribute('inert');
+    const main = document.querySelector?.('main');
+    main?.removeAttribute('inert');
+    // Left for the page still shown: no new heading takes the focus that inert took away.
+    if (hash === shownHash && main?.contains?.(focused)) focused?.focus();
+    focused = null;
     shownHash = hash;
     tellAll();
   };

@@ -90,6 +90,35 @@ describe('subscribeHash', () => {
     preparePages(() => null);
   });
 
+  it('gives the focus back when a page still on its way is left for the one shown', () => {
+    const { navigate } = browser({ transitions: false });
+    const attributes = new Set<string>();
+    const link = { focus: vi.fn() };
+    const main = {
+      setAttribute: (name: string) => attributes.add(name),
+      removeAttribute: (name: string) => attributes.delete(name),
+      hasAttribute: (name: string) => attributes.has(name),
+      contains: (element: unknown) => element === link,
+    };
+    const document = { querySelector: () => main, activeElement: link as unknown };
+    vi.stubGlobal('document', document);
+    const location = { hash: '#faktury' };
+    Object.assign(window, { location });
+    let missing: Promise<void> | null = new Promise<void>(() => {});
+    preparePages(() => missing);
+    const stop = subscribeHash(() => {});
+    location.hash = '#faktura-a';
+    navigate();
+    // The browser takes the focus from what became inert.
+    document.activeElement = null;
+    location.hash = '#faktury';
+    missing = null;
+    navigate();
+    expect(link.focus).toHaveBeenCalledTimes(1);
+    stop();
+    preparePages(() => null);
+  });
+
   it.each([
     ['reduced motion is asked for', { reducedMotion: true }],
     ['the browser has no view transitions', { transitions: false }],
