@@ -1,7 +1,7 @@
 import { readFile, rm } from 'node:fs/promises';
 import type { BrowserContext, Page } from '@playwright/test';
 import { emptyAppData, type AppData } from '../src/storage/appData';
-import { DATA_KEY } from '../src/storage/appDataStorage';
+import { DATA_KEY, PREVIOUS_DATA_KEY } from '../src/storage/appDataStorage';
 import { DRIVE_ACCESS_KEY } from '../src/storage/driveAccess';
 import { SYNC_MARKER_KEY } from '../src/storage/syncMarker';
 import { fixtureInvoice, fixtureItem, fixtureProfile } from '../src/test/invoiceFixture';
@@ -181,6 +181,40 @@ test('data nobody can read is offered as a file and stays where it is', async ({
   await page.getByRole('button', { name: 'Stáhnout data', exact: true }).click();
   expect(await readFile(await (await download).path(), 'utf8')).toBe('{"version":6,"invoices":');
   expect(await storedAt(page)).toEqual({ [DATA_KEY]: '{"version":6,"invoices":' });
+});
+
+test('the version an older tab saved and the one a choice replaced can be downloaded', async ({ context, page }) => {
+  await serveAddresses(context);
+  const older = JSON.stringify({ version: 2, note: 'older tab' });
+  await store(context, OLD, { [DATA_KEY]: JSON.stringify(TWO), [PREVIOUS_DATA_KEY]: older });
+  await page.goto(OLD);
+  const buttons = page.getByRole('region', { name: 'Další uložená data' }).getByRole('button');
+  await expect(buttons).toHaveText(['Stáhnout data ze starší záložky']);
+  // Only looking for the database must not create it.
+  expect(await page.evaluate(() => indexedDB.databases())).toEqual([]);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('invoo', 1);
+        request.onupgradeneeded = () =>
+          request.result
+            .createObjectStore('linkedFile')
+            .put({ text: 'replaced', source: 'browser', at: '2026-08-30T10:00:00.000Z' }, 'replaced');
+        request.onsuccess = () => {
+          request.result.close();
+          resolve();
+        };
+      }),
+  );
+  await page.reload();
+  await expect(buttons).toHaveText(['Stáhnout data ze starší záložky', 'Stáhnout nahrazenou verzi faktur']);
+  const contents: string[] = [];
+  for (const name of ['Stáhnout data ze starší záložky', 'Stáhnout nahrazenou verzi faktur']) {
+    const download = page.waitForEvent('download');
+    await buttons.filter({ hasText: name }).click();
+    contents.push(await readFile(await (await download).path(), 'utf8'));
+  }
+  expect(contents).toEqual([older, 'replaced']);
 });
 
 test('an old address without invoices leads to the same page of the new one', async ({ context, page }) => {
