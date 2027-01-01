@@ -119,13 +119,13 @@ const FAKTUROID_EXPORT = join(import.meta.dirname, 'fixtures', 'fakturoid.csv');
 const CONNECTED = 'Hotovo. Faktury se teď samy ukládají na tvůj Google Disk.';
 const connectButton = (page: Page) => page.getByRole('button', { name: 'Zálohovat na Google Disk' });
 const googleDisk = (page: Page) => page.getByRole('region', { name: 'Google Disk', exact: true });
-const notice = (page: Page) => googleDisk(page).filter({ hasNot: page.locator('h2') });
+const notice = (page: Page) => googleDisk(page).filter({ hasNot: page.getByRole('heading') });
 /** Google Drive in Settings. */
-const driveCard = (page: Page) => googleDisk(page).filter({ has: page.locator('h2') });
+const driveCard = (page: Page) => googleDisk(page).filter({ has: page.getByRole('heading') });
 const offer = (page: Page) => page.getByRole('region', { name: 'Ať o faktury nepřijdeš' });
 const backupReminder = (page: Page) => page.getByRole('region', { name: 'Připomenutí zálohy' });
 const fileCard = (page: Page) =>
-  page.getByRole('region', { name: 'Připojený soubor' }).filter({ has: page.locator('h2') });
+  page.getByRole('region', { name: 'Připojený soubor' }).filter({ has: page.getByRole('heading') });
 const returning = (page: Page) => page.getByText('Už máš faktury na Google Disku?');
 const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 /** The checks whether Google answers, which come before every renewal without the user. */

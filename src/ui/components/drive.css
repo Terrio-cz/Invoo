@@ -10,7 +10,7 @@
   background: var(--mist);
 }
 
-.panel > h2 {
+.panel > h3 {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -128,16 +128,4 @@
 
 .drive-returning {
   font-size: 15px;
-}
-
-/* The file on the disk, set aside in Settings for those who look for it. */
-.drive-more > summary {
-  min-height: 44px;
-  padding: 10px 4px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.drive-more[open] > summary {
-  margin-bottom: 8px;
 }

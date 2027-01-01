@@ -27,10 +27,10 @@ export function LinkedFileCard({ support, sync, link, replaced, place = null }: 
   if (place === 'drive') {
     return (
       <section className="panel linked-file" aria-labelledby="linked-file-title">
-        <h2 id="linked-file-title">
+        <h3 id="linked-file-title">
           <IconFile />
           Připojený soubor
-        </h2>
+        </h3>
         <p className="linked-file__text">
           Faktury se ukládají na Google Disk. Kdybys je chtěl ukládat radši do souboru, nejdřív Google Disk odpoj.
         </p>
@@ -40,10 +40,10 @@ export function LinkedFileCard({ support, sync, link, replaced, place = null }: 
 
   return (
     <section className="panel linked-file" aria-labelledby="linked-file-title" onClick={onClick}>
-      <h2 id="linked-file-title" ref={title} tabIndex={-1}>
+      <h3 id="linked-file-title" ref={title} tabIndex={-1}>
         <IconFile />
         Připojený soubor
-      </h2>
+      </h3>
       {/* What the notice at the top of the page announces is not announced twice. */}
       <p className="linked-file__text" role={isNoticed(link) ? undefined : 'status'}>
         <Unbroken text={linkText(link, support)} />

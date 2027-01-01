@@ -221,8 +221,8 @@ describe('the file on the disk in Settings', () => {
 
   it('steps aside under "Další možnosti" where Google Drive can be connected', () => {
     const html = show(<LinkedFileOption />, {});
-    expect(opened({})).toBe('<details class="drive-more">');
-    expect(html).toContain('<summary>Další možnosti</summary>');
+    expect(opened({})).toBe('<details class="more">');
+    expect(html).toContain('<strong>Další možnosti</strong>');
     expect(html).toContain('Připojený soubor');
   });
 
@@ -231,11 +231,11 @@ describe('the file on the disk in Settings', () => {
     ['the browser forgot the link', { link: { kind: 'forgotten' } }],
     ['invoices replaced earlier are kept', { replaced: { source: 'file', at: '2026-09-02T08:00:00.000Z' } }],
   ])('is shown right away while %s', (_case, shown) => {
-    expect(opened(shown)).toBe('<details class="drive-more" open="">');
+    expect(opened(shown)).toBe('<details class="more" open="">');
   });
 
   it('stays aside with Google Drive connected', () => {
-    expect(opened(onDrive({ kind: 'saved', name: NAME, savedAt: null }))).toBe('<details class="drive-more">');
+    expect(opened(onDrive({ kind: 'saved', name: NAME, savedAt: null }))).toBe('<details class="more">');
   });
 
   it('is where it was where Google Drive cannot be connected', () => {
@@ -265,6 +265,19 @@ describe('DriveCard on a page with a step of its own', () => {
   it('does not highlight its button', () => {
     expect(show(<DriveCard />, {})).toContain('btn--primary');
     expect(show(<DriveCard quiet />, {})).not.toContain('btn--primary');
+  });
+});
+
+describe('the panels of Settings', () => {
+  it('are headed one level under their section', () => {
+    expect(show(<DriveCard />, {})).toContain('<h3 id="drive-title"');
+    expect(show(<LinkedFileOption />, { noDrive: true })).toContain('<h3 id="linked-file-title"');
+  });
+
+  it('keep the other choices behind the fold every page has', () => {
+    const html = show(<LinkedFileOption />, {});
+    expect(html).toContain('<details class="more">');
+    expect(html).toContain('<div class="more__body">');
   });
 });
 

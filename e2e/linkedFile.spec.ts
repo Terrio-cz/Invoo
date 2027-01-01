@@ -53,7 +53,8 @@ async function changeElsewhere(page: Page, change: (data: StoredData) => void): 
 }
 
 const returnToTab = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-const card = (page: Page) => page.getByRole('region', { name: 'Připojený soubor' }).filter({ has: page.locator('h2') });
+const card = (page: Page) =>
+  page.getByRole('region', { name: 'Připojený soubor' }).filter({ has: page.getByRole('heading') });
 
 async function linkNewFile(page: Page): Promise<void> {
   await settingsPage.open(page);

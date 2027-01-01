@@ -26,10 +26,10 @@ export function DriveCard({ quiet = false }: { quiet?: boolean }) {
 
   return (
     <section className="panel linked-file" aria-labelledby="drive-title" onClick={onClick}>
-      <h2 id="drive-title" ref={title} tabIndex={-1}>
+      <h3 id="drive-title" ref={title} tabIndex={-1}>
         <IconShield />
         Google Disk
-      </h2>
+      </h3>
       {connected || !idle ? (
         // What the notice at the top of the page announces is not announced twice.
         <p className="linked-file__text" role={isDriveNoticed({ link, state }) || !connected ? undefined : 'status'}>
