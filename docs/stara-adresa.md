@@ -40,7 +40,11 @@ starou adresu s jiným číslem na konci (`?prenos=…`), takže nevadí, když 
 - Kdo má starou aplikaci otevřenou, tomu se nic samo nepřepne. Ukáže se obvyklá hláška **Nová verze** a stránka se změní
   až po kliknutí. Kdo ji má zavřenou, uvidí novou stránku při některém z dalších otevření, i bez připojení.
 - **Přenést faktury na invoo.cz** otevře nové okno, ve kterém se faktury přidají a napíše se výsledek. Opakovaný přenos
-  nic nezdvojí. Zůstane-li na staré adrese rozepsaná faktura, napíšou to obě okna.
+  nic nezdvojí: stránka `prenos.html` si v prohlížeči pamatuje, které faktury už přenesla. Ukládá si k tomu jen krátký
+  otisk každé faktury a její id, žádná data z faktur. Nikam se to neposílá a není to v záloze ani na Google Disku.
+- Zůstane-li něco jen na staré adrese, napíšou to obě okna a stará stránka neřekne **Hotovo** ani neporadí odebrat
+  starou ikonu. Platí to pro rozepsanou fakturu, pro fakturu, která je na invoo.cz v jiné podobě nebo bez označení ze
+  staré adresy (zaplacená, odeslaná, připomenutá), a pro **Další uložená data**, která stará stránka nabízí ke stažení.
 - Když se okno neotevře, stáhne si zálohu a vybere ji na <https://invoo.cz/prenos.html>. Tam se přidá k fakturám, které
   na invoo.cz už jsou. **Obnovit ze souboru** v Nastavení by je naopak nahradilo.
 - Google Disk ani připojený soubor se nepřenáší, na invoo.cz je potřeba je připojit znovu.
@@ -55,18 +59,32 @@ starou adresu s jiným číslem na konci (`?prenos=…`), takže nevadí, když 
   - `ready`: invoo.cz čeká na data,
   - `data`: stará adresa pošle `texts` (uložené texty dat a konceptu, jak jsou) a `linked` (byl připojený soubor nebo
     Disk). Povolení ke Google Disku se neposílá nikdy. Dohromady nejvýš 10 MB,
-  - `result`: invoo.cz odpoví `outcome` (`stored` nebo `refused`) a u uložených dat `left`, co zůstalo jen na staré adrese
-    (`nothing` nebo `draft`, rozepsaná faktura). Čemu stará stránka nerozumí, u toho pošle uživatele do druhého okna;
-    neznámá pole přeskočí.
+  - `result`: invoo.cz odpoví `outcome` (`stored` nebo `refused`) a u uložených dat `left`, seznam toho, co zůstalo jen
+    na staré adrese: `draft` (rozepsaná faktura) a `versions` (faktury, které jsou na invoo.cz v jiné podobě nebo bez
+    označení ze staré adresy). Prázdný seznam znamená, že nezůstalo nic. Když `left` chybí, není to seznam nebo je v něm
+    slovo, které stará stránka nezná, pošle uživatele do druhého okna a neporadí odebrat ikonu. Stejně tak u neznámého
+    `outcome`. Neznámá pole přeskočí.
 - Stará stránka se nahrává ručně a může zůstat roky beze změny. invoo.cz proto musí verzi 1 číst pořád a všechno čtení,
   převody starších dat i slučování dělá samo.
-- Slučování (`src/storage/mergeAppData.ts`): co je na invoo.cz, se nemění.
+- Slučování (`src/storage/mergeAppData.ts`, `invoiceMatch.ts`): co je na invoo.cz, se nemění.
   - Ztratit fakturu je horší než ji mít dvakrát: co není jisté, se přidá.
-  - Stejné číslo, datum vystavení i odběratel je tatáž faktura. Při společném řádku vytvořeném v Invoo stačí i jen datum,
-    nebo jen odběratel. Při jiném obsahu zůstane ta z invoo.cz a výsledek ji vyjmenuje.
+  - Paměť přenosu (`src/storage/transferMemory.ts`, klíč `invoo.transfer.v1` v `localStorage`, nejvýš 10 000 záznamů):
+    ke každé faktuře, která přišla, otisk její podoby tam, odkud přišla, a id, pod kterým je na invoo.cz. Otisk je
+    12 bajtů SHA-256 z id, čísla a obsahu faktury bez označení a času uložení, logo se počítá podle obrázku
+    (`invoiceFingerprint.ts`). Při dalším přenosu se podle ní faktura pozná, ať se na invoo.cz mezitím změnilo číslo,
+    datum, odběratel nebo obsah. Faktura pod zapamatovaným id ale musí mít pořád stejné datum vystavení, stejného
+    odběratele nebo společný řádek vytvořený v Invoo: smazaná a znovu napsaná faktura se stejným číslem dostane stejné
+    id. Faktura smazaná na invoo.cz se přenese znovu.
+  - Paměť není součást dat, takže není v záloze, v připojeném souboru ani na Google Disku. Kde chybí (jiný prohlížeč,
+    plné úložiště, adresa bez https) nebo se nedá přečíst, hádá se podle pravidel níž. Přenos kvůli ní nikdy neselže.
+  - Stejné číslo a stejný obsah, nebo stejné číslo, datum vystavení i odběratel je tatáž faktura. Mají-li obě řádky
+    vytvořené v Invoo, musí aspoň jeden mít společný; pak stačí i jen stejný odběratel, nebo jen stejné datum, pokud
+    nejde o dva odběratele s různým IČO. Při jiném obsahu zůstane ta z invoo.cz a výsledek ji vyjmenuje.
   - Stejné číslo u jiné faktury: přenesená se přidá jako `2026-09-001 (stará adresa)`, variabilní symbol se nemění.
-  - Dřív přenesená faktura se pozná i po změně čísla: podle náhodných id řádků, které nemá žádná třetí faktura, a
-    u importované nebo převedené (ta je nemá) podle stejného obsahu a id, které vzniklo z původního čísla. Variabilní
-    symbol se přitom smí lišit, jen když na obou stranách odpovídá číslu faktury.
+  - Po změně čísla se bez paměti pozná jen faktura s náhodnými id řádků, které nemá žádná třetí faktura. Importovaná
+    nebo převedená faktura je nemá: když ji někdo přečísloval nebo upravil a data pak na invoo.cz přišla jinak než
+    přenosem (záloha, Google Disk), přidá se znovu.
+  - Má-li faktura na staré adrese označení, které jí na invoo.cz chybí, zůstane na invoo.cz, jak je, a výsledek ji
+    vyjmenuje.
   - Údaje dodavatele, odběratelé a položky z invoo.cz mají přednost, chybějící se doplní.
   - Nevejde-li se výsledek do prohlížeče nebo do limitů, neuloží se nic.
