@@ -402,6 +402,10 @@
     padding-inline: 8px;
     white-space: nowrap;
   }
+  /* The longest label closes the group on a row of its own, so the others stay in pairs. */
+  .case__more .case__unpay {
+    flex-basis: 100%;
+  }
   .trail {
     padding: 20px 18px;
   }

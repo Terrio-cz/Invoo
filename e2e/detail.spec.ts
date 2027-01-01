@@ -31,6 +31,15 @@ const overdue = (invoice: StoredInvoice) => {
   Object.assign(invoice, { issueDate: '2026-08-03', dueDate: '2026-08-17', sentAt: '2026-08-03' });
 };
 
+const FLIGHT_CODE = '**/assets/FlightScene-*.js';
+
+/** Opens the invoice and waits for the flight's code, fetched ahead, so that a click finds it at hand. */
+async function openReadyToFly(page: Page): Promise<void> {
+  const fetched = page.waitForResponse(FLIGHT_CODE);
+  await openInvoice(page);
+  await (await fetched).finished();
+}
+
 const sentButton = (page: Page) => page.getByRole('button', { name: 'Odesláno' });
 const flight = (page: Page) => page.locator('.flight-overlay');
 const headline = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -78,7 +87,7 @@ test('a complete reminder carries no warning', async ({ page }) => {
 test('the headline takes the focus when the pressed button leaves, and keeps it through the flight', async ({
   page,
 }) => {
-  await openInvoice(page);
+  await openReadyToFly(page);
   await sentButton(page).press('Enter');
   await expect(headline(page)).toBeFocused();
   await expect(flight(page)).toHaveCount(1);
@@ -118,7 +127,7 @@ test('a refused date correction leaves the focus on the headline', async ({ page
 });
 
 test('the paper is hidden only while the sheet is in the air', async ({ page }) => {
-  await openInvoice(page);
+  await openReadyToFly(page);
   await sentButton(page).click();
   await expect(flight(page)).toHaveCount(1);
   expect(await paperOpacity(page)).toBe('0');
@@ -134,7 +143,7 @@ test('the paper is hidden only while the sheet is in the air', async ({ page }) 
 });
 
 test('an undone mark ends its flight and the paper is whole', async ({ page }) => {
-  await openInvoice(page);
+  await openReadyToFly(page);
   await sentButton(page).click();
   await detailPage.markPaid(page).click();
   await page.getByRole('button', { name: 'Vrátit mezi nezaplacené' }).click();
@@ -143,7 +152,7 @@ test('an undone mark ends its flight and the paper is whole', async ({ page }) =
 });
 
 test('leaving the page ends the flight', async ({ page }) => {
-  await openInvoice(page);
+  await openReadyToFly(page);
   await sentButton(page).click();
   await expect(flight(page)).toHaveCount(1);
   await detailPage.allInvoices(page).click();
@@ -194,13 +203,75 @@ test.describe('when the flight does not load', () => {
   test.use({ serviceWorkers: 'block' });
 
   test('the paper is there', async ({ page }) => {
-    await page.route('**/assets/FlightScene-*.js', (route) => route.abort());
+    await page.route(FLIGHT_CODE, (route) => route.abort());
     await openInvoice(page);
-    const asked = page.waitForRequest('**/assets/FlightScene-*.js');
+    const asked = page.waitForRequest(FLIGHT_CODE);
     await sentButton(page).click();
     await asked;
     await expect(page.locator('.is-flying')).toHaveCount(0);
     await expect(flight(page)).toHaveCount(0);
     expect(await paperOpacity(page)).toBe('1');
   });
+});
+
+test.describe('when the flight comes late', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('it is fetched before any click, and a late one is dropped', async ({ page }) => {
+    let deliver = () => {};
+    const held = new Promise<void>((resolve) => (deliver = resolve));
+    await page.route(FLIGHT_CODE, async (route) => {
+      await held;
+      await route.continue();
+    });
+    const asked = page.waitForRequest(FLIGHT_CODE);
+    await openInvoice(page);
+    await asked;
+    await sentButton(page).click();
+    // The chunk is still on its way: the page stops waiting for it.
+    await expect(page.locator('.is-flying')).toHaveCount(0);
+    const arrived = page.waitForResponse(FLIGHT_CODE);
+    deliver();
+    await arrived;
+    await expect(flight(page)).toHaveCount(0);
+    expect(await paperOpacity(page)).toBe('1');
+  });
+});
+
+test('on a phone a paid invoice has its buttons in three rows, in the order they are read', async ({ page }) => {
+  await openInvoice(page);
+  await detailPage.markPaid(page).click();
+  await page.setViewportSize({ width: 360, height: 800 });
+  const buttons = [
+    detailPage.download(page),
+    detailPage.edit(page),
+    detailPage.duplicate(page),
+    detailPage.remove(page),
+    detailPage.unpay(page),
+  ];
+  const boxes = await Promise.all(buttons.map(async (button) => (await button.boundingBox())!));
+  const [pdf, edit, copy, remove, unpay] = [boxes[0]!, boxes[1]!, boxes[2]!, boxes[3]!, boxes[4]!];
+  expect([edit.y, remove.y]).toEqual([pdf.y, copy.y]);
+  expect(copy.y).toBeGreaterThan(pdf.y);
+  expect(unpay.y).toBeGreaterThan(copy.y);
+  expect(unpay.width).toBeCloseTo(edit.x + edit.width - pdf.x, 0);
+  const inDom = await page
+    .locator('.case__more')
+    .evaluate((more) => [...more.children].map((child) => child.textContent));
+  expect(inDom).toEqual(['Stáhnout PDF', 'Upravit', 'Kopírovat', 'Smazat', 'Vrátit mezi nezaplacené']);
+});
+
+test('nothing is fetched ahead for somebody who saves data', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/FlightScene-')) asked.push(request.url());
+  });
+  await openInvoice(page);
+  // Idle callbacks run in the order they were asked for, so the page's own has had its turn.
+  await page.evaluate(() => new Promise((resolve) => requestIdleCallback(resolve)));
+  expect(asked).toEqual([]);
+  // The click itself still fetches it.
+  await sentButton(page).click();
+  await expect.poll(() => asked.length).toBe(1);
 });

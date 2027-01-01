@@ -33,6 +33,7 @@ import { dueLabel, withStoredNote } from '../texts';
 import { useCalmMotion } from '../useCalmMotion';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
+import { useFlightAhead } from '../useFlightAhead';
 import { useTone } from '../useTone';
 
 // The longest amount that fits the sentence of a narrow phone at the full size, "9 999 999,00 Kč".
@@ -66,6 +67,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   const [flight, setFlight] = useState<(Flight & { serial: number }) | null>(null);
   const [inAir, setInAir] = useState(false);
   const landed = useCallback(() => setInAir(false), []);
+  useFlightAhead(!calm && invoice !== undefined && !invoice.paid);
   const warningId = useId();
   // The PDF button moves when the state changes, also by another tab. The focus the user put on it goes with it.
   const pdfHadFocus = useRef(false);
@@ -311,16 +313,16 @@ export function InvoiceDetail({ id }: { id: string }) {
                 Zaplaceno
               </button>
             ) : null}
-            {invoice.paid ? (
-              <button key="unpay" type="button" className="btn btn--light" onClick={togglePaid}>
-                <IconUndo size={18} />
-                Vrátit mezi nezaplacené
-              </button>
-            ) : null}
             <button type="button" className="btn btn--light btn--danger" onClick={remove}>
               <IconTrash size={18} />
               Smazat
             </button>
+            {invoice.paid ? (
+              <button key="unpay" type="button" className="btn btn--light case__unpay" onClick={togglePaid}>
+                <IconUndo size={18} />
+                Vrátit mezi nezaplacené
+              </button>
+            ) : null}
           </div>
           <p className="case__tip">PDF: v okně tisku vyber místo tiskárny „Uložit jako PDF“.</p>
           <IsdocDownload invoice={invoice} />
