@@ -4,6 +4,7 @@ import { qrMatrix } from '../src/ui/qrMatrix';
 import { baselineOffsets } from './baselines';
 import { detailPage } from './detailPage';
 import { editor, saveInvoice, saveSupplier } from './forms';
+import { allowSoftwareDrawing, expectSheetUnderText, HELD_UPRIGHT } from './sheet';
 import { expect, test } from './test';
 
 const hero = {
@@ -27,17 +28,6 @@ async function write(page: Page, customer: string, price: string, description: s
 async function withoutDrawing(page: Page): Promise<void> {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
-  });
-}
-
-/** A test browser that draws in software is refused by the app; this lets it draw all the same. */
-async function allowSoftwareDrawing(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    const original = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, options?: object) {
-      return original.call(this, kind, { ...options, failIfMajorPerformanceCaveat: false });
-    } as typeof original;
   });
 }
 
@@ -160,6 +150,15 @@ test('the sheet is drawn, and gives way to the flat invoice when the browser tak
   await expect(page.locator('.story__sticky')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+for (const [width, height] of HELD_UPRIGHT) {
+  test(`the drawn sheet begins under the words at ${width} x ${height}`, async ({ page }) => {
+    await allowSoftwareDrawing(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('./');
+    await expectSheetUnderText(page);
+  });
+}
 
 test.describe('reduced motion', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });

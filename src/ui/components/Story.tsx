@@ -67,6 +67,7 @@ export function Story({ invoice, opening }: StoryProps) {
   const scene = useRef<HTMLDivElement>(null);
   const trail = useRef<SVGPathElement>(null);
   const place = useRef(0);
+  const floor = useRef(0);
   const calm = useCalmMotion();
   const still = calm || !canDraw3d();
   const { module, failed } = useLazyModule(still ? null : loadScene);
@@ -81,12 +82,20 @@ export function Story({ invoice, opening }: StoryProps) {
     const measure = () => {
       if (!root.current) return;
       place.current = placeOf(root.current);
-      reading.current = root.current.getBoundingClientRect().bottom > window.innerHeight / 2;
+      const story = root.current.getBoundingClientRect();
+      reading.current = story.bottom > window.innerHeight / 2;
+      const words = root.current.querySelector('.hero');
+      if (words) floor.current = words.getBoundingClientRect().bottom - story.top;
     };
     measure();
     window.addEventListener('scroll', measure, { passive: true });
     window.addEventListener('resize', measure);
+    // The words grow without a scroll or a resize: a font arrives, the line about Google Drive or a question appears.
+    const grown = new ResizeObserver(measure);
+    const words = root.current?.querySelector('.hero');
+    if (words) grown.observe(words);
     return () => {
+      grown.disconnect();
       window.removeEventListener('scroll', measure);
       window.removeEventListener('resize', measure);
     };
@@ -119,6 +128,7 @@ export function Story({ invoice, opening }: StoryProps) {
                 place={place}
                 box={scene}
                 trail={trail}
+                floor={floor}
                 onFail={() => setUndrawable(true)}
               />
             ) : null}

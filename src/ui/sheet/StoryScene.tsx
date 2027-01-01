@@ -15,15 +15,19 @@ export interface StorySceneProps {
   /** The scene around the canvas: it gets where the eyes look and how late it is as CSS properties. */
   box: RefObject<HTMLDivElement | null>;
   trail: RefObject<SVGPathElement | null>;
+  /** Where the words beside the sentence end, px from the top of the scene. */
+  floor: RefObject<number>;
   onFail: () => void;
 }
 
 /** The sheet of the landing story and everything that moves with it. */
-export function StoryScene({ invoice, stamp, place, box, trail, onFail }: StorySceneProps) {
+export function StoryScene({ invoice, stamp, place, box, trail, floor, onFail }: StorySceneProps) {
   // The scene reads it through a ref, so it needs no memo.
   const frame = (seconds: number, size: SceneSize) => {
     const at = place.current;
-    const poses = storySheets(at, seconds, size);
+    // Room for the gap under the words and for the sheet's breathing.
+    const ceiling = (size.height / 2 - floor.current - 16) / (size.height / VIEW_HEIGHT);
+    const poses = storySheets(at, seconds, size, ceiling);
     const [pose] = poses;
     const style = box.current?.style;
     if (style && pose) {

@@ -10,6 +10,7 @@ import { FakeDrive } from '../src/test/fakeDrive';
 import { fixtureInvoice, fixtureProfile } from '../src/test/invoiceFixture';
 import { editor } from './forms';
 import { navLink } from './navigation';
+import { allowSoftwareDrawing, expectSheetUnderText, HELD_UPRIGHT } from './sheet';
 import { listPage } from './listPage';
 import { expect, fixClock, test } from './test';
 
@@ -217,6 +218,16 @@ test.describe('with Google Drive', () => {
   test.beforeAll(() => {
     appUrl = `http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}/`;
   });
+
+  for (const [width, height] of HELD_UPRIGHT) {
+    test(`the drawn sheet begins under the line about Google Drive at ${width} x ${height}`, async ({ page }) => {
+      await allowSoftwareDrawing(page);
+      await page.setViewportSize({ width, height });
+      await page.goto(`${appUrl}#uvod`);
+      await expect(returning(page)).toBeVisible();
+      await expectSheetUnderText(page);
+    });
+  }
 
   test('one click saves the invoices there, and after an hour it goes on without another', async ({ context }) => {
     const google = new Google(new FakeDrive());
