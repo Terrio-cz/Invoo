@@ -57,6 +57,7 @@ describe('receiveTransfer', () => {
   it.each<[string, Record<string, string>, OldData, string]>([
     ['unreadable data here', { [DATA_KEY]: '{"version":' }, came(book('002')), 'targetUnreadable'],
     ['newer data here', { [DATA_KEY]: text({ ...book('001'), version: 99 }) }, came(book('002')), 'targetNewer'],
+    ['a backup of an empty Invoo', { [DATA_KEY]: text(book('001')) }, came(emptyAppData()), 'incomingEmpty'],
     [
       'unreadable data that came',
       { [DATA_KEY]: text(book('001')) },

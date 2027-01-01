@@ -18,6 +18,7 @@ const next = element('next', HTMLDivElement);
 const show = element('show', HTMLAnchorElement);
 const retry = element('retry', HTMLButtonElement);
 const manual = element('manual', HTMLElement);
+const fromOld = element('from-old', HTMLAnchorElement);
 const file = element('file', HTMLInputElement);
 
 const { storage, persistent } = openStorage(() => window.localStorage);
@@ -43,6 +44,8 @@ function showOutcome(outcome: TransferOutcome, source: TransferSource, wasLinked
   show.hidden = !openApp;
   retry.hidden = openApp;
   next.hidden = false;
+  // The button above is the one to press now.
+  fromOld.classList.remove('button--primary');
   manual.hidden = stored;
 }
 
@@ -69,7 +72,7 @@ const patience = setTimeout(
 );
 if (asked) status.replaceChildren(paragraph(WAITING));
 
-element('from-old', HTMLAnchorElement).href = oldAddress(hash);
+fromOld.href = oldAddress(hash);
 retry.addEventListener('click', () => window.location.reload());
 file.addEventListener('change', () => {
   const chosen = file.files?.[0];

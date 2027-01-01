@@ -5,6 +5,7 @@ import { changeAppStore, openAppStore, storedState, syncAppStore } from './appSt
 import { isBlankDraft } from './blankDraft';
 import { mergeAppData, type MergedAppData, type MergeReport } from './mergeAppData';
 import { readOldData, readStoredTexts, type OldData } from './oldAddressData';
+import { isBlank } from './syncDecision';
 import { syncMarker } from './syncMarker';
 
 /** Why nothing was taken over. */
@@ -73,6 +74,7 @@ function receiveDraft(storage: Storage, incoming: Invoice | null, invoices: read
 export function receiveTransfer(storage: Storage, persistent: boolean, incoming: OldData): TransferOutcome {
   if (!persistent) return refused('storageBlocked');
   if (incoming.state !== 'ok') return refused(INCOMING_REFUSAL[incoming.state]);
+  if (isBlank(incoming.data) && incoming.draft === null) return refused('incomingEmpty');
   // Looked at on a copy first: loading unreadable data writes, and the app is to tell the user about it.
   const { state } = readOldData(readStoredTexts(storage));
   if (state === 'newer') return refused('targetNewer');
