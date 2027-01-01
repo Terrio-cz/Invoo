@@ -261,6 +261,13 @@ describe('the sentence about what leaves the browser', () => {
   });
 });
 
+describe('DriveCard on a page with a step of its own', () => {
+  it('does not highlight its button', () => {
+    expect(show(<DriveCard />, {})).toContain('btn--primary');
+    expect(show(<DriveCard quiet />, {})).not.toContain('btn--primary');
+  });
+});
+
 describe('DriveReturning', () => {
   it('offers to sign in only to a browser without any data', () => {
     expect(buttons(show(<DriveReturning />, { data: emptyAppData() }))).toEqual(['Přihlásit se']);

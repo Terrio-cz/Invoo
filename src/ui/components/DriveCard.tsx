@@ -10,8 +10,11 @@ import { ReplacedVersion } from './ReplacedVersion';
 import { Unbroken } from './Unbroken';
 import './drive.css';
 
-/** Google Drive in Settings: the offer to connect it, or how it is with the invoices there. */
-export function DriveCard() {
+/**
+ * Google Drive in Settings: the offer to connect it, or how it is with the invoices there. `quiet`: the page has a
+ * highlighted step of its own right now.
+ */
+export function DriveCard({ quiet = false }: { quiet?: boolean }) {
   const { drive, engine, link, place, savedAt, email, replaced } = useLinkedFile();
   const actions = useDriveActions();
   const title = useRef<HTMLHeadingElement>(null);
@@ -37,7 +40,7 @@ export function DriveCard() {
       )}
       {connected ? <DriveStateActions link={link} state={state} /> : null}
       {!connected && idle ? (
-        <button type="button" className="btn btn--primary" onClick={actions.connect}>
+        <button type="button" className={`btn ${quiet ? 'btn--light' : 'btn--primary'}`} onClick={actions.connect}>
           {DRIVE_CONNECT}
         </button>
       ) : null}
