@@ -5,8 +5,10 @@ import { FakeFileHandle, passTime } from '../test/fakeLinkedFile';
 import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
 import { emptyAppData, type AppData } from './appData';
 import type { AppAction } from './appReducer';
+import { DRIVE_RENEWAL_KEY } from './automaticSignIn';
 import { backupText } from './backupFile';
-import { beginSignIn, readPendingSignIn } from './driveSignIn';
+import { DRIVE_ACCESS_KEY } from './driveAccess';
+import { beginSignIn, DRIVE_SCOPE, readPendingSignIn, takeReturn } from './driveSignIn';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -82,6 +84,8 @@ describe('connecting Google Drive', () => {
     await there.connect();
     expect(there.tab.state.kind).toBe('conflict');
     expect(there.said).toEqual(['unsettled']);
+    // The page speaks once the question is there, so that it can say that an answer is needed.
+    expect(there.saidWhile).toEqual(['conflict']);
     expect(drive.files.map((file) => numbersIn(file.content))).toEqual([['001']]);
   });
 
@@ -236,6 +240,38 @@ describe('the access to Google Drive after an hour', () => {
     expect(here.left).toHaveLength(2);
   });
 
+  it('that the browser cannot keep is not fetched again and again: the button comes', async () => {
+    const { here } = await expired();
+    // Room for the note of the attempt, none for the access.
+    here.storage.failingKeys.add(DRIVE_ACCESS_KEY);
+    const before = here.left.length;
+    for (let minute = 0; minute < 60; minute += 1) {
+      await here.connection.look(safe, '');
+      if (here.connection.getState().phase === 'renewing') await here.letIn('jana');
+      await passTime(MINUTE);
+    }
+    expect(here.left.length - before).toBe(1);
+    expect(here.connection.getState().needsUser).toBe(true);
+    expect(here.said).toEqual(['connected']);
+  });
+
+  it('that came back just before a disconnection in another tab is not kept', async () => {
+    const { drive, here } = await expired();
+    await here.connection.look(safe, '');
+    const state = new URL(here.left.at(-1)!).searchParams.get('state') ?? '';
+    const answer = { state, access_token: drive.issue('jana'), expires_in: '3599', scope: DRIVE_SCOPE };
+    const page = {
+      location: { hash: `#${new URLSearchParams(answer)}`, pathname: '/Invoo/', search: '' },
+      history: { replaceState: () => {} },
+    };
+    // The new page has read the answer; before it goes on, the other tab disconnects.
+    const returned = takeReturn(page, here.storage, Date.now());
+    expect(await here.connection.disconnect()).toBe(true);
+    await here.visit(returned);
+    expect(here.storage.getItem(DRIVE_ACCESS_KEY)).toBeNull();
+    expect(here.tab.state.kind).toBe('off');
+  });
+
   it('is renewed automatically again after the user signed in', async () => {
     const { here } = await expired();
     await here.connection.look(safe, '');
@@ -308,6 +344,19 @@ describe('an access of another account', () => {
     expect(here.tab.sync.getState()).toMatchObject({ link: { kind: 'saved' }, email: 'petr@example.test' });
   });
 
+  it('whose file could not be opened is not renewed by itself: the link is still with the first account', async () => {
+    const { here } = await other();
+    here.online = false;
+    expect(await here.connection.takeOtherAccount('')).toBe('offline');
+    here.online = true;
+    expect(here.tab.sync.getState().email).toBe('jana@example.test');
+    await passTime(HOUR);
+    const before = here.left.length;
+    await here.connection.look(safe, '');
+    expect(here.left).toHaveLength(before);
+    expect(here.connection.getState().needsUser).toBe(true);
+  });
+
   it('is renewed without the user from then on', async () => {
     const { here } = await other();
     await here.connection.takeOtherAccount('');
@@ -332,6 +381,17 @@ describe('an access of another account', () => {
       await here.letIn('petr');
       expect(here.tab.sync.getState()).toMatchObject({ link: { kind: 'saved' }, email: 'petr@example.test' });
       expect(drive.files.map((file) => file.owner)).toEqual(['jana', 'petr']);
+    });
+
+    it('is not renewed by itself when its file could not be opened after the sign-in', async () => {
+      const { drive, here } = await late();
+      // Google says who it is, and then the connection breaks.
+      drive.onRequest = (kind) => (kind === 'about' ? null : 'offline');
+      await here.letIn('petr');
+      drive.onRequest = null;
+      expect(here.said.at(-1)).toBe('failed');
+      expect(here.tab.sync.getState().email).toBe('jana@example.test');
+      expect(JSON.parse(here.storage.getItem(DRIVE_RENEWAL_KEY) ?? '{}')).toMatchObject({ off: true });
     });
 
     it('does not make up for a third account', async () => {
@@ -495,6 +555,16 @@ describe('a page the browser did not leave for Google', () => {
     expect(here.connection.getState().phase).toBe('idle');
     expect(here.said).toEqual(['cancelled']);
     expect(here.stops).toBe(0);
+  });
+
+  it('says nothing when the browser shows it again after the sign-in went through', async () => {
+    const here = await DriveComputer.open(new FakeDrive(), withInvoices('001'));
+    await here.connect();
+    expect(here.said).toEqual(['connected']);
+    here.showPageBefore();
+    await passTime(1_000);
+    expect(here.said).toEqual(['connected']);
+    expect(here.tab.state.kind).toBe('saved');
   });
 
   it('does not spoil a sign-in begun in another tab meanwhile', async () => {

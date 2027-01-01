@@ -96,9 +96,16 @@ export class DriveConnection {
     }
     const { token, expiresAt, switchTo } = returned;
     const stored = access.write({ token, expiresAt, account: null });
+    if (byUser) {
+      this.deps.onReturned(stored ? await this.finish(true, switchTo) : 'notStored');
+      return;
+    }
+    // An access the browser cannot keep would be fetched again every ten minutes for good: the user's click is next.
+    if (!stored) automatic.switchOff();
+    // Disconnected in another tab while the browser was at Google: nothing is left that would use the access.
+    else if (!(await this.linkedFile())) access.clear();
     // Renewed without the user: whose the access is, is found out as quietly.
-    if (!byUser) await this.look(() => false, '');
-    else this.deps.onReturned(stored ? await this.finish(true, switchTo) : 'notStored');
+    await this.look(() => false, '');
   }
 
   /** The user's click. Leaves for Google, unless the access is still here. */
@@ -130,23 +137,22 @@ export class DriveConnection {
 
   /** Goes on with the account signed in to, though the data is in another one; that file stays as it is. */
   async takeOtherAccount(returnTo: string): Promise<ConnectOutcome> {
-    const { access, automatic } = this.deps;
+    const { access } = this.deps;
     const signedIn = this.state.other?.signedIn ?? null;
     if (signedIn !== null && access.read() === null) {
       return this.obstacle() ?? this.signIn({ returnTo, email: signedIn, switchTo: signedIn });
     }
-    automatic.switchOn();
-    return this.openAnew(returnTo);
+    return this.openAnew(returnTo, true);
   }
 
   /** Links a new file after the user deleted the one with the data. */
   saveAgain(returnTo: string): Promise<ConnectOutcome> {
-    return this.openAnew(returnTo);
+    return this.openAnew(returnTo, false);
   }
 
-  private openAnew(returnTo: string): Promise<ConnectOutcome> {
+  private openAnew(returnTo: string, chosen: boolean): Promise<ConnectOutcome> {
     const account = this.deps.access.read()?.account;
-    return account ? this.whileFinishing(() => this.open(account)) : this.connect(returnTo);
+    return account ? this.whileFinishing(() => this.open(account, chosen)) : this.connect(returnTo);
   }
 
   /**
@@ -213,10 +219,11 @@ export class DriveConnection {
   private leave(url: string, byUser: boolean): void {
     this.update({ phase: byUser ? 'leaving' : 'renewing' });
     const stayed = (why: 'back' | 'silent') => {
-      this.deps.automatic.gaveUp(url);
+      const pending = this.deps.automatic.gaveUp(url);
       this.update({ phase: 'idle' });
-      // The page was taken away from the user for it, so it owes them a word.
-      if (byUser) this.deps.onReturned(why === 'back' ? 'cancelled' : 'failed');
+      // The page was taken away from the user for it, so it owes them a word, unless the page opened since has said
+      // how that sign-in ended: the browser may show this one again from its history.
+      if (byUser && pending) this.deps.onReturned(why === 'back' ? 'cancelled' : 'failed');
       void this.look(() => false, '');
     };
     leavePage(this.deps.page, url, stayed, byUser ? CLICK_LEAVING_MS : undefined);
@@ -236,8 +243,9 @@ export class DriveConnection {
       if (!held.account && access.read()?.token === held.token) access.write({ ...held, account });
       const linked = await this.linkedFile();
       if (linked && linked.accountId !== account.id) {
-        if (switchTo !== null && account.email === switchTo) return this.open(account);
+        // The click switched the renewal on, which asks for the account of the link: not yet the one chosen.
         automatic.switchOff();
+        if (switchTo !== null && account.email === switchTo) return this.open(account, true);
         this.update({ other: { signedIn: account.email, linked: linked.email } });
         return 'otherAccount';
       }
@@ -260,18 +268,25 @@ export class DriveConnection {
     return outcome;
   }
 
-  private async open(account: DriveAccount): Promise<ConnectOutcome> {
-    const { access, api, sync } = this.deps;
+  /** `chosen`: the account the user took instead of the one with the data. */
+  private async open(account: DriveAccount, chosen = false): Promise<ConnectOutcome> {
+    const { access, api, automatic, sync } = this.deps;
     const file = await openDriveFile(api, account);
     // Looked at when the link's turn comes: after a disconnection in another tab meanwhile it must not come back.
     const linked = await sync.connect(file, false, () => access.tokenFor(account.id) !== null);
     if (!linked) return 'cancelled';
+    // Only now the link is with that account, and the renewal asks Google for the account of the link.
+    if (chosen) automatic.switchOn();
     this.update({ other: null, needsUser: false });
     return this.settled();
   }
 
-  private settled(): ConnectOutcome {
-    return this.deps.sync.getState().link.kind === 'saved' ? 'connected' : 'unsettled';
+  private async settled(): Promise<ConnectOutcome> {
+    const { sync } = this.deps;
+    // The engine looks twice before it asks about a file it sees for the first time; what the page says next is
+    // worth the second look.
+    if (sync.getState().link.kind === 'starting') await sync.retry();
+    return sync.getState().link.kind === 'saved' ? 'connected' : 'unsettled';
   }
 
   private async whileFinishing(work: () => Promise<ConnectOutcome>): Promise<ConnectOutcome> {

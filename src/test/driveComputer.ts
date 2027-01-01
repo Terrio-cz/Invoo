@@ -20,6 +20,8 @@ export class DriveComputer {
   online = true;
   /** What the page says about the last sign-in. */
   readonly said: ConnectOutcome[] = [];
+  /** How it was with the link each time the page spoke. */
+  readonly saidWhile: string[] = [];
   /** The addresses the browser left for. */
   readonly left: string[] = [];
   tab!: FakeTab;
@@ -32,6 +34,7 @@ export class DriveComputer {
   stops = 0;
   private states = 0;
   private page: EventTarget | null = null;
+  private pageBefore: EventTarget | null = null;
 
   private constructor(readonly drive: FakeDrive) {}
 
@@ -62,6 +65,7 @@ export class DriveComputer {
   async visit(returned: SignInReturn | null = null): Promise<void> {
     this.tab?.close();
     this.browser.releaseLock();
+    this.pageBefore = this.page;
     this.page = new EventTarget();
     const now = () => Date.now();
     const isOnline = () => this.online;
@@ -82,7 +86,10 @@ export class DriveComputer {
       isOnline,
       isStored: () => true,
       page: this.leavingPage(this.page),
-      onReturned: (outcome) => this.said.push(outcome),
+      onReturned: (outcome) => {
+        this.said.push(outcome);
+        this.saidWhile.push(this.tab.state.kind);
+      },
     });
     await this.connection.start(returned);
     await passTime(1_000);
@@ -91,6 +98,11 @@ export class DriveComputer {
   /** The user presses Back at Google, and the browser shows the page as it was. */
   goBack(): void {
     this.page?.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+  }
+
+  /** The browser shows the page it left before the last visit again, as kept in its history. */
+  showPageBefore(): void {
+    this.pageBefore?.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
   }
 
   private leavingPage(page: EventTarget): LeavingPage {

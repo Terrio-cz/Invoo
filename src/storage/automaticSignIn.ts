@@ -80,12 +80,16 @@ export class AutomaticSignIn {
     if (back.kind === 'token' && back.mode === 'click') this.switchOn();
   }
 
-  /** The browser did not get to the address of that attempt after all; another one may be under way by now. */
-  gaveUp(url: string): void {
+  /**
+   * The browser did not get to the address of that attempt after all. False when the attempt is over by now: Google
+   * answered it in the page opened since, or another one took its place.
+   */
+  gaveUp(url: string): boolean {
     const pending = readPendingSignIn(this.deps.storage);
-    if (pending === null || pending.state !== new URL(url).searchParams.get('state')) return;
+    if (pending === null || pending.state !== new URL(url).searchParams.get('state')) return false;
     if (pending.mode === 'auto') this.switchOff();
     dropPendingSignIn(this.deps.storage);
+    return true;
   }
 
   /** The user confirmed the account by hand: from now on the access is renewed without them. */
