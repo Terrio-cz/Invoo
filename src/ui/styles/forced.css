@@ -21,6 +21,11 @@
     border: 3px solid Highlight;
   }
 
+  /* The two o's of the logo are eyes drawn by backgrounds: without their colours the name reads "inv". */
+  .eyes {
+    forced-color-adjust: none;
+  }
+
   .toggle input:checked + .toggle__track .toggle__thumb {
     background: Highlight;
     border-color: Highlight;
