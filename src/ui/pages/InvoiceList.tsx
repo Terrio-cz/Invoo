@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { invoiceSearchText } from '../../domain/invoiceSearch';
 import { getStatus, type InvoiceStatus } from '../../domain/invoiceStatus';
 import { invoiceTotals } from '../../domain/invoiceTotals';
 import { savedProfile } from '../../domain/supplierProfile';
 import { todayIso } from '../clock';
 import { AccountantExport } from '../components/AccountantExport';
+import { DriveOffer } from '../components/DriveOffer';
+import { DriveReturning } from '../components/DriveReturning';
 import { InvoiceBrowser } from '../components/InvoiceBrowser';
 import { SkyBoard } from '../components/SkyBoard';
 import { StatsPanel } from '../components/StatsPanel';
@@ -19,6 +21,7 @@ export function InvoiceList() {
   const today = todayIso();
   // Typing renders only the browser. Its view changes report the day here, so a new day renders the page again.
   const [, setDay] = useState(today);
+  const page = useRef<HTMLDivElement>(null);
   useDocumentTitle('Faktury');
 
   const rows = useMemo(
@@ -41,8 +44,9 @@ export function InvoiceList() {
 
   // Everything stands inside .page: a printed summary hides what stands beside it there.
   return (
-    <div className="page list-page">
+    <div className="page list-page" ref={page}>
       <SkyBoard rows={rows} today={today} onPaid={markPaid} />
+      <DriveOffer onClose={() => page.current?.querySelector('h1')?.focus({ preventScroll: true })} />
       {rows.length === 0 ? (
         <section className="container starter" aria-label="Jak začít">
           <a href={toHash({ name: 'nastaveni' })}>
@@ -57,6 +61,7 @@ export function InvoiceList() {
             <strong>Už Invoo znáš?</strong>
             <span>Obnov faktury ze zálohy nebo si připoj soubor z jiného počítače.</span>
           </a>
+          <DriveReturning />
         </section>
       ) : (
         <InvoiceBrowser

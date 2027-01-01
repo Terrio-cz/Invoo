@@ -204,6 +204,88 @@ describe('createUpdateStore', () => {
     expect(t.registration.updates).toBe(0);
   });
 
+  describe('openNewest', () => {
+    it('installs the version found now and reloads once it has taken over', async () => {
+      const t = setup();
+      await flush();
+      const worker = new FakeWorker();
+      t.registration.installing = worker;
+      const opened = t.store.openNewest(() => true);
+      await flush();
+      expect(worker.messages).toEqual([]);
+      Object.assign(t.registration, { installing: null, waiting: worker });
+      worker.state = 'installed';
+      worker.dispatchEvent(new Event('statechange'));
+      expect(await opened).toBe('opened');
+      expect(worker.messages).toEqual([{ type: 'SKIP_WAITING' }]);
+      expect(t.reloads()).toBe(0);
+      t.container.dispatchEvent(new Event('controllerchange'));
+      expect(t.reloads()).toBe(1);
+    });
+
+    it('leaves the page alone when a form was opened while the new version was being installed', async () => {
+      const t = setup();
+      await flush();
+      const worker = new FakeWorker();
+      t.registration.installing = worker;
+      let typing = false;
+      const opened = t.store.openNewest(() => !typing);
+      await flush();
+      typing = true;
+      Object.assign(t.registration, { installing: null, waiting: worker });
+      worker.state = 'installed';
+      worker.dispatchEvent(new Event('statechange'));
+      expect(await opened).toBe('held');
+      expect(worker.messages).toEqual([]);
+      t.container.dispatchEvent(new Event('controllerchange'));
+      expect(t.reloads()).toBe(0);
+    });
+
+    it('takes the version already waiting, also after the prompt was closed', async () => {
+      const waiting = new FakeWorker();
+      waiting.state = 'installed';
+      const t = setup((c) => (c.registration.waiting = waiting));
+      await flush();
+      t.store.dismiss();
+      expect(await t.store.openNewest(() => true)).toBe('opened');
+      expect(waiting.messages).toEqual([{ type: 'SKIP_WAITING' }]);
+    });
+
+    it('reloads when another tab has taken the new version', async () => {
+      const t = setup();
+      await flush();
+      t.container.dispatchEvent(new Event('controllerchange'));
+      expect(await t.store.openNewest(() => true)).toBe('opened');
+      expect(t.reloads()).toBe(1);
+    });
+
+    it('does not reload this version again when there is no newer one', async () => {
+      const t = setup();
+      await flush();
+      expect(await t.store.openNewest(() => true)).toBe('none');
+      t.registration.updateResult = Promise.reject(new Error('offline'));
+      expect(await t.store.openNewest(() => true)).toBe('none');
+      expect(t.reloads()).toBe(0);
+    });
+
+    it('does not reload when the new version cannot be installed', async () => {
+      const t = setup();
+      await flush();
+      const worker = new FakeWorker();
+      worker.state = 'redundant';
+      t.registration.installing = worker;
+      expect(await t.store.openNewest(() => true)).toBe('none');
+      expect(t.reloads()).toBe(0);
+    });
+
+    it('reloads where no worker stands between the page and the network', async () => {
+      const t = setup((c) => (c.controller = null));
+      await flush();
+      expect(await t.store.openNewest(() => true)).toBe('opened');
+      expect(t.reloads()).toBe(1);
+    });
+  });
+
   it('swallows a failing update check', async () => {
     const t = setup();
     await flush();

@@ -4,7 +4,16 @@ import { olderAppData } from '../test/olderAppData';
 import { CURRENT_VERSION, emptyAppData, type AppData } from './appData';
 import { parseAppData } from './appDataSchema';
 import { backupText } from './backupFile';
-import { covers, join, linkedFileText, nextVector, readVector, versionOf, type SyncVector } from './syncVector';
+import {
+  covers,
+  join,
+  linkedFileText,
+  nextCount,
+  nextVector,
+  readVector,
+  versionOf,
+  type SyncVector,
+} from './syncVector';
 
 const HERE = 'aaaaaaaa';
 const THERE = 'bbbbbbbb';
@@ -91,7 +100,7 @@ describe('join', () => {
 
 describe('nextVector', () => {
   it('follows what was seen and the file it replaces, with one more write of its own', () => {
-    expect(nextVector({ [HERE]: 2, [THERE]: 1 }, { [THERE]: 3, [UUID]: 1 }, HERE, 4)).toEqual({
+    expect(nextVector({ [HERE]: 2, [THERE]: 1 }, { [THERE]: 3, [UUID]: 1 }, HERE, 5)).toEqual({
       [HERE]: 5,
       [THERE]: 3,
       [UUID]: 1,
@@ -99,13 +108,34 @@ describe('nextVector', () => {
   });
 
   it('of a new writer over a file without a vector names only that writer', () => {
-    expect(nextVector({}, null, HERE, 0)).toEqual({ [HERE]: 1 });
+    expect(nextVector({}, null, HERE, 1)).toEqual({ [HERE]: 1 });
   });
 
   it('stays readable when the file already names as many writers as it may', () => {
-    const next = nextVector(many(500), null, HERE, 7);
+    const next = nextVector(many(500), null, HERE, 8);
     expect(next).toEqual({ [HERE]: 8 });
     expect(readVector(fileWith(next))).toEqual(next);
+  });
+});
+
+describe('nextCount', () => {
+  it('moves on by a step the id decides, so that two holders of one writer id take different numbers', () => {
+    const one = nextCount(4, '3f2b8c1e-7a4d-4e2b-9c1a-5d6e7f8091a2');
+    const other = nextCount(4, '3f2b8c1e-7a4d-4e2b-9c1a-5d6e7f80c3b4');
+    expect(one).toBe(4 + 1 + 0x091a2);
+    expect(other).toBe(4 + 1 + 0x0c3b4);
+  });
+
+  it('moves on by one at least, also with an id that says nothing', () => {
+    expect(nextCount(4, '00000000-0000-4000-8000-000000000000')).toBe(5);
+    expect(nextCount(4, 'x')).toBe(5);
+  });
+
+  it('stays a number the file may hold after a million writes', () => {
+    let count = 0;
+    for (let i = 0; i < 1_000; i += 1) count = nextCount(count, 'fffff');
+    expect(Number.isSafeInteger(count * 1_000)).toBe(true);
+    expect(readVector(fileWith({ [HERE]: count * 1_000 }))).toEqual({ [HERE]: count * 1_000 });
   });
 });
 

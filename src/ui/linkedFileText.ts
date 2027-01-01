@@ -1,7 +1,7 @@
 import { formatCzechDate, toIsoDate } from '../domain/dates';
 import type { AppData } from '../storage/appData';
 import type { FileAccessSupport } from '../storage/fileSystemAccess';
-import type { LinkState } from '../storage/linkedFileState';
+import type { LinkPlace, LinkState } from '../storage/linkedFileState';
 import type { ChoiceOutcome, VersionSource } from '../storage/syncChoice';
 import { isBlank } from '../storage/syncDecision';
 import { versionDiff } from '../storage/versionDiff';
@@ -27,7 +27,7 @@ export function dayOf(isoTime: string): string {
   return formatCzechDate(toIsoDate(new Date(isoTime)));
 }
 
-function timeOf(isoTime: string): string {
+export function timeOf(isoTime: string): string {
   const date = new Date(isoTime);
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
@@ -35,7 +35,7 @@ function timeOf(isoTime: string): string {
 const NAMED = 3;
 
 /** "001, 002, 003 a další 2" */
-function someNumbers(numbers: string[]): string {
+export function someNumbers(numbers: string[]): string {
   const named = numbers.slice(0, NAMED).join(', ');
   return numbers.length > NAMED ? `${named} a další ${numbers.length - NAMED}` : named;
 }
@@ -67,6 +67,9 @@ function problemText({ name, problem }: LinkState & { kind: 'problem' }): string
       return `Soubor ${name} je příliš velký (nejvýš 10 MB).`;
     case 'unreadable':
       return `Soubor ${name} teď nejde přečíst. Možná ho drží synchronizace. Data jsou v prohlížeči, zkusím to znovu.`;
+    // Only Google Drive tells these two apart, with texts of its own (driveText.ts).
+    case 'offline':
+    case 'full':
     case 'write':
       return (
         `Do souboru ${name} se nepodařilo uložit. Možná ho drží synchronizace nebo je plný disk. Data jsou ` +
@@ -96,7 +99,7 @@ export function linkText(link: LinkState, support: FileAccessSupport): string {
         ? `Připojený soubor: ${link.name}.`
         : `Připojený soubor: ${link.name}. Naposledy uloženo ${dayOf(link.savedAt)} v ${timeOf(link.savedAt)}.`;
     case 'waiting':
-      return `V souboru ${link.name} jsou novější data. Načtu je, jakmile zavřeš rozepsanou úpravu, tady nebo v jiné záložce.`;
+      return `V souboru ${link.name} jsou novější data. Načtu je, jakmile dokončíš, co máš rozepsané, tady nebo v jiné záložce.`;
     case 'paused':
       if (link.gone) {
         return (
@@ -127,20 +130,47 @@ export function linkText(link: LinkState, support: FileAccessSupport): string {
  * Where the data is stored, to be followed by what it is. `storing`: the browser storage takes this page's changes.
  * While the linked file is paused, the storage lost the data or does not hold what the page shows.
  */
-export function storedWhere(link: LinkState, storing: boolean): string {
+export function storedWhere(link: LinkState, storing: boolean, place: LinkPlace | null = null): string {
   if (!storing) return 'Teď se nic neukládá';
   if (link.kind === 'paused') return 'V tomhle prohlížeči teď uložené nejsou';
-  if (link.kind === 'saved') return `Všechno je uložené v tomhle prohlížeči a v souboru ${link.name}`;
+  if (link.kind === 'saved') {
+    const second = place === 'drive' ? 'na tvém Google Disku' : `v souboru ${link.name}`;
+    return `Všechno je uložené v tomhle prohlížeči a ${second}`;
+  }
   return link.kind === 'off' ? 'Všechno je uložené jen v tomhle prohlížeči' : 'Všechno je uložené v tomhle prohlížeči';
 }
 
 /** What clearing the browser data would do to the data, said after where it is stored. */
-export function afterClearing(link: LinkState, storing: boolean): string {
+export function afterClearing(link: LinkState, storing: boolean, place: LinkPlace | null = null): string {
   // The storage does not hold what the page shows, so there is nothing in it to lose: the page is the only copy.
   if (!storing || link.kind === 'paused') return 'Stáhni si zálohu, než stránku zavřeš.';
-  return link.kind === 'saved'
-    ? 'Když smažeš data prohlížeče, zůstanou v připojeném souboru.'
-    : 'Když smažeš data prohlížeče, zmizí. Zálohuj si je do souboru.';
+  const onDrive = place === 'drive';
+  if (link.kind === 'saved') {
+    return `Když smažeš data prohlížeče, zůstanou ${onDrive ? 'na Google Disku' : 'v připojeném souboru'}.`;
+  }
+  if (!onDrive) return 'Když smažeš data prohlížeče, zmizí. Zálohuj si je do souboru.';
+  return link.kind === 'saving'
+    ? 'Právě se ukládají na Google Disk.'
+    : 'Na Google Disk se teď neukládají. Když smažeš data prohlížeče, zmizí, co tam ještě není.';
+}
+
+/** Where an uploaded logo ends up; `drive`: Google Drive can be connected in this build. */
+export function logoStays(drive: boolean): string {
+  return drive
+    ? 'Zůstane v tomto prohlížeči, v záloze a tam, kam se ti faktury ukládají: v připojeném souboru nebo na tvém Google Disku.'
+    : 'Zůstane jen v tomto prohlížeči, v záloze a v připojeném souboru.';
+}
+
+/** The invoice issued last; of those issued on the same day the one with the highest number. */
+export function lastInvoice(invoices: AppData['invoices']): AppData['invoices'][number] | null {
+  const later = (a: AppData['invoices'][number], b: AppData['invoices'][number]) =>
+    a.issueDate === b.issueDate
+      ? a.number.localeCompare(b.number, 'cs', { numeric: true }) > 0
+      : a.issueDate > b.issueDate;
+  return invoices.reduce<AppData['invoices'][number] | null>(
+    (best, invoice) => (!best || later(invoice, best) ? invoice : best),
+    null,
+  );
 }
 
 /** "3 faktury, 2 odběratelé, 5 položek, dodavatel Ukázka s.r.o., poslední faktura 2026-09-003 z 02. 09. 2026" */
@@ -151,10 +181,7 @@ export function versionSummary(data: AppData): string {
     czechPlural(data.items.length, ITEMS),
     data.supplier === null ? 'bez údajů dodavatele' : `dodavatel ${data.supplier.party.name || 'bez názvu'}`,
   ];
-  const last = data.invoices.reduce<AppData['invoices'][number] | null>(
-    (best, invoice) => (!best || invoice.issueDate > best.issueDate ? invoice : best),
-    null,
-  );
+  const last = lastInvoice(data.invoices);
   if (last) parts.push(`poslední faktura ${last.number} z ${formatCzechDate(last.issueDate)}`);
   return parts.join(', ');
 }
@@ -191,7 +218,7 @@ export function choiceText(outcome: ChoiceOutcome, choice: VersionSource): strin
     case 'changed':
       return 'Data se mezitím změnila, nic jsem nepřepsal. Podívej se na ně znovu.';
     case 'held':
-      return 'Nejdřív ulož nebo zavři rozepsanou úpravu, tady nebo v jiné záložce, pak data ze souboru načtu.';
+      return 'Nejdřív dokonči, co máš rozepsané, tady nebo v jiné záložce, pak data ze souboru načtu.';
     case 'notKept':
       return 'Druhou verzi se nepodařilo uschovat, proto jsem nic nepřepsal. Stáhni si ji a zkus to znovu.';
     case 'failed':

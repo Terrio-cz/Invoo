@@ -2,22 +2,16 @@ import { useMemo, type RefObject } from 'react';
 import type { Invoice } from '../../domain/invoice';
 import { formatCzk } from '../../domain/money';
 import type { SupplierProfile } from '../../domain/supplierProfile';
-import { vatPeriodKey, type VatPeriod, type VatPeriodKind } from '../../domain/vatPeriod';
-import { vatPeriods, vatSummary } from '../../domain/vatSummary';
+import type { VatPeriod } from '../../domain/vatPeriod';
+import { vatSummary } from '../../domain/vatSummary';
 import { downloadText } from '../../storage/backupFile';
 import { czechPlural, INVOICES } from '../czechPlural';
 import { printElement } from '../printElement';
 import { vatSummaryCsv, vatSummaryFileName } from '../vatSummaryCsv';
 import { vatPeriodLabel } from '../vatSummaryText';
-import { Field } from './Field';
 import { IconDownload } from './Icons';
 import { useToast } from './Toast';
 import { VatReport } from './VatReport';
-
-const KINDS: [VatPeriodKind, string][] = [
-  ['month', 'Měsíčně'],
-  ['quarter', 'Čtvrtletně'],
-];
 
 interface VatSummaryBodyProps {
   invoices: Invoice[];
@@ -25,31 +19,14 @@ interface VatSummaryBodyProps {
   profileSaved: boolean;
   today: string;
   panel: RefObject<HTMLDetailsElement | null>;
-  kind: VatPeriodKind;
-  onKind: (kind: VatPeriodKind) => void;
   period: VatPeriod;
-  onPeriod: (period: VatPeriod) => void;
 }
 
-/** Rendered only in an open panel: a closed one neither sums the invoices nor puts their rows on the page. */
-export function VatSummaryBody({
-  invoices,
-  profile,
-  profileSaved,
-  today,
-  panel,
-  kind,
-  onKind,
-  period,
-  onPeriod,
-}: VatSummaryBodyProps) {
+/** The report of the open panel: a closed one neither sums the invoices nor puts their rows on the page. */
+export function VatSummaryBody({ invoices, profile, profileSaved, today, panel, period }: VatSummaryBodyProps) {
   const toast = useToast();
   const ico = profile?.party.ico ?? '';
   const summary = useMemo(() => vatSummary(invoices, ico, period), [invoices, ico, period]);
-  // The chosen period stays on offer when its last invoice disappears.
-  const offered = new Map([...vatPeriods(invoices, kind, today), period].map((p) => [vatPeriodKey(p), p]));
-  const options = [...offered].sort(([a], [b]) => (a < b ? 1 : -1));
-
   // A browser that skips `afterprint` leaves the other panel's mark behind, and two marked panels print nothing.
   const print = () => {
     if (!panel.current) return;
@@ -65,34 +42,6 @@ export function VatSummaryBody({
 
   return (
     <>
-      <div className="yearly__controls vat-summary__controls">
-        <div className="field">
-          <span className="field__label" id="vs-kind">
-            Přiznání k DPH podávám
-          </span>
-          <div className="segmented" role="group" aria-labelledby="vs-kind">
-            {KINDS.map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={kind === value} onClick={() => onKind(value)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <Field label="Období" htmlFor="vs-period">
-          <select
-            id="vs-period"
-            className="input"
-            value={vatPeriodKey(period)}
-            onChange={(event) => onPeriod(offered.get(event.target.value) ?? period)}
-          >
-            {options.map(([key, option]) => (
-              <option key={key} value={key}>
-                {vatPeriodLabel(option)}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
       <p className="visually-hidden" role="status">
         {vatPeriodLabel(period)}: {czechPlural(summary.counted.entries.length, INVOICES)}, DPH{' '}
         {formatCzk(summary.counted.vatCents)}

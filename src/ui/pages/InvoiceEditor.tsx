@@ -44,6 +44,7 @@ import { printInvoice } from '../printInvoice';
 import { copyKey, NEW_INVOICE_DRAFT, raisedInvoices } from '../raisedInvoices';
 import { onEnter } from '../onEnter';
 import { clickedPart, paperTarget } from '../paperMap';
+import { useLoadHold } from '../linkedFileContext';
 import { guardLeave, navigate, toHash } from '../router';
 import { blankOf, tabThroughTray, type Blank } from '../sentenceTabs';
 import { useStore } from '../StoreProvider';
@@ -252,6 +253,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
 
   // A new invoice keeps its draft; the changes of a saved one live only in this form.
   const changed = !isNew && !missing && JSON.stringify(form) !== JSON.stringify(initial);
+  useLoadHold(changed);
   useEffect(() => {
     if (isNew || missing) return;
     return guardLeave((go) => {

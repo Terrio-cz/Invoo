@@ -1,10 +1,12 @@
 import { useCallback, useRef, type ReactNode } from 'react';
 import { useFocusOnNewPage } from '../useFocusOnNewPage';
+import { useLinkedFile } from '../linkedFileContext';
 import { toHash, type Route } from '../router';
 import { BackupReminder } from './BackupReminder';
 import { IconList, IconPlus, IconSettings, IconShield } from './Icons';
 import { LinkedFileNotice } from './LinkedFileNotice';
 import { Logo } from './Logo';
+import { PrivacyNote } from './PrivacyNote';
 import { StorageNotice } from './StorageNotice';
 
 interface ShellProps {
@@ -16,6 +18,8 @@ interface ShellProps {
 export function Shell({ route, children }: ShellProps) {
   const inApp = route.name !== 'uvod';
   const editing = route.name === 'nova' || route.name === 'upravit';
+  const { place, drive } = useLinkedFile();
+  const onDrive = place === 'drive';
   const main = useRef<HTMLElement>(null);
   const focusMain = useCallback(() => main.current?.focus({ preventScroll: true }), []);
   useFocusOnNewPage(main, 'id' in route ? `${route.name}-${route.id}` : route.name);
@@ -34,10 +38,14 @@ export function Shell({ route, children }: ShellProps) {
             <a
               className="local-pill"
               href={toHash({ name: 'nastaveni' })}
-              title="Data jsou v tomhle prohlížeči, případně v souboru, který si připojíš."
+              title={
+                onDrive
+                  ? 'Data jsou v tomhle prohlížeči a na tvém Google Disku.'
+                  : 'Data jsou v tomhle prohlížeči, případně v souboru, který si připojíš.'
+              }
             >
               <IconShield size={18} />
-              Data jen u tebe
+              {onDrive ? 'Data u tebe a na Disku' : 'Data jen u tebe'}
             </a>
             <a className="nav__link" href={toHash({ name: 'faktury' })} aria-current={current('faktury', 'faktura')}>
               Faktury
@@ -69,9 +77,9 @@ export function Shell({ route, children }: ShellProps) {
         <footer className="footer">
           <div className="container footer__in">
             <Logo size={30} />
-            <p>Faktury s QR platbou. Zdarma, bez registrace, s daty jen u tebe.</p>
+            <p>Faktury s QR platbou. Zdarma, bez registrace, s daty {drive ? 'u tebe' : 'jen u tebe'}.</p>
             <p className="footer__note">
-              Invoo nemá server a faktury nikam neposílá. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.
+              <PrivacyNote />
             </p>
           </div>
         </footer>

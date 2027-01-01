@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FakturoidRow } from '../../domain/fakturoidExport';
+import { useLoadHold } from '../linkedFileContext';
 import { useFocusAfterRemoval } from '../useFocusAfterRemoval';
 import { IconFile, IconUpload } from './Icons';
 import './fakturoidImport.css';
@@ -29,6 +30,8 @@ export function FakturoidImport() {
     },
     [],
   );
+  // What the preview promises was worked out from the data as it is now, and it is gone when the page opens anew.
+  useLoadHold(picked !== null || reading);
   const onClick = useFocusAfterRemoval(() => input.current?.focus({ preventScroll: true }));
 
   const pick = async (file: File | undefined) => {

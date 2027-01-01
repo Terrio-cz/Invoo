@@ -810,6 +810,10 @@
   padding-block: 8px 72px;
 }
 
+.starter .drive-returning {
+  grid-column: 1 / -1;
+}
+
 .starter a {
   display: block;
   padding: 24px;

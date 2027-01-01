@@ -1,8 +1,11 @@
 # Instalace a offline
 
 Invoo se dá nainstalovat jako aplikace (Chrome, Edge, Android, Safari přes „Přidat na plochu“) a po jedné online návštěvě
-se otevře i bez připojení. Nic z toho nevyžaduje účet ani server: aplikace dál běží celá v prohlížeči a faktury
-nikam neposílá. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.
+se otevře i bez připojení. Nic z toho nevyžaduje účet a Invoo nemá vlastní server: aplikace běží celá v prohlížeči. Mimo
+web, ze kterého se načetla, se spojí jen ve dvou případech:
+
+- když si vyžádáš údaje z ARES, odešle se tam zadané IČO,
+- když si připojíš Google Disk, ukládají se faktury rovnou na tvůj Disk (viz [Google Disk](google-disk.md)).
 
 ## Instalace
 
@@ -13,8 +16,9 @@ z loga projektu (`public/favicon.svg`) příkazem `pnpm icons` a jsou uložené 
 
 Při první návštěvě si prohlížeč stáhne všechny soubory aplikace do Cache Storage: stránku, skripty, styly, obě písma
 (všechny jazykové podmnožiny), ikony a licence písem. Dohromady je to zhruba 0,7 MB. Pak se aplikace otevře i bez
-připojení a funguje jako online, včetně odkazů typu `#faktury`. Připojení potřebuje jen načtení údajů z ARES; bez něj
-Invoo řekne, že jsi offline, a údaje vyplníš ručně.
+připojení a funguje jako online, včetně odkazů typu `#faktury`. Připojení potřebuje jen načtení údajů z ARES (bez něj
+Invoo řekne, že jsi offline, a údaje vyplníš ručně) a připojený Google Disk: změny z doby offline zůstanou v prohlížeči
+a na Disk se pošlou později.
 
 Co service worker (`src/pwa/sw.ts`) dělá a nedělá:
 
@@ -22,7 +26,8 @@ Co service worker (`src/pwa/sw.ts`) dělá a nedělá:
 - soubory bere z mezipaměti aktuální verze; když v ní chybí (prohlížeč ji smí vyčistit), stáhne je ze sítě a při
   připojení si mezipaměť jednou znovu naplní, takže offline znovu funguje i bez nové verze,
 - za stránku aplikace pokládá jen kořen adresáře a `index.html`; jiné adresy (například neexistující) nechává serveru,
-- dotazu na ARES si nevšímá: jde rovnou z aplikace na `https://ares.gov.cz` a odpověď se neukládá do žádné mezipaměti,
+- dotazů na ARES a Google si nevšímá: jdou rovnou z aplikace na `https://ares.gov.cz`, u připojeného Disku na
+  `https://www.googleapis.com` a `https://accounts.google.com`, a odpovědi se neukládají do žádné mezipaměti,
 - sám nikam nic neodesílá a nesahá do `localStorage`.
 
 ## Nová verze
@@ -46,7 +51,7 @@ stažení všech souborů a otevřená stránka se sama nepřepne.
 
 Nainstalovanou aplikaci odinstaluješ jako každou jinou. Mezipaměť a service worker smaže v DevTools záložka
 Application → Storage → Clear site data (tím se smažou i uložené faktury, nejdřív je exportuj). Invoo přitom zapomene
-i připojený soubor a nahrazenou verzi dat; soubor sám zůstane na disku a jde připojit znovu.
+i připojený soubor nebo Google Disk a nahrazenou verzi dat; soubor sám zůstane, kde je, a jde připojit znovu.
 
 ## Pro vývoj
 

@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111413" />
+    <meta name="description" content="Kde má Invoo tvoje faktury, co se kam posílá a jak to zrušit." />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Soukromí · Invoo</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f1f2ee;
+        color: #111413;
+        font:
+          1.0625rem/1.6 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        overflow-wrap: break-word;
+      }
+      header {
+        background: #111413;
+      }
+      header a {
+        display: block;
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 1rem 1.25rem;
+        color: #eceee9;
+        font-weight: 700;
+      }
+      main {
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 1.5rem 1.25rem 4rem;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.25;
+      }
+      h1 {
+        margin: 0.5rem 0 1rem;
+        font-size: 2rem;
+      }
+      h2 {
+        margin: 2.5rem 0 0.5rem;
+        font-size: 1.375rem;
+      }
+      h3 {
+        margin: 1.5rem 0 0.25rem;
+        font-size: 1.0625rem;
+      }
+      p,
+      ul,
+      ol {
+        margin: 0.5rem 0;
+      }
+      ul,
+      ol {
+        padding-left: 1.4rem;
+      }
+      li {
+        margin: 0.35rem 0;
+      }
+      main a {
+        color: #b83b0b;
+      }
+      a:focus-visible {
+        outline: 3px solid #ff5b1f;
+        outline-offset: 2px;
+      }
+      .short {
+        padding: 1rem 1.25rem;
+        border: 1px solid #d6d9d1;
+        border-radius: 14px;
+        background: #fff;
+      }
+      .date {
+        color: #636a66;
+      }
+      section[lang='en'] {
+        margin-top: 3.5rem;
+        border-top: 1px solid #b9beb5;
+      }
+    </style>
+  </head>
+  <body>
+    <header><a href="./">Zpět do Invoo</a></header>
+    <main>
+      <h1>Soukromí</h1>
+      <p class="date">Platí od 31. 12. 2026. <a href="#english" lang="en">English below</a></p>
+
+      <div class="short">
+        <p><strong>Krátce:</strong></p>
+        <ul>
+          <li>Tvoje faktury jsou uložené v tomhle prohlížeči, na tvém počítači nebo telefonu.</li>
+          <li>Invoo nemá vlastní server ani účty. My tvoje faktury nedostaneme a nevidíme.</li>
+          <li>
+            Na Google Disk se ukládají, jen když si ho sám připojíš. Jdou pak rovnou z prohlížeče na tvůj vlastní Disk.
+          </li>
+          <li>Nic neprodáváme, neukazujeme reklamy a nesledujeme, co v Invoo děláš.</li>
+        </ul>
+      </div>
+
+      <h2>Co zůstává v prohlížeči</h2>
+      <p>
+        Faktury, zákazníci, položky, tvoje údaje, číslo účtu, logo i rozepsaná faktura. Kdo může používat tvůj počítač a
+        prohlížeč, může je v Invoo otevřít. Když smažeš data prohlížeče, zmizí z něj i faktury.
+      </p>
+
+      <h2>Když si připojíš Google Disk</h2>
+      <p>Dokud ho nepřipojíš, Invoo se s Googlem vůbec nespojí. Připojení je dobrovolné, Invoo funguje i bez něj.</p>
+
+      <h3>Co se na Disk ukládá</h3>
+      <p>
+        Všechno, co máš v Invoo uložené: faktury, zákazníci, položky, tvoje údaje, číslo účtu a logo. Je to jeden soubor
+        s názvem „Invoo – data faktur.json“ na tvém Disku. Když se na jiném počítači přihlásíš ke stejnému účtu, Invoo
+        si z něj faktury načte.
+      </p>
+
+      <h3>Kudy to jde</h3>
+      <p>
+        Rovnou z tvého prohlížeče ke Googlu a zpátky. Nikdo z Invoo mezi tím není. Přihlašuješ se na stránce Googlu,
+        takže tvoje heslo Invoo nikdy neuvidí.
+      </p>
+
+      <h3>K čemu má Invoo přístup</h3>
+      <p>
+        Jen k souboru, který si na Disku samo založilo. Tvoje ostatní soubory, fotky ani e-maily nevidí. Od Googlu se
+        ještě dozví e-mail a označení tvého účtu, aby ti ukázalo, kam se ukládá, a nespletlo si účet.
+      </p>
+
+      <h3>Co si o připojení pamatuje prohlížeč</h3>
+      <p>
+        E-mail a označení účtu, který soubor na Disku je tvůj, a povolení od Googlu, které platí asi hodinu. Nic z toho
+        se neposílá nám. Na cizím nebo společném počítači Disk radši nepřipojuj, nebo ho po práci odpoj.
+      </p>
+
+      <h3>Co dělá Invoo samo</h3>
+      <p>
+        Dokud je Disk připojený, spojuje se Invoo s Googlem samo, při otevření i během práce. Ukládá změny, dívá se,
+        jestli na Disku není něco novějšího, a obnovuje povolení. Stránka kvůli tomu může na okamžik přejít ke Googlu a
+        zase zpátky. Google při tom vidí tvou IP adresu (číslo tvého připojení k internetu) a běžné údaje o prohlížeči.
+        Jak s daty zachází Google, popisují
+        <a href="https://policies.google.com/privacy?hl=cs">jeho zásady ochrany soukromí</a>.
+      </p>
+
+      <h2>Jak to zrušit</h2>
+      <ol>
+        <li>
+          <strong>Odpojit Disk v tomhle prohlížeči.</strong> V Invoo otevři Nastavení a klikni na „Odpojit Google Disk“.
+          Invoo tu zapomene povolení i účet a přestane se s Googlem spojovat. Faktury zůstanou v prohlížeči i na Disku.
+        </li>
+        <li>
+          <strong>Zrušit přístup úplně, na všech zařízeních.</strong> Otevři
+          <a href="https://myaccount.google.com/linkedapps">propojené aplikace ve svém účtu Google</a>, vyber Invoo a
+          přístup odeber. Místo jména Invoo tam může být adresa téhle stránky.
+        </li>
+        <li>
+          <strong>Smazat faktury z Disku.</strong> Nejdřív Disk odpoj na všech zařízeních. Pak na
+          <a href="https://drive.google.com/">svém Google Disku</a> najdi „Invoo – data faktur.json“ a přesuň ho do
+          koše. Google ho z koše po 30 dnech smaže, nebo koš vysypej hned.
+        </li>
+      </ol>
+      <p>Faktury v prohlížeči tím nezmizí. Ty odstraníš smazáním dat téhle stránky v nastavení prohlížeče.</p>
+
+      <h2>Co dalšího jde přes internet</h2>
+      <ul>
+        <li>
+          <strong>Načtení samotné aplikace.</strong> Stránky Invoo má uložené služba GitHub Pages. Jako každý web vidí
+          tvou IP adresu a ukládá si ji kvůli bezpečnosti. Faktury nedostane. Víc je v
+          <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
+            >zásadách GitHubu</a
+          >
+          (anglicky).
+        </li>
+        <li>
+          <strong>Vyhledání firmy podle IČO.</strong> Když si o to řekneš tlačítkem nebo klávesou Enter, pošle se zadané
+          IČO do státního registru ARES (ares.gov.cz). Registr vidí i tvou IP adresu. Nic dalšího se neposílá.
+        </li>
+        <li>
+          <strong>Připomínka platby e-mailem.</strong> Invoo jen připraví text ve tvém poštovním programu. Odešleš ho
+          ty.
+        </li>
+        <li>
+          <strong>Soubor, který si sám připojíš nebo stáhneš.</strong> Invoo ho uloží do počítače. Když ho dáš do
+          složky, kterou jiný program posílá na internet, řídí se to pravidly toho programu.
+        </li>
+      </ul>
+
+      <h2>Pravidla Googlu</h2>
+      <p>
+        Invoo používá údaje získané od Googlu jen k ukládání a načítání tvých faktur a k tomu, aby ti ukázalo, ke
+        kterému účtu jsi připojený. Nikomu je nepředává, nepoužívá je k reklamě a nikdo z Invoo je nečte. Používání a
+        předávání údajů získaných z rozhraní Googlu se v Invoo řídí
+        <a href="https://developers.google.com/terms/api-services-user-data-policy" hreflang="en"
+          >zásadami Google API Services User Data Policy</a
+        >
+        včetně požadavků na omezené použití (Limited Use).
+      </p>
+
+      <h2>Kontakt a změny</h2>
+      <p>
+        Zeptat se můžeš na <a href="https://github.com/Terrio-cz/Invoo/issues">stránce Invoo na GitHubu</a>. Je veřejná
+        a potřebuješ na ní účet GitHub, proto tam nepiš údaje z faktur ani nic osobního. Když se změní, co se kam
+        posílá, upravíme tuhle stránku i datum nahoře.
+      </p>
+
+      <section id="english" lang="en">
+        <h2>Privacy in English</h2>
+        <p>
+          Invoo is a free invoicing app that runs in your browser. It has no server and no accounts of its own. Your
+          invoices are stored in your browser, and we never receive or see them. There are no ads and no tracking.
+        </p>
+        <h3>Google Drive (optional, off until you connect it)</h3>
+        <ul>
+          <li>
+            <strong>What is stored:</strong> everything saved in Invoo (invoices, customers, items, your business
+            details, bank account and logo), in one file, “Invoo – data faktur.json”, in your own Drive.
+          </li>
+          <li>
+            <strong>How it travels:</strong> directly between your browser and Google. You sign in on Google’s page;
+            Invoo never sees your password.
+          </li>
+          <li>
+            <strong>What Invoo can access:</strong> only the file it created, plus your account’s e-mail address and ID,
+            used to show and check which account is connected.
+          </li>
+          <li>
+            <strong>What the browser keeps:</strong> the account e-mail and ID, which file is yours, and Google’s access
+            permission, which lasts about an hour.
+          </li>
+          <li>
+            <strong>Automatic contact:</strong> while connected, Invoo contacts Google by itself when opened and during
+            use, to save, to look for newer data and to renew access. Before you connect, it never contacts Google.
+          </li>
+          <li>
+            <strong>How to stop:</strong> choose “Odpojit Google Disk” in Settings (Nastavení) to disconnect this
+            browser. Remove access for all devices in
+            <a href="https://myaccount.google.com/linkedapps">your Google Account</a>. To delete the data, disconnect
+            all devices, then delete the file in Drive.
+          </li>
+        </ul>
+        <p>
+          Invoo’s use and transfer to any other app of information received from Google APIs will adhere to the
+          <a href="https://developers.google.com/terms/api-services-user-data-policy"
+            >Google API Services User Data Policy</a
+          >, including the Limited Use requirements. The data is not sold, not used for advertising and not read by
+          people at Invoo.
+        </p>
+        <h3>Other connections</h3>
+        <p>
+          GitHub Pages hosts the app and logs visitors’ IP addresses for security. When you ask for a company lookup,
+          the company number (IČO) you entered goes to the Czech public register ARES (ares.gov.cz). Payment reminders
+          open in your own e-mail program, and you send them yourself.
+        </p>
+        <p>
+          Contact: <a href="https://github.com/Terrio-cz/Invoo/issues">Invoo on GitHub</a>. The page is public, so
+          please do not post personal or invoice data. Effective 31 December 2026.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

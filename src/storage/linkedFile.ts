@@ -2,8 +2,11 @@ import { LIMITS } from '../domain/limits';
 import { readStoredChange } from './appDataStorage';
 import type { RemoteContent } from './syncDecision';
 
-/** Why the file could not be read or written: `failed` covers a lock, a full disk and anything unknown. */
-export type FileProblem = 'missing' | 'permission' | 'failed';
+/**
+ * Why the file could not be read or written: `failed` covers a lock, a full disk and anything unknown. `offline` and
+ * `full` (no room left there) are told apart only for a file on Google Drive.
+ */
+export type FileProblem = 'missing' | 'permission' | 'failed' | 'offline' | 'full';
 
 export function fileProblem(error: unknown): FileProblem {
   const name = error instanceof DOMException ? error.name : '';
@@ -41,7 +44,11 @@ export async function readLinkedFile(handle: FileSystemFileHandle): Promise<Remo
     if (problem === 'permission') throw error;
     return { kind: problem === 'missing' ? 'missing' : 'unreadable' };
   }
-  if (text === null) return { kind: 'tooLarge' };
+  return text === null ? { kind: 'tooLarge' } : remoteContent(text);
+}
+
+/** What a text read from the file holds. */
+export function remoteContent(text: string): RemoteContent {
   if (text.trim() === '') return { kind: 'empty', text };
   const change = readStoredChange(text);
   if (change.kind === 'data') return { kind: 'data', data: change.data, text };

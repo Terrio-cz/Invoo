@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { useLoadHold } from '../linkedFileContext';
 
 interface LeaveDialogProps {
   number: string;
@@ -10,6 +11,8 @@ interface LeaveDialogProps {
 /** The question before a changed saved invoice is left. Closing it gives the focus back to where it was. */
 export function LeaveDialog({ number, onSave, onDiscard, onStay }: LeaveDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  // The page must not open anew for Google, nor take newer data, while it waits for the answer.
+  useLoadHold(true);
   useLayoutEffect(() => {
     const box = dialog.current;
     box?.showModal();

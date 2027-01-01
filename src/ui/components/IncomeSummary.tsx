@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { defaultIncomeYear, incomeSummary, incomeYears } from '../../domain/incomeSummary';
 import type { Invoice } from '../../domain/invoice';
 import { LUMP_SUM_RATES, type LumpSumRate } from '../../domain/lumpSum';
 import { formatCzk } from '../../domain/money';
 import type { SupplierProfile } from '../../domain/supplierProfile';
 import { czechPlural, INVOICES } from '../czechPlural';
+import { isFlag, isOneOf, isWholeWithin, usePanelChoice, type ChoiceChecks } from '../panelChoice';
 import { LUMP_SUM_ACTIVITY } from '../texts';
 import { Field } from './Field';
 import { YearlyPanel } from './YearlyPanel';
@@ -18,11 +19,22 @@ interface IncomeSummaryProps {
   today: string;
 }
 
+/** Only what the user picked: an untouched year moves on with the day. */
+interface Choice {
+  open: boolean;
+  year: number;
+  rate: LumpSumRate;
+}
+
+const CHECKS: ChoiceChecks<Choice> = { open: isFlag, year: isWholeWithin(1, 9999), rate: isOneOf(LUMP_SUM_RATES) };
+
 /** The yearly income for the tax return with the lump-sum estimate, collapsed until asked for. */
 export function IncomeSummary({ invoices, profile, profileSaved, today }: IncomeSummaryProps) {
   const panel = useRef<HTMLDetailsElement>(null);
-  const [year, setYear] = useState(() => defaultIncomeYear(today));
-  const [rate, setRate] = useState<LumpSumRate>(60);
+  // Kept over a page that opens anew, as after the access to Google Drive was renewed.
+  const [choice, choose] = usePanelChoice('incomeSummary', CHECKS);
+  const year = choice.year ?? defaultIncomeYear(today);
+  const rate = choice.rate ?? 60;
   const ico = profile?.party.ico ?? '';
   const summary = useMemo(() => incomeSummary(invoices, ico, year), [invoices, ico, year]);
   // The chosen year stays on offer when its last payment is unmarked.
@@ -33,6 +45,8 @@ export function IncomeSummary({ invoices, profile, profileSaved, today }: Income
       className="income-summary"
       title="Příjmy pro daňové přiznání"
       purpose="Jednou za rok: kolik peněz ti přišlo a odhad výdajů paušálem."
+      open={choice.open ?? false}
+      onToggle={(open) => choose({ open })}
       panel={panel}
       load={loadBody}
       body={({ IncomeSummaryBody }) => (
@@ -48,7 +62,12 @@ export function IncomeSummary({ invoices, profile, profileSaved, today }: Income
     >
       <div className="yearly__controls income-summary__controls">
         <Field label="Rok" htmlFor="is-year">
-          <select id="is-year" className="input" value={year} onChange={(event) => setYear(Number(event.target.value))}>
+          <select
+            id="is-year"
+            className="input"
+            value={year}
+            onChange={(event) => choose({ year: Number(event.target.value) })}
+          >
             {years.map((option) => (
               <option key={option} value={option}>
                 {String(option).padStart(4, '0')}
@@ -61,7 +80,7 @@ export function IncomeSummary({ invoices, profile, profileSaved, today }: Income
             id="is-rate"
             className="input"
             value={rate}
-            onChange={(event) => setRate(Number(event.target.value) as LumpSumRate)}
+            onChange={(event) => choose({ rate: Number(event.target.value) as LumpSumRate })}
           >
             {LUMP_SUM_RATES.map((option) => (
               <option key={option} value={option}>

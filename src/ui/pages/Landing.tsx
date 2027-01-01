@@ -10,11 +10,14 @@ import { emptyProfile, savedProfile } from '../../domain/supplierProfile';
 import { newRowId, todayIso } from '../clock';
 import { Clouds } from '../components/Clouds';
 import { DecimalInput } from '../components/DecimalInput';
+import { DrivePrivacyLink } from '../components/DrivePrivacyLink';
+import { DriveReturning } from '../components/DriveReturning';
 import { FactPicture, type Fact } from '../components/FactPicture';
 import { Grow } from '../components/Grow';
 import { Plane } from '../components/Plane';
 import { Story } from '../components/Story';
 import { writeEmptyPrices } from '../emptyPrices';
+import { useLinkedFile, useLoadHold } from '../linkedFileContext';
 import { previewInvoice } from '../previewInvoice';
 import { NEW_INVOICE_DRAFT, raisedInvoices } from '../raisedInvoices';
 import { navigate, toHash } from '../router';
@@ -47,7 +50,7 @@ const FACTS: { picture: Fact; title: string; text: string }[] = [
   },
 ];
 
-const FAQ = [
+const FAQ: { q: string; a: string; withDrive?: string }[] = [
   {
     q: 'Je Invoo opravdu zdarma?',
     a: 'Ano. Vystavování faktur, QR platba i záloha dat jsou zdarma a bez registrace.',
@@ -55,10 +58,14 @@ const FAQ = [
   {
     q: 'Kde jsou moje faktury uložené?',
     a: 'V prohlížeči na tvém zařízení, a když chceš, i v souboru, který si připojíš v nastavení. Invoo faktury nikam neposílá. Když si vyžádáš údaje z ARES, odejde do tohoto registru zadané IČO a nic jiného.',
+    withDrive:
+      'V prohlížeči na tvém zařízení. Když si v nastavení připojíš svůj Google Disk, ukládají se i tam, do tvého účtu u Googlu, a nikam jinam. Invoo žádný vlastní server nemá. Když si vyžádáš údaje z ARES, odejde do tohoto registru zadané IČO a nic jiného.',
   },
   {
     q: 'Co když změním počítač nebo prohlížeč?',
     a: 'Stáhni si v nastavení zálohu do souboru a v novém prohlížeči ji obnov. V Chromu a Edgi na počítači si můžeš připojit soubor ve složce synchronizované s cloudem a data se přenášejí sama. Stejně se chráníš i pro případ, že si smažeš data prohlížeče.',
+    withDrive:
+      'Připoj si v nastavení Google Disk. Na novém počítači nebo v telefonu se pak přihlásíš ke stejnému účtu Google a faktury se načtou samy. Stejně se chráníš i pro případ, že si smažeš data prohlížeče. Kdo Google nechce, stáhne si v nastavení zálohu do souboru a v novém prohlížeči ji obnoví.',
   },
   {
     q: 'Jsem plátce DPH. Poradí si s tím?',
@@ -95,7 +102,10 @@ export function Landing() {
   const [asked, setAsked] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const question = useRef<HTMLDivElement>(null);
+  const offered = useLinkedFile().drive !== null;
   useDocumentTitle('');
+  // The way back from Google leads to the list: a sentence not yet sent, and its question, must not be left for it.
+  useLoadHold(!isEmptySentence(sentence) || asked !== null);
   useTone('pending');
   useEffect(() => {
     unsent = sentence;
@@ -254,7 +264,11 @@ export function Landing() {
           </div>
         ) : null}
       </form>
-      <p className="hero__points">Zdarma a bez registrace. Faktury zůstávají jen u tebe.</p>
+      <DriveReturning />
+      <p className="hero__points">
+        Zdarma a bez registrace. Faktury zůstávají {offered ? 'u tebe' : 'v tvém prohlížeči'} a Invoo pohlídá, co je po
+        splatnosti.
+      </p>
     </div>
   );
 
@@ -279,28 +293,34 @@ export function Landing() {
         </div>
       </section>
 
+      {/* Where Google Drive can be connected every sentence here must stay true with it connected. */}
       <section className="night" aria-labelledby="night-title">
         <div className="container night__in">
           <div className="lids" aria-hidden="true">
             <i />
             <i />
           </div>
-          <h2 id="night-title">Splatnost hlídáme. Do faktur ti nekoukáme.</h2>
+          <h2 id="night-title">
+            {offered ? 'Tvoje faktury k nám nikdy nejdou.' : 'Splatnost hlídáme. Do faktur ti nekoukáme.'}
+          </h2>
           <ul className="night__points">
             <li>
-              <strong>Faktury nevidíme</strong>
-              Zůstávají v prohlížeči na tvém zařízení, případně v souboru, který si připojíš. Zákazníci i tvoje údaje
-              taky.
+              <strong>{offered ? 'Data u tebe' : 'Data jen u tebe'}</strong>
+              {offered
+                ? 'Faktury, odběratelé i tvoje údaje zůstávají v prohlížeči na tvém zařízení. Když si připojíš svůj Google Disk, ukládají se i tam a nikam jinam.'
+                : 'Faktury, odběratelé i tvoje údaje zůstávají v prohlížeči na tvém zařízení, případně v souboru, který si připojíš.'}
             </li>
             <li>
-              <strong>Ven odchází jen IČO</strong>A to jen tehdy, když si vyžádáš údaje z veřejného registru firem
-              (ARES).
+              <strong>{offered ? 'Do ARES odejde jen IČO' : 'Ven odchází jen IČO'}</strong>A to jen tehdy, když si
+              vyžádáš údaje z veřejného registru firem (ARES).
             </li>
             <li>
               <strong>Zálohu máš na jedno kliknutí</strong>
               Kdyby se ti prohlížeč vymazal, vrátíš si z ní všechno zpátky.
+              {offered ? ' Stejně tak z Google Disku, když si ho připojíš.' : ''}
             </li>
           </ul>
+          {offered ? <DrivePrivacyLink text="Soukromí: co se kam posílá" /> : null}
         </div>
         <Clouds />
       </section>
@@ -311,7 +331,7 @@ export function Landing() {
           {FAQ.map((item) => (
             <details key={item.q}>
               <summary>{item.q}</summary>
-              <p>{item.a}</p>
+              <p>{(offered && item.withDrive) || item.a}</p>
             </details>
           ))}
         </div>

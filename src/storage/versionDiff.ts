@@ -1,5 +1,6 @@
 import type { AppData } from './appData';
-import { canonicalText } from './syncDecision';
+import type { ReplacedCopy } from './linkedFileRecords';
+import { canonicalText, isBlank } from './syncDecision';
 
 /** What tells two versions of the data apart; invoices are matched by id and named by number. */
 export interface VersionDiff {
@@ -30,4 +31,24 @@ export function versionDiff(localData: AppData, fileData: AppData): VersionDiff 
     onlyLocal: numbers(local.invoices.filter((i) => !there.has(i.id))),
     onlyFile: numbers(file.invoices.filter((i) => !here.has(i.id))),
   };
+}
+
+/** A version comparison reads both versions whole, and a page may render the same pair again with every key typed. */
+let last: { local: AppData; file: AppData; diff: VersionDiff } | null = null;
+
+export function lastVersionDiff(local: AppData, file: AppData): VersionDiff {
+  if (last?.local !== local || last.file !== file) last = { local, file, diff: versionDiff(local, file) };
+  return last.diff;
+}
+
+/**
+ * The version to offer first when the user has to choose: the one that keeps more. A side without any data loses to
+ * the other; then the side wins whose choice makes fewer invoices disappear. An invoice both sides hold with another
+ * content is given up by either choice, and so are equal numbers of invoices: the other computers have the version
+ * of the file already, so it wins every tie, whichever side was saved last.
+ */
+export function recommendedVersion(local: AppData, file: AppData): ReplacedCopy['source'] {
+  if (isBlank(local) !== isBlank(file)) return isBlank(local) ? 'file' : 'browser';
+  const { onlyLocal, onlyFile } = lastVersionDiff(local, file);
+  return onlyLocal.length > onlyFile.length ? 'browser' : 'file';
 }

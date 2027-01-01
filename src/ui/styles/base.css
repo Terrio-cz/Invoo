@@ -780,6 +780,7 @@ select.input {
 }
 
 .local-pill {
+  white-space: nowrap;
   font-size: 15px;
   font-weight: 500;
 }
