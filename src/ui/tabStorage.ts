@@ -1,18 +1,25 @@
+import { readStoredRecord, removeStored, writeStoredRecord } from '../storage/storedJson';
+import type { JsonRecord } from '../storage/untrustedJson';
+
 // What a tab keeps for itself over a reload. A browser that refuses it leaves the page with its memory only.
 
-export function readTab(key: string): unknown {
+/** sessionStorage; null where the browser refuses it. */
+export function tabStorage(): Storage | null {
   try {
-    return JSON.parse(sessionStorage.getItem(key) ?? 'null') as unknown;
+    return sessionStorage;
   } catch {
     return null;
   }
 }
 
-export function writeTab(key: string, value: unknown): void {
-  try {
-    if (value === null) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Blocked or full storage.
-  }
+export function readTab(key: string): JsonRecord | null {
+  const storage = tabStorage();
+  return storage && readStoredRecord(storage, key);
+}
+
+export function writeTab(key: string, value: object | null): void {
+  const storage = tabStorage();
+  if (!storage) return;
+  if (value === null) removeStored(storage, key);
+  else writeStoredRecord(storage, key, value);
 }

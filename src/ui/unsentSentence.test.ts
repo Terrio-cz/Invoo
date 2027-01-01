@@ -5,7 +5,7 @@ const SENTENCE = { customer: 'Zrnko', description: 'káva', unitPriceCents: 30_0
 const NOTHING = { customer: '', description: '', unitPriceCents: 0 };
 
 function tabStorage(initial?: string) {
-  const values = new Map<string, string>(initial === undefined ? [] : [['invoo-unsent', initial]]);
+  const values = new Map<string, string>(initial === undefined ? [] : [['invoo.unsent', initial]]);
   vi.stubGlobal('sessionStorage', {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => void values.set(key, value),
