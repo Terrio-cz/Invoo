@@ -313,6 +313,11 @@ test('the browser asks before a reload only while a saved invoice is changed, an
   await expect.poll(asksOnUnload).toBe(true);
   await editor.price(page).fill('950');
   await expect.poll(asksOnUnload).toBe(false);
+  // A number that cannot be read changes nothing of the invoice, yet it was typed.
+  await editor.price(page).fill('95x');
+  await expect.poll(asksOnUnload).toBe(true);
+  await editor.price(page).fill('950');
+  await expect.poll(asksOnUnload).toBe(false);
   await navLink(page, 'Faktury').click();
   await expect(listPage.board(page)).toBeVisible();
 });

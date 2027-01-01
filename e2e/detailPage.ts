@@ -13,7 +13,7 @@ export const detailPage = {
   summarySelector: '.case__say',
   total: (page: Page) => page.locator('.case__amount'),
   /** The line under the headline that names the invoice. */
-  number: (page: Page, number: string) => page.getByText(`Faktura ${number}`),
+  number: (page: Page, number: string) => page.getByRole('complementary').getByText(`Faktura ${number}`),
   /** The checkbox is drawn by the label around it, so the user's click lands on the label text. */
   sentLabel: (scope: Page | Locator) => scope.locator('.toggle').getByText('Odesláno', { exact: true }),
   mark: (page: Page, name: string | RegExp) => page.getByRole('switch', { name }),

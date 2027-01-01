@@ -264,11 +264,14 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     });
   }, [isNew, missing, changed]);
   useEffect(() => {
-    if (!changed) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    if (isNew || missing) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      // A number that cannot be read is typed text too, though it never reaches the form's data.
+      if (changed || formRef.current?.querySelector('[data-invalid-number]')) event.preventDefault();
+    };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [changed]);
+  }, [isNew, missing, changed]);
 
   if (missing) return <NotFound />;
 
@@ -866,7 +869,12 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
             onChange={(showQr) => patch({ showQr })}
             label="QR platba na faktuře"
             hint={
-              account ? `Z účtu ${account}, částky a variabilního symbolu.` : 'Nejdřív doplň číslo účtu v nastavení.'
+              account
+                ? `Z účtu ${account}, částky a variabilního symbolu.`
+                : isNew
+                  ? 'Nejdřív doplň číslo účtu v nastavení.'
+                  : // An issued invoice keeps its own account, so the settings cannot help it.
+                    'Faktura vznikla bez čísla účtu, QR platba na ní proto nebude.'
             }
           />
           <TemplatePicker

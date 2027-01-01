@@ -13,7 +13,11 @@ function backupWithAccount(account: string) {
 }
 
 for (const [name, account, hint] of [
-  ['an account of spaces only asks for the number', '   ', 'Nejdřív doplň číslo účtu v nastavení.'],
+  [
+    'an account of spaces only says there will be none',
+    '   ',
+    'Faktura vznikla bez čísla účtu, QR platba na ní proto nebude.',
+  ],
   ['an account is named', '19-2000145399/0800', 'Z účtu 19-2000145399/0800, částky a variabilního symbolu.'],
 ] as const) {
   test(`the QR payment hint of an invoice with ${name}`, async ({ page }) => {
@@ -26,3 +30,9 @@ for (const [name, account, hint] of [
     await expect(page.getByText(hint)).toBeVisible();
   });
 }
+
+test('a new invoice without an account asks for the number', async ({ page }) => {
+  await page.goto('./#nova-faktura');
+  await editor.openMore(page);
+  await expect(page.getByText('Nejdřív doplň číslo účtu v nastavení.')).toBeVisible();
+});
