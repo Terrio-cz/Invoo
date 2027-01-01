@@ -3,6 +3,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The empty live region stays rendered so that it is announced; it only gives back its gap. */
+.fakturoid > .field__hint:empty {
+  margin-top: -20px;
+}
+
 .fakturoid__preview {
   display: flex;
   flex-direction: column;

@@ -22,8 +22,8 @@ export function DriveCard() {
   const idle = state.phase === 'idle';
 
   return (
-    <section className="card linked-file" aria-labelledby="drive-title" onClick={onClick}>
-      <h2 className="card__title" id="drive-title" ref={title} tabIndex={-1}>
+    <section className="panel linked-file" aria-labelledby="drive-title" onClick={onClick}>
+      <h2 id="drive-title" ref={title} tabIndex={-1}>
         <IconShield />
         Google Disk
       </h2>

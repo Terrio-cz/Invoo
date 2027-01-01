@@ -11,7 +11,6 @@ import { DRIVE_CONNECT } from '../driveText';
 import { useLinkedFile } from '../linkedFileContext';
 import { useStore } from '../StoreProvider';
 import { useDriveActions } from '../useDriveActions';
-import '../styles/backupReminder.css';
 import { IconDownload, IconShield } from './Icons';
 import { useToast } from './Toast';
 
@@ -76,19 +75,15 @@ export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
         </p>
         <div className="banner__actions">
           {toDrive ? (
-            <button type="button" className="btn btn--primary btn--sm" onClick={toDrive.connect}>
+            <button type="button" className="btn btn--outline btn--sm" onClick={toDrive.connect}>
               {DRIVE_CONNECT}
             </button>
           ) : null}
-          <button
-            type="button"
-            className={`btn ${toDrive ? 'btn--outline' : 'btn--primary'} btn--sm`}
-            onClick={takeBackup}
-          >
+          <button type="button" className="btn btn--outline btn--sm" onClick={takeBackup}>
             <IconDownload size={16} />
             Stáhnout zálohu
           </button>
-          <button type="button" className={`btn ${toDrive ? 'btn--ghost' : 'btn--outline'} btn--sm`} onClick={snooze}>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={snooze}>
             Připomenout později
           </button>
         </div>

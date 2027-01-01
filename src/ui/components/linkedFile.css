@@ -30,6 +30,7 @@
 .linked-file__replaced {
   display: flex;
   flex-direction: column;
+  align-self: stretch;
   gap: 10px;
   padding-top: 14px;
   border-top: 1px solid var(--line);

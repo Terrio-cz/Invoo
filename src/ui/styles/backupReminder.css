@@ -1,4 +1,0 @@
-/* Main takes focus only when the reminder closes; an outline around the whole page would be noise. */
-.main:focus-visible {
-  outline: none;
-}

@@ -46,13 +46,13 @@ export function DriveOffer({ onClose }: DriveOfferProps) {
     onClose();
   };
   return (
-    <section className="card linked-file" aria-labelledby="drive-offer-title">
+    <section className="card drive-offer linked-file" aria-labelledby="drive-offer-title">
       <h2 className="card__title" id="drive-offer-title">
         Ať o faktury nepřijdeš
       </h2>
       <p>{DRIVE_OFFER}</p>
       <div className="linked-file__actions">
-        <button type="button" className="btn btn--primary btn--sm" onClick={actions.connect}>
+        <button type="button" className="btn btn--outline btn--sm" onClick={actions.connect}>
           {DRIVE_CONNECT}
         </button>
         <button type="button" className="btn btn--ghost btn--sm" onClick={close}>

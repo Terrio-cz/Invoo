@@ -69,8 +69,8 @@ export function FakturoidImport() {
   };
 
   return (
-    <section className="card fakturoid" aria-labelledby="fakturoid-title" onClick={onClick}>
-      <h2 className="card__title" id="fakturoid-title">
+    <section className="block fakturoid" aria-labelledby="fakturoid-title" onClick={onClick}>
+      <h2 className="block__title" id="fakturoid-title">
         <IconFile />
         Import z Fakturoidu
       </h2>
