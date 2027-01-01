@@ -35,8 +35,8 @@ sám: IČO do registru ARES, když chceš načíst údaje firmy, a faktury na tv
   (hodně bílého místa); výchozí se vybírá v nastavení s náhledem (z nastavení se tiskne jen tento náhled),
   u každé faktury jde v editoru změnit
 - volitelná barva zvýraznění (barví jen plochy, text na nich zůstává čitelný; Klasik se tiskne černobíle), volitelné
-  logo dodavatele (PNG, JPEG nebo WebP do 5 MB, zmenší se samo, zůstane jen v prohlížeči, v záloze a v připojeném
-  souboru) a patička
+  logo dodavatele (PNG, JPEG nebo WebP do 5 MB, zmenší se samo, zůstane v prohlížeči, v záloze a tam, kam si data
+  ukládáš: v připojeném souboru nebo na připojeném Google Disku) a patička
   „Vystaveno v Invoo“, kterou jde vypnout; každá uložená faktura si vzhled pamatuje, pozdější změna nastavení ji
   nezmění
 - přehled faktur se stavem platby (zaplaceno, čeká, po splatnosti), statistiky za rok, 12 měsíců a podle odběratelů,
@@ -285,11 +285,16 @@ Přihlásit se** pro toho, kdo přišel na nový počítač nebo telefon. Jinde 
   samo založí, ne tvoje ostatní soubory. Najde ho i po přejmenování nebo přesunutí.
 - Ukládá a načítá se stejně jako u připojeného souboru (viz výše), včetně otázky, když se faktury změnily na dvou
   místech. Otázka u každé možnosti říká, které faktury by zmizely a které by se přepsaly, a ty druhé se před volbou
-  stáhnou do zařízení a uchovají v prohlížeči. Doporučená je ta možnost, se kterou zmizí méně faktur; při shodě ta
-  z Disku.
+  stáhnou do zařízení a uchovají v prohlížeči. U faktury, která má na obou stranách stejné číslo a jiný obsah, ukáže
+  každá možnost jejího odběratele a částku (když se shodují, čas uložení). Doporučená je ta možnost, se kterou zmizí
+  méně faktur; při shodě ta z Disku.
 - Povolení od Googlu platí asi hodinu. Invoo si ho obnovuje samo krátkým přechodem ke Googlu a zpět, nikdy ale přes
   rozepsaný formulář, otevřenou otázku, vybraný soubor k importu nebo tisk. Když to Google bez kliknutí nedovolí, zůstane
   jedno tlačítko **Přihlásit se znovu** a do té doby se ukládá jen do prohlížeče.
+- Stránka se při obnovení povolení otevře znovu. Co sis vybral v Exportu pro účetní, v přehledu DPH a v příjmech pro
+  daňové přiznání (období, rok, sazba a že je panel otevřený), si proto pamatuje do zavření karty v `sessionStorage`
+  (`invoo.panel.accountantExport`, `invoo.panel.vatSummary`, `invoo.panel.incomeSummary`). Co jsi nevybral, se dál řídí
+  dnešním dnem. Hledání a filtr seznamu se nepamatují.
 - **Odpojit Google Disk** zapomene v tomhle prohlížeči povolení, účet i propojení a ukončí i právě běžící odesílání.
   Soubor na Disku, data v prohlížeči a ostatní zařízení zůstanou. Přístup úplně zrušíš ve svém účtu Google.
 - S připojeným Diskem je soubor na disku počítače v nastavení pod **Další možnosti**; připojit jde vždy jen jedno

@@ -147,7 +147,13 @@ uživatele. Samo se spouští jen v prohlížeči, kde se uživatel přihlásil 
 
 Otázka na dvě sady faktur u každé možnosti říká, co by zmizelo („Zmizí 1 faktura: 009.“) a co by se přepsalo
 („Přepíše se faktura 2026-12-001 z Google Disku.“: stejné číslo s jiným obsahem, typicky první faktura měsíce vystavená
-na novém zařízení před připojením). Doporučená je možnost, se kterou zmizí méně faktur, při shodě ta z Disku.
+na novém zařízení před připojením). U takové faktury ukáže každá možnost jejího odběratele a částku, aby šly rozeznat.
+Doporučená je možnost, se kterou zmizí méně faktur, při shodě ta z Disku. Dokud otázka čeká, na Disk se nic neposílá a
+hláška po připojení to říká („Ještě vyber, které faktury chceš nechat.“).
+
+Obnovení povolení otevře stránku znovu. Období vybrané v Exportu pro účetní, v přehledu DPH a v příjmech pro daňové
+přiznání přitom zůstane (do zavření karty, `sessionStorage`), a nebrání tedy ani připojení Disku, ani načtení novějších
+faktur. Obnovené povolení, které si prohlížeč neumí uložit, se nezkouší znovu: zůstane tlačítko k přihlášení.
 
 Kde se připojení nabízí: v nastavení (karta Google Disk je první, soubor na disku počítače je pod **Další možnosti**),
 v připomínce zálohy, po první faktuře kartou v seznamu (**Teď ne** ji zavře natrvalo; od chvíle, kdy má promluvit
