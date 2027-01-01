@@ -646,6 +646,8 @@
 }
 
 .invoice-row__number {
+  /* A number from a file may be hundreds of characters without a space. */
+  overflow-wrap: anywhere;
   color: var(--text-2);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
