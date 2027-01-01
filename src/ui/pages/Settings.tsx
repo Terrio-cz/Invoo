@@ -31,7 +31,7 @@ import { onEnter } from '../onEnter';
 import { previewInvoice } from '../previewInvoice';
 import { navigate } from '../router';
 import { useLinkedFile, useLoadHold } from '../linkedFileContext';
-import { afterClearing, storedWhere } from '../linkedFileText';
+import { afterClearing, logoStays, storedWhere } from '../linkedFileText';
 import { useStore } from '../StoreProvider';
 import { notStored } from '../texts';
 import { useAresLookup } from '../useAresLookup';
@@ -459,8 +459,7 @@ export function Settings() {
                 </p>
               ) : (
                 <p className="field__hint" id="s-logo-hint">
-                  PNG, JPEG nebo WebP do 5 MB, zmenší se samo. Zůstane jen v tomto prohlížeči, v záloze a v připojeném
-                  souboru.
+                  PNG, JPEG nebo WebP do 5 MB, zmenší se samo. {logoStays(file.drive !== null)}
                 </p>
               )}
             </div>

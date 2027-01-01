@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { emptyAppData, type AppData } from '../storage/appData';
 import { fixtureInvoice, fixtureLogo, fixtureProfile } from '../test/invoiceFixture';
 import type { LinkState } from '../storage/linkedFileState';
-import { afterClearing, linkText, storedWhere, versionDifference } from './linkedFileText';
+import {
+  afterClearing,
+  lastInvoice,
+  linkText,
+  logoStays,
+  storedWhere,
+  versionDifference,
+  versionSummary,
+} from './linkedFileText';
 
 const invoices = (...numbers: string[]) => numbers.map((number) => fixtureInvoice({ id: number, number }));
 const data: AppData = {
@@ -117,11 +125,32 @@ describe('where the data is stored with Google Drive connected', () => {
     expect(afterClearing(saved, true, 'drive')).toBe('Když smažeš data prohlížeče, zůstanou na Google Disku.');
   });
 
+  it('says that an upload is under way, not that nothing is saved there', () => {
+    const saving: LinkState = { kind: 'saving', name: 'Invoo – data faktur.json' };
+    expect(afterClearing(saving, true, 'drive')).toBe('Právě se ukládají na Google Disk.');
+    expect(afterClearing(saving, true, 'file')).toBe('Když smažeš data prohlížeče, zmizí. Zálohuj si je do souboru.');
+  });
+
+  it('names Google Drive as a place of the logo only where it can be connected', () => {
+    expect(logoStays(true)).toContain('na tvém Google Disku');
+    expect(logoStays(true)).not.toContain('Zůstane jen');
+    expect(logoStays(false)).toBe('Zůstane jen v tomto prohlížeči, v záloze a v připojeném souboru.');
+  });
+
   it('does not promise what is not there yet', () => {
     expect(storedWhere(offline, true, 'drive')).toBe('Všechno je uložené v tomhle prohlížeči');
     expect(afterClearing(offline, true, 'drive')).toBe(
       'Na Google Disk se teď neukládají. Když smažeš data prohlížeče, zmizí, co tam ještě není.',
     );
+  });
+});
+
+describe('the invoice issued last', () => {
+  it('is the one with the highest number of the last day', () => {
+    const earlier = fixtureInvoice({ id: '900', number: '900', issueDate: '2026-09-01' });
+    expect(lastInvoice([...invoices('002', '010', '9'), earlier])?.number).toBe('010');
+    expect(lastInvoice([])).toBeNull();
+    expect(versionSummary({ ...data, invoices: invoices('002', '003', '001') })).toContain('poslední faktura 003 z');
   });
 });
 

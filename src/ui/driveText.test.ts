@@ -2,8 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { emptyAppData, type AppData } from '../storage/appData';
 import type { DriveConnectionState } from '../storage/driveConnection';
 import type { LinkState } from '../storage/linkedFileState';
+import { formatCzk } from '../domain/money';
 import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
-import { choiceLoss, connectText, driveDifference, driveText, invoicesSummary, isDriveNoticed } from './driveText';
+import {
+  changedOnSide,
+  choiceLoss,
+  connectText,
+  driveDifference,
+  driveText,
+  invoicesSummary,
+  isDriveNoticed,
+} from './driveText';
 
 const IDLE: DriveConnectionState = { phase: 'idle', needsUser: false, other: null };
 const permission: LinkState = { kind: 'permission', name: 'x', permission: 'prompt' };
@@ -78,10 +87,58 @@ describe('isDriveNoticed', () => {
 
 describe('the invoices to choose from', () => {
   it('are described by their count and the last one', () => {
-    expect(invoicesSummary(withInvoices('2026-09-001', '2026-09-002'))).toBe(
-      '2 faktury, poslední 2026-09-001 z 02. 09. 2026',
-    );
+    expect(invoicesSummary(withInvoices('2026-09-001'))).toBe('1 faktura, poslední 2026-09-001 z 02. 09. 2026');
     expect(invoicesSummary(emptyAppData())).toBe('žádné faktury');
+  });
+
+  it('name as the last one the highest number of the last day, whatever the order they are kept in', () => {
+    expect(invoicesSummary(withInvoices('2026-09-002', '2026-09-003', '2026-09-001'))).toBe(
+      '3 faktury, poslední 2026-09-003 z 02. 09. 2026',
+    );
+    expect(invoicesSummary(withInvoices('10', '9'))).toContain('poslední 10 z');
+    const earlier = fixtureInvoice({ id: '099', number: '099', issueDate: '2026-09-01' });
+    expect(invoicesSummary({ ...withInvoices('001'), invoices: [earlier, ...withInvoices('001').invoices] })).toContain(
+      'poslední 001 z 02. 09. 2026',
+    );
+  });
+
+  // Both cards read "1 faktura, poslední 2026-12-001" otherwise, and nothing tells them apart.
+  it('tell an invoice with the same number apart by its customer and total on each side', () => {
+    const mine = fixtureInvoice({ id: '2026-12-001', number: '2026-12-001' });
+    const theirs = { ...mine, customer: { ...mine.customer, name: 'Jiný odběratel s.r.o.' } };
+    const [local, onDrive] = [
+      { ...emptyAppData(), invoices: [mine] },
+      { ...emptyAppData(), invoices: [theirs] },
+    ];
+    const total = formatCzk(800_000);
+    expect(changedOnSide('browser', local, onDrive)).toBe(
+      `Faktura 2026-12-001 je tu pro Odběratel Test a.s. na ${total}.`,
+    );
+    expect(changedOnSide('file', local, onDrive)).toBe(
+      `Faktura 2026-12-001 je tu pro Jiný odběratel s.r.o. na ${total}.`,
+    );
+    expect(changedOnSide('file', local, local)).toBe('');
+    expect(changedOnSide('file', withInvoices('001'), withInvoices('002'))).toBe('');
+  });
+
+  it('name the first of several such invoices, and the others by number', () => {
+    const noted = (...numbers: string[]) => ({
+      ...emptyAppData(),
+      invoices: numbers.map((number) => fixtureInvoice({ id: number, number, note: 'jinak' })),
+    });
+    expect(changedOnSide('browser', noted('001', '002', '003'), withInvoices('001', '002', '003', '004'))).toBe(
+      `Faktura 001 je tu pro Odběratel Test a.s. na ${formatCzk(800_000)}. Liší se i 002, 003.`,
+    );
+  });
+
+  it('tell by the time of saving when the customer and the total are the same', () => {
+    const at = (savedAt: string, note: string) => ({
+      ...emptyAppData(),
+      invoices: [fixtureInvoice({ id: '001', number: '001', note, savedAt })],
+    });
+    const [local, onDrive] = [at('2026-09-02T08:00:00.000Z', 'tady'), at('2026-09-01T08:00:00.000Z', 'tam')];
+    expect(changedOnSide('browser', local, onDrive)).toMatch(/, uložená 02\. 09\. 2026 v \d+:00\.$/);
+    expect(changedOnSide('file', local, onDrive)).toMatch(/, uložená 01\. 09\. 2026 v \d+:00\.$/);
   });
 
   it('say what each choice takes away', () => {
@@ -156,6 +213,30 @@ describe('connectText', () => {
       'Prohlížeč nedovolil Invoo zapamatovat si Google Disk, proto se nepřipojil.',
     ],
     ['what the notice says already', ['unsettled', { link: problem('full'), place: 'drive', state: IDLE }], null],
+    [
+      'a question that waits for the answer before anything is saved there',
+      [
+        'unsettled',
+        {
+          link: {
+            kind: 'conflict',
+            name: 'x',
+            local: emptyAppData(),
+            file: emptyAppData(),
+            fileText: '',
+            foreign: false,
+          },
+          place: 'drive',
+          state: IDLE,
+        },
+      ],
+      'Google Disk je připojený. Ještě vyber, které faktury chceš nechat.',
+    ],
+    [
+      'something begun and not finished, which need not be a thing to save',
+      ['held', { link: { kind: 'off' }, place: null, state: IDLE }],
+      'Nejdřív dokonči nebo zruš, co máš rozdělané, a pak to zkus znovu.',
+    ],
     [
       'a sign-in begun elsewhere',
       ['unknown', { link: { kind: 'off' }, place: null, state: IDLE }],

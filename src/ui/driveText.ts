@@ -1,4 +1,6 @@
 import { formatCzechDate } from '../domain/dates';
+import { invoiceTotals } from '../domain/invoiceTotals';
+import { formatCzk } from '../domain/money';
 import type { AppData } from '../storage/appData';
 import type { ConnectOutcome, DriveConnectionState } from '../storage/driveConnection';
 import type { LinkedFileSnapshot, LinkState } from '../storage/linkedFileState';
@@ -6,7 +8,7 @@ import type { ChoiceOutcome, VersionSource } from '../storage/syncChoice';
 import { isBlank } from '../storage/syncDecision';
 import { lastVersionDiff } from '../storage/versionDiff';
 import { czechPlural, INVOICES } from './czechPlural';
-import { dayOf, someNumbers, timeOf } from './linkedFileText';
+import { dayOf, lastInvoice, someNumbers, timeOf } from './linkedFileText';
 
 // These texts are for people who never heard of synchronization, files or versions: they name only invoices, this
 // device and Google Drive.
@@ -21,7 +23,7 @@ export const DRIVE_NOT_DISCONNECTED =
   'Prohlížeč teď nedovolil odpojení dokončit. Na Google Disk už nic neposílám, zkus to prosím znovu.';
 export const DRIVE_DISCONNECTING = 'Odpojuju Google Disk…';
 export const NO_NEWER_VERSION = 'Novější Invoo se teď nepodařilo načíst. Zkus to za chvíli znovu.';
-export const SAVE_FIRST = 'Nejdřív ulož, co máš rozepsané, a pak to zkus znovu.';
+export const SAVE_FIRST = 'Nejdřív dokonči nebo zruš, co máš rozdělané, a pak to zkus znovu.';
 export const DRIVE_LOADED = 'Načetl jsem novější faktury z Google Disku.';
 export const DRIVE_FORGOTTEN = 'Prohlížeč zapomněl, kam se mají faktury ukládat. Připoj to prosím znovu.';
 
@@ -142,6 +144,8 @@ export function connectText(
       return 'Přihlášení ke Googlu se tady nedokončilo. Zkus to prosím znovu v tomhle okně.';
     case 'unsettled':
       if (view.place !== 'drive') return 'Prohlížeč nedovolil Invoo zapamatovat si Google Disk, proto se nepřipojil.';
+      // Nothing is saved there until the user answers: "connected" alone would read as done.
+      if (view.link.kind === 'conflict') return 'Google Disk je připojený. Ještě vyber, které faktury chceš nechat.';
       return isDriveNoticed(view) ? null : 'Google Disk je připojený. Faktury tam pošlu, jakmile to půjde.';
     case 'left':
     case 'otherAccount':
@@ -151,10 +155,29 @@ export function connectText(
 
 /** "3 faktury, poslední 2026-09-003 z 02. 09. 2026" */
 export function invoicesSummary({ invoices }: AppData): string {
-  const [first, ...rest] = invoices;
-  if (!first) return 'žádné faktury';
-  const last = rest.reduce((best, invoice) => (invoice.issueDate > best.issueDate ? invoice : best), first);
+  const last = lastInvoice(invoices);
+  if (!last) return 'žádné faktury';
   return `${czechPlural(invoices.length, INVOICES)}, poslední ${last.number} z ${formatCzechDate(last.issueDate)}`;
+}
+
+/**
+ * What tells the two sides apart where they hold an invoice under one number with another content, as "Faktura 003
+ * je tu pro Novák s.r.o. na 8 000,00 Kč. Liší se i 004, 005." for the side kept; empty when no invoice differs. Where
+ * the customer and the total are the same on both sides, the time it was saved is what is left to tell.
+ */
+export function changedOnSide(kept: VersionSource, local: AppData, onDrive: AppData): string {
+  const [number, ...others] = lastVersionDiff(local, onDrive).changedInvoices;
+  const id = local.invoices.find((invoice) => invoice.number === number)?.id;
+  const [here, there] = [local, onDrive].map(({ invoices }) => invoices.find((invoice) => invoice.id === id));
+  const [shown, other] = kept === 'browser' ? [here, there] : [there, here];
+  if (!shown || !other) return '';
+  const what = (invoice: typeof shown) =>
+    `pro ${invoice.customer.name.trim() || 'odběratele bez názvu'} na ${formatCzk(invoiceTotals(invoice).totalCents)}`;
+  // Invoices from before the time was kept have none.
+  const timed = what(shown) === what(other) && !Number.isNaN(Date.parse(shown.savedAt));
+  const saved = timed ? `, uložená ${dayOf(shown.savedAt)} v ${timeOf(shown.savedAt)}` : '';
+  const one = `Faktura ${shown.number} je tu ${what(shown)}${saved}.`;
+  return others.length > 0 ? `${one} Liší se i ${someNumbers(others)}.` : one;
 }
 
 /**

@@ -8,8 +8,8 @@ import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { useDocumentTitle } from '../useDocumentTitle';
 
-// `withDrive` is what the text says where Google Drive can be connected: it must stay true there as well.
-const FEATURES: { icon: ReactNode; title: string; text: string; withDrive?: string }[] = [
+// `withDrive` and `titleWithDrive` are said where Google Drive can be connected: the text must stay true there as well.
+const FEATURES: { icon: ReactNode; title: string; titleWithDrive?: string; text: string; withDrive?: string }[] = [
   {
     icon: <IconBolt />,
     title: 'Bez registrace',
@@ -23,6 +23,7 @@ const FEATURES: { icon: ReactNode; title: string; text: string; withDrive?: stri
   {
     icon: <IconShield />,
     title: 'Data jen u tebe',
+    titleWithDrive: 'Data u tebe',
     text: 'Faktury, odběratelé i tvoje údaje zůstávají v prohlížeči na tvém zařízení, případně v souboru, který si připojíš. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.',
     withDrive:
       'Faktury, odběratelé i tvoje údaje zůstávají v prohlížeči na tvém zařízení. Když si připojíš svůj Google Disk, ukládají se i tam a nikam jinam. Jen když si vyžádáš údaje z ARES, odešle se tam zadané IČO.',
@@ -94,8 +95,8 @@ export function Landing() {
         <div className="hero__text">
           <h1>Faktury pod dohledem.</h1>
           <p className="hero__lead">
-            Vystav fakturu s QR platbou za pár minut. Bez účtu a bez čekání. Faktury zůstávají v tvém prohlížeči a Invoo
-            pohlídá, co je po splatnosti.
+            Vystav fakturu s QR platbou za pár minut. Bez účtu a bez čekání. Faktury zůstávají{' '}
+            {offered ? 'u tebe' : 'v tvém prohlížeči'} a Invoo pohlídá, co je po splatnosti.
           </p>
           <div className="hero__actions">
             <a className="btn btn--primary btn--lg" href={toHash({ name: 'nova' })}>
@@ -128,7 +129,7 @@ export function Landing() {
           {FEATURES.map((feature) => (
             <div key={feature.title} className="feature">
               <span className="feature__icon">{feature.icon}</span>
-              <dt>{feature.title}</dt>
+              <dt>{(offered && feature.titleWithDrive) || feature.title}</dt>
               <dd>{(offered && feature.withDrive) || feature.text}</dd>
             </div>
           ))}

@@ -148,9 +148,29 @@ export function afterClearing(link: LinkState, storing: boolean, place: LinkPlac
   if (link.kind === 'saved') {
     return `Když smažeš data prohlížeče, zůstanou ${onDrive ? 'na Google Disku' : 'v připojeném souboru'}.`;
   }
-  return onDrive
-    ? 'Na Google Disk se teď neukládají. Když smažeš data prohlížeče, zmizí, co tam ještě není.'
-    : 'Když smažeš data prohlížeče, zmizí. Zálohuj si je do souboru.';
+  if (!onDrive) return 'Když smažeš data prohlížeče, zmizí. Zálohuj si je do souboru.';
+  return link.kind === 'saving'
+    ? 'Právě se ukládají na Google Disk.'
+    : 'Na Google Disk se teď neukládají. Když smažeš data prohlížeče, zmizí, co tam ještě není.';
+}
+
+/** Where an uploaded logo ends up; `drive`: Google Drive can be connected in this build. */
+export function logoStays(drive: boolean): string {
+  return drive
+    ? 'Zůstane v tomto prohlížeči, v záloze a tam, kam se ti faktury ukládají: v připojeném souboru nebo na tvém Google Disku.'
+    : 'Zůstane jen v tomto prohlížeči, v záloze a v připojeném souboru.';
+}
+
+/** The invoice issued last; of those issued on the same day the one with the highest number. */
+export function lastInvoice(invoices: AppData['invoices']): AppData['invoices'][number] | null {
+  const later = (a: AppData['invoices'][number], b: AppData['invoices'][number]) =>
+    a.issueDate === b.issueDate
+      ? a.number.localeCompare(b.number, 'cs', { numeric: true }) > 0
+      : a.issueDate > b.issueDate;
+  return invoices.reduce<AppData['invoices'][number] | null>(
+    (best, invoice) => (!best || later(invoice, best) ? invoice : best),
+    null,
+  );
 }
 
 /** "3 faktury, 2 odběratelé, 5 položek, dodavatel Ukázka s.r.o., poslední faktura 2026-09-003 z 02. 09. 2026" */
@@ -161,10 +181,7 @@ export function versionSummary(data: AppData): string {
     czechPlural(data.items.length, ITEMS),
     data.supplier === null ? 'bez údajů dodavatele' : `dodavatel ${data.supplier.party.name || 'bez názvu'}`,
   ];
-  const last = data.invoices.reduce<AppData['invoices'][number] | null>(
-    (best, invoice) => (!best || invoice.issueDate > best.issueDate ? invoice : best),
-    null,
-  );
+  const last = lastInvoice(data.invoices);
   if (last) parts.push(`poslední faktura ${last.number} z ${formatCzechDate(last.issueDate)}`);
   return parts.join(', ');
 }

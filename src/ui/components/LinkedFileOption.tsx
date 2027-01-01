@@ -1,18 +1,23 @@
+import { useState } from 'react';
 import { useLinkedFile } from '../linkedFileContext';
 import { LinkedFileCard } from './LinkedFileCard';
 import './drive.css';
 
 /**
  * The file on the disk in Settings. Where Google Drive can be connected it steps aside under "Další možnosti", shown
- * right away only while a file is linked or something about it is left to do.
+ * right away only while a file is linked or something about it is left to do. Once shown it stays so for the visit:
+ * folding under the button just pressed, as "Odpojit soubor", would take the card and the keyboard focus away.
  */
 export function LinkedFileOption() {
   const { support, sync, link, replaced, place, drive } = useLinkedFile();
+  const unused = link.kind === 'off' || (link.kind === 'starting' && link.name === null);
+  const due = place !== 'drive' && (!unused || replaced !== null);
+  const [shown, setShown] = useState(due);
+  if (due && !shown) setShown(true);
   const card = <LinkedFileCard support={support} sync={sync} link={link} replaced={replaced} place={place} />;
   if (!drive) return card;
-  const unused = link.kind === 'off' || (link.kind === 'starting' && link.name === null);
   return (
-    <details className="drive-more" open={place !== 'drive' && (!unused || replaced !== null)}>
+    <details className="drive-more" open={shown}>
       <summary>Další možnosti</summary>
       {card}
     </details>
