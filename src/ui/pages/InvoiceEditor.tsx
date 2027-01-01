@@ -9,6 +9,7 @@ import { invoiceTotals } from '../../domain/invoiceTotals';
 import { findInvoiceProblem, isCompleteSupplier, type InvoiceProblem } from '../../domain/invoiceValidation';
 import { LIMITS } from '../../domain/limits';
 import { logoUrl } from '../../domain/logos';
+import { nameKey } from '../../domain/nameKey';
 import { adoptSupplier, createBlankInvoice, newItem, refreshDraft } from '../../domain/newInvoice';
 import { byDescription, byName, saveProblem, zeroRateOrigin } from '../../domain/records';
 import { customersNamed, detailsOwner, noDetails, takenOver } from '../../domain/savedCustomer';
@@ -280,6 +281,15 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     ares.reset();
     setDraft((current) => ({ ...current, customer: { ...current.customer, ...changes } }));
   };
+  /** The name as the field was entered with, or as it was last left; null outside a visit of the field. */
+  const enteredName = useRef<string | null>(null);
+  /** True once for a name changed since then: passing through the field changes nothing. */
+  const nameChanged = () => {
+    const name = nameKey(customer.name);
+    if (enteredName.current === null || enteredName.current === name) return false;
+    enteredName.current = name;
+    return true;
+  };
   /** A saved customer named by hand brings their details once the name is left. */
   const takeOverSaved = () => {
     if (!takenOver(customer, customers)) return;
@@ -530,18 +540,23 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
               autoComplete="off"
               maxLength={LIMITS.text}
               value={customer.name}
-              onFocus={() => setBlank('customer')}
+              onFocus={() => {
+                enteredName.current ??= nameKey(customer.name);
+                setBlank('customer');
+              }}
               onChange={(event) => patchCustomer({ name: event.target.value })}
               onBlur={(event) => {
                 // A switch to another window blurs a field that stays the active one.
                 if (document.activeElement === event.target) return;
-                if (!afterPress(takeOverSaved)) takeOverSaved();
+                const changed = nameChanged();
+                enteredName.current = null;
+                if (changed && !afterPress(takeOverSaved)) takeOverSaved();
               }}
               onKeyDown={(event) => {
                 // Before Tab looks for its next stop: the details decide what the tray shows.
-                if (event.key === 'Tab') flushSync(takeOverSaved);
+                if (event.key === 'Tab' && nameChanged()) flushSync(takeOverSaved);
                 onEnter(event, () => {
-                  flushSync(takeOverSaved);
+                  if (nameChanged()) flushSync(takeOverSaved);
                   goOn('customer');
                 });
               }}

@@ -404,3 +404,48 @@ test('a price nobody wrote is still empty when the draft is opened in another ta
   await expect(editor.price(page)).toBeFocused();
   await expect(page.getByRole('alert')).toContainText('Oprav zvýrazněné číslo u položky.');
 });
+
+test('passing through the name of an issued invoice adds no address saved later', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  const invoice = async () => {
+    await editor.open(page);
+    await editor.customerName(page).fill('Jan Novák');
+    await editor.customerName(page).press('Tab');
+    await editor.price(page).fill('100');
+    await editor.description(page).fill('Montáž');
+  };
+  await invoice();
+  await saveInvoice(page);
+  await expect(detailPage.paper(page, '2026-09-001')).toBeVisible();
+  await invoice();
+  await editor.openCustomer(page);
+  await page.getByRole('button', { name: 'Upravit adresu a údaje' }).click();
+  await editor.street(page).fill('Testovací 5');
+  await saveInvoice(page);
+  await expect(detailPage.paper(page, '2026-09-002')).toContainText('Testovací 5');
+
+  await page.goto('./#upravit-2026-09-001');
+  await page.locator('.studio__paper .paper__parties > div').nth(1).click();
+  await expect(editor.customerName(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(paper(page)).toContainText('Jan Novák');
+  await expect(paper(page)).not.toContainText('Testovací 5');
+});
+
+test('passing through the name does not bring back an address cleared on purpose', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await invoiced(page, ZRNKO);
+  await editor.open(page);
+  await picked(page, ZRNKO.name).click();
+  await editor.openCustomer(page);
+  await page.getByRole('button', { name: 'Upravit adresu a údaje' }).click();
+  await editor.ico(page).fill('');
+  await editor.street(page).fill('');
+  await editor.customerName(page).click();
+  await page.keyboard.press('Tab');
+  await expect(editor.ico(page)).toBeFocused();
+  await expect(editor.street(page)).toHaveValue('');
+  await expect(paper(page)).not.toContainText(ZRNKO.street);
+});
