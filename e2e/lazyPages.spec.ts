@@ -43,3 +43,40 @@ test('the old page stays for slow code, then the next one says it is opening and
   await expect(heading(page)).toHaveText('Nastavení');
   await expect(heading(page)).toBeFocused();
 });
+
+test('a page fetched again by keyboard says so, says a second failure again and gets the focus', async ({ page }) => {
+  // With no storage a reload would lose the data, so the page is only fetched again.
+  await page.addInitScript(() => {
+    Storage.prototype.getItem = () => {
+      throw new Error('blocked');
+    };
+  });
+  let release = () => {};
+  const gate = () => new Promise<void>((resolve) => (release = resolve));
+  let held = Promise.resolve();
+  let lost = true;
+  await page.route(SETTINGS_CODE, async (route) => {
+    await held;
+    await (lost ? route.abort() : route.continue());
+  });
+  await page.goto('./#faktury');
+  await navLink(page, 'Nastavení').click();
+  const again = page.getByRole('button', { name: 'Zkusit znovu' });
+  const said = page.getByRole('alert').filter({ hasText: 'Stránku se nepodařilo načíst' });
+  await expect(said).toContainText('Zkus to znovu');
+  await page.waitForLoadState('networkidle');
+
+  held = gate();
+  await again.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Otevírám…' })).toBeVisible();
+  await expect(said).toHaveCount(0);
+  await expect(heading(page)).toBeFocused();
+  release();
+  await expect(said).toContainText('Zkus to znovu');
+
+  lost = false;
+  held = Promise.resolve();
+  await again.press('Enter');
+  await expect(page.getByLabel('IČO', { exact: true })).toBeVisible();
+  await expect(heading(page)).toBeFocused();
+});

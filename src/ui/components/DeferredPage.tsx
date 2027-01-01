@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { isStoring } from '../isStoring';
 import type { LazyPage } from '../lazyPage';
 import { useStore } from '../StoreProvider';
@@ -24,7 +24,7 @@ export function DeferredPage<T>({ page, title, children }: DeferredPageProps<T>)
   return module === null ? <PageWait title={title} failed={failed} retry={page.fetch} /> : children(module);
 }
 
-function PageWait({ title, failed, retry }: { title: string; failed: boolean; retry: () => unknown }) {
+function PageWait({ title, failed, retry }: { title: string; failed: boolean; retry: () => Promise<void> | null }) {
   // Loading the app anew costs nothing only while the data is in the browser.
   const stored = isStoring(useStore());
   const [late, setLate] = useState(false);
@@ -34,8 +34,11 @@ function PageWait({ title, failed, retry }: { title: string; failed: boolean; re
   }, []);
   useDocumentTitle(title);
   useTone('calm');
+  const [retrying, setRetrying] = useState(false);
+  const shown = useRef<HTMLHeadingElement>(null);
   // The focus put on this heading goes on to the heading of the page that replaces it.
   const heading = useCallback((element: HTMLHeadingElement) => {
+    shown.current = element;
     return () => {
       if (document.activeElement !== element) return;
       queueMicrotask(() => {
@@ -47,12 +50,19 @@ function PageWait({ title, failed, retry }: { title: string; failed: boolean; re
     };
   }, []);
 
+  // The button leaves at the press, so the focus goes to the heading; a second failure is rendered and said anew.
+  const again = () => {
+    shown.current?.focus();
+    setRetrying(true);
+    void retry()?.then(() => setRetrying(false));
+  };
+
   return (
     <div className="page container page-wait">
       <h1 ref={heading} tabIndex={-1}>
         {title}
       </h1>
-      {failed ? (
+      {failed && !retrying ? (
         <>
           <p role="alert">
             Stránku se nepodařilo načíst.{' '}
@@ -63,13 +73,13 @@ function PageWait({ title, failed, retry }: { title: string; failed: boolean; re
           <button
             type="button"
             className="btn btn--primary"
-            onClick={() => (stored ? window.location.reload() : void retry())}
+            onClick={() => (stored ? window.location.reload() : again())}
           >
             {stored ? 'Načíst znovu' : 'Zkusit znovu'}
           </button>
         </>
       ) : (
-        <p role="status">{late ? 'Otevírám…' : ''}</p>
+        <p role="status">{late || retrying ? 'Otevírám…' : ''}</p>
       )}
     </div>
   );
