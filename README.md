@@ -92,6 +92,16 @@ nemá server, faktury nikam neposílá a písma ani skripty nenačítá z cizíc
   označení počítá celou k jednomu datu; chybí v něm přijaté zálohy a příjmy, které v Invoo nefakturuješ. Počítá jednou
   sazbou z celého příjmu, nepočítá daň ani pojistné a není to daňová rada. Datum přijetí a paušál vycházejí z § 5
   odst. 1 a § 7 odst. 7 a 8 zákona č. 586/1992 Sb.
+- **DPH za měsíc nebo čtvrtletí** v přehledu faktur, jen pro plátce DPH: podle DUZP sečte základ a daň po sazbách z
+  faktur vystavených jako plátce, vypíše je a ukáže poslední skončený měsíc, po přepnutí poslední skončené čtvrtletí.
+  Přenesená daňová povinnost má vlastní řádek bez daně, oddělený od sazby 0 %. Zaokrouhlení faktury přenesené
+  z Fakturoidu do základu nepočítá a uvede ho zvlášť, stejně jako Export pro účetní. Faktury plátce bez DUZP nebo
+  s jiným IČO dodavatele vypíše zvlášť se součtem a nezapočítá, u vlastních faktur vystavených jako neplátce uvede jen
+  jejich počet podle data vystavení. Nemáš-li v Nastavení nic uloženého, vychází z údajů dodavatele na tvých fakturách a
+  upozorní na to. Nemá-li uložený dodavatel IČO, počítá faktury všech dodavatelů a upozorní na to. Přehled jde
+  vytisknout nebo uložit do PDF a stáhnout jako CSV. Chybí v něm přijaté faktury a odpočet, přijaté zálohy a co v Invoo
+  nefakturuješ; není to přiznání k DPH ani daňová rada. Faktury z Fakturoidu s odečtenou zálohou počítáme celé, DPH ze zálohy si ověř, ať ji nepřiznáš dvakrát. Po přepnutí na neplátce panel zmizí a poslední období jde dostat
+  přes Export pro účetní podle DUZP.
 
 ## Soukromí
 
@@ -277,11 +287,11 @@ v Excelu už nemusí jít přečíst. Soubor se čte jen v prohlížeči, nikam 
 - Faktura, jejíž číslo už v Invoo je, se nepřidá ani nepřepíše. Stejný soubor jde proto vybrat znovu.
   Má-li faktura se stejným číslem v Invoo jiného odběratele nebo jinou částku, náhled na to upozorní.
 - Uložení odběratelé zůstanou, jak jsou, doplní se jim jen chybějící adresa nebo DIČ. Noví se přidají do seznamu.
-- Přidané faktury najdeš v přehledu faktur a počítají se do statistik, přeskočené ne. Do obratu pro DPH a do příjmů pro
-  daňové přiznání se počítají jen faktury s tvým IČO; na ty s jiným IČO dodavatele náhled upozorní. Faktury, které už
+- Přidané faktury najdeš v přehledu faktur a počítají se do statistik, přeskočené ne. Do obratu pro DPH, do přehledu DPH a do příjmů
+  pro daňové přiznání se počítají jen faktury s tvým IČO; na ty s jiným IČO dodavatele náhled upozorní. Faktury, které už
   v Invoo máš, se importem nemění a počítají se jako dosud, s jednou výjimkou: nemáš-li v Nastavení uložené údaje, bere
-  Invoo za tvoje IČO z nejnovější faktury, a když je nejnovější faktura ze souboru a má jiné IČO, přestanou se do obratu
-  a příjmů počítat. Náhled na to upozorní; své údaje si proto v Nastavení ulož ještě před importem.
+  Invoo za tvoje IČO z nejnovější faktury, a když je nejnovější faktura ze souboru a má jiné IČO, přestanou se do obratu,
+  přehledu DPH a příjmů počítat. Náhled na to upozorní; své údaje si proto v Nastavení ulož ještě před importem.
 - Přidají se všechny faktury z náhledu, nebo žádná: když se do prohlížeče nevejdou, nic se nezmění.
 
 ## Vývoj
