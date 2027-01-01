@@ -30,10 +30,18 @@ export function withSentence(draft: Invoice, sentence: Sentence, customers: read
   const named = customersNamed(customers, name);
   const saved = named.find(hasDetails) ?? named[0];
   const [first, ...rest] = draft.items;
-  const description = sentence.description.trim();
+  // The sentence says one thing at one price: a quantity or a discount left in the row would change what it says.
+  const said = first && {
+    ...first,
+    quantity: '1',
+    description: sentence.description.trim(),
+    unitPriceCents: sentence.unitPriceCents,
+  };
+  delete said?.discount;
+  delete said?.legacyLineCents;
   return {
     ...draft,
     customer: name === '' ? draft.customer : saved ? { ...saved } : { ...emptyParty(), name },
-    items: first ? [{ ...first, description, unitPriceCents: sentence.unitPriceCents }, ...rest] : draft.items,
+    items: said ? [said, ...rest] : draft.items,
   };
 }

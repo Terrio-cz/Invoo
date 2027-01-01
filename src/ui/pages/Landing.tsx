@@ -174,9 +174,10 @@ export function Landing() {
     event.preventDefault();
     start();
   };
-  // The closing call leads to the same place; a written sentence goes there through the form.
+  // The closing call leads to the same place through the form, which also keeps a price it cannot read.
   const startFromBelow = (event: MouseEvent) => {
-    if (!typed) return;
+    // A click that opens another tab or window is the browser's.
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     start();
   };

@@ -28,6 +28,10 @@ describe('tabTarget', () => {
   const city = { id: 'c-city' };
   const tray = [ico, city];
 
+  it('leaves Tab to the browser where the tray belongs to no field', () => {
+    expect(tabTarget(null, city, tray, sentence, false)).toBeUndefined();
+  });
+
   it.each([
     ['from the field into its tray', name, false, ico],
     ['from the tray back to its field', ico, true, name],

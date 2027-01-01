@@ -55,6 +55,15 @@ describe('withSentence', () => {
     expect(written.customer).toEqual(saved);
   });
 
+  it('starts the item of the sentence afresh: a quantity and a discount left in it do not apply', () => {
+    const draft = untouched();
+    const left = { ...draft.items[0]!, quantity: '10', discount: { kind: 'percent' as const, basisPoints: 1000 } };
+    const written = withSentence({ ...draft, items: [left] }, SENTENCE, []);
+    expect(written.items).toEqual([
+      { id: 'row', description: 'Návrh nabídky', quantity: '1', unit: 'ks', unitPriceCents: 850_000, vatRate: 21 },
+    ]);
+  });
+
   it('prefers the saved customer of that name that has details', () => {
     const empty: Party = { ...emptyParty(), name: 'Zrnko' };
     const full: Party = { ...empty, street: 'Kávová 3', ico: '90000005' };

@@ -348,3 +348,35 @@ test('a cleared price of a described item is still empty after a reload of the d
   await expect(editor.description(page)).toHaveValue('Vývoj');
   await expect(editor.price(page)).toHaveValue('');
 });
+
+for (const vatPayer of [false, true]) {
+  test(`the due date lights its own cell of the paper, VAT payer ${vatPayer}`, async ({ page }) => {
+    await page.goto('./');
+    await saveSupplier(page, vatPayer ? { dic: 'CZ90000005' } : {});
+    await editor.open(page);
+    await editor.openDue(page);
+    const lit = () =>
+      page
+        .locator('.paper__meta > div')
+        .evaluateAll((cells) =>
+          cells
+            .filter((cell) => getComputedStyle(cell).backgroundColor === 'rgb(255, 240, 232)')
+            .map((cell) => cell.textContent),
+        );
+    await expect.poll(lit).toEqual([expect.stringContaining('Splatnost')]);
+  });
+}
+
+test('Tab from "Přidat položku" of a whole sentence goes on down the page', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '100' }]);
+  await editor.description(page).press('Enter');
+  await page.getByRole('button', { name: 'Dál' }).click();
+  await expect(editor.save(page)).toBeFocused();
+  await editor.addItem(page).focus();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByText('Číslo, datum, poznámka a další', { exact: true }).locator('xpath=ancestor::summary'),
+  ).toBeFocused();
+});

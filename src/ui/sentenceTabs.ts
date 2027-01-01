@@ -36,6 +36,8 @@ export function tabTarget<T extends { id: string }>(
   sentence: readonly T[],
   back: boolean,
 ): T | undefined {
+  // A tray that belongs to no field stands in the order of the page.
+  if (anchor === null) return undefined;
   if (target.id === anchor && !back) return tray[0];
   if (target === tray[0] && back) return sentence.find((element) => element.id === anchor);
   if (target === tray.at(-1) && !back) return sentence[sentence.findIndex((element) => element.id === anchor) + 1];

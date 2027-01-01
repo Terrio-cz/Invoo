@@ -269,7 +269,8 @@ html:has(.savebar) {
 
 .studio__paper[data-part='customer'] .paper__parties > div:last-child,
 .studio__paper[data-part='items'] .paper__items,
-.studio__paper[data-part='due'] .paper__meta > div:nth-child(2) {
+.studio__paper[data-part='due'] .paper__meta:not(.paper__meta--payer) > div:nth-child(2),
+.studio__paper[data-part='due'] .paper__meta--payer > div:nth-child(3) {
   background-color: #fff0e8;
   box-shadow: 0 0 0 0.7em #fff0e8;
 }

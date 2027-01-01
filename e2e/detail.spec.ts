@@ -207,7 +207,7 @@ test.describe('when the ISDOC writer does not load', () => {
       invoice.sentAt = '2026-09-02';
     });
     await page.getByRole('button', { name: 'Stáhnout ISDOC' }).click();
-    await expect(page.getByRole('alert')).toContainText('Soubor se nepodařilo vytvořit.');
+    await expect(page.getByRole('alert')).toHaveText('Soubor se nepodařilo vytvořit. Obnov stránku a zkus to znovu.');
   });
 });
 

@@ -126,6 +126,15 @@ test('a price that cannot be read keeps the user at its field', async ({ page })
   expect(new URL(page.url()).hash).toBe('');
 });
 
+test('a price that cannot be read keeps the user at its field also from the closing button', async ({ page }) => {
+  await page.goto('./');
+  await hero.price(page).fill('tisíc');
+  await page.getByRole('link', { name: 'Vystavit fakturu' }).click();
+  await expect(hero.price(page)).toBeFocused();
+  await expect(hero.price(page)).toHaveValue('tisíc');
+  expect(new URL(page.url()).hash).toBe('');
+});
+
 test('a VAT payer is told that the price is without VAT', async ({ page }) => {
   await page.goto('./');
   await saveSupplier(page, { dic: 'CZ90000005' });

@@ -37,9 +37,14 @@ export function IsdocDownload({ invoice }: { invoice: Invoice }) {
       setLast({ invoice, problem: found });
       return;
     }
+    // The writer of the file is loaded with the first download, not with the app.
+    const writer = await import('../../domain/isdoc').catch(() => null);
+    if (!writer) {
+      setLast({ invoice, problem: { message: 'Soubor se nepodařilo vytvořit. Obnov stránku a zkus to znovu.' } });
+      return;
+    }
     try {
-      // The writer of the file is loaded with the first download, not with the app.
-      const { isdocFileName, isdocUuid, isdocXml } = await import('../../domain/isdoc');
+      const { isdocFileName, isdocUuid, isdocXml } = writer;
       const name = isdocFileName(invoice.number);
       downloadText(isdocXml(invoice, await isdocUuid(invoice)), name, 'application/xml;charset=utf-8');
       setLast({ invoice, remarks: isdocRemarks(invoice) });
