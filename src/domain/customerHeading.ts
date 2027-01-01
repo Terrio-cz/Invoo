@@ -6,6 +6,12 @@ type Rows = readonly (readonly string[])[];
 
 const MAX_TITLE_ROWS = 9;
 
+/** A number, at most three letters before it: "90000005", "110 00", "K1", "CZ90000005". No "Praha 1", no e-mail. */
+const CODE = /^\p{L}{0,3}[\s./+-]*\d[\d\s./+-]*$/u;
+
+/** Cleaning every cell of a large sheet takes seconds, and a code mostly needs none. */
+const isCode = (cell: string) => CODE.test(cell.trim()) || CODE.test(cellText(cell));
+
 /** A PSČ, an IČO or a phone number: no heading has one. */
 const hasLongNumber = (text: string) => /\d{5}/.test(text.replace(/\s/g, ''));
 
@@ -16,11 +22,22 @@ function isSureHeading(row: readonly string[]): boolean {
   return !row.some((cell, index) => !words[index] && hasLongNumber(cellText(cell)));
 }
 
-/** Differs from the rows below in every way a heading does: words in all the columns with data, digits only below. */
-function differsFromData(first: readonly string[], cells: readonly string[], below: Rows): boolean {
+/**
+ * Words without a digit, in every column with data, one of them above codes alone. Words above words may as well be a
+ * customer above customers: "Jan Vzorný;Brno" above "Petr Zkušební;Praha 1".
+ */
+function standsAboveCodes(cells: readonly string[], below: Rows): boolean {
   if (cells.filter((cell) => cell !== '').length < 2 || cells.some((cell) => /\d/.test(cell))) return false;
-  if (below.some((row) => row.some((cell, index) => !isFilled(first[index] ?? '') && isFilled(cell)))) return false;
-  return below.some((row) => row.some((cell) => /\d/.test(cell)));
+  const onlyCodes: (boolean | undefined)[] = [];
+  for (const row of below) {
+    for (let index = 0; index < row.length; index += 1) {
+      const cell = row[index] ?? '';
+      if (!isFilled(cell)) continue;
+      if ((cells[index] ?? '') === '') return false;
+      if (onlyCodes[index] !== false) onlyCodes[index] = isCode(cell);
+    }
+  }
+  return onlyCodes.includes(true);
 }
 
 /** A list of names alone; "Ukázka, s.r.o." without quotes is still one name. */
@@ -33,7 +50,7 @@ function isLikelyHeading(rows: Rows): boolean {
   const first = rows[0] ?? [];
   const cells = first.map(cellText);
   if (cells.some((cell) => isLegalForm(cell) || endsWithLegalForm(cell))) return false;
-  if (differsFromData(first, cells, rows.slice(1))) return true;
+  if (standsAboveCodes(cells, rows.slice(1))) return true;
   const known = first.map(headingKey).filter((key) => columnWord(key) !== undefined);
   if (known.length === 0) return false;
   if (known.some((key) => !isKindWord(key)) && !cells.some(hasLongNumber)) return true;

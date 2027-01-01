@@ -92,6 +92,17 @@ describe('recogniseCustomerColumns', () => {
     ]);
   });
 
+  it('takes unknown words for a heading above a column of codes with a gap', () => {
+    const table = recogniseCustomerColumns([
+      ['Partnerka', 'Kód', 'Obec'],
+      ['Ukázka s.r.o.', 'CZ90000005', 'Praha 1'],
+      ['Jan Vzorný', '', 'Brno'],
+      ['Zkouška a.s.', '900 000 13', 'Lhota'],
+    ]);
+    expect(table.hasHeading).toBe(true);
+    expect([...table.found]).toEqual([['city', 2]]);
+  });
+
   it('finds the heading below an empty table row', () => {
     const table = recogniseCustomerColumns([
       ['', ''],
@@ -136,6 +147,34 @@ describe('recogniseCustomerColumns', () => {
       [
         ['Partner', 'Obec', '900 000 05'],
         ['Zkouška a.s.', 'Praha', '90000013'],
+      ],
+    ],
+    [
+      'no digit above a town with a number',
+      [
+        ['Jan Vzorný', 'Brno'],
+        ['Petr Zkušební', 'Praha 1'],
+      ],
+    ],
+    [
+      'no digit above a street with a number',
+      [
+        ['Jan Vzorný', 'Vymyšlená', 'Lhota'],
+        ['Petr Zkušební', 'Ukázková 5', 'Brno'],
+      ],
+    ],
+    [
+      'the name Partner above a town with a number',
+      [
+        ['Partner', 'Brno'],
+        ['Zkouška', 'Praha 1'],
+      ],
+    ],
+    [
+      'the kind Obec in a list without digits',
+      [
+        ['Lhota', 'Obec', 'Lhota'],
+        ['Jan Vzorný', 'Osoba', 'Brno'],
       ],
     ],
   ])('keeps a first customer with %s', (_, rows) => {

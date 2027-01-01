@@ -1,83 +1,122 @@
 import { isFilled } from './csvCell';
-import { columnWord } from './customerWords';
+import { columnWord, headingKey } from './customerWords';
 import { isLegalForm } from './legalForm';
 
 type Row = readonly string[];
 
-const LEGAL_FORM_HEADINGS = new Set(['pravni forma', 'legal form']);
+/**
+ * What a legal form alone in a cell of a column is: `own` in a column of legal forms, `name` where it can only be the
+ * end of the name before it.
+ */
+type FormPlace = 'own' | 'name' | undefined;
+
+const LEGAL_FORM_HEADINGS = new Set(['pravni forma', 'forma', 'legal form']);
 
 const joined = (name: string, form: string) => `${name.trim()}, ${form.trim()}`;
 
 const shortest = (rows: readonly Row[]) => rows.reduce((least, row) => Math.min(least, row.length), Infinity);
 
+/** What stood behind an unquoted comma: the " Jan" of "Vzorný, Jan". */
+const startsWithSpace = (cell: string) => cell.startsWith(' ') && isFilled(cell);
+
 /**
- * Puts "Ukázka", "s.r.o." together and moves the rest to the left, until the row has the right length. In a column of
- * legal forms only the first of two forms in a row belongs to the name.
+ * Puts "Ukázka", "s.r.o." together and moves the rest to the left: in a row longer than `length` until it fits, and in
+ * any row where the form stands in a `name` place. In a column of legal forms only the first of two forms in a row
+ * belongs to the name.
  */
-function shifted(row: Row, length: number, isFormColumn: (index: number) => boolean): Row {
+function withWholeNames(row: Row, length: number, places: readonly FormPlace[]): Row {
+  if (row.length <= length && !places.includes('name')) return row;
   const cells = [...row];
   let index = 1;
-  while (index < cells.length && cells.length > length) {
+  while (index < cells.length) {
     const name = cells[index - 1] ?? '';
     const form = cells[index] ?? '';
-    const ownCell = isFormColumn(index) && !isLegalForm(cells[index + 1] ?? '');
-    if (isLegalForm(form) && isFilled(name) && !ownCell) cells.splice(index - 1, 2, joined(name, form));
+    const place = places[index];
+    const ownCell = place === 'own' && !isLegalForm(cells[index + 1] ?? '');
+    const belongsToName = place === 'name' || (cells.length > length && !ownCell);
+    if (belongsToName && isLegalForm(form) && isFilled(name)) cells.splice(index - 1, 2, joined(name, form));
     else index += 1;
   }
   return cells;
 }
 
 /**
- * Repairs the rows a name with an unquoted comma made longer than the heading. What is still longer afterwards has
- * shifted values. Blank cells that every row has behind the heading mean nothing and are left out.
+ * Leaves out the blank cells every row has behind the heading, they mean nothing. Not where a cell starts with a space
+ * and no heading does: a comma cut a name there, so the blank cell may be the last column and the rows have shifted.
  */
-export function rowsUnderHeading(rows: readonly Row[], headingKeys: readonly string[]): readonly Row[] {
-  const width = headingKeys.length;
-  if (rows.every((row) => row.length <= width)) return rows;
-  if (width === 1)
-    return rows.map((row) => [
-      row
-        .filter(isFilled)
-        .map((cell) => cell.trim())
-        .join(', '),
-    ]);
-
-  const formColumns = headingKeys.map(
-    (key, index) =>
-      LEGAL_FORM_HEADINGS.has(key) ||
-      (!columnWord(key) && rows.some((row) => row.length <= width && isLegalForm(row[index] ?? ''))),
-  );
-  const repaired = rows.map((row) => shifted(row, width, (index) => formColumns[index] ?? false));
-  const extra = shortest(repaired) - width;
-  if (extra <= 0 || repaired.some((row) => row.slice(-extra).some(isFilled))) return repaired;
-  return repaired.map((row) => row.slice(0, -extra));
+function withoutSpareCells(rows: readonly Row[], heading: Row): readonly Row[] {
+  const extra = shortest(rows) - heading.length;
+  if (extra <= 0 || rows.some((row) => row.slice(-extra).some(isFilled))) return rows;
+  if (!heading.some(startsWithSpace) && rows.some((row) => row.some(startsWithSpace))) return rows;
+  return rows.map((row) => row.slice(0, -extra));
 }
 
-/** The columns with legal forms and blanks only. */
-function formColumnsOf(rows: readonly Row[]): number[] {
+/**
+ * Repairs the names an unquoted comma cut in two. A row that is longer than the heading afterwards has shifted values.
+ */
+export function rowsUnderHeading(rows: readonly Row[], heading: Row): readonly Row[] {
+  const width = heading.length;
+  if (width === 1) {
+    return rows.map((row) => {
+      if (row.length <= 1) return row;
+      const parts = row.filter(isFilled).map((cell) => cell.trim());
+      return [parts.join(', ')];
+    });
+  }
+
+  const kept = withoutSpareCells(rows, heading);
+  const someTooLong = kept.some((row) => row.length > width);
+  const keys = heading.map(headingKey);
+  const places = keys.map((key, index): FormPlace => {
+    if (LEGAL_FORM_HEADINGS.has(key)) return 'own';
+    // Right behind the name it is the rest of the name: no town, street, PSČ, IČO or DIČ is a legal form.
+    if (columnWord(key)) return columnWord(keys[index - 1] ?? '')?.role === 'name' ? 'name' : undefined;
+    const holdsForms = someTooLong && kept.some((row) => row.length <= width && isLegalForm(row[index] ?? ''));
+    return holdsForms ? 'own' : undefined;
+  });
+  return withoutSpareCells(
+    kept.map((row) => withWholeNames(row, width, places)),
+    heading,
+  );
+}
+
+/**
+ * The columns with legal forms and blanks only, neighbours together: "s.r.o.", "v likvidaci" are two cells. A column
+ * the shortest row does not reach is none, only the rest of some names.
+ */
+function formColumnsOf(rows: readonly Row[]): number[][] {
   const onlyForms: (boolean | undefined)[] = [];
   for (const row of rows) {
     row.forEach((cell, index) => {
       if (onlyForms[index] !== false && isFilled(cell)) onlyForms[index] = isLegalForm(cell);
     });
   }
-  return [...onlyForms.entries()].flatMap(([index, only]) => (only && index > 0 ? [index] : []));
+  const groups: number[][] = [];
+  onlyForms.slice(0, shortest(rows)).forEach((only, index) => {
+    if (!only || index === 0) return;
+    if (onlyForms[index - 1] && index > 1) groups[groups.length - 1]?.push(index);
+    else groups.push([index]);
+  });
+  return groups;
 }
 
 /**
- * Repairs names with an unquoted comma where no heading tells the number of columns. A column of legal forms goes into
- * the one before it and stays blank, so nothing shifts; elsewhere the shortest row tells which rows are too long.
+ * Repairs names with an unquoted comma where no heading tells the number of columns. Columns of legal forms go into
+ * the one before them and stay blank, so nothing shifts; elsewhere the shortest row tells which rows are too long.
  */
 export function rowsWithoutHeading(rows: readonly Row[]): readonly Row[] {
   const formColumns = formColumnsOf(rows);
   const length = shortest(rows);
   return rows.map((row) => {
     const cells = [...row];
-    for (const index of formColumns) {
-      const name = cells[index - 1] ?? '';
-      const form = cells[index] ?? '';
-      if (isFilled(name) && isFilled(form)) cells.splice(index - 1, 2, joined(name, form), '');
+    for (const columns of formColumns) {
+      const [first = 0] = columns;
+      const name = cells[first - 1] ?? '';
+      const forms = columns.map((index) => cells[index] ?? '').filter(isFilled);
+      if (!isFilled(name) || forms.length === 0) continue;
+      cells[first - 1] = [name, ...forms].map((part) => part.trim()).join(', ');
+      cells.fill('', first, first + columns.length);
     }
-    return shifted(cells, length, () => false);
+    return withWholeNames(cells, length, []);
   });
 }

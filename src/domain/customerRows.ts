@@ -1,7 +1,7 @@
 import { cellText, isFilled } from './csvCell';
 import { splitAddress, withHouseNumber } from './customerAddress';
 import type { ChosenColumns, CustomerField, CustomerTable } from './customerColumns';
-import { importedDic, importedIco, type IdRemark } from './importedIds';
+import { importedDic, importedIco, type IdRemark, type ImportedId } from './importedIds';
 import type { Party } from './invoice';
 import { LIMITS } from './limits';
 
@@ -24,6 +24,8 @@ const ICO_REMARKS: Record<IdRemark, RowRemark> = {
   invalid: 'icoInvalid',
 };
 
+const NO_DIC: ImportedId = { value: '', remark: null };
+
 // Enough to find the row by.
 const LABEL_CELLS = 4;
 
@@ -34,6 +36,7 @@ const filledTexts = (cells: readonly string[]) => cells.filter(isFilled).slice(0
 /** The customers of the table, and the rows that hold none. A chosen column wins over a recognised one. */
 export function readCustomers(table: CustomerTable, chosen: ChosenColumns): ReadCustomers {
   const nameColumns = chosen.name === undefined ? table.nameColumns : [[chosen.name]];
+  const dicColumns = chosen.dic === undefined ? table.dicColumns : [chosen.dic];
 
   const customers: ReadCustomer[] = [];
   const skipped = table.aboveHeading.map((label): ReadCustomers['skipped'][number] => ({
@@ -64,15 +67,17 @@ export function readCustomers(table: CustomerTable, chosen: ChosenColumns): Read
     }
     const written = { street: read('street'), city: read('city'), zip: read('zip') };
     const houseNumber = at(table.houseNumber);
-    const [icoText, dicText] = [read('ico'), read('dic')];
-    if (tooLong([name, ...Object.values(written), houseNumber, icoText, dicText])) {
+    const icoText = read('ico');
+    const dicTexts = dicColumns.map(at);
+    if (tooLong([name, ...Object.values(written), houseNumber, icoText, ...dicTexts])) {
       skip('tooLong');
       continue;
     }
 
     const address = splitAddress(written);
     const ico = importedIco(icoText);
-    const dic = importedDic(dicText, ico.value);
+    // Not the first text: "-" in the IČ DPH of a customer who pays no VAT must not hide their DIČ.
+    const dic = dicTexts.map((text) => importedDic(text, ico.value)).find(({ value }) => value !== '') ?? NO_DIC;
     const street = withHouseNumber(address.street, houseNumber);
     const party: Party = { ...address, name, street, ico: ico.value, dic: dic.value };
     if (tooLong(Object.values(party))) {

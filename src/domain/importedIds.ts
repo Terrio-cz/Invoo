@@ -11,9 +11,10 @@ export interface ImportedId {
 const BLANK: ImportedId = { value: '', remark: null };
 const UNREADABLE: ImportedId = { value: '', remark: 'unreadable' };
 
-// VAT numbers of the EU, Northern Ireland, Great Britain, Switzerland and Norway. Greece is EL.
+// VAT numbers of the EU, Northern Ireland, Great Britain, Switzerland and Norway. Greece is EL. A digit comes at most
+// two characters behind the country ("ATU1", "CHE-1", "FRXX1"), which "PLATCE 2024" does not have.
 const FOREIGN_DIC =
-  /^(?:AT|BE|BG|CH|CY|DE|DK|EE|EL|ES|FI|FR|GB|HR|HU|IE|IT|LT|LU|LV|MT|NL|NO|PL|PT|RO|SE|SI|SK|XI)[\dA-Z.+*-]+$/;
+  /^(?:AT|BE|BG|CH|CY|DE|DK|EE|EL|ES|FI|FR|GB|HR|HU|IE|IT|LT|LU|LV|MT|NL|NO|PL|PT|RO|SE|SI|SK|XI)(?=[A-Z-]{0,2}\d)[\dA-Z.+*-]+$/;
 
 /**
  * The clean text of an IČO cell as a spreadsheet may have left it: without leading zeros, as a decimal, in scientific

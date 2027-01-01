@@ -24,6 +24,8 @@ export interface CustomerTable {
   columns: CustomerColumn[];
   /** In order of preference, the first one filled in names the customer; a first name and a surname are one entry. */
   nameColumns: number[][];
+  /** In order of preference, the first one filled in is the DIČ: a Slovak list has an IČ DPH and a DIČ. */
+  dicColumns: number[];
   houseNumber: number | null;
   found: ReadonlyMap<CustomerField, number>;
   missing: CustomerField[];
@@ -49,16 +51,16 @@ function firstValues(rows: CustomerTable['body']): string[] {
   return Array.from(values, (value) => value ?? '');
 }
 
-/** The best column of each role: the preferred word, then the leftmost column. */
-function bestColumns(keys: readonly string[]): Map<ColumnRole, number> {
-  const best = new Map<ColumnRole, { index: number; rank: number }>();
-  keys.forEach((key, index) => {
+/** The columns of each role: the preferred word first, then from the left. */
+function columnsByRole(keys: readonly string[]): Map<ColumnRole, number[]> {
+  const known = keys.flatMap((key, index) => {
     const word = columnWord(key);
-    if (!word) return;
-    const current = best.get(word.role);
-    if (!current || word.rank < current.rank) best.set(word.role, { index, rank: word.rank });
+    return word ? [{ ...word, index }] : [];
   });
-  return new Map([...best].map(([role, { index }]) => [role, index]));
+  known.sort((one, other) => one.rank - other.rank || one.index - other.index);
+  const columns = new Map<ColumnRole, number[]>();
+  for (const { role, index } of known) columns.set(role, [...(columns.get(role) ?? []), index]);
+  return columns;
 }
 
 /**
@@ -77,37 +79,41 @@ export function recogniseCustomerColumns(table: readonly (readonly string[])[], 
   }
 
   const hasHeading = headingRow !== null;
-  const body = hasHeading ? rowsUnderHeading(rows.slice(headingRow + 1), keys) : rowsWithoutHeading(rows);
+  const headingCells = hasHeading ? (rows[headingRow] ?? []) : [];
+  const body = hasHeading ? rowsUnderHeading(rows.slice(headingRow + 1), headingCells) : rowsWithoutHeading(rows);
   const values = firstValues(body);
   if (!values.some((value) => value !== '')) {
     throw new Error('V souboru není žádný odběratel. Zkontroluj, že vybíráš správný soubor.');
   }
 
-  const names = hasHeading ? (rows[headingRow] ?? []) : values.map(() => '');
+  const names = hasHeading ? headingCells : values.map(() => '');
   const columns = names.map((name, index) => ({
     index,
     heading: cutText(cellText(name), SHOWN_TEXT),
     sample: cutText(values[index] ?? '', SHOWN_TEXT),
   }));
 
-  const best = bestColumns(hasHeading ? keys : []);
-  const entry = (...roles: ColumnRole[]) => roles.flatMap((role) => best.get(role) ?? []);
+  const byRole = columnsByRole(hasHeading ? keys : []);
+  const best = (role: ColumnRole) => byRole.get(role)?.[0];
+  const entry = (...roles: ColumnRole[]) => roles.flatMap((role) => best(role) ?? []);
   const nameColumns = [entry('name'), entry('person'), entry('firstName', 'surname')].filter(
     ({ length }) => length > 0,
   );
+  const dicColumns = byRole.get('dic') ?? [];
   const found = new Map<CustomerField, number>();
   for (const field of FIELDS) {
-    const index = field === 'name' ? nameColumns[0]?.[0] : best.get(field);
+    const index = field === 'name' ? nameColumns[0]?.[0] : best(field);
     if (index !== undefined) found.set(field, index);
   }
-  const used = new Set(best.values());
+  const used = new Set([...byRole].flatMap(([role, indexes]) => (role === 'dic' ? indexes : indexes.slice(0, 1))));
 
   return {
     hasHeading,
     aboveHeading: rows.slice(0, headingRow ?? 0).map((row) => cellText(row.find(isFilled) ?? '')),
     columns,
     nameColumns,
-    houseNumber: best.get('houseNumber') ?? null,
+    dicColumns,
+    houseNumber: best('houseNumber') ?? null,
     found,
     missing: FIELDS.filter((field) => !found.has(field)),
     unused: columns.filter((column) => !used.has(column.index) && (column.heading !== '' || column.sample !== '')),

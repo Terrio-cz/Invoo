@@ -113,6 +113,27 @@ describe('readCustomers', () => {
     ]);
   });
 
+  it('skips rows whose blank last cell would hide a name cut by a comma in every row', () => {
+    const { customers, skipped } = read(
+      ['Název', 'Město', 'Poznámka'],
+      ['Vzorný', ' Jan', 'Praha', ''],
+      ['Vzorná', ' Jana', 'Brno', ''],
+    );
+    expect(customers).toEqual([]);
+    expect(skipped).toEqual([
+      { reason: 'broken', label: 'Vzorný' },
+      { reason: 'broken', label: 'Vzorná' },
+    ]);
+  });
+
+  it('accepts blank cells behind the heading in a file with a space behind every comma', () => {
+    const rows = parties(['Název', ' Město'], ['Ukázka', ' Praha', ''], ['Vzor', ' Brno', '']);
+    expect(rows.map(({ name, city }) => [name, city])).toEqual([
+      ['Ukázka', 'Praha'],
+      ['Vzor', 'Brno'],
+    ]);
+  });
+
   it('puts a name with an unquoted comma together in a list of names alone', () => {
     expect(parties(['Název'], ['Ukázka', ' s.r.o.'])[0]?.name).toBe('Ukázka, s.r.o.');
   });
@@ -153,6 +174,26 @@ describe('readCustomers', () => {
       ['icoUnreadable'],
       ['icoInvalid', 'dicInvalid'],
     ]);
+  });
+
+  it.each([
+    ['the DIČ of a customer with a blank IČ DPH', ['Ukázka', '90000005', 'CZ90000005', ''], 'CZ90000005'],
+    [
+      'the IČ DPH with its country before the DIČ',
+      ['Ukážka', '90000005', '2020202020', 'SK2020202020'],
+      'SK2020202020',
+    ],
+    ['the DIČ of a customer whose IČ DPH is a dash', ['Ukázka', '90000005', 'CZ90000005', '-'], 'CZ90000005'],
+  ])('takes %s', (_, row, dic) => {
+    expect(parties(['Název', 'IČO', 'DIČ', 'IČ DPH'], row)[0]?.dic).toBe(dic);
+  });
+
+  it('reads the DIČ column the user picked, not the preferred one', () => {
+    const table = recogniseCustomerColumns([
+      ['Název', 'DIČ', 'IČ DPH'],
+      ['Ukázka', 'CZ90000005', 'SK2020202020'],
+    ]);
+    expect(readCustomers(table, { dic: 1 }).customers[0]?.party.dic).toBe('CZ90000005');
   });
 
   it('reads the columns the user picked, also instead of a recognised one', () => {

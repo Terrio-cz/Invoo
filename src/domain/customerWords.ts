@@ -131,9 +131,10 @@ const COLUMN_WORDS = new Map<string, ColumnWord>(
   ),
 );
 
-// Words a customer may be called or a column of kinds may hold ("Odběratel", "Dodavatel").
+// Words a customer may be called or a column of kinds may hold ("Odběratel", "Dodavatel", "Obec").
 const KIND_WORDS = new Set([
   'firma',
+  'obec',
   'spolecnost',
   'odberatel',
   'zakaznik',
