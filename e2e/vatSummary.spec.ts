@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import type { Locator, Page } from '@playwright/test';
 import { blobTypes, recordBlobTypes } from './blobTypes';
+import { emptyAppData } from '../src/storage/appData';
+import { DATA_KEY } from '../src/storage/appDataStorage';
+import { fixtureInvoice, fixtureItem, fixtureProfile } from '../src/test/invoiceFixture';
 import { restoreBackup } from './forms';
 import { largestBackup } from './largestBackup';
 import { expectOneA4Page, pdfPages } from './pdf';
@@ -276,4 +279,31 @@ test.describe('when the summary does not load', () => {
     await panel.locator('summary').click();
     await expect(panel.getByRole('alert')).toContainText('Přehled se nepodařilo načíst.');
   });
+});
+
+test('the turnover gauge over the immediate limit has the colour of being over, not the one of below', async ({
+  page,
+}) => {
+  const colourAt = async (cents: number, state: string) => {
+    const data = {
+      ...emptyAppData(),
+      supplier: fixtureProfile(),
+      invoices: [fixtureInvoice({ items: [fixtureItem('Vývoj', '1', cents)] })],
+    };
+    await page.goto('./');
+    await page.evaluate(([key, stored]) => localStorage.setItem(key, stored), [
+      DATA_KEY,
+      JSON.stringify(data),
+    ] as const);
+    await page.goto('./#faktury');
+    await page.reload();
+    const bar = page.locator('.gauge i');
+    await expect(bar).toHaveAttribute('data-state', state);
+    return bar.evaluate((node) => getComputedStyle(node).backgroundColor);
+  };
+  const below = await colourAt(100_000_000, 'below');
+  const over = await colourAt(210_000_000, 'over');
+  const immediate = await colourAt(260_000_000, 'overImmediate');
+  expect(immediate).not.toBe(below);
+  expect(immediate).toBe(over);
 });

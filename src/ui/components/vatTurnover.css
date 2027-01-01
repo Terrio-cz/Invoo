@@ -29,7 +29,7 @@
 }
 
 .gauge i[data-state='over'],
-.gauge i[data-state='immediate'] {
+.gauge i[data-state='overImmediate'] {
   background: var(--late);
 }
 
