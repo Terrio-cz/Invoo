@@ -42,7 +42,11 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
             <div>
               <h2 id="stats-title">Rok {today.slice(0, 4)}</h2>
               <p className="overview__sum">{formatCzkRound(stats.yearCents)}</p>
-              <p className="overview__year">vystaveno na {czechPlural(stats.yearCount, ON_INVOICES)}</p>
+              <p className="overview__year">
+                {stats.yearCount === 0
+                  ? 'letos zatím žádná faktura'
+                  : `vystaveno na ${czechPlural(stats.yearCount, ON_INVOICES)}`}
+              </p>
             </div>
             <ul className="legend" aria-label="Barvy grafu">
               {[...STATES].reverse().map((state) => (
@@ -53,6 +57,10 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
               ))}
             </ul>
           </div>
+          {/* The list has this as its name, with more words; a screen reader would hear it twice. */}
+          <p className="months__caption" aria-hidden="true">
+            Posledních 12 měsíců
+          </p>
           <ol className="months" aria-label="Fakturováno za posledních 12 měsíců">
             {stats.months.map((m, index) => (
               <li key={m.month} className={index === top ? 'is-top' : undefined}>

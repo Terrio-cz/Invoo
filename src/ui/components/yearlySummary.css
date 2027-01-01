@@ -146,6 +146,22 @@
   overflow-wrap: anywhere;
 }
 
+/* A heading stands closer to what it heads than to what is above it. Paper keeps its own spacing. */
+@media screen {
+  .yearly__report > h2 {
+    margin-top: 20px;
+    margin-bottom: -4px;
+  }
+
+  .yearly__scroll {
+    margin-top: 16px;
+  }
+
+  .yearly__subtitle {
+    margin-bottom: 8px;
+  }
+}
+
 /*
  * A narrow screen cannot hold the columns: a row becomes its name, then the labelled values. In an income row the number
  * and amount lead and the dates follow the customer; a VAT row reads number, date, customer, base, VAT.

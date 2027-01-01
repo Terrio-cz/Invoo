@@ -58,29 +58,37 @@ export function PaymentStats({ invoices }: { invoices: Invoice[] }) {
           )}
           {/* Focusable so that a keyboard can scroll the table on a narrow screen. */}
           <div className="payment-stats__scroll" role="region" aria-labelledby="payment-stats-caption" tabIndex={0}>
-            <table>
+            <table role="table">
               <caption id="payment-stats-caption">Platby podle odběratelů</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Odběratel</th>
-                  <th scope="col" className="num">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">
+                    Odběratel
+                  </th>
+                  <th scope="col" role="columnheader" className="num">
                     Zaplacené faktury
                   </th>
-                  <th scope="col" className="num">
+                  <th scope="col" role="columnheader" className="num">
                     Průměrná doba úhrady
                   </th>
-                  <th scope="col" className="num">
+                  <th scope="col" role="columnheader" className="num">
                     Po splatnosti
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {stats.customers.map((c) => (
-                  <tr key={c.key}>
-                    <th scope="row">{c.name || 'Bez názvu'}</th>
-                    <td className="num">{c.paidCount}</td>
-                    <td className="num">{formatDays(c.averageDays)}</td>
-                    <td className="num">
+                  <tr key={c.key} role="row">
+                    <th scope="row" role="rowheader">
+                      {c.name || 'Bez názvu'}
+                    </th>
+                    <td role="cell" className="num">
+                      {c.paidCount}
+                    </td>
+                    <td role="cell" className="num">
+                      {formatDays(c.averageDays)}
+                    </td>
+                    <td role="cell" className="num">
                       {PERCENT.format(c.lateCount / c.paidCount)} ({c.lateCount} z {c.paidCount})
                     </td>
                   </tr>

@@ -84,16 +84,24 @@
 
 /* Twelve columns side by side; the largest says its amount, the others when pointed at. */
 
+.months__caption {
+  margin-top: 36px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .months {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: clamp(4px, 1vw, 14px);
   height: clamp(220px, 26vw, 320px);
-  margin-top: 36px;
+  margin-top: 12px;
 }
 
+/* The one column of a month never grows with its amount: the label overhangs its neighbours instead. */
 .months li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   justify-items: center;
   min-width: 0;
@@ -289,5 +297,10 @@
 @media (max-width: 760px) {
   .overview {
     border-radius: 26px;
+  }
+
+  /* Beside an amount of a million a long name has a few letters a line. */
+  .ranks li {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
