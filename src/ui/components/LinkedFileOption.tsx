@@ -17,9 +17,13 @@ export function LinkedFileOption() {
   const card = <LinkedFileCard support={support} sync={sync} link={link} replaced={replaced} place={place} />;
   if (!drive) return card;
   return (
-    <details className="drive-more" open={shown}>
-      <summary>Další možnosti</summary>
-      {card}
+    <details className="more" open={shown}>
+      <summary>
+        <span>
+          <strong>Další možnosti</strong>
+        </span>
+      </summary>
+      <div className="more__body">{card}</div>
     </details>
   );
 }

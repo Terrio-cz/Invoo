@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { fillNewInvoice, restoreBackup, saveInvoice } from './forms';
+import { editor, fillNewInvoice, restoreBackup, saveInvoice } from './forms';
+import { detailPage } from './detailPage';
+import { listPage } from './listPage';
+import { settingsPage } from './settingsPage';
 import { expect, test } from './test';
 
 const CHECK_HINT = /Sazbu 0 % u některých položek Invoo převzalo z Invokitu nebo z uložené položky/;
@@ -28,43 +31,37 @@ const backup = (data: object) => ({
   buffer: Buffer.from(JSON.stringify(data)),
 });
 
-const nav = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name });
-const rate = (page: Page) => page.getByLabel('DPH', { exact: true });
-const description = (page: Page) => page.getByLabel('Popis', { exact: true });
-const duplicate = (page: Page) => page.getByRole('button', { name: 'Duplikovat' }).click();
-
 test('a copy of a migrated invoice asks about its 0 % until it is saved in the editor', async ({ page }) => {
   await page.goto('./');
   await restoreBackup(page, backup(payerData()));
-  await nav(page, 'Faktury').click();
-  await page.getByRole('link', { name: '2025-03-001', exact: true }).click();
-  await duplicate(page);
+  await listPage.open(page);
+  await listPage.numberLink(page, '2025-03-001').click();
+  await detailPage.duplicate(page).click();
   await expect(page.getByText(/Zkontroluj sazby DPH a ceny\./)).toBeVisible();
   await expect(page.getByText(CHECK_HINT)).toBeVisible();
-  await expect(rate(page).first()).toHaveValue('0');
+  await expect(editor.rate(page).first()).toHaveValue('0');
 
   await page.reload();
   await expect(page.getByText(CHECK_HINT)).toBeVisible();
 
   await saveInvoice(page);
-  await duplicate(page);
-  await expect(rate(page).first()).toHaveValue('0');
+  await detailPage.duplicate(page).click();
+  await expect(editor.rate(page).first()).toHaveValue('0');
   await expect(page.getByText(CHECK_HINT)).toHaveCount(0);
 
-  await nav(page, 'Faktury').click();
-  await page.getByRole('link', { name: '2025-03-001', exact: true }).click();
-  await expect(page.getByRole('article', { name: 'Faktura 2025-03-001' })).toContainText('3 299,70 Kč');
+  await listPage.open(page);
+  await listPage.numberLink(page, '2025-03-001').click();
+  await expect(detailPage.paper(page, '2025-03-001')).toContainText('3 299,70 Kč');
 });
 
 test('a payer who picks a migrated catalog item is asked to check its 0 %', async ({ page }) => {
   await page.goto('./');
   await restoreBackup(page, backup(payerData()));
-  await nav(page, 'Nová faktura').click();
-  await description(page).fill('Konzultace');
-  await description(page).press('Tab');
+  await editor.open(page);
+  await editor.description(page).fill('Konzultace');
+  await editor.description(page).press('Tab');
 
-  await expect(rate(page)).toHaveValue('0');
+  await expect(editor.rate(page)).toHaveValue('0');
   await expect(page.getByText(CHECK_HINT)).toBeVisible();
 
   await page.reload();
@@ -76,16 +73,16 @@ test('a picked 0 % nobody confirmed is still asked about after the row is rename
 }) => {
   await page.goto('./');
   await restoreBackup(page, backup(payerData()));
-  await nav(page, 'Nová faktura').click();
-  await description(page).fill('Konzultace');
-  await description(page).press('Tab');
-  await description(page).fill('Konzultace leden');
-  await description(page).press('Tab');
-  await expect(page.getByLabel('Cena bez DPH', { exact: true })).toHaveValue('1200');
+  await editor.open(page);
+  await editor.description(page).fill('Konzultace');
+  await editor.description(page).press('Tab');
+  await editor.description(page).fill('Konzultace leden');
+  await editor.description(page).press('Tab');
+  await expect(editor.priceWithoutVat(page)).toHaveValue('1\u00a0200');
 
   await page.reload();
-  await expect(description(page)).toHaveValue('Konzultace leden');
-  await expect(rate(page)).toHaveValue('0');
+  await expect(editor.description(page)).toHaveValue('Konzultace leden');
+  await expect(editor.rate(page)).toHaveValue('0');
   await expect(page.getByText(CHECK_HINT)).toBeVisible();
 });
 
@@ -94,19 +91,19 @@ test('the question about a picked 0 % ends once the rate of the row is chosen, a
 }) => {
   await page.goto('./');
   await restoreBackup(page, backup(payerData()));
-  await nav(page, 'Nová faktura').click();
-  await description(page).fill('Konzultace');
-  await description(page).press('Tab');
+  await editor.open(page);
+  await editor.description(page).fill('Konzultace');
+  await editor.description(page).press('Tab');
   await expect(page.getByText(CHECK_HINT)).toBeVisible();
 
-  await rate(page).selectOption('12');
+  await editor.rate(page).selectOption('12');
   await expect(page.getByText(CHECK_HINT)).toHaveCount(0);
-  await rate(page).selectOption('0');
+  await editor.rate(page).selectOption('0');
   await expect(page.getByText(CHECK_HINT)).toHaveCount(0);
 
   await page.reload();
-  await expect(description(page)).toHaveValue('Konzultace');
-  await expect(rate(page)).toHaveValue('0');
+  await expect(editor.description(page)).toHaveValue('Konzultace');
+  await expect(editor.rate(page)).toHaveValue('0');
   await expect(page.getByText(CHECK_HINT)).toHaveCount(0);
 });
 
@@ -126,17 +123,18 @@ async function openWithDraft(page: Page, data: ReturnType<typeof payerData>) {
 
 test("a payer's unsaved Invokit draft asks about its 0 %", async ({ page }) => {
   await openWithDraft(page, payerData());
-  await nav(page, 'Nová faktura').click();
+  await editor.open(page);
 
-  await expect(page.getByLabel('Číslo faktury')).toHaveValue('2025-03-002');
+  await expect(editor.number(page)).toHaveValue('2025-03-002');
   await expect(page.getByText(CHECK_HINT)).toBeVisible();
 });
 
 test('a refused save keeps the focus on the faulty migrated row and the question', async ({ page }) => {
   await openWithDraft(page, payerData());
-  await nav(page, 'Nová faktura').click();
-  await page.getByLabel('Typ slevy', { exact: true }).first().selectOption('Kč');
-  const discount = page.getByLabel('Sleva', { exact: true }).first();
+  await editor.open(page);
+  await editor.addDiscount(page);
+  await editor.discountKind(page).first().selectOption('Kč');
+  const discount = editor.discount(page).first();
   await discount.fill('99999');
   await saveInvoice(page);
 
@@ -148,17 +146,18 @@ test('a raised migrated row set back to 0 % is not asked about, also after a rel
   const data = payerData();
   data.invoices[0]!.vatPayer = false;
   await openWithDraft(page, data);
-  await nav(page, 'Nastavení').click();
-  await page.getByRole('button', { name: 'Plátce DPH', exact: true }).click();
-  await page.getByLabel('DIČ', { exact: true }).fill('CZ90000005');
-  await page.getByRole('button', { name: 'Uložit údaje' }).click();
-  await nav(page, 'Nová faktura').click();
-  await expect(rate(page).first()).toHaveValue('21');
-  await rate(page).first().selectOption('0');
+  await settingsPage.open(page);
+  await settingsPage.vatPayer(page).click();
+  await editor.requiredDic(page).fill('CZ90000005');
+  await settingsPage.save(page).click();
+  await editor.open(page);
+  await expect(editor.rate(page).first()).toHaveValue('21');
+  await editor.openItem(page);
+  await editor.rate(page).first().selectOption('0');
   await expect(page.getByText(CHECK_HINT)).toHaveCount(0);
 
   await page.reload();
-  await expect(rate(page).first()).toHaveValue('0');
+  await expect(editor.rate(page).first()).toHaveValue('0');
   await expect(page.getByText(CHECK_HINT)).toHaveCount(0);
 });
 
@@ -169,12 +168,33 @@ test("a payer's own 0 % item picked into a migrated row is not asked about", asy
   await restoreBackup(page, backup(data));
   await fillNewInvoice(page, [{ description: 'Kurz', quantity: '1', price: '100', vatRate: '0' }]);
   await saveInvoice(page);
-  await nav(page, 'Faktury').click();
-  await page.getByRole('link', { name: 'Upravit fakturu 2025-03-001' }).click();
+  await listPage.open(page);
+  await listPage.editInvoice(page, '2025-03-001').click();
   await expect(page.getByText(CHECK_HINT)).toBeVisible();
 
-  await description(page).fill('Kurz');
-  await description(page).press('Tab');
-  await expect(page.getByLabel('Cena bez DPH', { exact: true })).toHaveValue('100');
+  await editor.description(page).fill('Kurz');
+  await editor.description(page).press('Tab');
+  await expect(editor.priceWithoutVat(page)).toHaveValue('100');
   await expect(page.getByText(CHECK_HINT)).toHaveCount(0);
 });
+
+for (const [price, kept] of [
+  ['', ''],
+  ['0', '0'],
+] as const) {
+  test(`a price "${price}" on a row asked about its 0 % is the same after a visit of Settings`, async ({ page }) => {
+    await page.goto('./');
+    await restoreBackup(page, backup(payerData()));
+    await editor.open(page);
+    await editor.description(page).fill('Konzultace');
+    await editor.description(page).press('Tab');
+    await expect(page.getByText(CHECK_HINT)).toBeVisible();
+    await editor.priceWithoutVat(page).fill(price);
+    await editor.priceWithoutVat(page).blur();
+    await settingsPage.open(page);
+    await expect(settingsPage.supplierName(page)).toBeVisible();
+    await editor.open(page);
+    await expect(page.getByText(CHECK_HINT)).toBeVisible();
+    await expect(editor.priceWithoutVat(page)).toHaveValue(kept);
+  });
+}

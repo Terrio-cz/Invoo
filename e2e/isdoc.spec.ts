@@ -1,8 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { blobTypes, recordBlobTypes } from './blobTypes';
-import { fillInvoiceDiscount, fillNewInvoice, mixedItems, restoreBackup, saveInvoice, saveSupplier } from './forms';
+import {
+  editor,
+  fillInvoiceDiscount,
+  fillNewInvoice,
+  mixedItems,
+  restoreBackup,
+  saveInvoice,
+  saveSupplier,
+} from './forms';
 import { largestBackup } from './largestBackup';
+import { listPage } from './listPage';
 import { expect, test } from './test';
 
 interface RestoredInvoice {
@@ -20,7 +29,7 @@ async function openRestored(page: Page, change: (invoice: RestoredInvoice) => vo
   await page.goto('./');
   await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
   await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-  await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+  await listPage.openInvoice(page, '2026-09-001').click();
 }
 
 /** Waits until the page has stood still for 20 frames: a smooth scroll has then run to its end, or was stopped. */
@@ -84,7 +93,8 @@ test('an invoice without a due date gives no ISDOC file until the date is filled
   await expect(alert).toContainText('Zadej platné datum splatnosti. Pak zkus ISDOC stáhnout znovu.');
   await expect(alert).toBeInViewport({ ratio: 1 });
   await alert.getByRole('link', { name: 'Upravit fakturu' }).click();
-  await page.getByLabel('Datum splatnosti').fill('2026-09-16');
+  await editor.openDue(page);
+  await editor.dueDate(page).fill('2026-09-16');
   await saveInvoice(page);
 
   await expect(page.getByRole('article')).toBeVisible();

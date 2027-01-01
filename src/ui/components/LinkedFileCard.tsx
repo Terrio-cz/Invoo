@@ -9,6 +9,7 @@ import { IconFile } from './Icons';
 import { LinkedFileActions } from './LinkedFileActions';
 import { ReplacedVersion } from './ReplacedVersion';
 import { Unbroken } from './Unbroken';
+import './drive.css';
 
 interface LinkedFileCardProps extends Pick<LinkedFileSnapshot, 'link' | 'replaced'> {
   support: FileAccessSupport;
@@ -25,11 +26,11 @@ export function LinkedFileCard({ support, sync, link, replaced, place = null }: 
 
   if (place === 'drive') {
     return (
-      <section className="card linked-file" aria-labelledby="linked-file-title">
-        <h2 className="card__title" id="linked-file-title">
+      <section className="panel linked-file" aria-labelledby="linked-file-title">
+        <h3 id="linked-file-title">
           <IconFile />
           Připojený soubor
-        </h2>
+        </h3>
         <p className="linked-file__text">
           Faktury se ukládají na Google Disk. Kdybys je chtěl ukládat radši do souboru, nejdřív Google Disk odpoj.
         </p>
@@ -38,11 +39,11 @@ export function LinkedFileCard({ support, sync, link, replaced, place = null }: 
   }
 
   return (
-    <section className="card linked-file" aria-labelledby="linked-file-title" onClick={onClick}>
-      <h2 className="card__title" id="linked-file-title" ref={title} tabIndex={-1}>
+    <section className="panel linked-file" aria-labelledby="linked-file-title" onClick={onClick}>
+      <h3 id="linked-file-title" ref={title} tabIndex={-1}>
         <IconFile />
         Připojený soubor
-      </h2>
+      </h3>
       {/* What the notice at the top of the page announces is not announced twice. */}
       <p className="linked-file__text" role={isNoticed(link) ? undefined : 'status'}>
         <Unbroken text={linkText(link, support)} />

@@ -1,17 +1,69 @@
+/* Where the invoices are: a panel of its own inside the section of Settings. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 24px;
+  border-radius: var(--r-l);
+  background: var(--mist);
+}
+
+.panel > h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.panel > .btn--ghost {
+  margin-left: -12px;
+}
+
+/* On the list the offer is quieter than the next step of the page. */
+.drive-offer {
+  gap: 12px;
+  padding: 22px;
+}
+
+.drive-offer > h2 {
+  font-size: 20px;
+}
+
+@media (max-width: 760px) {
+  .panel {
+    padding: 18px 14px;
+  }
+}
+
+/* A card turns forced colours' edges on by itself; a panel has to ask. */
+@media (forced-colors: active) {
+  .panel,
+  .drive-choice {
+    border: 1px solid ButtonBorder;
+  }
+
+  .drive-choice--recommended {
+    border: 3px solid Highlight;
+  }
+}
+
 .drive-leaving {
   display: grid;
   place-items: center;
   min-height: 60vh;
   padding: 24px;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
 }
 
 .drive-privacy {
   align-self: flex-start;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .drive-choices {
@@ -32,9 +84,13 @@
   gap: 6px;
   min-width: 0;
   padding: 14px;
-  border: 2px solid var(--line-strong);
+  border: 1px solid var(--edge);
   border-radius: var(--r-m);
-  background: var(--surface);
+  background: var(--white);
+}
+
+.drive-choice--recommended {
+  border: 2px solid var(--ink);
 }
 
 .drive-choice .btn {
@@ -42,16 +98,16 @@
 }
 
 .drive-choice__title {
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .drive-choice__mark {
   padding: 2px 10px;
   border-radius: 999px;
-  background: var(--ok-soft);
-  color: var(--ok-ink);
-  font-size: 13px;
-  font-weight: 800;
+  background: var(--paid-soft);
+  color: var(--paid-deep);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .drive-choice__summary {
@@ -65,23 +121,11 @@
   padding: 0 4px;
   border: 0;
   background: none;
-  font-weight: 800;
+  font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
 }
 
 .drive-returning {
   font-size: 15px;
-}
-
-/* The file on the disk, set aside in Settings for those who look for it. */
-.drive-more > summary {
-  min-height: 44px;
-  padding: 10px 4px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.drive-more[open] > summary {
-  margin-bottom: 8px;
 }

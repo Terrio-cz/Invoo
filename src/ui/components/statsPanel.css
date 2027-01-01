@@ -1,9 +1,306 @@
-/* A long unbroken customer name wraps instead of widening the page. */
-.stats-panel__customers li > span:first-child {
-  min-width: 0;
+/* The year in money, under the list. */
+
+.overview {
+  width: min(1240px, 100% - 2 * var(--gutter));
+  margin: 0 auto 72px;
+  padding: clamp(28px, 4vw, 56px) 0;
+  border-radius: 34px;
+  background: var(--white);
+  box-shadow: var(--lift);
+}
+
+.overview__in {
+  margin-inline: clamp(18px, 4vw, 56px);
+}
+
+.overview__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 40px;
+}
+
+.overview h2,
+.overview h3 {
+  font-size: 24px;
+}
+
+.overview h3 {
+  margin-bottom: 16px;
+}
+
+.overview h4 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* A very long sum is set smaller so that it stays on one line. */
+.overview__sum {
+  margin: 10px 0 8px;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 7.4vw, 72px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 
-.stats-panel__customers li > .num {
+.overview__year {
+  font-size: 18px;
+  color: var(--muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 15px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.s-paid {
+  background: var(--paid);
+}
+
+.s-pending {
+  background: var(--wait);
+}
+
+.s-overdue {
+  background: var(--late);
+}
+
+/* Twelve columns side by side; the largest says its amount, the others when pointed at. */
+
+.months__caption {
+  margin-top: 36px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(4px, 1vw, 14px);
+  height: clamp(220px, 26vw, 320px);
+  margin-top: 12px;
+}
+
+/* The one column of a month never grows with its amount: the label overhangs its neighbours instead. */
+.months li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  min-width: 0;
+}
+
+.months__sum {
+  grid-row: 1;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.months li:first-child .months__sum {
+  justify-self: start;
+}
+
+.months li:last-child .months__sum {
+  justify-self: end;
+}
+
+.months li:hover .months__sum,
+.months li.is-top .months__sum {
+  opacity: 1;
+}
+
+.months:has(li:hover) li.is-top:not(:hover) .months__sum {
+  opacity: 0;
+}
+
+.months__plot {
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  min-height: 0;
+}
+
+.months__bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: calc(var(--share) * 100%);
+  min-height: 3px;
+  overflow: hidden;
+  border-radius: 10px 10px 4px 4px;
+  background: var(--mist-2);
+  transform-origin: bottom;
+}
+
+.months__bar i {
+  flex-basis: 0;
+}
+
+.months__label {
+  grid-row: 3;
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.overview__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 56px clamp(32px, 6vw, 88px);
+  margin-top: 64px;
+}
+
+/* A payer has no turnover to watch. */
+.overview__customers:first-child {
+  grid-column: 1 / -1;
+}
+
+.ranks li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 16px;
+  padding: 12px 0;
+}
+
+.ranks__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ranks__bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--mist-2);
+}
+
+.ranks__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--wait);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .months__bar {
+      animation: grow-y linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 34%;
+    }
+    .gauge i,
+    .ranks__bar i {
+      transform-origin: left;
+      animation: grow-x linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 26%;
+    }
+  }
+}
+
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* A narrow or touch-sized window has no room for columns and no pointer to ask them: a month is a row with its amount. */
+@media (max-width: 1080px) {
+  .overview__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .months {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    height: auto;
+  }
+
+  .months li {
+    grid-template-rows: none;
+    grid-template-columns: 2.6em minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    justify-items: stretch;
+  }
+
+  .months__label,
+  .months__plot,
+  .months__sum,
+  .months li:first-child .months__sum,
+  .months li:last-child .months__sum {
+    grid-row: 1;
+    margin: 0;
+    opacity: 1;
+  }
+
+  .months__label {
+    grid-column: 1;
+  }
+
+  .months__plot {
+    grid-column: 2;
+    flex-direction: row;
+    justify-content: flex-start;
+  }
+
+  .months__sum,
+  .months:has(li:hover) li.is-top:not(:hover) .months__sum {
+    grid-column: 3;
+    justify-self: end;
+    min-width: 5.5em;
+    text-align: right;
+    opacity: 1;
+  }
+
+  .months__bar {
+    flex-direction: row-reverse;
+    width: calc(var(--share) * 100%);
+    min-width: 3px;
+    height: 14px;
+    border-radius: 4px;
+    animation: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .overview {
+    border-radius: 26px;
+  }
+
+  /* Beside an amount of a million a long name has a few letters a line. */
+  .ranks li {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
