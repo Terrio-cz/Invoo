@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { isIsoDate } from '../../domain/dates';
 import type { Invoice } from '../../domain/invoice';
 import { periodRange, type Period } from '../../domain/period';
@@ -6,7 +5,7 @@ import { downloadText } from '../../storage/backupFile';
 import { accountantCsv, accountantFileName, exportDateOf, selectForExport, type ExportDate } from '../accountantExport';
 import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
-import { useLoadHold } from '../linkedFileContext';
+import { isFlag, isOneOf, isWholeWithin, usePanelChoice, type ChoiceChecks } from '../panelChoice';
 import { Field } from './Field';
 import { IconDownload } from './Icons';
 import { useToast } from './Toast';
@@ -41,21 +40,47 @@ function undatedNumbers(undated: Invoice[]): string {
   return numbers.length > NAMED_UNDATED ? `${named} a další` : named;
 }
 
-function Form({ invoices, vatPayer, today }: AccountantExportProps) {
+/** What the user picked; the rest follows the day and the supplier. */
+interface Choice {
+  open: boolean;
+  kind: Period['kind'];
+  by: ExportDate;
+  year: number;
+  month: number;
+  quarter: number;
+  from: string;
+  to: string;
+}
+
+const isDay = (value: unknown): value is string => value === '' || (typeof value === 'string' && isIsoDate(value));
+const CHECKS: ChoiceChecks<Choice> = {
+  open: isFlag,
+  kind: isOneOf(['month', 'quarter', 'year', 'custom']),
+  by: isOneOf(['issueDate', 'taxableSupplyDate']),
+  year: isWholeWithin(1, 9999),
+  month: isWholeWithin(1, 12),
+  quarter: isWholeWithin(1, 4),
+  from: isDay,
+  to: isDay,
+};
+
+interface FormProps extends AccountantExportProps {
+  choice: Partial<Choice>;
+  choose: (change: Partial<Choice>) => void;
+}
+
+function Form({ invoices, vatPayer, today, choice, choose }: FormProps) {
   const toast = useToast();
   const thisYear = Number(today.slice(0, 4));
   const thisMonth = Number(today.slice(5, 7));
   const lastMonth = thisMonth === 1 ? 12 : thisMonth - 1;
-  const [kind, setKind] = useState<Period['kind']>('month');
-  const [by, setBy] = useState<ExportDate>(vatPayer ? 'taxableSupplyDate' : 'issueDate');
-  const [year, setYear] = useState(thisMonth === 1 ? thisYear - 1 : thisYear);
-  const [month, setMonth] = useState(lastMonth);
-  const [quarter, setQuarter] = useState(Math.ceil(lastMonth / 3));
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  // The period lives only on this page: it would be gone if the page opened anew before the download.
-  const [choosing, setChoosing] = useState(false);
-  useLoadHold(choosing);
+  const kind = choice.kind ?? 'month';
+  const by = choice.by ?? (vatPayer ? 'taxableSupplyDate' : 'issueDate');
+  const year = choice.year ?? (thisMonth === 1 ? thisYear - 1 : thisYear);
+  const month = choice.month ?? lastMonth;
+  const quarter = choice.quarter ?? Math.ceil(lastMonth / 3);
+  const from = choice.from ?? '';
+  const to = choice.to ?? '';
 
   const period: Period =
     kind === 'month'
@@ -76,18 +101,13 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
   const years = [...new Set([thisYear, thisYear - 1, year, ...dataYears])].sort((a, b) => b - a);
 
   const chooseKind = (next: Period['kind']) => {
-    if (next === 'custom' && range) {
-      setFrom(range.from);
-      setTo(range.to);
-    }
-    setKind(next);
+    choose(next === 'custom' && range ? { kind: next, from: range.from, to: range.to } : { kind: next });
   };
 
   const download = () => {
     const name = accountantFileName(period, by);
     downloadText(accountantCsv(selected, todayIso()), name, 'text/csv;charset=utf-8');
     toast(`Export se stahuje jako ${name}.`);
-    setChoosing(false);
   };
 
   let status = '';
@@ -101,7 +121,7 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
   }
 
   return (
-    <div className="accountant-export__body" onChange={() => setChoosing(true)}>
+    <div className="accountant-export__body">
       <p>
         Stáhne seznam faktur za zvolené období jako CSV pro Excel nebo LibreOffice. Počítá se všemi fakturami, hledání a
         filtr seznamu na něj nemají vliv.
@@ -121,7 +141,12 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
           </select>
         </Field>
         <Field label="Podle data" htmlFor="ae-by">
-          <select id="ae-by" className="input" value={by} onChange={(event) => setBy(event.target.value as ExportDate)}>
+          <select
+            id="ae-by"
+            className="input"
+            value={by}
+            onChange={(event) => choose({ by: event.target.value as ExportDate })}
+          >
             <option value="issueDate">Vystavení</option>
             <option value="taxableSupplyDate">DUZP</option>
           </select>
@@ -134,7 +159,7 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
                 className="input"
                 type="date"
                 value={from}
-                onChange={(event) => setFrom(event.target.value)}
+                onChange={(event) => choose({ from: event.target.value })}
               />
             </Field>
             <Field label="Do" htmlFor="ae-to" error={reversed ? 'Konec období je dřív než začátek.' : null}>
@@ -143,7 +168,7 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
                 className="input"
                 type="date"
                 value={to}
-                onChange={(event) => setTo(event.target.value)}
+                onChange={(event) => choose({ to: event.target.value })}
               />
             </Field>
           </>
@@ -154,7 +179,7 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
                 id="ae-year"
                 className="input"
                 value={year}
-                onChange={(event) => setYear(Number(event.target.value))}
+                onChange={(event) => choose({ year: Number(event.target.value) })}
               >
                 {years.map((option) => (
                   <option key={option} value={option}>
@@ -169,7 +194,7 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
                   id="ae-month"
                   className="input"
                   value={month}
-                  onChange={(event) => setMonth(Number(event.target.value))}
+                  onChange={(event) => choose({ month: Number(event.target.value) })}
                 >
                   {MONTHS.map((name, index) => (
                     <option key={name} value={index + 1}>
@@ -185,7 +210,7 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
                   id="ae-quarter"
                   className="input"
                   value={quarter}
-                  onChange={(event) => setQuarter(Number(event.target.value))}
+                  onChange={(event) => choose({ quarter: Number(event.target.value) })}
                 >
                   {[1, 2, 3, 4].map((option) => (
                     <option key={option} value={option}>
@@ -216,11 +241,17 @@ function Form({ invoices, vatPayer, today }: AccountantExportProps) {
 
 /** The CSV of a period's invoices for the accountant, collapsed until asked for. */
 export function AccountantExport(props: AccountantExportProps) {
+  // Kept over a page that opens anew, as after the access to Google Drive was renewed.
+  const [choice, choose] = usePanelChoice('accountantExport', CHECKS);
   if (props.invoices.length === 0) return null;
   return (
-    <details className="card accountant-export">
+    <details
+      className="card accountant-export"
+      open={choice.open ?? false}
+      onToggle={(event) => choose({ open: event.currentTarget.open })}
+    >
       <summary>Export pro účetní</summary>
-      <Form {...props} />
+      <Form {...props} choice={choice} choose={choose} />
     </details>
   );
 }

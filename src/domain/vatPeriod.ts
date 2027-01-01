@@ -24,6 +24,15 @@ export function lastFinishedVatPeriod(today: string, kind: VatPeriodKind): VatPe
     : { ...current, year: current.year - 1, quarter: 4 };
 }
 
+/** Whether a value of unknown origin is a period of that kind. */
+export function isVatPeriod(value: unknown, kind: VatPeriodKind): value is VatPeriod {
+  if (typeof value !== 'object' || value === null) return false;
+  const period = value as Record<string, unknown>;
+  const within = (part: unknown, max: number) => Number.isInteger(part) && Number(part) >= 1 && Number(part) <= max;
+  const part = kind === 'month' ? within(period.month, 12) : within(period.quarter, 4);
+  return period.kind === kind && within(period.year, 9999) && part;
+}
+
 /** "2026-11" or "2026-Q4"; keys of one kind sort by time. */
 export function vatPeriodKey(period: VatPeriod): string {
   const part = period.kind === 'month' ? String(period.month).padStart(2, '0') : `Q${period.quarter}`;

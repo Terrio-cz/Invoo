@@ -1,12 +1,19 @@
-import { useMemo, useRef, useState, type RefObject } from 'react';
+import { useMemo, useRef, type RefObject } from 'react';
 import type { Invoice } from '../../domain/invoice';
 import { formatCzk } from '../../domain/money';
 import type { SupplierProfile } from '../../domain/supplierProfile';
-import { lastFinishedVatPeriod, vatPeriodKey, type VatPeriod, type VatPeriodKind } from '../../domain/vatPeriod';
+import {
+  isVatPeriod,
+  lastFinishedVatPeriod,
+  vatPeriodKey,
+  type VatPeriod,
+  type VatPeriodKind,
+} from '../../domain/vatPeriod';
 import { vatPeriods, vatSummary } from '../../domain/vatSummary';
 import { downloadText } from '../../storage/backupFile';
 import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
+import { isFlag, isOneOf, usePanelChoice, type ChoiceChecks } from '../panelChoice';
 import { printElement } from '../printElement';
 import { vatSummaryCsv, vatSummaryFileName } from '../vatSummaryCsv';
 import { vatPeriodLabel } from '../vatSummaryText';
@@ -106,20 +113,38 @@ function Body({ invoices, profile, profileSaved, today, panel, kind, onKind, per
   );
 }
 
+/** Only what the user picked: an untouched period moves on with the day. */
+interface Choice extends Record<VatPeriodKind, VatPeriod> {
+  open: boolean;
+  kind: VatPeriodKind;
+}
+
+const CHECKS: ChoiceChecks<Choice> = {
+  open: isFlag,
+  kind: isOneOf(['month', 'quarter']),
+  month: (value): value is VatPeriod => isVatPeriod(value, 'month'),
+  quarter: (value): value is VatPeriod => isVatPeriod(value, 'quarter'),
+};
+
 /** Output VAT by month or quarter for a VAT payer, collapsed until asked for. */
 export function VatSummary(props: VatSummaryProps) {
   const panel = useRef<HTMLDetailsElement>(null);
-  const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<VatPeriodKind>('month');
-  // Only what the user picked: an untouched period moves on with the day.
-  const [chosen, setChosen] = useState<Partial<Record<VatPeriodKind, VatPeriod>>>({});
+  // Kept over a page that opens anew, as after the access to Google Drive was renewed.
+  const [choice, choose] = usePanelChoice('vatSummary', CHECKS);
+  const open = choice.open ?? false;
+  const kind = choice.kind ?? 'month';
   if (!props.profile?.vatPayer) return null;
   // Read here, not handed down: the switch, the select and opening the panel render only this component, and the list
   // page's day is as old as its last own render.
   const today = todayIso();
 
   return (
-    <details className="card vat-summary" ref={panel} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details
+      className="card vat-summary"
+      ref={panel}
+      open={open}
+      onToggle={(event) => choose({ open: event.currentTarget.open })}
+    >
       <summary>DPH za měsíc nebo čtvrtletí</summary>
       {open && (
         <Body
@@ -127,9 +152,9 @@ export function VatSummary(props: VatSummaryProps) {
           today={today}
           panel={panel}
           kind={kind}
-          onKind={setKind}
-          period={chosen[kind] ?? lastFinishedVatPeriod(today, kind)}
-          onPeriod={(period) => setChosen({ ...chosen, [kind]: period })}
+          onKind={(next) => choose({ kind: next })}
+          period={choice[kind] ?? lastFinishedVatPeriod(today, kind)}
+          onPeriod={(period) => choose({ [kind]: period })}
         />
       )}
     </details>
