@@ -96,14 +96,14 @@ export class DriveConnection {
     }
     const { token, expiresAt, switchTo } = returned;
     const stored = access.write({ token, expiresAt, account: null });
+    // An access the browser cannot keep would be fetched again every ten minutes for good: the user's click is next.
+    if (!stored) automatic.switchOff();
     if (byUser) {
       this.deps.onReturned(stored ? await this.finish(true, switchTo) : 'notStored');
       return;
     }
-    // An access the browser cannot keep would be fetched again every ten minutes for good: the user's click is next.
-    if (!stored) automatic.switchOff();
     // Disconnected in another tab while the browser was at Google: nothing is left that would use the access.
-    else if (!(await this.linkedFile())) access.clear();
+    if (stored && !(await this.linkedFile())) access.clear();
     // Renewed without the user: whose the access is, is found out as quietly.
     await this.look(() => false, '');
   }
@@ -142,17 +142,17 @@ export class DriveConnection {
     if (signedIn !== null && access.read() === null) {
       return this.obstacle() ?? this.signIn({ returnTo, email: signedIn, switchTo: signedIn });
     }
-    return this.openAnew(returnTo, true);
+    return this.openAnew(returnTo);
   }
 
   /** Links a new file after the user deleted the one with the data. */
   saveAgain(returnTo: string): Promise<ConnectOutcome> {
-    return this.openAnew(returnTo, false);
+    return this.openAnew(returnTo);
   }
 
-  private openAnew(returnTo: string, chosen: boolean): Promise<ConnectOutcome> {
+  private openAnew(returnTo: string): Promise<ConnectOutcome> {
     const account = this.deps.access.read()?.account;
-    return account ? this.whileFinishing(() => this.open(account, chosen)) : this.connect(returnTo);
+    return account ? this.whileFinishing(() => this.open(account)) : this.connect(returnTo);
   }
 
   /**
@@ -231,6 +231,8 @@ export class DriveConnection {
 
   /**
    * Google let the user in: finds out who it is, and gives the engine the file, or the access to the one it has.
+   * The renewal asks Google for the account of the link, so it is switched on only here and in `open`, once the
+   * access held is known to be of that account, and off while it is of another.
    * `byUser`: after a click, so the page says that it is working; without one it stays as it is. `switchTo`: the
    * account the user chose instead of the one with the data.
    */
@@ -243,14 +245,14 @@ export class DriveConnection {
       if (!held.account && access.read()?.token === held.token) access.write({ ...held, account });
       const linked = await this.linkedFile();
       if (linked && linked.accountId !== account.id) {
-        // The click switched the renewal on, which asks for the account of the link: not yet the one chosen.
         automatic.switchOff();
-        if (switchTo !== null && account.email === switchTo) return this.open(account, true);
+        if (switchTo !== null && account.email === switchTo) return this.open(account);
         this.update({ other: { signedIn: account.email, linked: linked.email } });
         return 'otherAccount';
       }
       this.update({ other: null, needsUser: false });
       if (linked) {
+        automatic.switchOn();
         await sync.retry();
         return this.settled();
       }
@@ -268,15 +270,13 @@ export class DriveConnection {
     return outcome;
   }
 
-  /** `chosen`: the account the user took instead of the one with the data. */
-  private async open(account: DriveAccount, chosen = false): Promise<ConnectOutcome> {
+  private async open(account: DriveAccount): Promise<ConnectOutcome> {
     const { access, api, automatic, sync } = this.deps;
     const file = await openDriveFile(api, account);
     // Looked at when the link's turn comes: after a disconnection in another tab meanwhile it must not come back.
     const linked = await sync.connect(file, false, () => access.tokenFor(account.id) !== null);
     if (!linked) return 'cancelled';
-    // Only now the link is with that account, and the renewal asks Google for the account of the link.
-    if (chosen) automatic.switchOn();
+    automatic.switchOn();
     this.update({ other: null, needsUser: false });
     return this.settled();
   }

@@ -281,6 +281,36 @@ describe('the access to Google Drive after an hour', () => {
     await here.connection.look(safe, '');
     expect(new URL(here.left.at(-1)!).searchParams.get('prompt')).toBe('none');
   });
+
+  it('is renewed automatically again after a sign-in whose owner Google told only at the second try', async () => {
+    const { drive, here } = await expired();
+    await here.connection.look(safe, '');
+    await here.comeBack({ error: 'interaction_required' });
+    await here.connection.connect('');
+    drive.onRequest = (kind) => (kind === 'about' ? new Response('', { status: 503 }) : null);
+    await here.letIn('jana');
+    expect(here.said.at(-1)).toBe('failed');
+    drive.onRequest = null;
+    await passTime(30_000);
+    expect(here.tab.state.kind).toBe('saved');
+    await passTime(HOUR);
+    await here.connection.look(safe, '');
+    expect(new URL(here.left.at(-1)!).searchParams.get('prompt')).toBe('none');
+  });
+
+  it('that the browser cannot keep after a click is said so, and the page does not leave again by itself', async () => {
+    const { here } = await expired();
+    here.storage.failingKeys.add(DRIVE_ACCESS_KEY);
+    await here.connection.connect('');
+    await here.letIn('jana');
+    expect(here.said.at(-1)).toBe('notStored');
+    const before = here.left.length;
+    await here.connection.look(safe, '');
+    await passTime(MINUTE);
+    await here.connection.look(safe, '');
+    expect(here.left).toHaveLength(before);
+    expect(here.connection.getState().needsUser).toBe(true);
+  });
 });
 
 describe('an access renewed without the user whose owner Google does not tell', () => {
@@ -392,6 +422,20 @@ describe('an access of another account', () => {
       expect(here.said.at(-1)).toBe('failed');
       expect(here.tab.sync.getState().email).toBe('jana@example.test');
       expect(JSON.parse(here.storage.getItem(DRIVE_RENEWAL_KEY) ?? '{}')).toMatchObject({ off: true });
+    });
+
+    it('is not renewed for the first account when Google did not say who signed in', async () => {
+      const { drive, here } = await late();
+      // Google lets the user in, and then nothing gets through for the hour the access lasts.
+      drive.onRequest = () => 'offline';
+      await here.letIn('petr');
+      expect(here.tab.sync.getState().email).toBe('jana@example.test');
+      await passTime(HOUR);
+      drive.onRequest = null;
+      const before = here.left.length;
+      await here.connection.look(safe, '');
+      expect(here.left).toHaveLength(before);
+      expect(here.connection.getState().needsUser).toBe(true);
     });
 
     it('does not make up for a third account', async () => {

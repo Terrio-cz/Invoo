@@ -100,8 +100,10 @@ function Form({ invoices, vatPayer, today, choice, choose }: FormProps) {
     .map((date) => Number(date.slice(0, 4)));
   const years = [...new Set([thisYear, thisYear - 1, year, ...dataYears])].sort((a, b) => b - a);
 
+  // A period is picked whole: its year must not move on with the day under a picked month, or the other way round.
+  const pick = (change: Partial<Choice>) => choose({ year, month, quarter, ...change });
   const chooseKind = (next: Period['kind']) => {
-    choose(next === 'custom' && range ? { kind: next, from: range.from, to: range.to } : { kind: next });
+    pick(next === 'custom' && range ? { kind: next, from: range.from, to: range.to } : { kind: next });
   };
 
   const download = () => {
@@ -179,7 +181,7 @@ function Form({ invoices, vatPayer, today, choice, choose }: FormProps) {
                 id="ae-year"
                 className="input"
                 value={year}
-                onChange={(event) => choose({ year: Number(event.target.value) })}
+                onChange={(event) => pick({ year: Number(event.target.value) })}
               >
                 {years.map((option) => (
                   <option key={option} value={option}>
@@ -194,7 +196,7 @@ function Form({ invoices, vatPayer, today, choice, choose }: FormProps) {
                   id="ae-month"
                   className="input"
                   value={month}
-                  onChange={(event) => choose({ month: Number(event.target.value) })}
+                  onChange={(event) => pick({ month: Number(event.target.value) })}
                 >
                   {MONTHS.map((name, index) => (
                     <option key={name} value={index + 1}>
@@ -210,7 +212,7 @@ function Form({ invoices, vatPayer, today, choice, choose }: FormProps) {
                   id="ae-quarter"
                   className="input"
                   value={quarter}
-                  onChange={(event) => choose({ quarter: Number(event.target.value) })}
+                  onChange={(event) => pick({ quarter: Number(event.target.value) })}
                 >
                   {[1, 2, 3, 4].map((option) => (
                     <option key={option} value={option}>

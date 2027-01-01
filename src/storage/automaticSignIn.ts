@@ -74,10 +74,9 @@ export class AutomaticSignIn {
     return beginSignIn(this.deps, { mode: 'auto', ...page });
   }
 
-  /** Google sent the browser back. Only a sign-in by the user switches the automatic one on again. */
+  /** Google sent the browser back. */
   returned(back: Exclude<SignInReturn, { kind: 'foreign' }>): void {
     if (back.kind === 'refused' && back.mode === 'auto') this.remember({ refusedAt: this.deps.now() });
-    if (back.kind === 'token' && back.mode === 'click') this.switchOn();
   }
 
   /**
@@ -92,7 +91,7 @@ export class AutomaticSignIn {
     return true;
   }
 
-  /** The user confirmed the account by hand: from now on the access is renewed without them. */
+  /** The access held is of the account of the link: from now on it is renewed without the user. */
   switchOn(): void {
     this.remember(FRESH);
   }
