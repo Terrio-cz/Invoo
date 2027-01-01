@@ -7,6 +7,10 @@ export const LIMITS = {
   customers: 5_000,
   catalog: 5_000,
   itemsPerInvoice: 200,
+  creditsPerInvoice: 50,
+  // How far the stored VAT of a credit note may be from the computed one. Each of the 50 credits of an invoice rounds
+  // by at most half a haléř, so the last one never has to make up for more.
+  creditVatCents: 50,
   text: 300,
   note: 2_000,
   registryNote: 500,
