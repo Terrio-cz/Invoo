@@ -115,6 +115,8 @@ export async function saveSupplier(page: Page, { dic }: { dic?: string } = {}): 
 export async function fillNewInvoice(page: Page, items: ItemInput[], { dic }: { dic?: string } = {}): Promise<void> {
   await editor.open(page);
   await editor.customerName(page).fill('Odběratel Test a.s.');
+  // Leaving the name brings the details of somebody invoiced before.
+  await editor.customerName(page).press('Tab');
   // Somebody invoiced before keeps the address closed.
   if (await editor.street(page).isHidden()) await page.getByRole('button', { name: 'Upravit adresu a údaje' }).click();
   await editor.street(page).fill('Testovací 5');

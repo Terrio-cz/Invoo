@@ -1,5 +1,5 @@
 import { emptyParty, type Invoice, type Party } from './invoice';
-import { customersNamed } from './savedCustomer';
+import { customersNamed, hasDetails } from './savedCustomer';
 
 /** What the sentence on the landing page says, before it is an invoice. */
 export interface Sentence {
@@ -27,7 +27,8 @@ export function hasSentence(invoice: Invoice): boolean {
  */
 export function withSentence(draft: Invoice, sentence: Sentence, customers: readonly Party[]): Invoice {
   const name = sentence.customer.trim();
-  const [saved] = customersNamed(customers, name);
+  const named = customersNamed(customers, name);
+  const saved = named.find(hasDetails) ?? named[0];
   const [first, ...rest] = draft.items;
   const description = sentence.description.trim();
   return {

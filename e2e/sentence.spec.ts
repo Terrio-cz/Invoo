@@ -171,3 +171,66 @@ for (const [way, pick] of [
     await expect(editor.description(page)).toHaveValue(NAME);
   });
 }
+
+const paper = (page: Page) => page.getByRole('article');
+const picked = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^\\S+\\s*${name}`) });
+
+test('a typed name of a saved customer brings its details and is pressed only then', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await invoiced(page, ZRNKO);
+  await editor.open(page);
+  await editor.customerName(page).pressSequentially(ZRNKO.name);
+  await expect(picked(page, ZRNKO.name)).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Enter');
+  await expect(paper(page)).toContainText(ZRNKO.street);
+  await editor.openCustomer(page);
+  await expect(picked(page, ZRNKO.name)).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a picked customer typed over with another saved name takes that one and keeps both', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await invoiced(page, ZRNKO);
+  await invoiced(page, KOLO);
+  await editor.open(page);
+  await picked(page, ZRNKO.name).click();
+  await editor.customerName(page).fill(KOLO.name);
+  await page.keyboard.press('Tab');
+  await expect(paper(page)).toContainText(KOLO.street);
+  await expect(paper(page)).not.toContainText(ZRNKO.street);
+  await editor.price(page).fill('100');
+  await editor.description(page).fill('Montáž');
+  await saveInvoice(page);
+  await editor.open(page);
+  await expect(picked(page, ZRNKO.name)).toBeVisible();
+  await expect(picked(page, KOLO.name)).toBeVisible();
+});
+
+test('the details left from a picked customer under a new name are said and can be cleared', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await invoiced(page, ZRNKO);
+  await editor.open(page);
+  await picked(page, ZRNKO.name).click();
+  await editor.customerName(page).fill('Zrnko a syn');
+  const said = page.getByText('Adresa a IČO zůstaly od Zrnko a Pára s.r.o.', { exact: true });
+  await expect(said).toBeVisible();
+  await expect(editor.street(page)).toHaveValue(ZRNKO.street);
+  await page.getByRole('button', { name: 'Vymazat je' }).click();
+  await expect(editor.ico(page)).toBeFocused();
+  await expect(editor.street(page)).toHaveValue('');
+  await expect(editor.customerName(page)).toHaveValue('Zrnko a syn');
+  await expect(said).toHaveCount(0);
+});
+
+test('"Někdo nový" keeps a name nobody saved has and goes to the IČO', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await invoiced(page, ZRNKO);
+  await editor.open(page);
+  await editor.customerName(page).fill('Zrnko');
+  await page.getByRole('button', { name: /Někdo nový/ }).click();
+  await expect(editor.customerName(page)).toHaveValue('Zrnko');
+  await expect(editor.ico(page)).toBeFocused();
+});

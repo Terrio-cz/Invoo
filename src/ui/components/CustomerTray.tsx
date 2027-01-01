@@ -5,7 +5,7 @@ import { isValidIco } from '../../czech/ico';
 import type { Invoice, Party } from '../../domain/invoice';
 import { LIMITS } from '../../domain/limits';
 import { nameKey } from '../../domain/nameKey';
-import { customersNamed } from '../../domain/savedCustomer';
+import { hasDetails, isSavedAs, leftBehind } from '../../domain/savedCustomer';
 import type { AresLookupState } from '../aresLookup';
 import { onEnter } from '../onEnter';
 import { AresLookup } from './AresLookup';
@@ -33,13 +33,26 @@ interface CustomerTrayProps {
   onChange: (changes: Partial<Party>) => void;
   onPick: (customer: Party) => void;
   onNew: () => void;
+  onClearDetails: () => void;
   onLookUp: () => void;
 }
 
 /** Who the invoice is for: people already invoiced are one click away, somebody new needs only the IČO. */
 export function CustomerTray(props: CustomerTrayProps) {
-  const { customer, customers, invoices, ares, dicRequired, dicError, openFields, onChange, onPick, onNew, onLookUp } =
-    props;
+  const {
+    customer,
+    customers,
+    invoices,
+    ares,
+    dicRequired,
+    dicError,
+    openFields,
+    onChange,
+    onPick,
+    onNew,
+    onClearDetails,
+    onLookUp,
+  } = props;
   const [editing, setEditing] = useState(false);
   const [all, setAll] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -56,12 +69,15 @@ export function CustomerTray(props: CustomerTrayProps) {
   }, [customers, invoices]);
 
   const typed = nameKey(customer.name);
-  const [chosen] = customersNamed(customers, customer.name);
+  const chosen = customers.find((saved) => isSavedAs(customer, saved));
+  const stale = leftBehind(customer, customers);
   const matching = typed && !chosen ? recent.filter((saved) => nameKey(saved.name).includes(typed)) : recent;
   const picks = all ? matching : matching.slice(0, FIRST_PICKS);
   // Fields a refused save asked for stay open: the first keystroke clears the problem.
   if (openFields && !editing) setEditing(true);
-  const fields = editing || openFields || customers.length === 0 || (typed !== '' && !chosen && matching.length === 0);
+  // Fields that no button of the tray can close.
+  const held = openFields || customers.length === 0 || stale !== null || (typed !== '' && !matching.length);
+  const fields = editing || held;
 
   /** Each of these buttons leaves the page with the list it changes, so the focus is moved on by hand. */
   const showAll = () => {
@@ -122,10 +138,18 @@ export function CustomerTray(props: CustomerTrayProps) {
           Ukázat všechny ({matching.length})
         </button>
       ) : null}
-      {!fields && chosen ? (
+      {!fields && (chosen || hasDetails(customer)) ? (
         <button type="button" className="btn btn--ghost" onClick={edit}>
           Upravit adresu a údaje
         </button>
+      ) : null}
+      {stale ? (
+        <p className="tray__left">
+          <span>Adresa a IČO zůstaly od {stale.name.replace(/\.$/, '')}.</span>
+          <button type="button" className="btn btn--light btn--sm" onClick={onClearDetails}>
+            Vymazat je
+          </button>
+        </p>
       ) : null}
       {/* What is being typed into does not close under the hands, whatever it comes to match. */}
       {fields ? (
@@ -195,7 +219,7 @@ export function CustomerTray(props: CustomerTrayProps) {
           </Field>
         </div>
       ) : null}
-      {fields && customers.length > 0 && !openFields ? (
+      {fields && !held ? (
         <button type="button" className="btn btn--ghost tray__back" onClick={backToPicks}>
           Vybrat někoho známého
         </button>

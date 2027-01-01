@@ -367,6 +367,15 @@ html:has(.savebar) {
   margin-left: auto;
 }
 
+.tray__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .tray__back {
   align-self: end;
   justify-self: end;

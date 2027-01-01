@@ -55,6 +55,12 @@ describe('withSentence', () => {
     expect(written.customer).toEqual(saved);
   });
 
+  it('prefers the saved customer of that name that has details', () => {
+    const empty: Party = { ...emptyParty(), name: 'Zrnko' };
+    const full: Party = { ...empty, street: 'Kávová 3', ico: '90000005' };
+    expect(withSentence(untouched(), { ...SENTENCE, customer: 'Zrnko' }, [empty, full]).customer).toEqual(full);
+  });
+
   it('leaves the customer of the draft when the sentence names none', () => {
     const draft = { ...untouched(), customer: { ...emptyParty(), city: 'Brno' } };
     expect(withSentence(draft, { ...SENTENCE, customer: '' }, []).customer.city).toBe('Brno');

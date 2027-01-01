@@ -17,6 +17,7 @@ import { logoUrl } from '../../domain/logos';
 import { formatCzk } from '../../domain/money';
 import { adoptSupplier, createBlankInvoice, newItem, refreshDraft } from '../../domain/newInvoice';
 import { byDescription, byName, saveProblem, zeroRateOrigin } from '../../domain/records';
+import { customersNamed, detailsOwner, noDetails, takenOver } from '../../domain/savedCustomer';
 import { completeSupplierSnapshot, savedProfile, snapshotOf } from '../../domain/supplierProfile';
 import { asksToCheckZero, withCheckedRows, withQuestionsInIds, type RateQuestions } from '../../domain/uncheckedZero';
 import { defaultVatRate, raisesFilledRate, usesReverseCharge } from '../../domain/vatTreatment';
@@ -249,6 +250,21 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const patchCustomer = (changes: Partial<Party>) => {
     ares.reset();
     setDraft((current) => ({ ...current, customer: { ...current.customer, ...changes } }));
+  };
+  /** A saved customer named by hand brings their details once the name is left. */
+  const takeOverSaved = () => {
+    if (!takenOver(customer, customers)) return;
+    ares.reset();
+    setDraft((current) => {
+      const saved = takenOver(current.customer, customers);
+      return saved ? { ...current, customer: { ...saved, name: current.customer.name } } : current;
+    });
+  };
+  const newCustomer = () => {
+    const saved = customersNamed(customers, customer.name).length > 0;
+    const picked = saved || detailsOwner(customer, customers) !== null;
+    flushSync(() => patchCustomer({ ...(saved ? { name: '' } : {}), ...(picked ? noDetails : {}) }));
+    focusOn('c-ico');
   };
   const lookUpCustomer = () =>
     ares.start(customer.ico, {
@@ -493,7 +509,19 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
               value={customer.name}
               onFocus={() => setBlank('customer')}
               onChange={(event) => patchCustomer({ name: event.target.value })}
-              onKeyDown={(event) => onEnter(event, () => goOn('customer'))}
+              onBlur={(event) => {
+                // A switch to another window blurs a field that stays the active one.
+                if (document.activeElement === event.target) return;
+                if (!afterPress(takeOverSaved)) takeOverSaved();
+              }}
+              onKeyDown={(event) => {
+                // Before Tab looks for its next stop: the details decide what the tray shows.
+                if (event.key === 'Tab') flushSync(takeOverSaved);
+                onEnter(event, () => {
+                  flushSync(takeOverSaved);
+                  goOn('customer');
+                });
+              }}
             />
           </Grow>{' '}
           {draft.items.map((item, index) => (
@@ -575,8 +603,9 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
                 flushSync(() => patchCustomer({ ...picked }));
                 goOn('customer');
               }}
-              onNew={() => {
-                flushSync(() => patchCustomer({ name: '', street: '', zip: '', city: '', ico: '', dic: '' }));
+              onNew={newCustomer}
+              onClearDetails={() => {
+                flushSync(() => patchCustomer(noDetails));
                 focusOn('c-ico');
               }}
               onLookUp={lookUpCustomer}
