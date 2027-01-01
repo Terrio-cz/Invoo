@@ -383,7 +383,8 @@
     grid-row: 1 / 3;
     align-self: end;
   }
-  .board--flights .late {
+  /* Also with nothing on the way: a card as wide as the board reads as a banner. */
+  .late {
     max-width: 470px;
   }
 }

@@ -158,3 +158,15 @@ test('many invoices due on one day do not cover each other and the rest are coun
   for (let i = 1; i < boxes.length; i += 1)
     expect(boxes[i]!.y).toBeGreaterThanOrEqual(boxes[i - 1]!.y + boxes[i - 1]!.height);
 });
+
+test('late cards keep their width on a wide screen with nothing on the way', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./');
+  const file = manyInvoices(2, 2);
+  const late = file.buffer.toString('utf8').replaceAll('"dueDate":"2026-09-16"', '"dueDate":"2026-08-16"');
+  await restoreBackup(page, { ...file, buffer: Buffer.from(late) });
+  await listPage.open(page);
+  const cards = page.getByRole('list', { name: 'Po splatnosti' }).getByRole('listitem');
+  await expect(cards).toHaveCount(2);
+  expect((await cards.first().boundingBox())!.width).toBeLessThanOrEqual(470);
+});
