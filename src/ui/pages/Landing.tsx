@@ -301,7 +301,7 @@ export function Landing() {
             <i />
           </div>
           <h2 id="night-title">
-            {offered ? 'Tvoje faktury k nám nikdy nejdou.' : 'Splatnost hlídáme. Do faktur ti nekoukáme.'}
+            {offered ? 'Tvoje faktury k\u00a0nám nikdy nejdou.' : 'Splatnost hlídáme. Do faktur ti nekoukáme.'}
           </h2>
           <ul className="night__points">
             <li>
