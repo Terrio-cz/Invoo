@@ -1,11 +1,12 @@
 import { czechAccountToIban, formatIban, isValidIban } from '../../../czech/czechIban';
 import { profileAccount, type SupplierProfile } from '../../../domain/supplierProfile';
 
-export function ibanPreview(profile: SupplierProfile): string {
+/** What the account written so far means for the QR code of the invoice. */
+export function ibanPreview(profile: SupplierProfile): { state: 'missing' | 'invalid' | 'valid'; text: string } {
   const account = profileAccount(profile);
-  if (!account) return 'Doplň číslo účtu a banku, ať se na faktuře objeví QR platba.';
+  if (!account) return { state: 'missing', text: 'Doplň číslo účtu a banku, ať se na faktuře objeví QR platba.' };
   const iban = czechAccountToIban(account);
   return iban && isValidIban(iban)
-    ? `QR platba na faktuře je připravená. IBAN ${formatIban(iban)}`
-    : 'Číslo účtu nesedí, zkontroluj ho.';
+    ? { state: 'valid', text: `QR platba na faktuře je připravená. IBAN ${formatIban(iban)}` }
+    : { state: 'invalid', text: 'Číslo účtu nesedí, zkontroluj ho.' };
 }

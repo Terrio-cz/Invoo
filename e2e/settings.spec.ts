@@ -212,3 +212,11 @@ test('a draft that holds only a note is taken over for the chosen customer with 
   await editor.openMore(page);
   await expect(editor.note(page)).toHaveValue('Děkuji.');
 });
+
+test('an account number that fails its check marks the field', async ({ page }) => {
+  await page.goto('./#nastaveni');
+  await settingsPage.accountNumber(page).fill('2000145398');
+  await settingsPage.bank(page).selectOption('0800');
+
+  await expect(settingsPage.accountNumber(page)).toHaveAttribute('aria-invalid', 'true');
+});

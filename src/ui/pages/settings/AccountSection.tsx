@@ -22,6 +22,7 @@ export function AccountSection({ settings }: { settings: SettingsState }) {
     form.bankCode && !BANKS.some(([code]) => code === form.bankCode)
       ? [...BANKS, [form.bankCode, 'jiná banka'] as [string, string]]
       : BANKS;
+  const iban = ibanPreview(form);
   return (
     <section className="block" id="sekce-ucet" aria-labelledby="sekce-ucet-title" tabIndex={-1}>
       <h2 id="sekce-ucet-title">Kam ti mají platit</h2>
@@ -40,6 +41,7 @@ export function AccountSection({ settings }: { settings: SettingsState }) {
           <input
             id="s-account"
             aria-describedby="s-iban"
+            aria-invalid={iban.state === 'invalid' || undefined}
             className="input"
             inputMode="numeric"
             maxLength={10}
@@ -65,8 +67,8 @@ export function AccountSection({ settings }: { settings: SettingsState }) {
         </Field>
       </div>
       <p className="field__hint">Předčíslí vyplň, jen když ho tvoje číslo účtu má. Je to část před pomlčkou.</p>
-      <p className="block__state" id="s-iban">
-        {ibanPreview(form)}
+      <p className={iban.state === 'invalid' ? 'field__hint field__hint--error' : 'block__state'} id="s-iban">
+        {iban.text}
       </p>
     </section>
   );
