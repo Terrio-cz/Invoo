@@ -11,14 +11,17 @@ export interface ColumnWord {
   rank: number;
 }
 
-// In order of preference, as `headingKey` writes them.
+// In order of preference, as `headingKey` writes them; Czech, Slovak and English.
 const WORDS: Record<ColumnRole, readonly string[]> = {
   name: [
     'nazev',
+    'nazov',
     'nazev firmy',
+    'nazov firmy',
     'nazev spolecnosti',
     'obchodni firma',
     'obchodni jmeno',
+    'obchodne meno',
     'obchodni nazev',
     'firma',
     'jmeno firmy',
@@ -46,12 +49,14 @@ const WORDS: Record<ColumnRole, readonly string[]> = {
     'business name',
     'name',
   ],
-  person: ['jmeno a prijmeni', 'prijmeni a jmeno', 'full name', 'display name'],
-  firstName: ['jmeno', 'first name'],
-  surname: ['prijmeni', 'surname', 'last name'],
+  person: ['jmeno a prijmeni', 'prijmeni a jmeno', 'meno a priezvisko', 'full name', 'display name'],
+  firstName: ['jmeno', 'meno', 'first name'],
+  surname: ['prijmeni', 'priezvisko', 'surname', 'last name'],
   street: [
     'ulice',
+    'ulica',
     'ulice a cislo',
+    'ulica a cislo',
     'ulice a cislo popisne',
     'ulice a c p',
     'ulice c p',

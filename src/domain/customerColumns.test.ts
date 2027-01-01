@@ -16,6 +16,15 @@ describe('recogniseCustomerColumns', () => {
     ['I.Č.O.', 'ico'],
     ['registration_no', 'ico'],
     ['VAT ID', 'dic'],
+    ['Názov', 'name'],
+    ['Názov firmy', 'name'],
+    ['Obchodné meno', 'name'],
+    ['Meno a priezvisko', 'name'],
+    ['Meno', 'name'],
+    ['Priezvisko', 'name'],
+    ['Ulica', 'street'],
+    ['Ulica a číslo', 'street'],
+    ['Sídlo', 'street'],
   ])('recognises the heading %s', (heading, field) => {
     const { found } = recogniseCustomerColumns([
       ['Poznámka', heading],

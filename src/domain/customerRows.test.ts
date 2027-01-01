@@ -69,6 +69,10 @@ describe('readCustomers', () => {
     expect(rows.map(({ name }) => name)).toEqual(['Ukázka s.r.o.', 'Jan Vzorný', 'Jan Zkušební']);
   });
 
+  it('puts the Slovak first name before the surname', () => {
+    expect(parties(['Priezvisko', 'Meno'], ['Vzorný', 'Ján'])[0]?.name).toBe('Ján Vzorný');
+  });
+
   it('reports a row without a name by what it holds, a row of separators not at all', () => {
     const { customers, skipped } = read(
       ['Název', 'Město', 'PSČ'],
@@ -118,6 +122,19 @@ describe('readCustomers', () => {
       ['Název', 'Město', 'Poznámka'],
       ['Vzorný', ' Jan', 'Praha', ''],
       ['Vzorná', ' Jana', 'Brno', ''],
+    );
+    expect(customers).toEqual([]);
+    expect(skipped).toEqual([
+      { reason: 'broken', label: 'Vzorný' },
+      { reason: 'broken', label: 'Vzorná' },
+    ]);
+  });
+
+  it('skips every row with a blank last cell when one of them shows a name cut by a comma', () => {
+    const { customers, skipped } = read(
+      ['Název', 'Město', 'Poznámka'],
+      ['Vzorný', ' Jan', 'Praha', ''],
+      ['Vzorná', 'Jana', 'Brno', ''],
     );
     expect(customers).toEqual([]);
     expect(skipped).toEqual([
