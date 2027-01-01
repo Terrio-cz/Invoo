@@ -1,26 +1,36 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { formatCzechDate } from '../../domain/dates';
 import type { Invoice } from '../../domain/invoice';
+import { invoiceTotals } from '../../domain/invoiceTotals';
+import { formatCzk } from '../../domain/money';
+import { canDraw3d } from '../canDraw3d';
+import { EXAMPLE_QR } from '../exampleQr';
+import { dayText } from '../sayText';
 import { useCalmMotion } from '../useCalmMotion';
 import { useLazyModule } from '../useLazyModule';
 import { Clouds } from './Clouds';
 import { Eyes } from './Eyes';
 import { InvoicePaper } from './InvoicePaper';
+import { StoryPicture, type StoryStep } from './StoryPicture';
 
-const CHAPTERS = [
+const CHAPTERS: { step: StoryStep; title: string; text: string }[] = [
   {
+    step: 'filled',
     title: 'Zbytek doplní Invoo',
     text: 'Číslo, splatnost, součty i QR platbu. Zákazník ji naskenuje v bance a zaplatí.',
   },
   {
+    step: 'sent',
     title: 'Pošleš ji',
     text: 'Stáhni PDF a pošli ho, jak ti to vyhovuje. Od té chvíle je faktura na cestě.',
   },
   {
+    step: 'watched',
     title: 'Invoo hlídá termín',
     text: 'V přehledu vidíš, kolik peněz letí k tobě a kdy mají přistát. Když se některé zpozdí, řekne ti to a připraví zdvořilou připomínku.',
   },
   {
+    step: 'paid',
     title: 'Zaplaceno',
     text: 'Jedno kliknutí a máš klid. Invoo hlídá dál.',
   },
@@ -49,8 +59,8 @@ interface StoryProps {
 
 /**
  * One invoice from the sentence to the money: the sheet is written, folded into a plane, crosses the sky and opens
- * again as paid. The scroll drives it. The scene is a picture only, the chapters say everything in words; where it
- * cannot be drawn, or motion is not welcome, the flat invoice lies there instead.
+ * again as paid. The scroll drives it. The scene is a picture only, the chapters say everything in words. Where it
+ * cannot be drawn, or motion is not welcome, there is no stage: the flat invoice and four short steps with a picture.
  */
 export function Story({ invoice, opening }: StoryProps) {
   const root = useRef<HTMLDivElement>(null);
@@ -58,14 +68,20 @@ export function Story({ invoice, opening }: StoryProps) {
   const trail = useRef<SVGPathElement>(null);
   const place = useRef(0);
   const calm = useCalmMotion();
-  const { module, failed } = useLazyModule(calm ? null : loadScene);
+  const still = calm || !canDraw3d();
+  const { module, failed } = useLazyModule(still ? null : loadScene);
   const [undrawable, setUndrawable] = useState(false);
-  const flat = calm || failed || undrawable;
+  const flat = still || failed || undrawable;
+  /** Whether the window shows the story, not what follows it. */
+  const reading = useRef(false);
+  const wasFlat = useRef(flat);
   const stamp = `Zaplaceno ${formatCzechDate(invoice.dueDate).replace(/ \d{4}$/, '')}`;
 
   useEffect(() => {
     const measure = () => {
-      if (root.current) place.current = placeOf(root.current);
+      if (!root.current) return;
+      place.current = placeOf(root.current);
+      reading.current = root.current.getBoundingClientRect().bottom > window.innerHeight / 2;
     };
     measure();
     window.addEventListener('scroll', measure, { passive: true });
@@ -76,42 +92,67 @@ export function Story({ invoice, opening }: StoryProps) {
     };
   }, []);
 
+  // The drawing can fail while somebody is far down the tall story: the short one keeps them at the same chapter.
+  useLayoutEffect(() => {
+    if (flat === wasFlat.current) return;
+    wasFlat.current = flat;
+    const chapter = Math.round(place.current);
+    if (!flat || !reading.current || chapter === 0) return;
+    root.current
+      ?.querySelectorAll('.story__chapter')
+      [chapter]?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [flat]);
+
   return (
     <div className={`story${flat ? ' story--flat' : ''}`} ref={root}>
-      <div className="story__sticky">
-        <div className="story__scene" ref={scene} aria-hidden="true">
-          <div className="story__evening" />
-          <svg className="story__trail">
-            <path ref={trail} />
-          </svg>
-          {flat ? (
-            <div className="story__flat">
-              <InvoicePaper invoice={{ ...invoice, showQr: false }} logo={null} />
-            </div>
-          ) : module ? (
-            <module.StoryScene
-              invoice={invoice}
-              stamp={stamp}
-              place={place}
-              box={scene}
-              trail={trail}
-              onFail={() => setUndrawable(true)}
-            />
-          ) : null}
-          <Clouds>
-            <div className="story__eyes">
-              <Eyes size={150} mood="scene" blink />
-            </div>
-          </Clouds>
+      {flat ? null : (
+        <div className="story__sticky">
+          <div className="story__scene" ref={scene} aria-hidden="true">
+            <div className="story__evening" />
+            <svg className="story__trail">
+              <path ref={trail} />
+            </svg>
+            {module ? (
+              <module.StoryScene
+                invoice={invoice}
+                stamp={stamp}
+                place={place}
+                box={scene}
+                trail={trail}
+                onFail={() => setUndrawable(true)}
+              />
+            ) : null}
+            <Clouds>
+              <div className="story__eyes">
+                <Eyes size={150} mood="scene" blink />
+              </div>
+            </Clouds>
+          </div>
         </div>
-      </div>
+      )}
       <section className="story__chapter story__chapter--opening">
-        <div className="container">{opening}</div>
+        <div className="container">
+          {opening}
+          {flat ? (
+            <div className="story__flat" aria-hidden="true">
+              <InvoicePaper invoice={invoice} logo={null} qrText={EXAMPLE_QR} />
+            </div>
+          ) : null}
+        </div>
       </section>
       {CHAPTERS.map((chapter) => (
         <section className="story__chapter" key={chapter.title}>
           <div className="container">
             <div className="story__text">
+              {flat ? (
+                <StoryPicture
+                  step={chapter.step}
+                  number={invoice.number}
+                  due={dayText(invoice.dueDate)}
+                  amount={formatCzk(invoiceTotals(invoice).totalCents)}
+                  stamp={stamp}
+                />
+              ) : null}
               <h2>{chapter.title}</h2>
               <p>{chapter.text}</p>
             </div>

@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { EXAMPLE_QR } from '../src/ui/exampleQr';
+import { qrMatrix } from '../src/ui/qrMatrix';
 import { baselineOffsets } from './baselines';
 import { detailPage } from './detailPage';
 import { editor, saveInvoice, saveSupplier } from './forms';
@@ -21,7 +23,14 @@ async function write(page: Page, customer: string, price: string, description: s
   await hero.description(page).fill(description);
 }
 
-/** The test browser draws in software, which the app refuses; this lets it draw all the same. */
+/** The browser of somebody without usable 3D graphics, whatever the machine under the tests has. */
+async function withoutDrawing(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+}
+
+/** A test browser that draws in software is refused by the app; this lets it draw all the same. */
 async function allowSoftwareDrawing(page: Page): Promise<void> {
   await page.addInitScript(() => {
     // eslint-disable-next-line @typescript-eslint/unbound-method
@@ -33,15 +42,13 @@ async function allowSoftwareDrawing(page: Page): Promise<void> {
 }
 
 test('without 3D and view transitions the landing shows the invoice and the sentence becomes one', async ({ page }) => {
+  await withoutDrawing(page);
   await page.addInitScript(() => {
-    HTMLCanvasElement.prototype.getContext = () => null;
     delete (Document.prototype as { startViewTransition?: unknown }).startViewTransition;
   });
   await page.goto('./');
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(hero.flat(page)).toContainText('Kavárna Smyšlenka');
-  // The example must not be payable by scanning it.
-  await expect(hero.flat(page).locator('.qr')).toHaveCount(0);
 
   await write(page, 'Odběratel Test a.s.', '8 500', 'Návrh letáku');
   await expect(hero.flat(page)).toContainText('8 500,00 Kč');
@@ -139,6 +146,7 @@ test('the sheet is drawn, and gives way to the flat invoice when the browser tak
   });
   await expect(hero.flat(page)).toBeVisible();
   await expect(hero.canvas(page)).toHaveCount(0);
+  await expect(page.locator('.story__sticky')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -205,6 +213,7 @@ for (const width of [320, 360, 768, 1280]) {
 }
 
 test('on an upright screen the words of a chapter stay below the header while it is read', async ({ page }) => {
+  await allowSoftwareDrawing(page);
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('./');
   const heading = page.getByRole('heading', { name: 'Pošleš ji' });
@@ -216,4 +225,69 @@ test('on an upright screen the words of a chapter stay below the header while it
   });
   const header = (await page.getByRole('banner').boundingBox())!;
   await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+});
+
+const STEPS = ['Zbytek doplní Invoo', 'Pošleš ji', 'Invoo hlídá termín', 'Zaplaceno'];
+
+/** The dark modules of a QR code as QrCode draws them, inside its 4 modules of quiet zone. */
+const qrPath = (text: string) =>
+  qrMatrix(text)
+    .flatMap((row, y) => row.map((dark, x) => (dark ? `M${x + 4} ${y + 4}h1v1h-1z` : '')))
+    .join('');
+
+for (const [width, height] of [
+  [320, 640],
+  [360, 740],
+  [768, 1024],
+  [1280, 800],
+  [1920, 1000],
+] as const) {
+  test(`without the 3D sheet the story is four short steps at ${width} px`, async ({ page }) => {
+    await withoutDrawing(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('./');
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('.story__sticky')).toHaveCount(0);
+    const steps = page.locator('.story__chapter:not(.story__chapter--opening)');
+    await expect(steps.getByRole('heading', { level: 2 })).toHaveText(STEPS);
+    await expect(steps.nth(3)).toContainText(/Zaplaceno \d{2}\. \d{2}\./);
+    await expect(hero.flat(page).locator('.qr path')).toHaveAttribute('d', qrPath(EXAMPLE_QR));
+
+    const overlaps = await page.evaluate(() => {
+      const blocks = [
+        ...document.querySelectorAll(
+          '.header__in, .hero h1, .hero__say, .hero__points, .story__flat, .step-pic, .story__text h2, .story__text p',
+        ),
+      ].map((element) => ({ name: element.className || element.textContent, box: element.getBoundingClientRect() }));
+      return blocks.flatMap((a, i) =>
+        blocks
+          .slice(i + 1)
+          .filter(
+            (b) =>
+              a.box.left < b.box.right - 1 &&
+              b.box.left < a.box.right - 1 &&
+              a.box.top < b.box.bottom - 1 &&
+              b.box.top < a.box.bottom - 1,
+          )
+          .map((b) => `${a.name} / ${b.name}`),
+      );
+    });
+    expect(overlaps).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    // The staged story was five screens and more; one column of steps with the invoice stays under this.
+    expect((await page.locator('.story').boundingBox())!.height).toBeLessThan(width < 560 ? 2600 : 1900);
+  });
+}
+
+test('a reader deep in the story stays at their chapter when the drawing is taken away', async ({ page }) => {
+  await allowSoftwareDrawing(page);
+  await page.goto('./');
+  await expect(hero.canvas(page)).toHaveCount(1);
+  const heading = page.getByRole('heading', { name: 'Invoo hlídá termín' });
+  await heading.evaluate((element) => element.closest('section')!.scrollIntoView({ block: 'center' }));
+  await hero.canvas(page).evaluate((canvas: HTMLCanvasElement) => {
+    canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+  });
+  await expect(hero.flat(page)).toHaveCount(1);
+  await expect(heading).toBeInViewport();
 });

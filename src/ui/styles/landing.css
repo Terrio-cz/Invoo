@@ -77,13 +77,6 @@
   fill: #fff;
 }
 
-.story__flat {
-  position: absolute;
-  right: 8vw;
-  top: 16vh;
-  width: min(38vw, 460px);
-}
-
 .story__chapter {
   display: flex;
   align-items: center;
@@ -713,11 +706,6 @@
   .story__eyes {
     right: 50%;
   }
-  .story__flat {
-    right: 14vw;
-    top: 56vh;
-    width: 72vw;
-  }
 }
 
 @media (min-width: 761px) and (max-aspect-ratio: 95/100) {
@@ -756,5 +744,141 @@
   .hero,
   .story__text {
     width: auto;
+  }
+}
+
+/* Without the 3D sheet there is no stage and nothing tall: the invoice beside the sentence, then four short steps. The
+   doubled class wins over every rule of the staged story above, its scroll animations included. */
+
+.story.story--flat {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  padding: 0 max(var(--gutter), (100% - 1240px) / 2) clamp(40px, 6vw, 80px);
+  background: linear-gradient(var(--sky-1), var(--sky-2) 55%, var(--sky-3));
+}
+
+.story.story--flat .story__chapter {
+  display: block;
+  min-height: 0;
+  padding: 24px 22px;
+  border-radius: 28px;
+  background: var(--white);
+  box-shadow: var(--lift);
+  view-timeline: none;
+}
+
+.story.story--flat .story__chapter--opening {
+  grid-column: 1 / -1;
+  padding: calc(var(--header-h) + 16px) 0 24px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.story.story--flat .story__chapter > .container {
+  width: 100%;
+  height: auto;
+}
+
+.story.story--flat .story__chapter--opening > .container {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 32px;
+}
+
+.story.story--flat .hero {
+  justify-self: stretch;
+  width: auto;
+}
+
+.story.story--flat .story__flat {
+  width: min(100%, 440px);
+}
+
+.story.story--flat .story__text {
+  position: static;
+  width: auto;
+  animation: none;
+}
+
+.story.story--flat .story__text h2 {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.story.story--flat .story__text p {
+  margin-top: 10px;
+  font-size: 16px;
+}
+
+.step-pic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 116px;
+  margin-bottom: 18px;
+  padding: 12px;
+  border-radius: 20px;
+  background: linear-gradient(#d3e9f9, #ebf4fa);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.step-pic .qr {
+  width: 84px;
+  height: 84px;
+}
+
+.step-pic__card,
+.step-pic__stamp {
+  max-width: 100%;
+  padding: 10px 14px;
+  background: var(--white);
+  box-shadow: var(--lift);
+}
+
+.step-pic__card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+}
+
+.step-pic__stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 2px solid #14532d;
+  border-radius: 99px;
+  color: #14532d;
+  font-weight: 700;
+  transform: rotate(-5deg);
+}
+
+@media (min-width: 900px) {
+  .story.story--flat .story__chapter--opening > .container {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+    align-items: center;
+  }
+}
+
+@media (max-width: 1080px) {
+  .story.story--flat {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .story.story--flat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .story.story--flat .hero h1 {
+    font-size: clamp(34px, 11.6vw, 60px);
   }
 }

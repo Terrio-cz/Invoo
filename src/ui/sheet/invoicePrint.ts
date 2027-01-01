@@ -7,6 +7,7 @@ import { paymentResult } from '../../domain/invoicePayment';
 import { filledItems, invoiceTotals, itemTotalCents } from '../../domain/invoiceTotals';
 import { formatCzk, formatQuantity } from '../../domain/money';
 import { vatLabel } from '../../domain/vatTreatment';
+import { EXAMPLE_QR } from '../exampleQr';
 import { qrMatrix } from '../qrMatrix';
 import { BODY, sheetLook } from './sheetLook';
 
@@ -21,7 +22,6 @@ const [LEFT, RIGHT] = [56, WIDTH - 56];
 const LINE = '#d6d9d1';
 const GHOST = '#e9ece6';
 const FILL = '#f1f2ee';
-const EXAMPLE_QR = 'Invoo: tohle je jen ukázka. Na tvojí faktuře bude QR platba s účtem, částkou i symbolem.';
 const LABEL = `800 11.2px ${BODY}`;
 const PLAIN = `400 13px ${BODY}`;
 const BOLD = `800 13px ${BODY}`;
