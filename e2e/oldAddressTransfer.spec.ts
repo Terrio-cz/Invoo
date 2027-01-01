@@ -1,0 +1,191 @@
+import { readFile, rm } from 'node:fs/promises';
+import type { BrowserContext, Page } from '@playwright/test';
+import { emptyAppData, type AppData } from '../src/storage/appData';
+import { DATA_KEY } from '../src/storage/appDataStorage';
+import { DRIVE_ACCESS_KEY } from '../src/storage/driveAccess';
+import { SYNC_MARKER_KEY } from '../src/storage/syncMarker';
+import { fixtureInvoice, fixtureItem, fixtureProfile } from '../src/test/invoiceFixture';
+import { APP_BUILD, buildOldAddress } from './oldAddressBuild';
+import { expect, test } from './test';
+
+// Both real addresses, each served from its own build; nothing leaves the computer.
+const OLD = 'https://terrio-cz.github.io/Invoo/';
+const NEW = 'https://invoo.cz/';
+let movedBuild = '';
+
+test.describe.configure({ mode: 'default' });
+test.use({ serviceWorkers: 'block' });
+
+test.beforeAll(async () => {
+  movedBuild = await buildOldAddress('moved-transfer');
+});
+
+test.afterAll(() => rm(movedBuild, { recursive: true, force: true, maxRetries: 3 }));
+
+/** Serves both addresses; returns what was asked of any other. */
+async function serveAddresses(context: BrowserContext): Promise<string[]> {
+  const elsewhere: string[] = [];
+  await context.route('**/*', (route) => {
+    const url = route.request().url();
+    const [base, build] = url.startsWith(OLD) ? [OLD, movedBuild] : [NEW, APP_BUILD];
+    if (!url.startsWith(base)) {
+      elsewhere.push(url);
+      return route.abort();
+    }
+    return route.fulfill({
+      path: `${build}/${new URL(url).pathname.slice(new URL(base).pathname.length) || 'index.html'}`,
+    });
+  });
+  return elsewhere;
+}
+
+/** Puts entries into the storage of an address through a page of it that runs no script of ours. */
+async function store(context: BrowserContext, address: string, entries: Record<string, string>): Promise<void> {
+  const page = await context.newPage();
+  await page.route(address, (route) => route.fulfill({ contentType: 'text/html', body: '' }));
+  await page.goto(address);
+  await page.evaluate((all) => {
+    for (const [key, value] of Object.entries(all)) localStorage.setItem(key, value);
+  }, entries);
+  await page.close();
+}
+
+const storedAt = (page: Page) => page.evaluate(() => Object.fromEntries(Object.entries(localStorage)) as object);
+const book = (...invoices: AppData['invoices']): AppData => ({
+  ...emptyAppData(),
+  supplier: fixtureProfile(),
+  invoices,
+});
+/** 8 000,00 Kč and 1 500,00 Kč. */
+const TWO = book(
+  fixtureInvoice({ id: '2026-09-002', number: '2026-09-002', items: [fixtureItem('Kurz', '3', 50_000)] }),
+  fixtureInvoice(),
+);
+
+const moveButton = (page: Page) => page.getByRole('button', { name: 'Přenést faktury na invoo.cz' });
+const showInvoices = (page: Page) => page.getByRole('link', { name: 'Zobrazit faktury' });
+const row = (page: Page, number: string) =>
+  page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('link', { name: `Otevřít fakturu ${number}`, exact: true }) });
+
+/** Clicks the one button of the old address and returns the page it opens. */
+async function moveInvoices(page: Page): Promise<Page> {
+  const opened = page.waitForEvent('popup');
+  await moveButton(page).click();
+  return opened;
+}
+
+test('one click takes both invoices along', async ({ context, page }) => {
+  await serveAddresses(context);
+  await store(context, OLD, { [DATA_KEY]: JSON.stringify(TWO) });
+  await page.goto(OLD);
+  await expect(page.getByText('Máš tu 2 faktury.')).toBeVisible();
+  const receiver = await moveInvoices(page);
+  await expect(receiver.getByRole('status')).toHaveText('Hotovo, 2 faktury ze staré adresy jsou na invoo.cz.');
+  await expect(page.getByRole('status')).toHaveText('Hotovo, faktury jsou na invoo.cz. Tady zůstaly taky.');
+  await showInvoices(receiver).click();
+  await expect(receiver).toHaveURL(`${NEW}#faktury`);
+  await expect(row(receiver, '2026-09-001')).toContainText('8 000,00 Kč');
+  await expect(row(receiver, '2026-09-002')).toContainText('1 500,00 Kč');
+});
+
+test('the access to Google Drive stays at the old address, where nothing changes', async ({ context, page }) => {
+  const elsewhere = await serveAddresses(context);
+  const before = {
+    [DATA_KEY]: JSON.stringify(TWO),
+    [DRIVE_ACCESS_KEY]: JSON.stringify({ token: 'secret-token', expiresAt: 4e12, account: null }),
+    [SYNC_MARKER_KEY]: 'secret-base',
+  };
+  await store(context, OLD, before);
+  await page.goto(OLD);
+  const receiver = await moveInvoices(page);
+  await expect(receiver.getByRole('status')).toContainText('Tady ho připojíš v Nastavení.');
+  await expect(page.getByText('Na invoo.cz ho připoj znovu v Nastavení.')).toBeVisible();
+  expect(Object.keys(await storedAt(receiver))).toEqual([DATA_KEY]);
+  expect(JSON.stringify(await storedAt(receiver))).not.toContain('secret');
+  expect(await storedAt(page)).toEqual(before);
+  await showInvoices(receiver).click();
+  await expect(row(receiver, '2026-09-001')).toBeVisible();
+  expect(elsewhere).toEqual([]);
+});
+
+test('an invoice already at the new address under the same number stays next to the one that came', async ({
+  context,
+  page,
+}) => {
+  await serveAddresses(context);
+  const customer = { ...fixtureInvoice().customer, name: 'Zdejší s.r.o.' };
+  await store(context, NEW, { [DATA_KEY]: JSON.stringify(book(fixtureInvoice({ customer }))) });
+  await store(context, OLD, { [DATA_KEY]: JSON.stringify(book(fixtureInvoice())) });
+  await page.goto(`${OLD}#faktura-2026-09-001`);
+  const receiver = await moveInvoices(page);
+  await expect(receiver.getByRole('listitem')).toHaveText('2026-09-001 (stará adresa)');
+  // The link leads to the invoice it meant, which has another id here.
+  await showInvoices(receiver).click();
+  await expect(receiver.getByRole('article', { name: 'Faktura 2026-09-001 (stará adresa)' })).toContainText(
+    'Odběratel Test a.s.',
+  );
+  await receiver.goto(`${NEW}#faktury`);
+  await expect(row(receiver, '2026-09-001')).toContainText('Zdejší s.r.o.');
+});
+
+test('with the new window blocked the invoices go by a file, next to those already there', async ({
+  context,
+  page,
+}) => {
+  await serveAddresses(context);
+  const present = fixtureInvoice({ id: '007', number: '007', variableSymbol: '7' });
+  await store(context, NEW, { [DATA_KEY]: JSON.stringify(book(present)) });
+  await store(context, OLD, { [DATA_KEY]: JSON.stringify(TWO) });
+  await page.addInitScript(() => {
+    window.open = () => null;
+  });
+  await page.goto(OLD);
+  await moveButton(page).click();
+  await expect(page.getByRole('status')).toContainText('Prohlížeč neotevřel nové okno.');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Stáhnout zálohu' }).click();
+  const backup = await download;
+  expect(backup.suggestedFilename()).toBe('invoo-zaloha-2026-09-02.json');
+  const buffer = await readFile(await backup.path());
+
+  await page.getByRole('link', { name: 'invoo.cz/prenos.html' }).click();
+  await page
+    .getByLabel('Vybrat stažený soubor')
+    .setInputFiles({ name: backup.suggestedFilename(), mimeType: 'application/json', buffer });
+  await expect(page.getByRole('status')).toHaveText('Hotovo, 2 faktury ze souboru jsou na invoo.cz.');
+  await showInvoices(page).click();
+  await expect(page.getByRole('link', { name: /^Otevřít fakturu/ })).toHaveCount(3);
+});
+
+test('a file that is no backup changes nothing and another one can be chosen', async ({ context, page }) => {
+  await serveAddresses(context);
+  await page.goto(`${NEW}prenos.html`);
+  const file = page.getByLabel('Vybrat stažený soubor');
+  await file.setInputFiles({ name: 'a.json', mimeType: 'application/json', buffer: Buffer.from('<b>x</b>') });
+  await expect(page.getByRole('status')).toContainText('Soubor není platný JSON. Nic se nepřeneslo');
+  expect(await storedAt(page)).toEqual({});
+  const buffer = Buffer.from(JSON.stringify(TWO));
+  await file.setInputFiles({ name: 'a.json', mimeType: 'application/json', buffer });
+  await expect(page.getByRole('status')).toHaveText('Hotovo, 2 faktury ze souboru jsou na invoo.cz.');
+});
+
+test('data nobody can read is offered as a file and stays where it is', async ({ context, page }) => {
+  await serveAddresses(context);
+  await store(context, OLD, { [DATA_KEY]: '{"version":6,"invoices":' });
+  await page.goto(OLD);
+  await expect(page.getByText('Uložená data se tu nedají přečíst')).toBeVisible();
+  await expect(moveButton(page)).toBeHidden();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Stáhnout data', exact: true }).click();
+  expect(await readFile(await (await download).path(), 'utf8')).toBe('{"version":6,"invoices":');
+  expect(await storedAt(page)).toEqual({ [DATA_KEY]: '{"version":6,"invoices":' });
+});
+
+test('an old address without invoices leads to the same page of the new one', async ({ context, page }) => {
+  await serveAddresses(context);
+  await page.goto(`${OLD}?x=1#nastaveni`);
+  await expect(page).toHaveURL(`${NEW}?x=1#nastaveni`);
+  await expect(page.getByRole('heading', { name: 'Nastavení', level: 1 })).toBeVisible();
+});
