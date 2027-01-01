@@ -2,7 +2,7 @@
 
 Invoo umí ukládat faktury na Google Disk toho, kdo si ho v aplikaci připojí. Bez připojení se s Googlem nespojí.
 Invoo k tomu nemá žádný server ani přihlašovací službu: přihlášení i data jdou jen mezi prohlížečem a Googlem. Co se kam
-posílá, vysvětluje uživatelům stránka [Soukromí](https://terrio-cz.github.io/Invoo/soukromi.html)
+posílá, vysvětluje uživatelům stránka [Soukromí](https://invoo.cz/soukromi.html)
 (`public/soukromi.html`).
 
 Aby se připojení v aplikaci vůbec nabídlo, musí mít Invoo u Googlu jednou založené **client ID**. Bez něj se nabídka
@@ -30,11 +30,11 @@ Výsledek: stránka Google Drive API místo **Enable** nabízí **Manage**.
 5. Zaškrtni souhlas s podmínkami, **Continue**, **Create**.
 6. Vrať se na **Branding** a doplň:
 
-   | pole                            | hodnota                                           |
-   | ------------------------------- | ------------------------------------------------- |
-   | Application home page           | `https://terrio-cz.github.io/Invoo/`              |
-   | Application privacy policy link | `https://terrio-cz.github.io/Invoo/soukromi.html` |
-   | Authorized domains              | `terrio-cz.github.io`                             |
+   | pole                            | hodnota                          |
+   | ------------------------------- | -------------------------------- |
+   | Application home page           | `https://invoo.cz/`              |
+   | Application privacy policy link | `https://invoo.cz/soukromi.html` |
+   | Authorized domains              | `invoo.cz`                       |
 
 7. Klikni na **Save**. Logo nenahrávej, dokud nebudeš dělat ověření (níže).
 
@@ -61,69 +61,65 @@ Výsledek: stav je **In production**. Ve stavu **Testing** se přihlásí jen ru
 
 1. Vlevo otevři **Clients** a klikni na **Create client**.
 2. **Application type**: **Web application**. **Name**: `Invoo web`.
-3. **Authorized JavaScript origins**, **Add URI**: `https://terrio-cz.github.io` (bez lomítka na konci).
-4. **Authorized redirect URIs**, **Add URI**: `https://terrio-cz.github.io/Invoo/` (s lomítkem na konci a velkým I).
+3. **Authorized JavaScript origins**, **Add URI**: `https://invoo.cz` (bez lomítka na konci).
+4. **Authorized redirect URIs**, **Add URI**: `https://invoo.cz/` (s lomítkem na konci).
 5. Klikni na **Create**.
 
 Výsledek: Google ukáže **Client ID**, které končí na `.apps.googleusercontent.com`. Zkopíruj ho a předej vývojáři. Není
 tajné, bude v kódu aplikace. **Client secret** nikam nekopíruj ani neposílej, Invoo ho nepoužívá. Změna může začít platit
 až za 5 minut až několik hodin.
 
-### 6. Zkouška, než se nabídka zapne
-
-Ověří, jestli Google obnoví přístup bez klikání. Dělej ji dřív, než vyjde verze Invoo s připojením Disku; ta si adresu
-po návratu hned uklidí a výsledek by nebyl vidět.
-
-1. V obou adresách nahraď `CLIENT_ID` svým client ID a ve druhé i `EMAIL` svým e-mailem Google.
-2. Otevři první adresu, přihlas se a povol přístup:
-
-   ```text
-   https://accounts.google.com/o/oauth2/v2/auth?client_id=CLIENT_ID&redirect_uri=https%3A%2F%2Fterrio-cz.github.io%2FInvoo%2F&response_type=token&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file&state=zkouska&prompt=select_account
-   ```
-
-3. Ve stejném prohlížeči otevři druhou adresu:
-
-   ```text
-   https://accounts.google.com/o/oauth2/v2/auth?client_id=CLIENT_ID&redirect_uri=https%3A%2F%2Fterrio-cz.github.io%2FInvoo%2F&response_type=token&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file&state=zkouska&prompt=none&login_hint=EMAIL
-   ```
-
-| co se stalo po druhé adrese                          | co to znamená                                              |
-| ---------------------------------------------------- | ---------------------------------------------------------- |
-| hned se otevřelo Invoo a v adrese je `access_token=` | obnovení funguje bez klikání                               |
-| otevřelo se Invoo a v adrese je `error=`             | Google chce kliknutí; pošli vývojáři jen slovo za `error=` |
-| `Error 400: redirect_uri_mismatch`                   | adresa v kroku 5 nesedí přesně, nebo změna ještě neplatí   |
-| jiná chybová stránka Googlu                          | zkontroluj, že je client ID zkopírované celé               |
-
-Adresu s `access_token=` nikomu neposílej ani nefoť: asi hodinu otevírá soubory Invoo na tvém Disku. Kartu po zkoušce
-zavři.
-
 ### Jméno a logo na přihlašovací stránce
 
-Bez ověření ukazuje Google při přihlášení jen adresu webu, ne jméno Invoo. Přihlásit se jde i tak. Ověření značky
-(**Branding**, **Verify branding**) potřebuje doménu, kterou vlastníš a máš ověřenou v Google Search Console, a na úvodní
-stránce odkaz na Soukromí. Dává smysl ho udělat až s `invoo.cz`.
+Bez ověření ukazuje Google při přihlášení jen adresu webu, ne jméno Invoo. Přihlásit se jde i tak, takže ověření nespěchá.
+Google chce mít ověřené **všechny** domény z **Authorized domains**. Dokud je mezi nimi i stará `terrio-cz.github.io`,
+ověř v Search Console i ji (typ **Předpona adresy URL**, `https://terrio-cz.github.io/`); na to musí být na té adrese
+nějaká stránka. Dokud tam žádná není, ověření odlož.
+
+1. Otevři <https://search.google.com/search-console> se **stejným účtem Google**, který vlastní projekt **Invoo**.
+2. Přidej službu typu **Doména** s hodnotou `invoo.cz`. Google ukáže řádek, který začíná `google-site-verification=`.
+3. V Cloudflare u domény `invoo.cz` otevři **DNS**, **Add record**: **Type** `TXT`, **Name** `@`, **Content** ten řádek.
+   **Save**. Záznam nech i po ověření, bez něj by ověření domény časem přestalo platit.
+4. Zpátky v Search Console klikni na **Ověřit**. Když to nevyjde hned, zkus to za hodinu.
+5. Otevři <https://console.cloud.google.com/auth/branding>, nahraj logo `public/icons/icon-512.png` a klikni na **Save**.
+6. Klikni na **Verify Branding**. Kontrola obvykle trvá pár minut; když ji převezme člověk, tak několik dní.
+7. Až bude stav **Ready to publish**, klikni do 7 dnů na **Publish branding**, jinak se kontrola dělá znovu.
+
+Výsledek: při přihlášení je vidět jméno Invoo a logo. Když Google něco odmítne, napíše to na stejné stránce. Chce hlavně,
+aby úvodní stránka říkala, co aplikace dělá, a odkazovala na Soukromí, a aby v **Branding** byl odkaz na stejnou adresu.
 
 ### Přechod na invoo.cz
 
-Ve **stejném** klientovi (**Clients**, `Invoo web`) přidej k původním adresám další. Nového klienta nezakládej, přes
-něj by Invoo nemuselo najít soubory založené tím původním.
+Invoo dřív běželo na `https://terrio-cz.github.io/Invoo/`. Klient `Invoo web` založený pro tuhle adresu platí dál, jen
+potřebuje znát i novou. Nového klienta nezakládej: přes něj by Invoo nenašlo soubory, které na Disku založilo tím
+původním.
 
-- Authorized JavaScript origins: `https://invoo.cz`
-- Authorized redirect URIs: `https://invoo.cz/`
+Nejdřív musí `https://invoo.cz/` fungovat bez varování prohlížeče, jinak se připojení Disku nenabídne. V Cloudflare mají
+záznamy domény **Proxy status** nastavený na **DNS only** a v repozitáři na GitHubu je v **Settings**, **Pages** zapnuté
+**Enforce HTTPS**. Zaškrtnout to jde, až GitHub vydá certifikát, což může trvat hodiny.
 
-V kódu změň `REGISTERED_URL` v `src/storage/driveConfig.ts` na `https://invoo.cz/`. Jinak se na nové adrese nabídka Disku
-bez jakékoli chyby vůbec neukáže.
+1. Otevři <https://console.cloud.google.com/auth/branding>, nahoře zkontroluj projekt **Invoo** a do **Authorized
+   domains** přidej `invoo.cz`. Starou doménu nech. Úvodní stránku a odkaz na Soukromí změň podle tabulky v kroku 2.
+   **Save**.
+2. Otevři <https://console.cloud.google.com/auth/clients> a klikni na `Invoo web`.
+3. **Authorized JavaScript origins**, **Add URI**: `https://invoo.cz` (bez lomítka na konci).
+4. **Authorized redirect URIs**, **Add URI**: `https://invoo.cz/` (s lomítkem na konci).
+5. Původní adresy `https://terrio-cz.github.io` a `https://terrio-cz.github.io/Invoo/` nech, jak jsou. Kdo má Invoo ze
+   staré adresy uložené v prohlížeči, přihlašuje se pořád přes ně.
+6. Klikni na **Save**. Změna může začít platit až za 5 minut až několik hodin.
 
-Potom v **Branding** změň úvodní stránku a odkaz na Soukromí a přidej doménu `invoo.cz`. Data v prohlížeči na novou
-adresu sama nepřejdou: kdo má připojený Disk, připojí ho tam znovu, ostatní potřebují zálohu.
+Výsledek: připojení Google Disku v nastavení Invoo na <https://invoo.cz/> otevře přihlášení. Stránka s
+`Error 400: redirect_uri_mismatch` znamená, že adresa v kroku 4 nesedí přesně, nebo změna ještě neplatí.
+
+Data v prohlížeči na novou adresu sama nepřejdou: kdo má připojený Disk, připojí ho tam znovu, ostatní potřebují zálohu.
 
 ## Pro vývojáře: kam patří client ID
 
 Aplikace ho čte v `src/storage/driveConfig.ts`: z proměnné `VITE_DRIVE_CLIENT_ID` při sestavení, jinak z veřejné
-konstanty v tomtéž souboru. Konstanta platí jen na adrese v `REGISTERED_URL`, protože jinam Google přihlášeného nevrátí;
-jinde (`localhost`, náhled, vlastní kopie) se nabídka ukáže, jen když při sestavení zadáš `VITE_DRIVE_CLIENT_ID`.
-Neplatná hodnota nabídku skryje. Pro vývoj na `localhost` založ samostatný projekt
-Google, do produkčního klienta místní adresy nepatří.
+konstanty v tomtéž souboru. Konstanta platí jen na adresách v `REGISTERED_URLS`, protože jinam Google přihlášeného
+nevrátí; jinde (`localhost`, náhled, vlastní kopie) se nabídka ukáže, jen když při sestavení zadáš
+`VITE_DRIVE_CLIENT_ID`. Neplatná hodnota nabídku skryje. Pro vývoj na `localhost` založ samostatný projekt Google, do
+produkčního klienta místní adresy nepatří.
 
 ## Jak se to chová
 
@@ -177,6 +173,6 @@ zálohu to nenahradí.
   nedoporučuje a drží ho jen kvůli starším, takže ho může jednou zrušit. Bezpečnější postup u Googlu potřebuje vlastní
   server. Kdo by povolení získal, měl by asi hodinu přístup k souborům Invoo na Disku, k ničemu dalšímu.
 - Povolení leží v `localStorage` (`invoo.drive.access.v1`), stejně jako faktury. Přečte ho každá stránka na stejné
-  doméně, proto na `terrio-cz.github.io` nedávej nic cizího.
+  doméně, proto na `invoo.cz` ani na `terrio-cz.github.io` nedávej nic cizího.
 - Soubor smí mít nejvýš 10 MB, stejně jako záloha.
 - Klienta, kterého půl roku nikdo nepoužije, Google sám smaže. Do 30 dnů ho jde v **Clients** obnovit.

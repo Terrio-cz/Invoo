@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { driveConfig, driveSupported } from './driveConfig';
 
-const REGISTERED = 'https://terrio-cz.github.io/Invoo/';
+const REGISTERED = 'https://invoo.cz/';
 const OWN_ID = '1-test.apps.googleusercontent.com';
 
 describe('driveConfig', () => {
   it.each([
     ['the registered address', REGISTERED, true],
-    ['the address without a certificate', 'http://terrio-cz.github.io/Invoo/', false],
+    ['the address without a certificate', 'http://invoo.cz/', false],
+    ['the address with www', 'https://www.invoo.cz/', false],
+    ['a page below the address', 'https://invoo.cz/jina/', false],
+    ['the address Invoo moved from', 'https://terrio-cz.github.io/Invoo/', true],
     ['another project of the same site', 'https://terrio-cz.github.io/Other/', false],
-    ['the coming domain', 'https://invoo.cz/', false],
     ['a preview on this computer', 'http://localhost:4173/', false],
   ])('on %s says whether Google would let the user in', (_case, appUrl, offered) => {
     expect(driveConfig(appUrl, undefined) !== null).toBe(offered);
