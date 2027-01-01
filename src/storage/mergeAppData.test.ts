@@ -268,6 +268,20 @@ describe('mergeAppData', () => {
       expect(mergeAppData(target, importedBook(another)).data.invoices).toHaveLength(3);
     });
 
+    it('is matched once, so a second one alike is added', () => {
+      const alike = (number: string) => fakturoid(number, { variableSymbol: '7' });
+      const [came] = importedBook(alike('2026/1')).invoices;
+      const { supplier } = fixtureInvoice();
+      const other = { ...supplier, party: { ...supplier.party, name: 'Druhá firma s.r.o.' } };
+      const target = book([
+        { ...(came ?? HERE), id: '2026-1-2', number: '2026-09-004', supplier: other },
+        { ...(came ?? HERE), id: '2026-1-3', number: '2026-09-005' },
+      ]);
+      const { data, report } = mergeAppData(target, importedBook(alike('2026/1'), alike('2026-1')));
+      expect(report.alreadyHere).toBe(1);
+      expect(data.invoices).toHaveLength(3);
+    });
+
     it.each<[string, Partial<ImportedInvoice>]>([
       ['one symbol agreed for all', { variableSymbol: '7' }],
       ['no symbol', { variableSymbol: '' }],

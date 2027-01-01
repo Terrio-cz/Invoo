@@ -42,6 +42,14 @@ describe('resultParts', () => {
     ]);
   });
 
+  it('says where the other version of a kept invoice is and how to get it', () => {
+    const texts = result({ invoices: 1, kept: [{ number: '002', from: '002' }] }).map(({ text }) => text);
+    expect(texts).toContain(
+      'Jejich druhá podoba zůstala na staré adrese a další přenos ji nepřidá. Chceš-li ji mít, klikni tam na ' +
+        'Stáhnout zálohu a soubor si nech.',
+    );
+  });
+
   it('says 5 invoices were here already in the neuter', () => {
     expect(result({ invoices: 5, alreadyHere: 5 })[1]).toEqual({ text: '5 už tu bylo, podruhé se nepřidalo.' });
   });
