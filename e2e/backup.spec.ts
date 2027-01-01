@@ -3,7 +3,7 @@ import { fillNewInvoice, restoreBackup, saveInvoice, saveSupplier } from './form
 import { detailPage } from './detailPage';
 import { listPage } from './listPage';
 import { settingsPage } from './settingsPage';
-import { expect, fixClock, test } from './test';
+import { expect, prepareContext, test } from './test';
 
 test('a downloaded backup restores the invoice and the supplier in another browser', async ({
   page,
@@ -21,7 +21,7 @@ test('a downloaded backup restores the invoice and the supplier in another brows
   await (await download).saveAs(file);
 
   const context = await browser.newContext({ baseURL });
-  await fixClock(context);
+  await prepareContext(context);
   const other = await context.newPage();
   await other.goto('./');
   await restoreBackup(other, file);

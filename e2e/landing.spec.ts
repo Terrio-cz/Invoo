@@ -204,26 +204,35 @@ test.describe('a part of the app that does not load', () => {
   });
 });
 
-for (const width of [320, 360, 768, 1280]) {
-  test(`the landing sentence keeps one line of text and the page its width at ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
-    await page.goto('./');
-    await page.evaluate(() => document.fonts.ready);
-    const check = async () => {
-      const offsets = await baselineOffsets(page);
-      expect(offsets).toHaveLength(3);
-      for (const offset of offsets) expect(Math.abs(offset)).toBeLessThanOrEqual(1.5);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(
-        0,
-      );
-    };
-    await check();
-    await write(page, 'N'.repeat(120), '999 999 999,99', 'Vizuální identita a sazba výroční zprávy za celý rok');
-    await check();
-    if (width <= 768) {
-      for (const field of [hero.customer(page), hero.price(page), hero.description(page)]) {
-        expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      }
+for (const { sheet3d, widths } of [
+  { sheet3d: false, widths: [320, 360, 768, 1280] },
+  { sheet3d: true, widths: [768, 1280] },
+]) {
+  test.describe(sheet3d ? 'beside the drawn sheet' : 'on the flat landing', () => {
+    test.use({ sheet3d });
+    for (const width of widths) {
+      test(`the landing sentence keeps one line of text and the page its width at ${width} px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('./');
+        if (sheet3d) await expect(hero.canvas(page)).toHaveCount(1);
+        await page.evaluate(() => document.fonts.ready);
+        const check = async () => {
+          const offsets = await baselineOffsets(page);
+          expect(offsets).toHaveLength(3);
+          for (const offset of offsets) expect(Math.abs(offset)).toBeLessThanOrEqual(1.5);
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+          ).toBeLessThanOrEqual(0);
+        };
+        await check();
+        await write(page, 'N'.repeat(120), '999 999 999,99', 'Vizuální identita a sazba výroční zprávy za celý rok');
+        await check();
+        if (width <= 768) {
+          for (const field of [hero.customer(page), hero.price(page), hero.description(page)]) {
+            expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          }
+        }
+      });
     }
   });
 }

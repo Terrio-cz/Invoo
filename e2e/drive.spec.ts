@@ -11,7 +11,7 @@ import { fixtureInvoice, fixtureProfile } from '../src/test/invoiceFixture';
 import { editor } from './forms';
 import { expectSheetUnderText, HELD_UPRIGHT } from './sheet';
 import { listPage } from './listPage';
-import { expect, fixClock, test } from './test';
+import { expect, prepareContext, test } from './test';
 
 // The usual build must not offer Google Drive away from the address Google knows, so this file makes a build of its
 // own. Google is played by FakeDrive; nothing leaves the computer.
@@ -471,7 +471,7 @@ test.describe('with Google Drive', () => {
     await connect(await openWith(context, ['001', '002']));
 
     const second = await browser.newContext({ locale: 'cs-CZ' });
-    await fixClock(second);
+    await prepareContext(second);
     await google.serve(second);
     const page = await second.newPage();
     await page.goto(`${appUrl}#faktury`);
@@ -658,7 +658,7 @@ test.describe('with Google Drive', () => {
 
     // Newer invoices from another computer are taken meanwhile: nothing here is begun and unfinished.
     const second = await browser.newContext({ locale: 'cs-CZ' });
-    await fixClock(second);
+    await prepareContext(second);
     await google.serve(second);
     const other = await second.newPage();
     await other.goto(`${appUrl}#faktury`);
@@ -700,7 +700,7 @@ test.describe('with Google Drive', () => {
     await connect(await openWith(context, ['001', '002', '003', '004']));
 
     const second = await browser.newContext({ locale: 'cs-CZ' });
-    await fixClock(second);
+    await prepareContext(second);
     await google.serve(second);
     const page = await openWith(second, ['007', '008', '009']);
     await connectButton(page).click();
@@ -744,7 +744,7 @@ test.describe('with Google Drive', () => {
     await connect(await openWith(context, ['2026-12-001']));
 
     const second = await browser.newContext({ locale: 'cs-CZ' });
-    await fixClock(second);
+    await prepareContext(second);
     await google.serve(second);
     const mine = fixtureInvoice({ id: '2026-12-001', number: '2026-12-001' });
     const other = { ...mine, customer: { ...mine.customer, name: 'Jiný odběratel s.r.o.' } };

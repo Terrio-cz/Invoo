@@ -20,12 +20,17 @@ function setDrawing(drawing: boolean): void {
   } as typeof original;
 }
 
+/** What every context of a test gets, also one made with `browser.newContext`. */
+export async function prepareContext(context: BrowserContext, sheet3d = false): Promise<void> {
+  await fixClock(context);
+  await context.addInitScript(setDrawing, sheet3d);
+}
+
 export const test = base.extend<{ sheet3d: boolean }>({
   /** On for the tests of the drawn sheet and its flight. */
   sheet3d: [false, { option: true }],
   context: async ({ context, sheet3d }, use) => {
-    await fixClock(context);
-    await context.addInitScript(setDrawing, sheet3d);
+    await prepareContext(context, sheet3d);
     await use(context);
   },
 });
