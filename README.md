@@ -299,8 +299,8 @@ Přihlásit se** pro toho, kdo přišel na nový počítač nebo telefon. Jinde 
   daňové přiznání (období, rok, sazba a že je panel otevřený), si proto pamatuje do zavření karty v `sessionStorage`
   (`invoo.panel.accountantExport`, `invoo.panel.vatSummary`, `invoo.panel.incomeSummary`). Co jsi nevybral, se dál řídí
   dnešním dnem. Hledání a filtr seznamu se nepamatují. Stejně do zavření karty drží `sessionStorage` větu z úvodní
-  stránky, ze které ještě není rozepsaná faktura (`invoo.unsent`), a u rozepsané faktury, které ceny jsi nevyplnil
-  (`invoo.emptyPrices`).
+  stránky, ze které ještě není rozepsaná faktura (`invoo.unsent`), a u rozepsané faktury, které nuly v ceně jsi napsal
+  (`invoo.writtenZeros`).
 - **Odpojit Google Disk** zapomene v tomhle prohlížeči povolení, účet i propojení a ukončí i právě běžící odesílání.
   Soubor na Disku, data v prohlížeči a ostatní zařízení zůstanou. Přístup úplně zrušíš ve svém účtu Google.
 - S připojeným Diskem je soubor na disku počítače v nastavení pod **Další možnosti**; připojit jde vždy jen jedno

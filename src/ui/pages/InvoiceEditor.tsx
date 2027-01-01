@@ -19,7 +19,6 @@ import { newRowId, todayIso } from '../clock';
 import { afterPress } from '../afterPress';
 import { AdSlot } from '../components/AdSlot';
 import { CustomerTray } from '../components/CustomerTray';
-import { readEmptyPrices, writeEmptyPrices } from '../emptyPrices';
 import { Eyes } from '../components/Eyes';
 import { Field } from '../components/Field';
 import { Grow } from '../components/Grow';
@@ -44,6 +43,7 @@ import { notStored } from '../texts';
 import { useAresLookup } from '../useAresLookup';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useTone } from '../useTone';
+import { readWrittenZeros, writeWrittenZeros } from '../writtenZeros';
 
 const TERMS = [7, 14, 30];
 const CATALOG_LIST = 'catalog-items';
@@ -155,15 +155,11 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   const [pointed, setPointed] = useState<{ id: string } | null>(null);
   /** The rows whose price is empty, which is not a written 0: a described one cannot be saved. */
   const [emptyPrices, setEmptyPrices] = useState<ReadonlySet<string>>(() => {
-    const kept = isNew ? readEmptyPrices() : new Set<string>();
-    const empty = initial.items.filter(
-      (item) => item.unitPriceCents === 0 && (item.description.trim() === '' || kept.has(item.id)),
-    );
+    // A saved invoice says its 0 itself; only a row of it with no name is one still to be written.
+    const written = isNew ? readWrittenZeros() : (item: InvoiceItem) => item.description.trim() !== '';
+    const empty = initial.items.filter((item) => item.unitPriceCents === 0 && !written(item));
     return new Set(empty.map((item) => item.id));
   });
-  useEffect(() => {
-    if (isNew) writeEmptyPrices(emptyPrices);
-  }, [isNew, emptyPrices]);
   const itemGap = (item: InvoiceItem) => hasGap(item, emptyPrices);
   const markPrice = (id: string, empty: boolean) =>
     setEmptyPrices((before) => {
@@ -200,13 +196,15 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
   // keys). A non-payer is asked nothing, so their rows stay as they are. The supplier is the stored one, never the
   // profile: a tab in the background must not write the draft when the profile changes.
   const storeDraft = useCallback(
-    (current: Invoice) =>
-      saveDraft(
-        current.supplier.vatPayer
-          ? { ...current, items: withQuestionsInIds(current.items, questions, newRowId) }
-          : current,
-      ),
-    [saveDraft, questions],
+    (current: Invoice) => {
+      const items = current.supplier.vatPayer ? withQuestionsInIds(current.items, questions, newRowId) : current.items;
+      saveDraft(items === current.items ? current : { ...current, items });
+      // Marked under the ids the draft has, which a reload reads; `current` keeps the form's.
+      writeWrittenZeros(
+        items.filter((item, at) => item.unitPriceCents === 0 && !emptyPrices.has(current.items[at]?.id ?? '')),
+      );
+    },
+    [saveDraft, questions, emptyPrices],
   );
   const rememberRaised = () => {
     setRaisedBefore(true);
@@ -445,6 +443,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     ares.reset();
     if (isNew) {
       saveDraft(null);
+      writeWrittenZeros([]);
       raisedInvoices.delete(NEW_INVOICE_DRAFT);
     }
     // An edited copy is checked now.
@@ -481,6 +480,7 @@ export function InvoiceEditor({ editId }: { editId?: string }) {
     left.current = true;
     if (isNew) {
       saveDraft(null);
+      writeWrittenZeros([]);
       raisedInvoices.delete(NEW_INVOICE_DRAFT);
     }
     // An invoice deleted in another tab has no detail to go back to.

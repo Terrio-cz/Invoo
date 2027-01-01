@@ -386,3 +386,21 @@ test('Tab from "Přidat položku" of a whole sentence goes on down the page', as
     page.getByText('Číslo, datum, poznámka a další', { exact: true }).locator('xpath=ancestor::summary'),
   ).toBeFocused();
 });
+
+test('a price nobody wrote is still empty when the draft is opened in another tab or on another day', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await editor.open(page);
+  await editor.customerName(page).fill('Odběratel Test a.s.');
+  await editor.description(page).fill('Logo');
+  // What the tab kept for itself is gone with the tab; the draft stays.
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await expect(editor.description(page)).toHaveValue('Logo');
+  await expect(editor.price(page)).toHaveValue('');
+  await saveInvoice(page);
+  await expect(editor.price(page)).toBeFocused();
+  await expect(page.getByRole('alert')).toContainText('Oprav zvýrazněné číslo u položky.');
+});

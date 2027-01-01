@@ -16,7 +16,7 @@ import { FactPicture, type Fact } from '../components/FactPicture';
 import { Grow } from '../components/Grow';
 import { Plane } from '../components/Plane';
 import { Story } from '../components/Story';
-import { writeEmptyPrices } from '../emptyPrices';
+import { writeWrittenZeros } from '../writtenZeros';
 import { useLinkedFile, useLoadHold } from '../linkedFileContext';
 import { previewInvoice } from '../previewInvoice';
 import { NEW_INVOICE_DRAFT, raisedInvoices } from '../raisedInvoices';
@@ -151,8 +151,8 @@ export function Landing() {
   const openWith = (draft: Invoice) => {
     const written = withSentence(draft, sentence, data.customers);
     saveDraft(written);
-    const [first] = written.items;
-    writeEmptyPrices(first && sentence.unitPriceCents === 0 ? [first.id] : []);
+    // The sentence gives a price or none: no 0 of it is a written one.
+    writeWrittenZeros([]);
     unsent = { customer: '', description: '', unitPriceCents: 0 };
     writeUnsent(unsent);
     navigate({ name: 'nova' });

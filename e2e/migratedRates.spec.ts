@@ -177,3 +177,24 @@ test("a payer's own 0 % item picked into a migrated row is not asked about", asy
   await expect(editor.priceWithoutVat(page)).toHaveValue('100');
   await expect(page.getByText(CHECK_HINT)).toHaveCount(0);
 });
+
+for (const [price, kept] of [
+  ['', ''],
+  ['0', '0'],
+] as const) {
+  test(`a price "${price}" on a row asked about its 0 % is the same after a visit of Settings`, async ({ page }) => {
+    await page.goto('./');
+    await restoreBackup(page, backup(payerData()));
+    await editor.open(page);
+    await editor.description(page).fill('Konzultace');
+    await editor.description(page).press('Tab');
+    await expect(page.getByText(CHECK_HINT)).toBeVisible();
+    await editor.priceWithoutVat(page).fill(price);
+    await editor.priceWithoutVat(page).blur();
+    await settingsPage.open(page);
+    await expect(settingsPage.supplierName(page)).toBeVisible();
+    await editor.open(page);
+    await expect(page.getByText(CHECK_HINT)).toBeVisible();
+    await expect(editor.priceWithoutVat(page)).toHaveValue(kept);
+  });
+}
