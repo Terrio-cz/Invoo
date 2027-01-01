@@ -43,6 +43,8 @@ export function useSettings() {
   const ares = useAresLookup();
   /** Where the user was heading when the unsaved changes held them. */
   const [held, setHeld] = useState<{ go: () => void } | null>(null);
+  /** How often a save was refused: each time the page goes to the reason. */
+  const [refusals, setRefusals] = useState(0);
   const [draftWaits] = useState(() => loadDraft() !== null);
 
   const patch = (changes: Partial<SupplierProfile>) => setForm((current) => ({ ...current, ...changes }));
@@ -82,6 +84,13 @@ export function useSettings() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+  // After the render that closed the question: the dialog has given its focus back by then.
+  useEffect(() => {
+    if (refusals === 0) return;
+    logoInput.current?.focus({ preventScroll: true });
+    logoInput.current?.closest('.appearance__logo')?.scrollIntoView({ block: 'center' });
+  }, [refusals]);
+
   const pickLogo = async (file: File | undefined) => {
     if (!file) return;
     try {
@@ -94,19 +103,24 @@ export function useSettings() {
     }
   };
 
+  const refuse = (reason: string) => {
+    setLogoError(reason);
+    setRefusals((count) => count + 1);
+  };
+
   /** False when nothing was saved and the reason stands on the page. */
   const save = (): boolean => {
     try {
       // The same check the store makes: a logo it cannot keep is reported here instead of a save that does nothing.
       saveSupplierLogo(data, form, logo);
     } catch (error) {
-      setLogoError(error instanceof Error ? error.message : LOGO_ERRORS.unreadable);
+      refuse(error instanceof Error ? error.message : LOGO_ERRORS.unreadable);
       return false;
     }
     const done = dispatch({ type: 'supplier/save', supplier: form, logo });
     if (done.result === 'rejected') {
       // Another tab took the last free logo slot after this page checked.
-      setLogoError(done.reason);
+      refuse(done.reason);
     } else if (done.result === 'stored') {
       toast('Údaje jsou uložené. Použijí se na nových fakturách, vystavené zůstávají beze změny.', 'happy');
     } else {

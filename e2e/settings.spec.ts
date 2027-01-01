@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { editor, fillNewInvoice, restoreBackup, saveInvoice, saveSupplier } from './forms';
 import { listPage } from './listPage';
+import { fullOfLogosBackup, logoFile } from './logoFiles';
 import { navLink } from './navigation';
 import { settingsPage } from './settingsPage';
 import { expect, test } from './test';
@@ -107,3 +108,19 @@ test('settings with long texts fit a phone without scrolling sideways', async ({
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
+
+for (const from of ['bar', 'question'] as const) {
+  test(`a save refused from the ${from} shows the logo and the reason`, async ({ page }) => {
+    await page.goto('./');
+    await restoreBackup(page, fullOfLogosBackup());
+    await page.locator('#s-logo').setInputFiles(logoFile());
+    await expect(page.getByRole('img', { name: 'Vybrané logo' })).toBeVisible();
+    await settingsPage.supplierName(page).fill('Ukázka s.r.o.');
+    if (from === 'question') await listPage.open(page);
+
+    await settingsPage.save(page).last().click();
+
+    await expect(page.locator('#s-logo')).toBeFocused();
+    await expect(page.getByText(/Invoo pojme nejvýš 20 různých log/)).toBeInViewport();
+  });
+}
