@@ -6,6 +6,10 @@ import { VIEW_HEIGHT, type SheetPose } from './sheetRenderer';
 export const FLIGHT = { from: 2.15, to: 3.55 };
 /** Between these the stamp comes onto the sheet: it is a plane then, and shows on it, so it does not pop up. */
 const STAMP = { from: 3.15, to: 3.45 };
+/** How far it rolls into the curve at the middle of the way. */
+const BANK = 0.35;
+/** Between these parts of the way the nose comes down. */
+const LEVEL = { from: 0.25, to: 0.65 };
 /** A sheet that does not fit under the words goes on below the screen instead of shrinking further. */
 const SMALLEST = 0.36;
 
@@ -14,7 +18,7 @@ export const upright = ({ width, height }: SceneSize) => width <= 760 || width /
 
 /** Where the plane is on its way, 0 to 1. */
 export function route(t: number, { half }: SceneSize, narrow: boolean): { x: number; y: number } {
-  const from = narrow ? -half * 0.7 : half * 0.1;
+  const from = narrow ? -half * 0.45 : half * 0.3;
   const to = narrow ? half * 0.62 : half * 0.8;
   const x = from + (to - from) * t;
   const low = narrow ? -1.15 : -0.95;
@@ -92,9 +96,9 @@ export function storySheets(at: number, seconds: number, size: SceneSize, ceilin
     ...rest,
     ...placeAt(at, size, ceiling),
     scale: mix(rest.scale, narrow ? 0.3 : 0.44, far),
-    roll: mix(rest.roll, FLYING.roll - 0.12 * Math.sin(Math.PI * t) ** 2, far),
-    // Less steep in the dive, or the wing is seen from its edge.
-    pitch: mix(rest.pitch, FLYING.pitch + 0.3 * smooth(t, 0.55, 0.85), far),
+    roll: mix(rest.roll, FLYING.roll + BANK * Math.sin(Math.PI * t) ** 2, far),
+    // Banked and levelled like this the wing shows its face; otherwise it is seen from its edge.
+    pitch: mix(rest.pitch, FLYING.pitch + 0.3 * smooth(t, LEVEL.from, LEVEL.to), far),
     heading: rest.heading + Math.atan2(Math.sin(turn), Math.cos(turn)) * nose,
     shadow: mix(rest.shadow ?? 0, 0.4, far),
     page: at >= STAMP.to ? 1 : 0,

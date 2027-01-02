@@ -71,6 +71,31 @@ describe('the movement of the story', () => {
     expect(Math.max(...off)).toBeLessThan(0.2);
   });
 
+  it.each([
+    ['a wide screen', WIDE],
+    ['a phone', NARROW],
+  ])('shows the face of the wing, not its edge, across the sky on %s', (_, screen) => {
+    // How squarely the sheet's normal looks at the camera, which is at (0, 0, 8).
+    const facing = Array.from({ length: 181 }, (_, i) => {
+      const { x, y, roll, pitch, heading } = storySheets(2 + i * 0.01, 0, screen)[0]!;
+      const normal = [
+        Math.cos(heading) * Math.sin(roll) + Math.sin(heading) * Math.sin(pitch) * Math.cos(roll),
+        Math.sin(heading) * Math.sin(roll) - Math.cos(heading) * Math.sin(pitch) * Math.cos(roll),
+        Math.cos(pitch) * Math.cos(roll),
+      ] as const;
+      return (-x * normal[0] - y * normal[1] + 8 * normal[2]) / Math.hypot(x, y, 8);
+    });
+    expect(Math.min(...facing)).toBeGreaterThanOrEqual(0.38);
+  });
+
+  it.each([
+    ['a wide screen', WIDE],
+    ['a phone', NARROW],
+  ])('begins the trail where the plane turned to climb, without a hook, on %s', (_, screen) => {
+    const [first, ...rest] = trailPoints(3.4, 0.44, screen);
+    expect(rest.filter((point) => point.x < first!.x)).toEqual([]);
+  });
+
   it('never stands still from the fold to the opening on a wide screen', () => {
     const speeds = Array.from({ length: 256 }, (_, i) => {
       const at = 1.35 + i * 0.01;
