@@ -145,6 +145,7 @@ test('a search kept from five invoices hides none of the four left after one is 
 });
 
 for (const [count, controls] of [
+  [0, ['.starter']],
   [1, ['.banner', '.list-reports a', '.invoice-row__actions button', '.invoice-row__quick']],
   [5, ['.banner', '.tally', '.toolbar .search', '.toolbar .sort', '.toolbar a', '.invoice-row__actions button']],
 ] as const) {
