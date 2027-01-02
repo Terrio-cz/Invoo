@@ -12,6 +12,7 @@ describe('chosenColumns', () => {
     ['an IČO without its zeros', 'Jan;1121\nJana;90000013', { ico: 1 }],
     ['a DIČ', 'Jan;CZ90000005\nJana;CZ9001011234', { dic: 1 }],
     ['a PSČ', 'Jan;110 00\nJana;60200', { zip: 1 }],
+    ['a PSČ that passes the IČO check with zeros added', 'Jan;37001\nJana;46001', { zip: 1 }],
     ['a column with a blank', 'Jan;90000005\nJana;\nJiří;90000013', { ico: 1 }],
     ['the left one of two', 'Jan;90000005;90000013\nJana;90000021;90000030', { ico: 1 }],
     [
