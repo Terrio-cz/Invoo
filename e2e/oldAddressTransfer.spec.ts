@@ -89,7 +89,7 @@ test('one click takes both invoices along', async ({ context, page }) => {
   await expect(page.getByText('Máš tu 2 faktury.')).toBeVisible();
   const receiver = await moveInvoices(page);
   await expect(receiver.getByRole('status')).toHaveText('Hotovo, 2 faktury ze staré adresy jsou na invoo.cz.');
-  await expect(page.getByRole('status')).toHaveText('Hotovo, faktury jsou na invoo.cz. Tady zůstaly taky.');
+  await expect(page.getByRole('status')).toHaveText('Hotovo, všechno je na invoo.cz. Tady to zůstalo taky.');
   await showInvoices(receiver).click();
   await expect(receiver).toHaveURL(`${NEW}#faktury`);
   await expect(row(receiver, '2026-09-001')).toContainText('8 000,00 Kč');
@@ -210,9 +210,42 @@ test('with other stored data offered the old address names it and gives no advic
   const receiver = await moveInvoices(page);
   await expect(receiver.getByRole('status')).toHaveText('Hotovo, 2 faktury ze staré adresy jsou na invoo.cz.');
   await expect(page.getByRole('status')).toContainText(
-    'Stáhni si je níž na téhle stránce (Stáhnout data ze starší záložky).',
+    'Jen tady jsou i další uložená data, která se nepřenáší. Stáhni si je níž v části Další uložená data.',
+  );
+  await expect(page.getByRole('status')).not.toContainText('Hotovo');
+  await expect(page.getByText('Starou ikonu odeber')).toBeHidden();
+});
+
+test('when the receiving page breaks it says so and the old address neither waits on nor calls it done', async ({
+  context,
+  page,
+}) => {
+  await serveAddresses(context);
+  // A mistake of a later invoo.cz: the page breaks once, when it is to show the result.
+  await context.addInitScript(() => {
+    if (window.location.origin !== 'https://invoo.cz') return;
+    window.addEventListener('message', (event: MessageEvent<{ step?: string } | null>) => {
+      if (event.data?.step !== 'data') return;
+      const show = Element.prototype.replaceChildren;
+      Element.prototype.replaceChildren = () => {
+        Element.prototype.replaceChildren = show;
+        throw new TypeError('A later Invoo broke here.');
+      };
+    });
+  });
+  await store(context, OLD, { [DATA_KEY]: JSON.stringify(TWO) });
+  await page.goto(OLD);
+  const receiver = await moveInvoices(page);
+  await expect(receiver.getByRole('status')).toHaveText(
+    'Přenos se nepovedl, na téhle stránce nastala chyba. Na staré adrese ani v souboru se nic nesmazalo. Zkus to ' +
+      'znovu: co už tu je, se nepřidá podruhé.',
+  );
+  await expect(receiver.getByRole('button', { name: 'Zkusit znovu' })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText(
+    'Invoo.cz odpovědělo. Jak přenos dopadl a co dál, najdeš v druhém okně. Tady nic nemaž.',
   );
   await expect(page.getByText('Starou ikonu odeber')).toBeHidden();
+  expect(await storedAt(page)).toEqual({ [DATA_KEY]: JSON.stringify(TWO) });
 });
 
 test('an unsaved invoice that stays at the old address is named there', async ({ context, page }) => {
