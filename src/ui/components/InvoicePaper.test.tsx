@@ -8,6 +8,7 @@ import {
   fixtureInvoice,
   fixtureItem,
   fixtureReverseCharge,
+  fixtureWithVat,
 } from '../../test/invoiceFixture';
 import { InvoicePaper } from './InvoicePaper';
 
@@ -52,6 +53,29 @@ describe('InvoicePaper', () => {
     expect(text).toContain('|12 %|50,50 Kč|250,00 Kč|');
     expect(text).toContain('|Součet položek bez DPH|7 050,00 Kč|Sleva 10 %|-705,00 Kč|');
     expect(text).toContain('|Celkem k úhradě|7 657,20 Kč|');
+  });
+
+  it('prints the unit price without VAT beside the agreed line and the VAT taken out of it', () => {
+    const text = textOf(fixtureWithVat());
+    expect(text).toContain('|Cena bez DPH|DPH|Celkem s DPH|Kniha|1 |ks|82,64 Kč|21 %|100,00 Kč|');
+    expect(text).toContain('|21 %|82,64 Kč|17,36 Kč|Celkem|82,64 Kč|17,36 Kč|Celkem k úhradě|100,00 Kč|');
+  });
+
+  it('says that discounts in Kč and the sum of the lines include VAT where the prices do', () => {
+    const text = textOf(fixtureDiscounted({ pricesWithVat: true }));
+    expect(text).toContain('|Cena bez DPH|DPH|Sleva s DPH|Celkem s DPH|');
+    expect(text).toContain('|Součet položek s DPH|7 050,00 Kč|');
+  });
+
+  it('does not say that the lines include VAT when one is under the reverse charge', () => {
+    const text = textOf(fixtureReverseCharge({ pricesWithVat: true }));
+    expect(text).toContain('|Cena bez DPH|DPH|Sleva|Celkem|');
+    expect(text).toContain('|Součet položek|8 950,00 Kč|');
+  });
+
+  it('prints an invoice under the reverse charge alone as without the choice', () => {
+    const items = [fixtureItem('Montáž', '4', 50_000, 'reverseCharge')];
+    expect(textOf(fixtureWithVat({ items }))).toContain('|Cena bez DPH|DPH|Základ|Montáž|4 |ks|500,00 Kč|PDP|');
   });
 
   it.each(TEMPLATES)('prints the reverse charge apart from 0 % with the mandatory text: $id', ({ id }) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../../domain/invoice';
-import { fixtureInvoice } from '../../test/invoiceFixture';
+import { fixtureInvoice, fixtureWithVat } from '../../test/invoiceFixture';
 import { drawInvoice } from './invoicePrint';
 
 interface Written {
@@ -53,6 +53,14 @@ describe('drawInvoice', () => {
   it('names the percent of a discount on the whole invoice', () => {
     const invoice = { ...payer('', ''), discount: { kind: 'percent' as const, basisPoints: 1000 } };
     expect(written(invoice).map(({ text }) => text)).toContainEqual(expect.stringMatching(/^Sleva 10\s%$/));
+  });
+
+  it('heads and prices the lines with VAT as the page does', () => {
+    const texts = written(fixtureWithVat()).map(({ text }) => text.replace(/\s/g, ' '));
+    expect(texts).toEqual(
+      expect.arrayContaining(['Cena bez DPH', 'Celkem s DPH', '82,64 Kč', '17,36 Kč', '100,00 Kč']),
+    );
+    expect(texts.filter((text) => text === 'Základ')).toHaveLength(1);
   });
 
   it('writes the account, the symbol and why there is no QR code as the page does', () => {

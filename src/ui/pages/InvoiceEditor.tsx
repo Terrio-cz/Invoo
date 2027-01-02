@@ -6,13 +6,13 @@ import type { Discount } from '../../domain/discount';
 import { defaultAppearance } from '../../domain/invoiceAppearance';
 import { isCreditNote, type CatalogItem, type Invoice, type InvoiceItem, type Party } from '../../domain/invoice';
 import { uniqueInvoiceId } from '../../domain/invoiceNumber';
-import { invoiceTotals } from '../../domain/invoiceTotals';
+import { hasPricesWithVat, invoiceTotals } from '../../domain/invoiceTotals';
 import { findInvoiceProblem, isCompleteSupplier, type InvoiceProblem } from '../../domain/invoiceValidation';
 import { LIMITS } from '../../domain/limits';
 import { logoUrl } from '../../domain/logos';
 import { nameKey } from '../../domain/nameKey';
 import { adoptSupplier, createBlankInvoice, newItem, refreshDraft } from '../../domain/newInvoice';
-import { byDescription, byName, saveProblem, zeroRateOrigin } from '../../domain/records';
+import { byDescription, byName, catalogPriceCents, saveProblem, zeroRateOrigin } from '../../domain/records';
 import { customersNamed, detailsOwner, leftBehind, noDetails, takenOver } from '../../domain/savedCustomer';
 import { completeSupplierSnapshot, savedProfile, snapshotOf } from '../../domain/supplierProfile';
 import { asksToCheckZero, withCheckedRows, withQuestionsInIds, type RateQuestions } from '../../domain/uncheckedZero';
@@ -33,6 +33,7 @@ import { ItemTray } from '../components/ItemTray';
 import { NotFound } from '../components/NotFound';
 import { SayItem } from '../components/SayItem';
 import { useToast } from '../components/Toast';
+import { Toggle } from '../components/Toggle';
 import { printInvoice } from '../printInvoice';
 import { copyKey, NEW_INVOICE_DRAFT, raisedInvoices } from '../raisedInvoices';
 import { onEnter } from '../onEnter';
@@ -45,22 +46,20 @@ import { notStored } from '../texts';
 import { useAresLookup } from '../useAresLookup';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useTone } from '../useTone';
+import { sumsWithVat, vatNote } from '../vatNote';
 import { readWrittenZeros, writeWrittenZeros } from '../writtenZeros';
 
 const TERMS = [7, 14, 30];
 const CATALOG_LIST = 'catalog-items';
-const PAYER_DISCOUNT_HINT = 'Sleva v Kč je bez DPH.';
 const REVERSE_CHARGE_HINT =
   'Přenesená daňová povinnost (PDP): fakturuješ bez DPH a daň odvede zákazník. Platí jen mezi plátci DPH v Česku ' +
   'a jen pro plnění podle § 92b až 92f zákona o DPH, třeba stavební a montážní práce. Jestli sem tvoje plnění patří, ' +
   'ověř s účetní.';
-const RAISED_HINT =
-  'Některé položky vznikly bez DPH, proto teď mají místo 0 % sazbu 21 %. Zkontroluj sazby i ceny, ceny jsou teď ' +
-  'bez DPH.';
+const raisedHint = (note: string) =>
+  `Některé položky vznikly bez DPH, proto teď mají místo 0 % sazbu 21 %. Zkontroluj sazby i ceny, ceny jsou teď ${note}.`;
 // One text for both origins: after a reload the row id says that the question is open, not where the 0 % came from.
-const UNCHECKED_ZERO_HINT =
-  'Sazbu 0 % u některých položek Invoo převzalo z Invokitu nebo z uložené položky. Zkontroluj sazby i ceny, ceny ' +
-  'jsou bez DPH.';
+const uncheckedZeroHint = (note: string) =>
+  `Sazbu 0 % u některých položek Invoo převzalo z Invokitu nebo z uložené položky. Zkontroluj sazby i ceny, ceny jsou ${note}.`;
 const DELETED_ELSEWHERE =
   'Tuhle fakturu mezitím smazala jiná záložka. Co máš ve formuláři, zůstává: když fakturu uložíš, vrátí se mezi uložené.';
 
@@ -109,6 +108,14 @@ const focusOn = (id: string) => document.getElementById(id)?.focus();
 /** An item the sentence still misses something of. */
 const hasGap = (item: InvoiceItem, emptyPrices: ReadonlySet<string>) =>
   emptyPrices.has(item.id) || item.description.trim() === '';
+
+/** Prices without VAT are a missing key, so that the switch turned on and off again leaves no change. */
+function withPricesWithVat(invoice: Invoice, pricesWithVat: boolean): Invoice {
+  const next = { ...invoice };
+  if (pricesWithVat) next.pricesWithVat = true;
+  else delete next.pricesWithVat;
+  return next;
+}
 
 /** No discount is a missing key, never an undefined one. */
 function withDiscount<T extends { discount?: Discount }>(target: T, discount: Discount | undefined): T {
@@ -299,6 +306,9 @@ function EditorForm({ editId }: { editId?: string }) {
   const catalog = [...data.items].sort(byDescription);
   const errorFor = (targetId: string) => (problem?.targetId === targetId ? problem.message : null);
   const vatPayer = invoice.supplier.vatPayer;
+  const withVat = hasPricesWithVat(invoice);
+  const itemNote = (item: InvoiceItem) => (vatPayer ? vatNote(withVat, item.vatRate) : null);
+  const sumNote = vatNote(sumsWithVat(invoice));
   const reverseCharge = usesReverseCharge(invoice);
   const account = invoice.supplier.bankAccount.trim();
   const totals = invoiceTotals(invoice);
@@ -363,8 +373,8 @@ function EditorForm({ editId }: { editId?: string }) {
   const hints = {
     reverse: reverseCharge ? REVERSE_CHARGE_HINT : null,
     zero: [
-      raisedBefore || raising ? RAISED_HINT : null,
-      asksToCheckZero(invoice, questions) ? UNCHECKED_ZERO_HINT : null,
+      raisedBefore || raising ? raisedHint(sumNote) : null,
+      asksToCheckZero(invoice, questions) ? uncheckedZeroHint(sumNote) : null,
     ]
       .filter(Boolean)
       .join(' '),
@@ -389,7 +399,7 @@ function EditorForm({ editId }: { editId?: string }) {
     // The sentence asks for the price first: naming the item afterwards must not replace it.
     const typed = unnamed && !emptyPrices.has(id) ? draft.items.find((item) => item.id === id) : undefined;
     markPrice(id, false);
-    const unitPriceCents = typed?.unitPriceCents ?? entry.unitPriceCents;
+    const unitPriceCents = typed?.unitPriceCents ?? catalogPriceCents(entry, invoice);
     patchItem(id, { description, unit: entry.unit, unitPriceCents, vatRate });
   };
 
@@ -609,7 +619,7 @@ function EditorForm({ editId }: { editId?: string }) {
               index={index}
               after={index === draft.items.length - 1 ? '.' : index === draft.items.length - 2 ? ' a' : ','}
               active={active === `item:${item.id}`}
-              vatPayer={vatPayer}
+              vatNote={itemNote(item)}
               catalog={catalog}
               catalogList={CATALOG_LIST}
               error={errorFor(`i-desc-${item.id}`)}
@@ -709,10 +719,10 @@ function EditorForm({ editId }: { editId?: string }) {
               <ItemTray
                 item={item}
                 index={index}
-                vatPayer={vatPayer}
+                vatNote={itemNote(item)}
                 removable={draft.items.length > 1}
                 catalog={catalog}
-                discountHint={PAYER_DISCOUNT_HINT}
+                priceOf={(entry) => catalogPriceCents(entry, invoice)}
                 onChange={(changes) => {
                   if ('vatRate' in changes) setQuestion(item.id, 'answered');
                   patchItem(item.id, changes);
@@ -765,6 +775,14 @@ function EditorForm({ editId }: { editId?: string }) {
                 : 'Klikni na to ve větě nebo přímo na faktuře.'}
             </p>
           </section>
+          {vatPayer && active.startsWith('item:') ? (
+            <Toggle
+              checked={withVat}
+              onChange={(on) => setDraft((current) => withPricesWithVat(current, on))}
+              label="Ceny jsou včetně DPH"
+              hint="Platí pro celou fakturu. Napsané částky zůstanou, DPH se spočítá z nich."
+            />
+          ) : null}
           <div className="tray__foot">
             {active === 'customer' || active === 'due' ? null : (
               <button
@@ -817,7 +835,6 @@ function EditorForm({ editId }: { editId?: string }) {
           isNew={isNew}
           problem={problem}
           pointed={pointed}
-          discountHint={PAYER_DISCOUNT_HINT}
           onChange={setDraft}
           onDiscount={(discount) => setDraft((current) => withDiscount(current, discount))}
         />

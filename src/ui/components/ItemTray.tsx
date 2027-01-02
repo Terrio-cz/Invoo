@@ -10,6 +10,7 @@ import { parseVatTreatment, vatLabel } from '../../domain/vatTreatment';
 import { DecimalInput } from './DecimalInput';
 import { DiscountInput } from './DiscountInput';
 import { Field } from './Field';
+import { discountHint } from '../vatNote';
 import { IconTrash } from './Icons';
 
 const FIRST_PICKS = 5;
@@ -17,10 +18,12 @@ const FIRST_PICKS = 5;
 interface ItemTrayProps {
   item: InvoiceItem;
   index: number;
-  vatPayer: boolean;
+  /** Whether the amounts of this item include VAT, for a VAT payer; null for the others. */
+  vatNote: string | null;
   removable: boolean;
   catalog: CatalogItem[];
-  discountHint: string;
+  /** The price picking a saved item fills in. */
+  priceOf: (entry: CatalogItem) => number;
   onChange: (changes: Partial<InvoiceItem>) => void;
   onPick: (entry: CatalogItem) => void;
   onRemove: () => void;
@@ -30,10 +33,10 @@ interface ItemTrayProps {
 export function ItemTray({
   item,
   index,
-  vatPayer,
+  vatNote,
   removable,
   catalog,
-  discountHint,
+  priceOf,
   onChange,
   onPick,
   onRemove,
@@ -42,6 +45,7 @@ export function ItemTray({
   const [all, setAll] = useState(false);
   const known = useRef<HTMLDivElement>(null);
   const blank = item.description.trim() === '';
+  const vatPayer = vatNote !== null;
   const picks = all ? catalog : catalog.slice(0, FIRST_PICKS);
 
   return (
@@ -54,7 +58,7 @@ export function ItemTray({
               <span className="pick__text">
                 <strong>{entry.description}</strong>
                 <span>
-                  {formatCzk(entry.unitPriceCents)} za {entry.unit || 'kus'}
+                  {formatCzk(priceOf(entry))} za {entry.unit || 'kus'}
                 </span>
               </span>
             </button>
@@ -115,7 +119,7 @@ export function ItemTray({
           </Field>
         ) : null}
         <p className="tray__total">
-          <span>Celkem{vatPayer ? ' bez DPH' : ''}</span>
+          <span>Celkem{vatPayer ? ` ${vatNote}` : ''}</span>
           <strong className="money">{formatCzk(itemTotalCents(item))}</strong>
         </p>
       </div>
@@ -124,7 +128,7 @@ export function ItemTray({
           label="Sleva"
           htmlFor={`i-discount-${item.id}`}
           className="tray__discount"
-          hint={vatPayer ? discountHint : undefined}
+          hint={vatPayer ? discountHint(vatNote) : undefined}
           error={itemDiscountProblem(item)}
         >
           <DiscountInput
