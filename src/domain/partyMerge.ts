@@ -2,8 +2,7 @@ import { isValidIco } from '../czech/ico';
 import { customerKey } from './customerKey';
 import type { Party } from './invoice';
 import { LIMITS } from './limits';
-import { nameKey } from './nameKey';
-import { hasUncheckedIco } from './uncheckedIco';
+import { whoAmong } from './namesakes';
 
 export interface PartyMerge {
   /** The saved customers in their places, the added ones behind them. */
@@ -34,40 +33,18 @@ function withMissingDetails(saved: Party, incoming: Party): Party {
   return { ...saved, ...Object.fromEntries(filled.map((field) => [field, incoming[field]])) };
 }
 
-/**
- * An incoming customer whose IČO fails its check is the customer of its name with a valid IČO, when the saved and the
- * incoming ones give that name exactly one: the number was most likely mistyped. A blank IČO is left a customer of its
- * own.
- */
-function incomingKeys(saved: readonly Party[], incoming: readonly Party[]): string[] {
-  const owners = new Map<string, string | null>();
-  for (const party of [...saved, ...incoming]) {
-    if (!isValidIco(party.ico)) continue;
-    const name = nameKey(party.name);
-    const key = customerKey(party);
-    const owner = owners.get(name);
-    owners.set(name, owner === undefined || owner === key ? key : null);
-  }
-  return incoming.map(
-    (party) => (hasUncheckedIco(party) ? owners.get(nameKey(party.name)) : null) ?? customerKey(party),
-  );
-}
-
 function merge(saved: readonly Party[], incoming: readonly Party[], keys: string[]): PartyMerge {
   // The row with the valid IČO stands for the customer, wherever it is among the rows.
-  const leads = new Map<string, number>();
-  incoming.forEach((party, index) => {
-    const key = keys[index] ?? '';
-    const lead = incoming[leads.get(key) ?? -1];
-    if (!lead || (customerKey(lead) !== key && customerKey(party) === key)) leads.set(key, index);
-  });
   const waiting = new Map<string, Party>();
-  const repeated: Party[] = [];
   incoming.forEach((party, index) => {
     const key = keys[index] ?? '';
-    if (leads.get(key) === index) waiting.set(key, party);
-    else repeated.push(party);
+    const lead = waiting.get(key);
+    if (lead && (isValidIco(lead.ico) || !isValidIco(party.ico))) return;
+    // Deleted first, so that the customer comes where the row taken for it is.
+    waiting.delete(key);
+    waiting.set(key, party);
   });
+  const repeated = incoming.filter((party, index) => waiting.get(keys[index] ?? '') !== party);
 
   const completed: Party[] = [];
   const unchanged: Party[] = [];
@@ -88,11 +65,12 @@ function merge(saved: readonly Party[], incoming: readonly Party[], keys: string
 }
 
 /**
- * The saved customers with the incoming ones, of which the first of each customer counts, before it the one with the
- * valid IČO. A saved customer stays as it is, only a wholly blank address and a blank DIČ are filled in.
+ * The saved customers with the incoming ones, each taken for who it is among all of them. The first of each customer
+ * counts, before it the one with the valid IČO. A saved customer stays as it is, only a wholly blank address and a
+ * blank DIČ are filled in.
  */
 export function mergeParties(saved: readonly Party[], incoming: readonly Party[]): PartyMerge {
-  return merge(saved, incoming, incomingKeys(saved, incoming));
+  return merge(saved, incoming, incoming.map(whoAmong([...saved, ...incoming])));
 }
 
 /**

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { isValidDic } from '../../czech/dic';
 import { isValidIco } from '../../czech/ico';
+import { asWritten } from '../../domain/asWritten';
 import { isCreditNote, type Invoice, type Party } from '../../domain/invoice';
 import { LIMITS } from '../../domain/limits';
 import { nameKey } from '../../domain/nameKey';
@@ -88,7 +89,7 @@ export function CustomerTray(props: CustomerTrayProps) {
         <div className="picks" role="group" aria-label="Komu fakturuješ znovu">
           {picks.map((saved) => (
             <button
-              key={`${saved.ico}-${saved.name}`}
+              key={asWritten(saved)}
               type="button"
               className="pick"
               aria-pressed={saved === chosen}

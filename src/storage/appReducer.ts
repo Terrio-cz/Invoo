@@ -1,3 +1,4 @@
+import { asWritten } from '../domain/asWritten';
 import { settleCredits } from '../domain/creditBalance';
 import { deleteLock, editLock, paidDateLock, paidLock, reminderLock } from '../domain/creditLock';
 import { issueCreditNote, type CreditRequest } from '../domain/creditNote';
@@ -111,9 +112,8 @@ function change(data: AppData, action: AppAction): AppData {
       return action.data;
     case 'customers/import': {
       // As written, not by the customer's key: older data may hold two customers that one key stands for.
-      const written = ({ ico, name }: Party) => JSON.stringify([ico, name]);
-      const saved = new Set(data.customers.map(written));
-      const completed = action.completed.filter((customer) => saved.has(written(customer)));
+      const saved = new Set(data.customers.map(asWritten));
+      const completed = action.completed.filter((customer) => saved.has(asWritten(customer)));
       return { ...data, customers: storeMerged(data.customers, [...action.added, ...completed]) };
     }
   }

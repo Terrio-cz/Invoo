@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { CustomerColumn } from '../../domain/customerColumns';
 import type { CustomerImportPlan } from '../../domain/customerImport';
-import { customerKey } from '../../domain/customerKey';
+import { asWritten } from '../../domain/asWritten';
 import type { Party } from '../../domain/invoice';
 import { columnOption } from '../customerColumnText';
 import { CUSTOMERS, czechPlural, type PluralForms } from '../czechPlural';
@@ -57,7 +57,7 @@ function People({ customers }: { customers: readonly Party[] }) {
         const address = [street, [zip, city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
         const details = [address, ico && `IČO ${ico}`].filter(Boolean).join(' · ');
         return (
-          <li key={customerKey(customer)}>
+          <li key={asWritten(customer)}>
             <strong>{name}</strong>
             {details ? <span>{details}</span> : null}
           </li>

@@ -129,6 +129,13 @@ describe('planCustomerImport', () => {
     expect(again.added).toEqual([]);
   });
 
+  it('adds a customer named like the valid IČO of a saved one', () => {
+    const firma = party({ name: 'Firma', ico: '90000005' });
+    const { customers, added, allSaved } = plan('Název;IČO\n90000005;\n', [firma]);
+    expect(customers).toEqual([firma, party({ name: '90000005' })]);
+    expect([added.length, allSaved]).toEqual([1, false]);
+  });
+
   it('warns about a name that will be in the list twice', () => {
     const saved = [party({ name: 'Ukázka s.r.o.', ico: '90000005' })];
     const { customers, warnings } = plan('Název;IČO\nUKÁZKA s.r.o.;90000013\n', saved);

@@ -2,6 +2,7 @@ import { customerKey } from './customerKey';
 import type { ReadCustomers, RowRemark, RowSkip } from './customerRows';
 import { cutText } from './importedText';
 import type { Party } from './invoice';
+import { nameKey } from './nameKey';
 import { mergeParties } from './partyMerge';
 
 /** A Czech sentence or heading and the customers or rows it is about. */
@@ -48,8 +49,6 @@ const SHOWN_NAME = 40;
 
 const shown = (name: string) => (name.length > SHOWN_NAME ? `${cutText(name, SHOWN_NAME)}…` : name);
 
-const nameKey = (party: Party) => customerKey({ ...party, ico: '' });
-
 /** The notes that are about somebody. */
 function filled(notes: readonly (readonly [text: string, names: readonly string[]])[]): CustomerNote[] {
   return notes.filter(([, names]) => names.length > 0).map(([text, names]) => ({ text, names: names.map(shown) }));
@@ -58,10 +57,10 @@ function filled(notes: readonly (readonly [text: string, names: readonly string[
 /** The added customers whose name another customer has too, each name once. */
 function sameNames(customers: readonly Party[], added: readonly Party[]): string[] {
   const counts = new Map<string, number>();
-  for (const party of customers) counts.set(nameKey(party), (counts.get(nameKey(party)) ?? 0) + 1);
+  for (const { name } of customers) counts.set(nameKey(name), (counts.get(nameKey(name)) ?? 0) + 1);
   const names = new Map<string, string>();
   for (const party of added) {
-    const key = nameKey(party);
+    const key = nameKey(party.name);
     if ((counts.get(key) ?? 0) > 1 && !names.has(key)) names.set(key, party.name);
   }
   return [...names.values()];

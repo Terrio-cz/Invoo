@@ -9,5 +9,8 @@ import { nameKey } from './nameKey';
  */
 export function customerKey(party: Party): string {
   const ico = compactIco(party.ico);
-  return isValidIco(ico) ? ico : nameKey(party.name);
+  if (isValidIco(ico)) return ico;
+  const name = nameKey(party.name);
+  // A name that reads as a valid IČO is not the customer with that IČO. No name key holds a capital letter.
+  return isValidIco(name) ? `N${name}` : name;
 }

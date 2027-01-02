@@ -1,4 +1,5 @@
 import { memo, useRef, type ReactNode } from 'react';
+import { asWritten } from '../../domain/asWritten';
 import type { CatalogItem, Party, VatTreatment } from '../../domain/invoice';
 import { centsToInput } from '../../domain/money';
 import { vatLabel } from '../../domain/vatTreatment';
@@ -67,7 +68,7 @@ export const SavedRecords = memo(function SavedRecords({
           // Not on the card: the import above the list looks after its own focus.
           <ul className="saved__list" onClick={onCustomerClick}>
             {customers.map((customer, index) => (
-              <li key={`${customer.ico}-${customer.name}`} className="saved__row">
+              <li key={asWritten(customer)} className="saved__row">
                 <div className="saved__text">
                   <strong>{customer.name}</strong>
                   <span>{[customer.ico && `IČO ${customer.ico}`, customer.city].filter(Boolean).join(' · ')}</span>
@@ -88,9 +89,7 @@ export const SavedRecords = memo(function SavedRecords({
                 >
                   <IconTrash />
                 </button>
-                {asked && asked.customer.ico === customer.ico && asked.customer.name === customer.name
-                  ? asked.question
-                  : null}
+                {asked && asWritten(asked.customer) === asWritten(customer) ? asked.question : null}
               </li>
             ))}
           </ul>

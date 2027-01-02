@@ -215,10 +215,26 @@ describe('a customer whose IČO fails its check', () => {
     ]);
   });
 
-  it('does not replace the saved customer of that name with a valid IČO', () => {
-    const data = { ...emptyAppData(), customers: [imported('Alfa', '90000005')] };
+  it('uses the saved customer of that name with a valid IČO again, as it is saved, and adds nobody', () => {
+    const data = { ...emptyAppData(), customers: [imported('Beta', '90000013'), imported('Alfa', '90000005')] };
+    const after = saveInvoice(data, invoice('2026-09-001', 'Alfa', '12345678'), 'a');
+    expect(after.customers).toEqual([imported('Alfa', '90000005'), imported('Beta', '90000013')]);
+    expect(after.invoices[0]?.customer.ico).toBe('12345678');
+  });
+
+  it('is added next to two saved customers of that name with a valid IČO', () => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', '90000005'), imported('Alfa', '90000013')] };
     expect(listed(saveInvoice(data, invoice('2026-09-001', 'Alfa', '12345678'), 'a'))).toEqual([
       ['Alfa', '12345678'],
+      ['Alfa', '90000005'],
+      ['Alfa', '90000013'],
+    ]);
+  });
+
+  it('is not the saved customer of that name with a valid IČO when the invoice has no IČO at all', () => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', '90000005')] };
+    expect(listed(saveInvoice(data, invoice('2026-09-001', 'Alfa', ''), 'a'))).toEqual([
+      ['Alfa', ''],
       ['Alfa', '90000005'],
     ]);
   });

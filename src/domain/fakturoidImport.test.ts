@@ -362,6 +362,32 @@ describe('a customer IČO that fails its check', () => {
     expect(filled(stored)).toEqual([['Alfa', '90000005']]);
   });
 
+  it('keeps the one saved company when its invoice with the mistyped IČO is saved again', () => {
+    const { stored } = run([row('2026-09-001', 'Alfa', '90000005'), row('2026-09-002', 'Alfa')]);
+    const mistyped = stored.invoices.find(({ number }) => number === '2026-09-002')!;
+    expect(filled(saveInvoice(stored, mistyped, NOW))).toEqual([['Alfa', '90000005']]);
+  });
+
+  it('knows the invoice again once its missing IČO was filled in', () => {
+    const first = run([row('2026-09-001', 'Alfa', '')]).stored;
+    const invoice = first.invoices[0]!;
+    const completed = saveInvoice(first, { ...invoice, customer: { ...invoice.customer, ico: '90000005' } }, NOW);
+    const { planned } = run([row('2026-09-001', 'Alfa', '')], completed);
+    expect(planned.skipped).toEqual([
+      { text: 'Faktury, které už v Invoo máš (zůstanou beze změny)', numbers: ['2026-09-001'] },
+    ]);
+    expect(planned.warnings).toEqual([]);
+  });
+
+  it('saves a customer named like the valid IČO of another one next to that one', () => {
+    const { planned, stored } = run([row('2026-09-001', 'Firma', '90000005'), row('2026-09-002', '90000005', '')]);
+    expect(planned.newCustomers).toBe(2);
+    expect(filled(stored)).toEqual([
+      ['90000005', ''],
+      ['Firma', '90000005'],
+    ]);
+  });
+
   it('does not take an invoice for the stored one of another company with the same IČO', () => {
     const { planned } = run([row('2026-09-001', 'Beta')], run([row('2026-09-001', 'Alfa')]).stored);
     expect(planned.skipped).toEqual([

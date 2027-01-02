@@ -8,10 +8,9 @@ import { nextNumber } from './invoiceNumber';
 import { compareInvoiceAge } from './invoiceSort';
 import { invoiceTotals } from './invoiceTotals';
 import { parseCents } from './money';
-import { nameKey } from './nameKey';
+import { standsFor } from './namesakes';
 import type { InvoiceRecords } from './records';
 import { savedProfile, type SupplierProfile } from './supplierProfile';
-import { hasUncheckedIco } from './uncheckedIco';
 
 /** A Czech sentence or heading and the invoices it is about; no numbers when it is about the whole file. */
 export interface FakturoidNote {
@@ -177,12 +176,9 @@ function otherIcoText(profileSaved: boolean): string {
     : `Na těchto fakturách je jiné tvoje IČO než na nejnovější faktuře. ${leftOut} Zkontroluj, které IČO platí, a ulož ho v Nastavení.`;
 }
 
-// An IČO that fails its check may have been corrected on the stored invoice since: the name then tells the customer.
+// An IČO missing or failing its check may have been filled in or corrected on the stored invoice since.
 function isSameCustomer(imported: Party, stored: Party): boolean {
-  return (
-    customerKey(imported) === customerKey(stored) ||
-    (hasUncheckedIco(imported) && nameKey(imported.name) === nameKey(stored.name))
-  );
+  return customerKey(imported) === customerKey(stored) || standsFor(stored, imported);
 }
 
 function isSameDocument(imported: ImportedInvoice, stored: Invoice): boolean {
