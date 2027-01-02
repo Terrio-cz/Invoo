@@ -19,6 +19,7 @@ import {
   taxReturnMore,
   taxReturnStarted,
 } from '../taxReturnText';
+import { undatedAdvice } from '../undatedAdvice';
 import { INCOME_ALL_SUPPLIERS, INCOME_UNSAVED_PROFILE } from '../texts';
 import { Field } from './Field';
 import { IconDownload } from './Icons';
@@ -40,11 +41,8 @@ function notices({ counted, undated, otherSupplier, allSuppliers }: IncomeSummar
     const named = credits === 0 ? 'Faktury' : credits === documents.length ? 'Dobropisy' : 'Faktury a dobropisy';
     return `${named} ${what} nejsou v souboru (${documentCount(documents)}, ${formatCzk(cents)}).`;
   };
-  // A refund has its own date; any other credit note takes the one of its invoice.
-  const refundUndated = undated.entries.some(({ invoice }) => invoice.creditOf?.refund);
   return [
-    undated.entries.length > 0 &&
-      `${left('bez data úhrady', undated)} Datum doplníš v detailu faktury${refundUndated ? ', u vrácených peněz v detailu dobropisu' : ''}.`,
+    undated.entries.length > 0 && `${left('bez data úhrady', undated)} ${undatedAdvice(undated.entries)}`,
     otherSupplier.entries.length > 0 && left('s jiným IČO dodavatele', otherSupplier),
     allSuppliers && INCOME_ALL_SUPPLIERS,
     !allSuppliers && !profileSaved && INCOME_UNSAVED_PROFILE,
