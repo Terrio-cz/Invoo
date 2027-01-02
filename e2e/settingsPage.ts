@@ -11,9 +11,9 @@ export const settingsPage = {
   vatPayer: (page: Page) => page.getByRole('button', { name: 'Ano, jsem', exact: true }),
   nonPayer: (page: Page) => page.getByRole('button', { name: 'Ne, nejsem', exact: true }),
   dic: (page: Page) => page.getByLabel('DIČ', { exact: true }),
-  accountPrefix: (page: Page) => page.getByLabel('Předčíslí'),
   accountNumber: (page: Page) => page.getByLabel('Číslo účtu', { exact: true }),
-  bank: (page: Page) => page.getByLabel('Banka', { exact: true }),
+  /** What the account means for the invoice, or what is wrong with it. */
+  accountState: (page: Page) => page.locator('#s-account-state'),
   save: (page: Page) => page.getByRole('button', { name: 'Uložit údaje' }),
   downloadBackup: (page: Page) => page.getByRole('button', { name: 'Stáhnout zálohu', exact: true }),
   restoreFile: (page: Page) => page.getByLabel('Vrátit data ze zálohy'),

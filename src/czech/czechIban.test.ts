@@ -28,6 +28,14 @@ describe('czechAccountToIban', () => {
     expect(czechAccountToIban('1234567899')).toBeNull();
   });
 
+  it.each(['00/0800', '0000000000/0800', '19-0000000000/0800'])('refuses the all-zero number in %s', (account) => {
+    expect(czechAccountToIban(account)).toBeNull();
+  });
+
+  it('converts an account whose prefix is zero', () => {
+    expect(czechAccountToIban('0-2000145399/0800')).toBe('CZ7908000000002000145399');
+  });
+
   it('groups by four', () => {
     expect(formatIban('CZ6508000000192000145399')).toBe('CZ65 0800 0000 1920 0014 5399');
   });
@@ -65,6 +73,8 @@ describe('ibanToCzechAccount', () => {
     ['of another country', 'DE89370400440532013000'],
     // Right by mod 97, but 1234567890 is no Czech account number.
     ['whose account number fails its own check', 'CZ4701000000001234567890'],
+    // Right by mod 97 and by mod 11.
+    ['whose account number is all zeros', 'CZ6108000000000000000000'],
   ])('refuses an IBAN %s', (_, iban) => {
     expect(ibanToCzechAccount(iban)).toBeNull();
   });
