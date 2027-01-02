@@ -57,8 +57,9 @@ const HEADER: CsvCell[] = [
 
 /**
  * `balances` are those of all stored documents: a credit note outside the export still cancels its invoice.
- * One row per document, by number; the amounts are those of the document itself, negative for a credit note. The rounding of an imported payer's
- * invoice is no supply at 0 %, so it has its own column; a non-payer's whole total is in theirs already.
+ * One row per document, by number; the amounts are those of the document itself, negative for a credit note.
+ * The rounding of an imported payer's invoice is no supply at 0 %, so it has its own column; a non-payer's whole
+ * total is in theirs already.
  */
 export function accountantCsv(
   invoices: readonly Invoice[],
