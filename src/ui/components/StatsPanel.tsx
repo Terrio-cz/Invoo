@@ -28,10 +28,13 @@ export function StatsPanel({
   invoices,
   profile,
   today,
+  showTurnover,
 }: {
   invoices: Invoice[];
   profile: SupplierProfile | null;
   today: string;
+  /** False when the page already shows the turnover on a card of its own. */
+  showTurnover: boolean;
 }) {
   if (invoices.length === 0) return null;
   const stats = invoiceStats(invoices, today);
@@ -93,7 +96,7 @@ export function StatsPanel({
           ))}
         </ol>
         <div className="overview__grid">
-          <VatTurnover invoices={invoices} profile={profile} today={today} />
+          {showTurnover ? <VatTurnover invoices={invoices} profile={profile} today={today} /> : null}
           <div className="overview__customers">
             <h3>Největší odběratelé</h3>
             <ul className="ranks">

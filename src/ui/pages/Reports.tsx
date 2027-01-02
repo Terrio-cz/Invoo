@@ -1,9 +1,11 @@
 import { savedProfile } from '../../domain/supplierProfile';
+import { vatLimitWarning } from '../../domain/vatTurnover';
 import { AccountantExport } from '../components/AccountantExport';
 import { IconArrowLeft } from '../components/Icons';
 import { IncomeSummary } from '../components/IncomeSummary';
 import { StatsPanel } from '../components/StatsPanel';
 import { VatSummary } from '../components/VatSummary';
+import { VatTurnover } from '../components/VatTurnover';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { useDocumentTitle } from '../useDocumentTitle';
@@ -20,6 +22,8 @@ export function Reports() {
   const { invoices } = data;
   const profile = savedProfile(data);
   const saved = data.supplier !== null;
+  // Whoever is warned on the list finds the answer first.
+  const warned = vatLimitWarning(invoices, profile, today) !== null;
 
   // Each card stays a direct child of .page (a printed summary hides what stands beside it), one import and one line
   // each, in page order.
@@ -41,7 +45,12 @@ export function Reports() {
         </section>
       ) : (
         <>
-          <StatsPanel invoices={invoices} profile={profile} today={today} />
+          {warned ? (
+            <section className="card vat-turnover-card">
+              <VatTurnover invoices={invoices} profile={profile} today={today} heading="h2" />
+            </section>
+          ) : null}
+          <StatsPanel invoices={invoices} profile={profile} today={today} showTurnover={!warned} />
           <VatSummary invoices={invoices} profile={profile} profileSaved={saved} />
           <IncomeSummary invoices={invoices} profile={profile} profileSaved={saved} today={today} />
           <AccountantExport invoices={invoices} vatPayer={profile?.vatPayer ?? false} today={today} />

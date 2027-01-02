@@ -17,18 +17,18 @@ const OVER = 'Limit pro DPH je překročený.';
 
 describe('VatLimitWarning', () => {
   // The limits as the README states them: warned from 1 600 000 Kč, exceeded above 2 000 000 Kč.
+  it('says nothing under 1 600 000 Kč', () => {
+    expect(render([invoiced(159_999_999)])).toBe('');
+  });
+
   it.each([
-    [159_999_999, null],
     [160_000_000, NEAR],
     [200_000_000, NEAR],
     [200_000_001, OVER],
-  ])('with a turnover of %i haléřů says %s', (cents, said) => {
+  ])('with a turnover of %i haléřů says %s and leads to the summaries', (cents, said) => {
     const html = render([invoiced(cents)]);
-    if (said === null) expect(html).toBe('');
-    else {
-      expect(html).toContain(said);
-      expect(html).toContain('href="#prehledy"');
-    }
+    expect(html).toContain(said);
+    expect(html).toContain('href="#prehledy"');
   });
 
   it('names the year, its turnover and the limit', () => {

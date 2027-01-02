@@ -1051,8 +1051,18 @@
   }
 }
 
+/* On paper the list is its rows: nothing there to press. */
 @media print {
-  .list-more button {
+  .shell--list .banner,
+  .list-page .tally,
+  .list-page .toolbar,
+  .list-page .list-reports,
+  .list-page .invoice-row__actions,
+  .list-page .invoice-row__quick,
+  .list-page .list-more button,
+  .list-page .empty .btn,
+  .list-page .drive-offer,
+  .list-page .starter {
     display: none;
   }
 

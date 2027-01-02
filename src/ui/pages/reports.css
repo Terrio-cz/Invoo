@@ -20,3 +20,14 @@
     gap: 8px;
   }
 }
+
+.reports-page > .vat-turnover-card h2 {
+  font-size: 24px;
+}
+
+/* Like the year's sheet it came from, not on paper. */
+@media print {
+  .reports-page > .vat-turnover-card {
+    display: none;
+  }
+}

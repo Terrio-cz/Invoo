@@ -10,6 +10,7 @@ const render = (today: string) =>
       invoices={[fixtureInvoice({ issueDate: '2026-12-02', dueDate: '2026-12-16' })]}
       profile={null}
       today={today}
+      showTurnover
     />,
   ).replaceAll('\u00a0', ' ');
 
@@ -37,6 +38,7 @@ describe('StatsPanel legend', () => {
         invoices={[invoice, ...credits.map((credit) => fixtureCredit(invoice, credit))]}
         profile={null}
         today="2026-10-30"
+        showTurnover
       />,
     );
     return markup.slice(markup.indexOf('class="legend"'), markup.indexOf('</ul>'));

@@ -1,6 +1,7 @@
 import type { Invoice } from './invoice';
 import { invoiceTotals } from './invoiceTotals';
 import { isOwnSupplier } from './ownSupplier';
+import type { SupplierProfile } from './supplierProfile';
 
 /**
  * Act 235/2004 Sb.: turnover is consideration without tax (§ 4a); a calendar year's turnover above `turnoverCents`
@@ -55,4 +56,18 @@ export function vatTurnover(invoices: Invoice[], ico: string, today: string): Va
     previousOver: previous.year >= VAT_LIMITS.firstYear && exceeded ? previous : null,
     undatedCount: counted.filter((invoice) => !turnoverDate(invoice)).length,
   };
+}
+
+/**
+ * The year a non-payer has to be warned about: last year when it was over a limit, else this year when it is near or
+ * over. Null for a payer, without a saved supplier and below the limits.
+ */
+export function vatLimitWarning(
+  invoices: Invoice[],
+  profile: SupplierProfile | null,
+  today: string,
+): YearTurnover | null {
+  if (!profile || profile.vatPayer) return null;
+  const { current, previousOver } = vatTurnover(invoices, profile.party.ico, today);
+  return previousOver ?? (current.state === 'below' ? null : current);
 }
