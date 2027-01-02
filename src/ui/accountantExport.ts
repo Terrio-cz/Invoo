@@ -1,13 +1,13 @@
 import type { CreditBalance } from '../domain/creditBalance';
 import { csvFile, type CsvCell } from '../domain/csv';
 import { isIsoDate } from '../domain/dates';
-import { importedRoundingCents, isImportedRounding } from '../domain/importedItems';
+import { importedRoundingCents } from '../domain/importedItems';
 import { VAT_RATES, type Invoice } from '../domain/invoice';
 import { sortInvoices } from '../domain/invoiceSort';
 import { getStatus } from '../domain/invoiceStatus';
-import { filledItems, invoiceTotals } from '../domain/invoiceTotals';
+import { invoiceTotals } from '../domain/invoiceTotals';
 import type { DateRange, Period } from '../domain/period';
-import { vatPeriodDate } from '../domain/vatSummary';
+import { supplyRates, vatPeriodDate } from '../domain/vatSummary';
 import { documentKind, statusText } from './texts';
 
 export type ExportDate = 'issueDate' | 'taxableSupplyDate';
@@ -73,13 +73,11 @@ export function accountantCsv(
   const lines = sortInvoices(rows, { key: 'number', direction: 'asc' }).map(({ invoice, totals }): CsvCell[] => {
     const { vatPayer } = invoice.supplier;
     const roundingCents = vatPayer ? importedRoundingCents(invoice) : 0;
-    const onlyRounding =
-      roundingCents !== 0 &&
-      !filledItems(invoice.items).some((item) => item.vatRate === 0 && !isImportedRounding(item));
+    // A non-payer's paper has no bases to correct.
+    const rates = vatPayer ? supplyRates(invoice, totals.rates) : totals.rates;
     const rateCells = VAT_RATES.flatMap((rate): CsvCell[] => {
-      const found = totals.rates.find((entry) => entry.rate === rate);
-      const supplyCents = (found?.baseCents ?? 0) - (rate === 0 ? roundingCents : 0);
-      const base: CsvCell = found && !(rate === 0 && onlyRounding) ? { cents: supplyCents } : '';
+      const found = rates.find((entry) => entry.rate === rate);
+      const base: CsvCell = found ? { cents: found.baseCents } : '';
       const vat: CsvCell = found ? { cents: found.vatCents } : '';
       return rate > 0 ? [base, vat] : [base];
     });
