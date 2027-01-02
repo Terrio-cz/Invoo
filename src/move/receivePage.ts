@@ -65,6 +65,8 @@ function showOutcome(outcome: TransferOutcome, source: TransferSource, wasLinked
 /** Instead of a result, when this page failed in a way nobody foresaw. */
 function showFailure(): void {
   status.replaceChildren(paragraph(RECEIVING_FAILED));
+  // One orange button: to try again.
+  fromOld.classList.remove('button--primary');
   show.hidden = true;
   retry.hidden = false;
   next.hidden = false;
