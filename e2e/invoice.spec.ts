@@ -234,7 +234,6 @@ test('long names without spaces and the largest total do not widen the pages or 
     vatRate: 21,
   }));
   await page.goto('./');
-  await page.clock.install({ time: await page.evaluate(() => Date.now()) });
   await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
   await listPage.open(page);
   const open = listPage.openAnyInvoice(page);
