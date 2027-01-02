@@ -323,3 +323,45 @@ test.describe('the drawing lost in the middle of the story', () => {
     await expect(heading).toBeInViewport();
   });
 });
+
+test('one wheel notch moves the plane of the call to action over several frames, never past its place', async ({
+  page,
+}) => {
+  await page.goto('./');
+  const plane = page.locator('.cta__plane');
+  const left = () => plane.evaluate((element) => element.getBoundingClientRect().left);
+  await plane.evaluate((element) => element.scrollIntoView({ block: 'end', behavior: 'instant' }));
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  await expect.poll(() => plane.evaluate((element) => getComputedStyle(element).transform)).toMatch(/, 0, 0\)$/);
+  const rest = await left();
+  await page.locator('.cta').evaluate((section) => {
+    window.scrollTo({
+      top: section.getBoundingClientRect().top + window.scrollY - window.innerHeight + 200,
+      behavior: 'instant',
+    });
+  });
+  await expect.poll(left).toBeLessThan(rest - 100);
+  // Scroll-driven animations never finish; the transition does.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .map((animation) => animation.finished),
+    ),
+  );
+
+  // One notch of a mouse wheel, and where the plane is in each of the frames after it.
+  const way = await plane.evaluate(async (element) => {
+    const seen = [element.getBoundingClientRect().left];
+    window.scrollBy({ top: 100, behavior: 'instant' });
+    for (let frame = 0; frame < 45; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      seen.push(element.getBoundingClientRect().left);
+    }
+    return seen;
+  });
+  expect(new Set(way.map(Math.round)).size).toBeGreaterThan(5);
+  expect(way).toEqual([...way].sort((a, b) => a - b));
+  expect(way.at(-1)).toBeLessThanOrEqual(rest + 0.5);
+});

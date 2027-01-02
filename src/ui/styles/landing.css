@@ -52,7 +52,7 @@
   stroke-width: 2.5;
   stroke-linecap: round;
   stroke-dasharray: 9 9;
-  opacity: 0.55;
+  opacity: calc(0.55 * var(--trail, 0));
 }
 
 .story__eyes {
@@ -552,10 +552,21 @@
       animation-timeline: view();
       animation-range: entry 10% cover 28%;
     }
-    .cta__plane {
-      animation: takeoff linear both;
+    /* The plane of the call to action: the scroll says how far it has flown, and the transition smooths a wheel step. */
+    .cta {
+      animation: fly linear both;
       animation-timeline: view();
-      animation-range: entry 0% cover 70%;
+      /* It has arrived once the whole section is in, which every window can scroll to. */
+      animation-range: entry 0% entry 100%;
+    }
+    .cta__plane {
+      --flown: var(--fly);
+      /* 1 at the start of the way, 0 where it rests. */
+      --left: calc((1 - var(--flown)) * (1 - var(--flown)));
+      transition: --flown 0.35s ease-out;
+      /* It dips, then climbs into its place at the angle it is drawn at; it turns with the curve. */
+      transform: translate(calc(-52vw * var(--left)), calc(52vw * var(--left) * (0.4877 - 0.8 * var(--left))))
+        rotate(calc(26deg - atan(0.4877 - 1.6 * var(--left))));
     }
     .night .clouds__layer--1,
     .cta .clouds__layer--1 {
@@ -604,9 +615,24 @@
   }
 }
 
-@keyframes takeoff {
+@property --fly {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --flown {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@keyframes fly {
   from {
-    transform: translate(-52vw, 170px) rotate(6deg);
+    --fly: 0;
+  }
+  to {
+    --fly: 1;
   }
 }
 
