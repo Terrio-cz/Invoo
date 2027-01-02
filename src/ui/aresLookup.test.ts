@@ -76,41 +76,41 @@ describe('createAresLookup', () => {
     store.reset();
     start();
     await answer(0, found());
-    expect(store.getSnapshot()).toEqual({ status: 'done', message: 'Údaje jsou doplněné z ARES, zkontroluj je.' });
+    expect(store.getSnapshot()).toEqual({ status: 'done', message: 'Hotovo, údaje jsou vyplněné. Zkontroluj je.' });
   });
 
   it.each([
-    { missing: 'DIČ', changes: { dic: '' }, note: 'DIČ z ARES nepřišlo, případně ho doplň.' },
-    { missing: 'address', changes: { street: '', zip: '', city: '' }, note: 'Adresa z ARES nepřišla, doplň ji.' },
-    { missing: 'street', changes: { street: '' }, note: 'V adrese z ARES chybí ulice, doplň ji.' },
-    { missing: 'PSČ or town', changes: { zip: '', city: '' }, note: 'V adrese z ARES chybí PSČ a město, doplň ji.' },
+    { missing: 'DIČ', changes: { dic: '' }, note: 'DIČ v registru není, případně ho doplň.' },
+    { missing: 'address', changes: { street: '', zip: '', city: '' }, note: 'Adresa v registru není, doplň ji.' },
+    { missing: 'street', changes: { street: '' }, note: 'V adrese chybí ulice, doplň ji.' },
+    { missing: 'PSČ or town', changes: { zip: '', city: '' }, note: 'V adrese chybí PSČ a město, doplň ji.' },
     {
       missing: 'split of the address',
       changes: { street: 'Lhotov, Mlýnská 12', city: '', addressUnsplit: true },
-      note: 'Adresu z ARES nešlo rozdělit, zkontroluj pole Ulice a číslo.',
+      note: 'Zkontroluj ještě pole Ulice a číslo.',
     },
     {
       missing: 'existing company',
       changes: { endedOn: '2025-03-31' },
-      note: 'Pozor, subjekt podle ARES zanikl 31. 03. 2025.',
+      note: 'Pozor, firma podle registru zanikla 31. 03. 2025.',
     },
     {
       missing: 'current VAT registration',
       changes: { vatRegistrationEnded: true },
-      note: 'Pozor, registrace k DPH podle ARES zanikla.',
+      note: 'Pozor, registrace k DPH podle registru zanikla.',
     },
   ])('tells the user when there is no $missing', async ({ changes, note }) => {
     const { store, start, answer } = build();
     start();
     await answer(0, found(changes));
-    expect(store.getSnapshot().message).toBe(`Údaje jsou doplněné z ARES, zkontroluj je. ${note}`);
+    expect(store.getSnapshot().message).toBe(`Hotovo, údaje jsou vyplněné. Zkontroluj je. ${note}`);
   });
 
   it('does not ask for a DIČ that the form does not show', async () => {
     const { store, start, answer } = build();
     start(ICO, false);
     await answer(0, found({ dic: '' }));
-    expect(store.getSnapshot().message).toBe('Údaje jsou doplněné z ARES, zkontroluj je.');
+    expect(store.getSnapshot().message).toBe('Hotovo, údaje jsou vyplněné. Zkontroluj je.');
   });
 
   it('warns about an ended VAT registration even when the form does not show the DIČ', async () => {
@@ -118,13 +118,13 @@ describe('createAresLookup', () => {
     start(ICO, false);
     await answer(0, found({ vatRegistrationEnded: true }));
     expect(store.getSnapshot().message).toBe(
-      'Údaje jsou doplněné z ARES, zkontroluj je. Pozor, registrace k DPH podle ARES zanikla.',
+      'Hotovo, údaje jsou vyplněné. Zkontroluj je. Pozor, registrace k DPH podle registru zanikla.',
     );
   });
 
   it.each([
     { ico: ' ', message: 'Zadej IČO.' },
-    { ico: '00001122', message: 'IČO neprošlo kontrolou, do ARES se nic neposlalo.' },
+    { ico: '00001122', message: 'Tohle IČO nesedí, zkontroluj číslice. Nic se neodeslalo.' },
   ])('refuses the IČO "$ico" without a request', ({ ico, message }) => {
     const { store, start, requests } = build();
     start(ico);
@@ -136,7 +136,7 @@ describe('createAresLookup', () => {
     const { store, start, answer, requests } = build();
     start();
     await answer(0, { kind: 'timeout' });
-    expect(store.getSnapshot()).toEqual({ status: 'failed', message: 'ARES neodpověděl včas. Zkus to znovu.' });
+    expect(store.getSnapshot()).toEqual({ status: 'failed', message: 'Registr firem neodpověděl. Zkus to znovu.' });
     start();
     expect(requests()).toBe(2);
   });

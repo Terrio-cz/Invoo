@@ -1,7 +1,18 @@
 import type { Locator } from '@playwright/test';
 import { largestBackup } from './largestBackup';
-import { fillInvoiceDiscount, fillNewInvoice, mixedItems, restoreBackup, saveInvoice, saveSupplier } from './forms';
+import {
+  editor,
+  fillInvoiceDiscount,
+  fillNewInvoice,
+  mixedItems,
+  restoreBackup,
+  saveInvoice,
+  saveSupplier,
+} from './forms';
 import { expectOneA4Page } from './pdf';
+import { detailPage } from './detailPage';
+import { listPage } from './listPage';
+import { settingsPage } from './settingsPage';
 import { expect, test } from './test';
 
 const longCustomer = {
@@ -35,11 +46,11 @@ test('a non-payer invoice prints as one A4 page with the paper only', async ({ p
   await fillNewInvoice(page, [{ description: 'Vývoj webu', quantity: '3', price: '1234,50' }]);
   await saveInvoice(page);
 
-  const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+  const paper = detailPage.paper(page, '2026-09-001');
   const chrome = [
     page.getByRole('banner'),
-    page.getByRole('link', { name: 'Všechny faktury' }),
-    page.getByRole('button', { name: 'Stáhnout PDF' }),
+    detailPage.allInvoices(page),
+    detailPage.download(page),
     page.getByRole('contentinfo'),
   ];
   // Seen on screen first: a locator that matches nothing would pass toBeHidden in print.
@@ -62,14 +73,14 @@ test('a VAT payer invoice has the VAT summary and prints as one A4 page without 
     { description: 'Odborná kniha', quantity: '2', price: '150,25', vatRate: '12' },
   ]);
 
-  const editorControls = [page.getByLabel('Název nebo jméno'), page.getByRole('button', { name: 'Zahodit změny' })];
+  const editorControls = [editor.customerName(page), editor.discard(page)];
   for (const element of editorControls) await expect(element).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   for (const element of editorControls) await expect(element).toBeHidden();
   await page.emulateMedia({ media: null });
   await saveInvoice(page);
 
-  const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+  const paper = detailPage.paper(page, '2026-09-001');
   await expect(paper).toContainText('Daňový doklad');
   await expect(paper).toContainText('DUZP');
   await expect(paper).toContainText('DIČ CZ90000005');
@@ -90,7 +101,7 @@ test('a VAT payer invoice prints its discounts and the VAT recap after them on o
   await fillInvoiceDiscount(page, { number: '10', kind: '%' });
   await saveInvoice(page);
 
-  const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+  const paper = detailPage.paper(page, '2026-09-001');
   await expect(paper.getByRole('row', { name: /^Vývoj/ })).toContainText(/15\s%\s*6\s800,00\sKč/);
   await expect(paper.getByRole('row', { name: /^21 %/ })).toContainText(/6\s120,00\sKč\s*1\s285,20\sKč/);
   await expect(paper.getByRole('row', { name: /^12 %/ })).toContainText(/225,00\sKč\s*27,00\sKč/);
@@ -108,7 +119,7 @@ test('a mixed invoice prints the reverse charge apart from 0 % with the mandator
   await fillInvoiceDiscount(page, { number: '10', kind: '%' });
   await saveInvoice(page);
 
-  const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+  const paper = detailPage.paper(page, '2026-09-001');
   await expect(paper.getByRole('row', { name: /^Montáž/ })).toContainText(/PDP\s*10\s%\s*1\s800,00\sKč/);
   await expect(paper.getByRole('row', { name: /^0 %/ })).toContainText(/90,00\sKč\s*0,00\sKč/);
   await expect(paper.getByRole('row', { name: /^Daň odvede zákazník \(PDP\)/ })).toHaveText(/\)1\s620,00\sKč$/);
@@ -121,10 +132,10 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
   test(`the largest promised invoice prints as one A4 page: ${template}`, async ({ page }) => {
     await page.goto('./');
     await restoreBackup(page, largestBackup(template));
-    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-    await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+    await listPage.open(page);
+    await listPage.openInvoice(page, '2026-09-001').click();
 
-    const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+    const paper = detailPage.paper(page, '2026-09-001');
     await expect(paper).toHaveAttribute('data-template', template);
     await expect(paper.getByRole('row', { name: /^Položka číslo/ })).toHaveCount(15);
     await expect(paper.getByRole('img', { name: 'QR Platba' })).toBeVisible();
@@ -141,10 +152,10 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
       page,
       largestBackup(template, { paidAt: '2026-09-10', customer: longCustomer, discounts: true }),
     );
-    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-    await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+    await listPage.open(page);
+    await listPage.openInvoice(page, '2026-09-001').click();
 
-    const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+    const paper = detailPage.paper(page, '2026-09-001');
     await expect(paper).toHaveAttribute('data-template', template);
     await expect(paper.getByRole('row', { name: /^Položka číslo.*10\s%/ })).toHaveCount(15);
     // 15 lines of 2 000,00 less 10 % are 27 000,00.
@@ -166,10 +177,10 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
         reverseCharge: true,
       }),
     );
-    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-    await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+    await listPage.open(page);
+    await listPage.openInvoice(page, '2026-09-001').click();
 
-    const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+    const paper = detailPage.paper(page, '2026-09-001');
     await expect(paper).toHaveAttribute('data-template', template);
     await expect(paper.getByRole('row', { name: /^Položka číslo.*10\s%/ })).toHaveCount(15);
     // 4 / 4 / 4 / 3 lines of 1 800,00 less 5 % are 6 840,00 three times and 5 130,00; VAT 1 436,40 and 820,80.
@@ -189,10 +200,10 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
   test(`the paid stamp covers no text of a long customer on one A4 page: ${template}`, async ({ page }) => {
     await page.goto('./');
     await restoreBackup(page, largestBackup(template, { paidAt: '2026-09-10', customer: longCustomer }));
-    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-    await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+    await listPage.open(page);
+    await listPage.openInvoice(page, '2026-09-001').click();
 
-    const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+    const paper = detailPage.paper(page, '2026-09-001');
     await expect(paper.getByText(/^Zaplaceno 10\./)).toBeVisible();
     await expect(paper).toContainText(longCustomer.name);
     expect(await textsUnderStamp(paper)).toEqual([]);
@@ -213,10 +224,10 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
     data.invoices[0]!.supplier.bankAccount = '';
     await page.goto('./');
     await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
-    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-    await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+    await listPage.open(page);
+    await listPage.openInvoice(page, '2026-09-001').click();
 
-    const paper = page.getByRole('article', { name: 'Faktura 2026-09-001' });
+    const paper = detailPage.paper(page, '2026-09-001');
     const labels = [paper.getByText('Účet', { exact: true }), paper.getByText(/^Pro QR platbu/)];
     // Seen on screen first: a locator that matches nothing would pass toBeHidden in print.
     for (const element of labels) await expect(element).toBeVisible();
@@ -256,8 +267,8 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
     invoice.number = long('j');
     await page.goto('./');
     await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
-    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-    await page.getByRole('link', { name: /^Otevřít fakturu/ }).click();
+    await listPage.open(page);
+    await listPage.openAnyInvoice(page).click();
 
     const paper = page.getByRole('article', { name: /^Faktura/ });
     await expect(paper).toContainText(long('i'));
@@ -297,10 +308,10 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
     data.invoices[0]!.items = [{ ...data.invoices[0]!.items[0]!, unit: '' }];
     await page.goto('./');
     await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
-    await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
-    await page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' }).click();
+    await listPage.open(page);
+    await listPage.openInvoice(page, '2026-09-001').click();
 
-    const quantity = page.getByRole('article', { name: 'Faktura 2026-09-001' }).locator('.paper__items tbody td.num');
+    const quantity = detailPage.paper(page, '2026-09-001').locator('.paper__items tbody td.num');
     await expect(quantity.first()).toHaveText('2');
     // How far the digits end from the inner edge of their right-aligned cell.
     const gap = () =>
@@ -323,16 +334,16 @@ test('printing Nastavení gives one A4 page with the look preview instead of the
 
   const form = [
     page.getByRole('heading', { level: 1 }),
-    page.getByLabel('Jméno nebo název firmy'),
-    page.getByRole('button', { name: 'Stáhnout zálohu (JSON)' }),
-    // A control of the card that holds the preview.
-    page.getByText('Patička Vystaveno v Invoo', { exact: true }),
+    settingsPage.supplierName(page),
+    settingsPage.downloadBackup(page),
+    // A control of the section that holds the look.
+    settingsPage.lookOptions(page),
   ];
   // Seen on screen first: a locator that matches nothing would pass toBeHidden in print.
   for (const element of form) await expect(element).toBeVisible();
 
   await page.emulateMedia({ media: 'print' });
   for (const element of form) await expect(element).toBeHidden();
-  await expect(page.getByRole('figure', { name: 'Náhled vzhledu faktury' }).getByRole('article')).toBeVisible();
+  await expect(settingsPage.lookPreview(page).getByRole('article')).toBeVisible();
   await expectOneA4Page(page);
 });

@@ -14,8 +14,9 @@ z loga projektu (`public/favicon.svg`) příkazem `pnpm icons` a jsou uložené 
 
 ## Offline po jedné návštěvě
 
-Při první návštěvě si prohlížeč stáhne všechny soubory aplikace do Cache Storage: stránku, skripty, styly, obě písma
-(všechny jazykové podmnožiny), ikony a licence písem. Dohromady je to zhruba 0,7 MB. Pak se aplikace otevře i bez
+Při první návštěvě si prohlížeč stáhne všechny soubory aplikace do Cache Storage: stránku, skripty, styly, čtyři rodiny
+písma (Gabarito a Onest pro aplikaci, Baloo 2 a Nunito pro logo a fakturu, se všemi jazykovými podmnožinami), ikony a
+licence písem. Dohromady je to zhruba 1,2 MB. Pak se aplikace otevře i bez
 připojení a funguje jako online, včetně odkazů typu `#faktury`. Připojení potřebuje jen načtení údajů z ARES (bez něj
 Invoo řekne, že jsi offline, a údaje vyplníš ručně) a připojený Google Disk: změny z doby offline zůstanou v prohlížeči
 a na Disk se pošlou později.

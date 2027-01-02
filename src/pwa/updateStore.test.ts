@@ -137,6 +137,17 @@ describe('createUpdateStore', () => {
     expect(t.reloads()).toBe(1);
   });
 
+  it('reloads again for a new click after the reload was turned down', async () => {
+    const t = setup((c) => (c.registration.waiting = new FakeWorker()));
+    await flush();
+    t.store.apply();
+    // The new worker took over; the browser's question about leaving was answered with "stay".
+    t.registration.waiting = null;
+    t.container.dispatchEvent(new Event('controllerchange'));
+    t.store.apply();
+    expect(t.reloads()).toBe(2);
+  });
+
   it('apply reloads at once when another tab already activated the update', async () => {
     const t = setup();
     await flush();

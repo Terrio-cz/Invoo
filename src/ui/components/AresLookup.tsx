@@ -15,7 +15,7 @@ export function AresLookup({ id, state, onStart }: AresLookupProps) {
   const noteId = `${id}-note`;
   return (
     <div className="field ares-lookup">
-      <span className="field__label">Vyplnit podle IČO</span>
+      <span className="field__label">Nemusíš to opisovat</span>
       {/* aria-disabled, not disabled: a disabled button would lose the keyboard focus. */}
       <button
         type="button"
@@ -25,7 +25,7 @@ export function AresLookup({ id, state, onStart }: AresLookupProps) {
         onClick={onStart}
         onKeyDown={(event) => onEnter(event, onStart)}
       >
-        {loading ? 'Načítám…' : 'Načíst z ARES'}
+        {loading ? 'Hledám…' : 'Doplnit údaje'}
       </button>
       <p className="field__hint" id={noteId}>
         {ARES_NOTE}

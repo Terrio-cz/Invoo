@@ -1,0 +1,415 @@
+/* One invoice. */
+
+/* ---------- Detail: the invoice under the sky ---------- */
+
+.desk {
+  position: relative;
+  isolation: isolate;
+  margin-top: calc(-1 * var(--header-h));
+  padding-top: var(--header-h);
+}
+
+.desk__clouds {
+  top: 470px;
+  bottom: auto;
+  z-index: -1;
+}
+
+.desk::after {
+  content: '';
+  position: absolute;
+  inset: calc(470px + clamp(130px, 17vw, 250px) - 2px) 0 0;
+  z-index: -1;
+  background: var(--air);
+}
+
+.case {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+  gap: 16px clamp(36px, 5vw, 80px);
+  align-items: start;
+  padding-block: 12px 90px;
+}
+
+.case__side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.case__paper {
+  position: sticky;
+  top: calc(var(--header-h) + 12px);
+  min-width: 0;
+}
+
+/* Hidden only once the sheet is really in the air: while its code loads, the paper stays. */
+
+@media screen {
+  /* On the screen only: printed in the middle of a transition, the paper would be half there. */
+  .case__paper {
+    transition:
+      opacity 0.7s var(--ease),
+      transform 0.9s var(--ease);
+  }
+
+  :root:has(.flight-overlay) .case__paper.is-flying {
+    opacity: 0;
+    transform: translateY(26px);
+    transition: none;
+  }
+}
+
+/* The one that landed lies exactly where the page has its own, so they change places at once. */
+
+.case__paper--land {
+  transform: none !important;
+  transition: none;
+}
+
+.case__say {
+  margin-top: 14px;
+}
+
+.case__say h1 {
+  max-width: 13ch;
+  font-size: clamp(38px, 4.7vw, 66px);
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+}
+
+/* An amount never breaks, so a very long one makes its sentence smaller; the longest of all may then wrap. */
+
+.case__say h1.case__sentence--long {
+  max-width: none;
+  font-size: clamp(24px, 6.4vw, 40px);
+  overflow-wrap: anywhere;
+}
+
+.case__say h1:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.case__say p {
+  display: flex;
+  flex-direction: column;
+  margin-top: 16px;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.case__say p {
+  overflow-wrap: anywhere;
+}
+
+.case__say p strong {
+  font-weight: 600;
+}
+
+.case__path {
+  position: relative;
+  margin-top: 10px;
+}
+
+.case__path .chip {
+  position: absolute;
+  left: 50%;
+  bottom: 58px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.path svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.path p {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--text-2);
+}
+
+.path p span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.path p span:last-child {
+  text-align: right;
+}
+
+.path p strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.path path {
+  stroke-linecap: round;
+}
+
+.path__rest,
+.path__flown {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.path__rest {
+  stroke-dasharray: 0.1 9;
+  opacity: 0.45;
+}
+
+.path__flown {
+  stroke-dasharray: 9 8;
+}
+
+.path__end {
+  fill: var(--ink);
+}
+
+.path__end--due {
+  fill: var(--white);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.path g {
+  filter: drop-shadow(0 8px 6px rgb(20 50 80 / 0.22));
+}
+
+.path .plane__band {
+  fill: var(--orange);
+}
+
+.path--paid .plane__band {
+  fill: var(--paid);
+}
+
+.path--paid .path__end--due {
+  fill: var(--paid);
+}
+
+.case__main {
+  margin-top: 30px;
+}
+
+.case__next {
+  max-width: 44ch;
+  font-size: 17px;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
+.case__warn {
+  max-width: 44ch;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: var(--r-m);
+  background: var(--white);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--late-deep);
+}
+
+.case__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.case__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.case__more .btn {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 15px;
+  gap: 7px;
+}
+
+.case__tip {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* What has happened to the invoice: an open eye for what is done, a shut one for what is still to come. */
+
+.trail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-top: 34px;
+  padding: 24px 26px;
+  border-radius: var(--r-l);
+  background: var(--white);
+  box-shadow: var(--lift);
+}
+
+.trail > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 0 14px;
+  padding-bottom: 20px;
+}
+
+.trail > li:last-child {
+  padding-bottom: 0;
+}
+
+.trail > li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 28px;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+
+.trail__eye {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid #14222e;
+  background: #fff;
+}
+
+.trail__eye::after {
+  content: '';
+  position: absolute;
+  left: 5.5px;
+  top: 10px;
+  width: 12px;
+  height: 3px;
+  border-radius: 6px;
+  background: #14222e;
+  transition: all 0.25s var(--ease);
+}
+
+.trail .is-done .trail__eye::after {
+  left: 6.5px;
+  top: 6.5px;
+  width: 10px;
+  height: 10px;
+}
+
+.trail__what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  min-height: 28px;
+  font-weight: 600;
+}
+
+.trail__what > span:last-child:not(:first-child) {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.trail__more {
+  grid-column: 2;
+}
+
+.trail .toggle {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  margin-top: -8px;
+}
+
+.trail .btn--ghost {
+  min-height: 44px;
+  margin-left: 0;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.trail .btn--ghost:hover {
+  background: none;
+  text-decoration-thickness: 2.5px;
+}
+
+.reminder-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 26px;
+  border-radius: var(--r-l);
+  background: var(--white);
+  box-shadow: var(--lift);
+}
+
+.reminder-card h2 {
+  font-size: 24px;
+}
+
+.reminder-card .textarea {
+  min-height: 240px;
+  line-height: 1.5;
+}
+
+/* Moving between pages: the invoice is one object and keeps its place from the editor to its own page. */
+
+.case__paper .paper {
+  view-transition-name: invoice;
+}
+
+@media (max-width: 1080px) {
+  .case {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .case__side,
+  .case__paper {
+    width: 100%;
+    max-width: 760px;
+    margin-inline: auto;
+  }
+  .case__paper {
+    position: static;
+    margin-top: 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  .case {
+    padding-block: 0 56px;
+  }
+  .case__buttons .btn {
+    flex: 1 1 100%;
+  }
+  .case__more .btn {
+    flex: 1 1 calc(50% - 4px);
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  /* The longest label closes the group on a row of its own, so the others stay in pairs. */
+  .case__more .case__unpay {
+    flex-basis: 100%;
+  }
+  .trail {
+    padding: 20px 18px;
+  }
+  .reminder-card {
+    padding: 20px 18px;
+  }
+}

@@ -1,41 +1,30 @@
 .discount {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 84px;
-  gap: 6px 8px;
+  grid-template-columns: minmax(0, 1fr) 70px;
+}
+
+.discount .input:first-child {
+  border-radius: var(--r-m) 0 0 var(--r-m);
 }
 
 .discount .discount__kind {
   grid-row: 1;
   grid-column: 2;
+  margin-left: -1px;
+  padding: 0 26px 0 10px;
+  border-radius: 0 var(--r-m) var(--r-m) 0;
+  background-position: right 5px center;
+  background-size: 16px;
+}
+
+.discount .input:focus {
+  position: relative;
+  z-index: 1;
 }
 
 .discount .field__hint {
   grid-column: 1 / -1;
-}
-
-.items .item__discount {
-  grid-row: 3;
-  grid-column: 1 / span 2;
-}
-
-.items__discount {
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
-}
-
-.items__discount .discount {
-  max-width: 360px;
-}
-
-@media (max-width: 520px) {
-  .items .item__discount {
-    grid-row: auto;
-    grid-column: 1 / -1;
-  }
-
-  .items__discount .discount {
-    max-width: none;
-  }
+  margin-top: 7px;
 }
 
 /* The invoice discount on the paper: the sum of the lines and what comes off it, on the edge of the amounts. */

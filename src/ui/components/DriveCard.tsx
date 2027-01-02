@@ -10,8 +10,11 @@ import { ReplacedVersion } from './ReplacedVersion';
 import { Unbroken } from './Unbroken';
 import './drive.css';
 
-/** Google Drive in Settings: the offer to connect it, or how it is with the invoices there. */
-export function DriveCard() {
+/**
+ * Google Drive in Settings: the offer to connect it, or how it is with the invoices there. `quiet`: the page has a
+ * highlighted step of its own right now.
+ */
+export function DriveCard({ quiet = false }: { quiet?: boolean }) {
   const { drive, engine, link, place, savedAt, email, replaced } = useLinkedFile();
   const actions = useDriveActions();
   const title = useRef<HTMLHeadingElement>(null);
@@ -22,11 +25,11 @@ export function DriveCard() {
   const idle = state.phase === 'idle';
 
   return (
-    <section className="card linked-file" aria-labelledby="drive-title" onClick={onClick}>
-      <h2 className="card__title" id="drive-title" ref={title} tabIndex={-1}>
+    <section className="panel linked-file" aria-labelledby="drive-title" onClick={onClick}>
+      <h3 id="drive-title" ref={title} tabIndex={-1}>
         <IconShield />
         Google Disk
-      </h2>
+      </h3>
       {connected || !idle ? (
         // What the notice at the top of the page announces is not announced twice.
         <p className="linked-file__text" role={isDriveNoticed({ link, state }) || !connected ? undefined : 'status'}>
@@ -37,7 +40,7 @@ export function DriveCard() {
       )}
       {connected ? <DriveStateActions link={link} state={state} /> : null}
       {!connected && idle ? (
-        <button type="button" className="btn btn--primary" onClick={actions.connect}>
+        <button type="button" className={`btn ${quiet ? 'btn--light' : 'btn--primary'}`} onClick={actions.connect}>
           {DRIVE_CONNECT}
         </button>
       ) : null}

@@ -32,6 +32,8 @@ interface InvoicePaperProps {
   invoice: Invoice;
   /** The data URL of the logo the invoice names (see logoUrl), null for none. */
   logo: string | null;
+  /** What the QR code holds instead of the payment, for an example nobody must be able to pay. */
+  qrText?: string;
 }
 
 /**
@@ -39,7 +41,7 @@ interface InvoicePaperProps {
  * It reads only the invoice with its own supplier snapshot and look, never the current profile. Every template
  * prints the same data; only the CSS of `data-template` differs.
  */
-export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
+export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
   const { supplier, customer } = invoice;
   const look = paperAppearance(invoice.appearance);
   // The Invoo eyes belong to the Invoo template only.
@@ -224,7 +226,7 @@ export function InvoicePaper({ invoice, logo }: InvoicePaperProps) {
           <section className="paper__pay">
             {payment.request ? (
               <div className="paper__qr">
-                <QrCode text={buildSpayd(payment.request)} />
+                <QrCode text={qrText ?? buildSpayd(payment.request)} />
                 <div>
                   <strong>QR platba</strong>
                   <span>Naskenuj v aplikaci své banky.</span>

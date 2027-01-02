@@ -3,20 +3,22 @@ import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../../domain/invoice';
 import { fixtureInvoice } from '../../test/invoiceFixture';
 import { AccountantExport } from './AccountantExport';
+import { AccountantExportBody } from './AccountantExportBody';
 
-function render(invoices: Invoice[]): string {
-  return renderToStaticMarkup(<AccountantExport invoices={invoices} vatPayer={false} today="2026-09-02" />);
+/** What the opened panel holds. */
+function render(invoices: Invoice[], today = '2026-09-02'): string {
+  return renderToStaticMarkup(
+    <AccountantExportBody invoices={invoices} vatPayer={false} today={today} choice={{}} choose={() => {}} />,
+  );
 }
 
 describe('AccountantExport', () => {
   it('renders nothing without invoices', () => {
-    expect(render([])).toBe('');
+    expect(renderToStaticMarkup(<AccountantExport invoices={[]} vatPayer={false} today="2026-09-02" />)).toBe('');
   });
 
   it('offers December of the previous year in January', () => {
-    const html = renderToStaticMarkup(
-      <AccountantExport invoices={[fixtureInvoice()]} vatPayer={false} today="2027-01-15" />,
-    );
+    const html = render([fixtureInvoice()], '2027-01-15');
     expect(html).toContain('<option value="12" selected="">Prosinec</option>');
     expect(html).toContain('<option value="2026" selected="">2026</option>');
   });

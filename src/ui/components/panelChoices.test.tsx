@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from '../../storage/memoryStorage';
 import { fixtureInvoice, fixtureProfile } from '../../test/invoiceFixture';
+import { useAccountantChoice } from '../accountantChoice';
 import { AccountantExport } from './AccountantExport';
+import { AccountantExportBody } from './AccountantExportBody';
 import { IncomeSummary } from './IncomeSummary';
 import { ToastProvider } from './Toast';
 import { VatSummary } from './VatSummary';
@@ -23,17 +25,23 @@ afterEach(() => {
 });
 
 describe('the export for the accountant on a page opened anew', () => {
+  /** The opened panel's fields over what the tab kept; the panel itself fetches them only in a browser. */
+  function Fields({ today }: { today: string }) {
+    const [choice, choose] = useAccountantChoice();
+    return <AccountantExportBody invoices={invoices} vatPayer={false} today={today} choice={choice} choose={choose} />;
+  }
   const render = (today: string) =>
     renderToStaticMarkup(
       <ToastProvider>
         <AccountantExport invoices={invoices} vatPayer={false} today={today} />
+        <Fields today={today} />
       </ToastProvider>,
     );
 
   it('is open with the period the user picked', () => {
     tabWith('accountantExport', { open: true, kind: 'quarter', by: 'taxableSupplyDate', year: 2025, quarter: 2 });
     const html = render('2026-09-02');
-    expect(html).toContain('<details class="card accountant-export" open="">');
+    expect(html).toContain('<details class="accountant-export" open="">');
     expect(html).toContain(selected('quarter', 'Čtvrtletí'));
     expect(html).toContain(selected('taxableSupplyDate', 'DUZP'));
     expect(html).toContain(selected(2025, '2025'));
@@ -56,7 +64,7 @@ describe('the export for the accountant on a page opened anew', () => {
   it('is as new when what was kept is not a period', () => {
     tabWith('accountantExport', { open: 1, kind: 'week', year: 2025.5, month: 13, from: '2026-02-30' });
     const html = render('2026-09-02');
-    expect(html).toContain('<details class="card accountant-export">');
+    expect(html).toContain('<details class="accountant-export">');
     expect(html).toContain(selected('month', 'Měsíc'));
     expect(html).toContain(selected(2026, '2026'));
     expect(html).toContain(selected(8, 'Srpen'));
@@ -75,7 +83,7 @@ describe('the VAT summary on a page opened anew', () => {
     vi.useFakeTimers({ now: new Date('2026-09-02T08:00:00.000Z') });
     tabWith('vatSummary', { open: true, kind: 'quarter', quarter: { kind: 'quarter', year: 2026, quarter: 1 } });
     const html = render();
-    expect(html).toContain('<details class="card vat-summary" open="">');
+    expect(html).toContain('<details class="card yearly vat-summary" open="">');
     expect(html).toContain('<button type="button" aria-pressed="true">Čtvrtletně</button>');
     expect(html).toMatch(/<option value="2026-Q1" selected="">/);
   });
@@ -100,7 +108,7 @@ describe('the income summary on a page opened anew', () => {
   it('is open with the year and the rate the user picked', () => {
     tabWith('incomeSummary', { open: true, year: 2024, rate: 40 });
     const html = render('2026-09-02');
-    expect(html).toContain('<details class="card income-summary" open="">');
+    expect(html).toContain('<details class="card yearly income-summary" open="">');
     expect(html).toContain(selected(2024, '2024'));
     expect(html).toMatch(/<option value="40" selected="">40 %/);
   });
