@@ -80,13 +80,14 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   nikdo nepotvrdil, Invoo při stažení upozorní. Když faktuře něco chybí, řekne místo souboru co a kde to doplnit
 - dobropis k uložené faktuře (**Vystavit dobropis** v jejím detailu) na celou částku nebo na část, u plátce DPH po
   sazbách (s DPH, nebo bez něj, podle cen na faktuře). Je to samostatný doklad se zápornými částkami, důvodem, číslem
-  a datem původní faktury a vlastní číselnou řadou `DRRRR-NNN`; u plátce se tiskne jako opravný daňový doklad. U nezaplacené faktury sníží, kolik zbývá zaplatit, u
-  zaplacené si poznamenáš, kdy jsi peníze vrátil. Víc dobropisů dohromady nevrátí víc, než na faktuře je, a když ji
-  zruší celou, sedí i DPH na haléř. Vystavený dobropis nejde upravit, jen smazat a vystavit znovu, a dokud ho faktura
-  má, nejde upravit ani smazat ona. Všechny přehledy ho odečtou, každý k jinému dni: statistiky k datu jeho vystavení,
-  DPH k nejpozdějšímu ze dne opravy, vystavení a odeslání, obrat v roce, kdy byla vystavená původní faktura. V příjmech
-  se vrácené peníze odečtou ke dni, který zapíšeš jako den vrácení, a dobropis, který jen sníží částku k zaplacení, ke
-  dni úhrady faktury. QR platbu ani ISDOC dobropis nemá
+  a datem původní faktury a vlastní číselnou řadou `DRRRR-NNN`; u plátce se tiskne jako opravný daňový doklad.
+  U nezaplacené faktury sníží, kolik zbývá zaplatit, u zaplacené si poznamenáš, kdy jsi peníze vrátil. Víc dobropisů
+  dohromady nevrátí víc, než na faktuře je, a když ji zruší celou, sedí i DPH na haléř. Vystavený dobropis nejde
+  upravit, jen smazat a vystavit znovu, a dokud ho faktura má, nejde upravit ani smazat ona. Všechny přehledy ho
+  odečtou, každý k jinému dni: statistiky k datu jeho vystavení, DPH k nejpozdějšímu ze dne opravy, vystavení
+  a odeslání, obrat v roce, kdy byla vystavená původní faktura. V příjmech se vrácené peníze odečtou ke dni, který
+  zapíšeš jako den vrácení, a dobropis, který jen sníží částku k zaplacení, ke dni úhrady faktury. QR platbu ani ISDOC
+  dobropis nemá
 - dobropis k faktuře, kterou jsi vystavil ještě jako plátce DPH, je s DPH, i když už plátcem nejsi: řídí se údaji na
   faktuře, ne nastavením. Opravu po zrušení registrace upravuje § 42a zákona č. 235/2004 Sb.; přiznání k ní Invoo
   nepřipraví, proto ji prober s účetní
@@ -198,8 +199,8 @@ načtou dál a dostanou vzhled Invoo bez barvy a loga, s patičkou.
 Data verzí 4 až 8 zůstávají pod klíčem `invoo.data.v3` (rozepsaná faktura `invoo.draft.v3`), klíč si jméno z verze 3
 nechal. Data verzí 3 až 7 se pod ním jen přečtou, jako verze 8 se zapíšou až s první změnou. Záložka s verzí Invoo,
 která zná jen data verze 3 až 7, pak pozná novější data, přestane ukládat a požádá o obnovení stránky, takže
-uložená data nepřepíše. Rozepsanou fakturu s PDP by ale psaním ve svém prázdném formuláři nahradit mohla, proto záložky
-se starším Invoo obnov dřív, než ji začneš psát.
+uložená data nepřepíše. Rozepsanou fakturu s PDP by ale psaním ve svém prázdném formuláři nahradit mohla a té s cenami
+včetně DPH by přepínač vypnula: ze 100 Kč by bylo 121 Kč. Záložky se starším Invoo proto obnov dřív, než ji začneš psát.
 
 Dřívější data z klíče `invoo.data.v2` se jen přečtou; při první uložené změně se zapíšou pod nový klíč a teprve potom
 se starý klíč odstraní (nevejdou-li se obě kopie vedle sebe, uvolní starý klíč místo předem a při neúspěchu se vrátí
@@ -356,8 +357,8 @@ v Excelu už nemusí jít přečíst. Soubor se čte jen v prohlížeči, nikam 
 
 - Export neobsahuje položky, proto má každá faktura jeden řádek s předmětem faktury a celkovým základem, případně druhý
   řádek **Zaokrouhlení**. Původní faktury si nech.
-- Přenesou se i faktury, u kterých jsi ve Fakturoidu zadával ceny včetně DPH. Když DPH přesně vyjde jen výpočtem z částky
-  s DPH, má řádek v Invoo cenu včetně DPH.
+- Přenesou se i faktury, u kterých jsi ve Fakturoidu zadával ceny včetně DPH. Když DPH přesně vyjde jen výpočtem
+  z částky s DPH, má řádek v Invoo cenu včetně DPH.
 - Částka v Invoo je vždy stejná jako ve Fakturoidu. Fakturu, u které by se lišila třeba o haléř, Invoo přeskočí.
 - Přenáší se datum vystavení, zdanitelného plnění, splatnosti, odeslání, upomínky a zaplacení, variabilní symbol, účet,
   způsob platby a tvoje údaje, jak byly na faktuře. Nepřenáší se e-mail, telefon, dodací adresa ani číslo objednávky.
