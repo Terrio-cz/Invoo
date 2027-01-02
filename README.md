@@ -163,6 +163,11 @@ Když máš uložené faktury a poslední záloha je starší než 30 dní (nebo
 v aplikaci připomene a nabídne stažení. **Připomenout později** připomínku ztiší na 7 dní; den kliknutí se ukládá pod
 vlastním klíčem `invoo.backupReminder.v1`, není součástí zálohy. Připomínka se netiskne.
 
+Prohlížeč smí data webu smazat i sám, hlavně když mu dochází místo. Po první uložené faktuře ho proto Invoo jednou požádá,
+ať je nechá (`navigator.storage.persist()`; že už se ptalo, je pod klíčem `invoo.keepStorage.v1`, mimo zálohu).
+Firefox by se při tom zeptal uživatele, takže tam žádost posílá jen tlačítko v nastavení. Jestli prohlížeč souhlasil,
+píše nastavení u zálohy. Ani souhlas nechrání před smazáním dat prohlížeče, zálohu nenahrazuje.
+
 Záloha má verzi 7: dobropis je v ní faktura s údajem `creditOf` (id, číslo, datum vystavení a DUZP původní faktury,
 důvod, `refund`, jestli se peníze vracejí, a případně `vatCents`, DPH sazby tam, kde se liší od vypočtené). Položky
 dobropisu jsou v záloze kladné, záporné jsou až jeho součty. Zálohy a uložená data verzí 1 až 6 dobropisy nemají a

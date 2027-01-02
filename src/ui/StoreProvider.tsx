@@ -26,6 +26,7 @@ import { DraftSession } from '../storage/draftSession';
 import { browserStorage } from './browserStorage';
 import { todayIso } from './clock';
 import { useToast } from './components/Toast';
+import { askOnceToKeep } from './keepStorage';
 import { olderTabFileName } from './olderTabNotice';
 
 interface Store {
@@ -104,7 +105,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         toast(SAVE_FAILED);
         if (hasLegacyData(storage)) setLegacyBlocking(true);
       }
-      return outcomeOf(change, persistent);
+      const outcome = outcomeOf(change, persistent);
+      if (outcome.result === 'stored' && change.store.data.invoices.length > 0) askOnceToKeep(storage);
+      return outcome;
     },
     [adopt, persistent, storage, toast],
   );
