@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Written for the tests of Invoo. This is not the official schema of the tax administration (dpfdp7_epo2.xsd): it knows
+  only the elements and attributes Invoo writes and requires every one of them, in the order the portal expects.
+  taxReturn.official.test.ts checks the same files against the official schema.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="crowns">
+    <xs:restriction base="xs:decimal">
+      <xs:totalDigits value="14"/>
+      <xs:fractionDigits value="0"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="fourDigits">
+    <xs:restriction base="xs:decimal">
+      <xs:totalDigits value="4"/>
+      <xs:fractionDigits value="0"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="lumpSumRate">
+    <xs:restriction base="xs:decimal">
+      <xs:enumeration value="30"/>
+      <xs:enumeration value="40"/>
+      <xs:enumeration value="60"/>
+      <xs:enumeration value="80"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="firstDay">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="01\.01\.20[0-9]{2}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="lastDay">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="31\.12\.20[0-9]{2}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:element name="Pisemnost">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="DPFDP7">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="VetaD">
+                <xs:complexType>
+                  <xs:attribute name="rok" type="fourDigits" use="required"/>
+                  <xs:attribute name="dokument" fixed="DP7" use="required"/>
+                  <xs:attribute name="k_uladis" fixed="DPF" use="required"/>
+                  <xs:attribute name="c_ufo_cil" type="fourDigits" use="required"/>
+                  <xs:attribute name="dap_typ" fixed="B" use="required"/>
+                  <xs:attribute name="audit" fixed="N" use="required"/>
+                  <xs:attribute name="pln_moc" fixed="N" use="required"/>
+                  <xs:attribute name="zdobd_od" type="firstDay" use="required"/>
+                  <xs:attribute name="zdobd_do" type="lastDay" use="required"/>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="VetaO">
+                <xs:complexType>
+                  <xs:attribute name="kc_zd7" type="crowns" use="required"/>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="VetaB">
+                <xs:complexType>
+                  <xs:attribute name="priloha1" fixed="1" use="required"/>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="VetaT">
+                <xs:complexType>
+                  <xs:attribute name="kc_prij7" type="crowns" use="required"/>
+                  <xs:attribute name="kc_vyd7" type="crowns" use="required"/>
+                  <xs:attribute name="kc_hosp_rozd" type="crowns" use="required"/>
+                  <xs:attribute name="kc_zd7p" type="crowns" use="required"/>
+                  <xs:attribute name="vyd7proc" fixed="A" use="required"/>
+                  <xs:attribute name="pr_sazba" type="lumpSumRate" use="required"/>
+                  <xs:attribute name="pr_prij7" type="crowns" use="required"/>
+                  <xs:attribute name="pr_vyd7" type="crowns" use="required"/>
+                  <xs:attribute name="celk_pr_prij7" type="crowns" use="required"/>
+                  <xs:attribute name="celk_pr_vyd7" type="crowns" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="verzePis" fixed="01.01.02" use="required"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="nazevSW" fixed="Invoo" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

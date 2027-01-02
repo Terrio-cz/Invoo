@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Pisemnost nazevSW="Invoo">
+  <DPFDP7 verzePis="01.01.02">
+    <VetaD rok="2025" dokument="DP7" k_uladis="DPF" c_ufo_cil="461" dap_typ="B" audit="N" pln_moc="N" zdobd_od="01.01.2025" zdobd_do="31.12.2025"/>
+    <VetaO kc_zd7="4938"/>
+    <VetaB priloha1="1"/>
+    <VetaT kc_prij7="12345" kc_vyd7="7407" kc_hosp_rozd="4938" kc_zd7p="4938" vyd7proc="A" pr_sazba="60" pr_prij7="12345" pr_vyd7="7407" celk_pr_prij7="12345" celk_pr_vyd7="7407"/>
+  </DPFDP7>
+</Pisemnost>

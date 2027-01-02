@@ -1,5 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
+import { fixtureCredit, fixtureInvoice, fixtureItem } from '../src/test/invoiceFixture';
 import { blobTypes, recordBlobTypes } from './blobTypes';
+import { backupOf } from './creditData';
 import { restoreBackup } from './forms';
 import { largestBackup } from './largestBackup';
 import { expectOneA4Page, pdfPages } from './pdf';
@@ -15,9 +18,17 @@ test('the income summary prints alone on one page and downloads as CSV', async (
   await panel.getByText('Příjmy pro daňové přiznání').click();
   await expect(panel.getByLabel('Rok')).toHaveValue('2026');
   // 15 items, 2 × 1 000 Kč each, without VAT; 60 % of 30 000 is 18 000 and 40 % is 12 000.
-  await expect(panel.getByRole('definition')).toHaveText([/^30\s000,00\sKč$/, /^18\s000,00/, /^12\s000,00/]);
+  await expect(panel.locator('.income-report').getByRole('definition')).toHaveText([
+    /^30\s000,00\sKč$/,
+    /^18\s000,00/,
+    /^12\s000,00/,
+  ]);
   await panel.getByLabel('Sazba paušálu').selectOption('40');
-  await expect(panel.getByRole('definition')).toHaveText([/^30\s000,00/, /^12\s000,00/, /^18\s000,00/]);
+  await expect(panel.locator('.income-report').getByRole('definition')).toHaveText([
+    /^30\s000,00/,
+    /^12\s000,00/,
+    /^18\s000,00/,
+  ]);
 
   const title = await page.title();
   await page.evaluate(() => {
@@ -32,6 +43,7 @@ test('the income summary prints alone on one page and downloads as CSV', async (
     '.stats-panel',
     '.income-summary__controls',
     '.income-summary__actions',
+    '.tax-return',
   ];
   // Seen on the screen first: an element that does not exist would pass as hidden on paper.
   for (const shown of beside) await expect(page.locator(shown)).toBeVisible();
@@ -78,7 +90,7 @@ async function openList(page: Page, count: number, customerName = 'Odběratel Te
 
 test('the closed panel renders no report and keeps the chosen year and rate', async ({ page }) => {
   const panel = await openList(page, 1);
-  const summary = panel.locator('summary');
+  const summary = panel.locator('> summary');
   await expect(panel.locator('.income-report')).toHaveCount(0);
   await summary.press('Enter');
   await panel.getByLabel('Rok').selectOption('2025');
@@ -184,3 +196,85 @@ for (const width of [320, 360]) {
     expect(amount.x + amount.width).toBeLessThanOrEqual(table.x + table.width);
   });
 }
+
+test('the prefilled tax return asks for the region, downloads and keeps nothing of it', async ({ page, baseURL }) => {
+  await page.goto('./');
+  await restoreBackup(page, largestBackup('invoo', { paidAt: '2025-03-10' }));
+  await listPage.open(page);
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  const downloads: string[] = [];
+  page.on('download', (download) => downloads.push(download.suggestedFilename()));
+
+  const panel = page.locator('.income-summary');
+  await panel.locator('> summary').click();
+  await panel.getByLabel('Rok').selectOption('2025');
+  const box = panel.locator('.tax-return');
+  const region = box.getByLabel('Kraj trvalého pobytu');
+  const button = box.getByRole('button', { name: 'Stáhnout soubor pro přiznání' });
+  await button.click();
+  await expect(box.getByRole('alert')).toHaveText(
+    'Vyber kraj, podle něj se pozná tvůj finanční úřad. Nemáš v Česku trvalý pobyt? Vyber kraj, kde se převážně zdržuješ.',
+  );
+  await expect(region).toBeFocused();
+  expect(downloads).toEqual([]);
+
+  await region.selectOption({ label: 'Jihomoravský kraj' });
+  await expect(box.getByRole('alert')).toHaveCount(0);
+  await recordBlobTypes(page);
+  const download = page.waitForEvent('download');
+  await button.click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('invoo-priznani-2025.xml');
+  expect(await blobTypes(page)).toEqual(['application/xml;charset=utf-8']);
+  const xml = await readFile(await file.path(), 'utf8');
+  for (const part of ['c_ufo_cil="461"', 'kc_prij7="30000"', 'kc_vyd7="18000"', 'kc_hosp_rozd="12000"']) {
+    expect(xml).toContain(part);
+  }
+
+  const origin = new URL(baseURL!).origin;
+  expect(requests.filter((url) => !/^(blob|data):/.test(url) && new URL(url).origin !== origin)).toEqual([]);
+  const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+  expect(stored).not.toMatch(/Jihomoravský|461/);
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await box.getByText('Platí pro tebe něco z tohohle?').click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  for (const control of [region, button, box.locator('summary'), box.getByRole('link')]) {
+    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('the prefilled tax return takes a credit note off the income', async ({ page }) => {
+  const original = fixtureInvoice({
+    supplier: { ...fixtureInvoice().supplier, vatPayer: true },
+    items: [fixtureItem('Vývoj webu', '1', 1_000_000, 21)],
+    paid: true,
+    paidAt: '2025-03-10',
+  });
+  const credit = fixtureCredit(original, {
+    items: [fixtureItem('Sleva', '1', 50_040, 21)],
+    paid: true,
+    paidAt: '2025-04-10',
+  });
+  await page.goto('./');
+  await restoreBackup(page, backupOf([original, credit]));
+  await listPage.open(page);
+
+  const panel = page.locator('.income-summary');
+  await panel.locator('> summary').click();
+  await panel.getByLabel('Rok').selectOption('2025');
+  // 10 000,00 - 500,40 without VAT is 9 499,60; 60 % of it is 5 699,76.
+  await expect(panel.locator('.income-report').getByRole('definition')).toHaveText([
+    /^9\s499,60\sKč$/,
+    /^5\s699,76/,
+    /^3\s799,84/,
+  ]);
+  const box = panel.locator('.tax-return');
+  await expect(box.getByRole('definition')).toHaveText([/^9\s500\sKč$/, /^5\s700\sKč$/, /^3\s800\sKč$/]);
+  await box.getByLabel('Kraj trvalého pobytu').selectOption({ label: 'Jihomoravský kraj' });
+  const download = page.waitForEvent('download');
+  await box.getByRole('button', { name: 'Stáhnout soubor pro přiznání' }).click();
+  const xml = await readFile(await (await download).path(), 'utf8');
+  for (const part of ['kc_prij7="9500"', 'kc_vyd7="5700"', 'kc_hosp_rozd="3800"']) expect(xml).toContain(part);
+});
