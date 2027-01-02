@@ -1,12 +1,14 @@
 import type { Invoice } from './invoice';
 import { invoiceTotals } from './invoiceTotals';
 
-/** What the credit notes of an invoice change about it; both figures are positive. */
+/** What the credit notes of an invoice change about it; the figures are positive. */
 export interface CreditBalance {
   /** The sum of its credit notes. */
   creditedCents: number;
   /** What the customer owes after the credits that lower the payment; a refund goes back apart and is not in it. */
   owedCents: number;
+  /** The sum of its credit notes whose money goes back. */
+  refundCents: number;
 }
 
 export function creditsOf(invoices: readonly Invoice[], originalId: string): Invoice[] {
@@ -28,7 +30,7 @@ export function creditBalances(invoices: readonly Invoice[]): ReadonlyMap<string
     const sums = credited.get(invoice.id);
     if (!sums) continue;
     const owedCents = Math.max(0, invoiceTotals(invoice).totalCents - sums.unpaid);
-    balances.set(invoice.id, { creditedCents: sums.all, owedCents });
+    balances.set(invoice.id, { creditedCents: sums.all, owedCents, refundCents: sums.all - sums.unpaid });
   }
   return balances;
 }

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice } from '../test/invoiceFixture';
-import { dueDateLabel, dueLabel, issuedLabel, notStored, sentLabel, withStoredNote } from './texts';
+import { fixtureCredit, fixtureInvoice } from '../test/invoiceFixture';
+import {
+  dueDateLabel,
+  dueLabel,
+  issuedLabel,
+  notStored,
+  sentLabel,
+  stateLabel,
+  statusText,
+  withStoredNote,
+} from './texts';
 
 describe('dueLabel', () => {
   it('describes the due date in Czech', () => {
@@ -54,5 +63,32 @@ describe('messages about unsaved changes', () => {
     expect(withStoredNote('Faktura 2026-09-001 je zaplacená. Dobrá práce.', { result: 'rejected', reason })).toBe(
       reason,
     );
+  });
+});
+
+describe('the state of a document with credit notes', () => {
+  const invoice = fixtureInvoice();
+  const refund = fixtureCredit(invoice, {}, { refund: true });
+  const lowering = fixtureCredit(invoice, { paid: true, paidAt: '2026-09-10' }, { refund: false });
+
+  it('speaks of money going back only for a refund', () => {
+    expect([statusText(refund, 'refund'), stateLabel(refund, 'refund', '2027-02-01')]).toEqual([
+      'K vrácení',
+      'k vrácení',
+    ]);
+    const returned = { ...refund, paid: true, paidAt: '2026-09-10' };
+    expect(statusText(returned, 'paid')).toBe('Vráceno');
+    expect(stateLabel(returned, 'paid', '2027-02-01')).toBe('vráceno 10. 09. 2026');
+    // Paid with its invoice: nothing went back to the customer.
+    expect([statusText(lowering, 'paid'), stateLabel(lowering, 'paid', '2027-02-01')]).toEqual([
+      'Vyrovnáno',
+      'vyrovnáno',
+    ]);
+  });
+
+  it('says a credited invoice is cancelled, not late', () => {
+    expect(statusText(invoice, 'credited')).toBe('Zrušeno dobropisem');
+    expect(stateLabel(invoice, 'credited', '2027-02-01')).toBe('zrušeno dobropisem');
+    expect(stateLabel(invoice, 'pending', '2026-09-02')).toBe(dueLabel(invoice, '2026-09-02'));
   });
 });

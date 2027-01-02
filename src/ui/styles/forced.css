@@ -76,4 +76,14 @@
     forced-color-adjust: none;
     background: repeating-linear-gradient(45deg, CanvasText 0 2px, Canvas 2px 5px);
   }
+
+  :is(.months__bar i, .legend i).s-credited {
+    forced-color-adjust: none;
+    background: repeating-linear-gradient(90deg, CanvasText 0 1px, Canvas 1px 5px);
+  }
+
+  :is(.months__bar i, .legend i).s-refund {
+    forced-color-adjust: none;
+    background: repeating-linear-gradient(0deg, CanvasText 0 2px, Canvas 2px 4px);
+  }
 }

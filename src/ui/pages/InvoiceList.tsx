@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { creditBalances } from '../../domain/creditBalance';
 import { invoiceSearchText } from '../../domain/invoiceSearch';
 import { getStatus, type InvoiceStatus } from '../../domain/invoiceStatus';
 import { invoiceTotals } from '../../domain/invoiceTotals';
@@ -29,22 +30,29 @@ export function InvoiceList() {
   useDocumentTitle('Faktury');
   const yearly = useLazyModule(data.invoices.length > 0 ? loadStats : null);
 
-  const rows = useMemo(
-    () =>
-      data.invoices.map((invoice) => {
-        // Each invoice with its own supplier snapshot: a later VAT registration never changes an issued total.
-        const total = invoiceTotals(invoice).totalCents;
-        return { invoice, total, status: getStatus(invoice, today), searchText: invoiceSearchText(invoice, total) };
-      }),
-    [data.invoices, today],
-  );
+  const rows = useMemo(() => {
+    const balances = creditBalances(data.invoices);
+    return data.invoices.map((invoice) => {
+      // Each invoice with its own supplier snapshot: a later VAT registration never changes an issued total.
+      const total = invoiceTotals(invoice).totalCents;
+      const status = getStatus(invoice, today, balances.get(invoice.id));
+      return { invoice, total, status, searchText: invoiceSearchText(invoice, total) };
+    });
+  }, [data.invoices, today]);
 
   const stats = useMemo(() => {
     const sum = (status?: InvoiceStatus) => {
       const selected = status ? rows.filter((row) => row.status === status) : rows;
       return { count: selected.length, total: selected.reduce((s, row) => s + row.total, 0) };
     };
-    return { all: sum(), pending: sum('pending'), overdue: sum('overdue'), paid: sum('paid') };
+    return {
+      all: sum(),
+      pending: sum('pending'),
+      overdue: sum('overdue'),
+      paid: sum('paid'),
+      credited: sum('credited'),
+      refund: sum('refund'),
+    };
   }, [rows]);
 
   // Everything stands inside .page: a printed summary hides what stands beside it there.

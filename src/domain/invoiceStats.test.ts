@@ -39,7 +39,7 @@ describe('invoiceStats', () => {
     expect(stats.months[11]).toEqual({
       month: '2026-10',
       cents: 250_000,
-      byStatus: { paid: 0, pending: 50_000, overdue: 200_000 },
+      byStatus: { paid: 0, pending: 50_000, overdue: 200_000, credited: 0, refund: 0 },
     });
     expect(stats.months.find((m) => m.month === '2025-12')?.cents).toBe(30_000);
   });

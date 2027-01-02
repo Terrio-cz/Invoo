@@ -126,7 +126,11 @@ describe('vatSummaryCsv', () => {
           .map((line) => line.split(';'));
       // From "Základ 21 %" to the base under the reverse charge, then "Zaokrouhlení".
       const ours = cells(csv(invoices)).map((row) => [row[1], ...row.slice(5, 11), row[13]]);
-      const theirs = cells(accountantCsv(invoices, '2026-11-05')).map((row) => [row[0], ...row.slice(7, 13), row[14]]);
+      const theirs = cells(accountantCsv(invoices, new Map(), '2026-11-05')).map((row) => [
+        row[0],
+        ...row.slice(7, 13),
+        row[14],
+      ]);
       expect(ours).toEqual(theirs);
       expect(ours[0]).toEqual(['1', '1000', '210', '', '', '', '', '"-0,48"']);
       expect(ours[1]).toEqual(['2', '1000', '210', '', '', '200', '', '"0,48"']);

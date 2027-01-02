@@ -3,6 +3,7 @@ import type { Invoice } from '../../domain/invoice';
 import { periodRange, type Period } from '../../domain/period';
 import { downloadText } from '../../storage/backupFile';
 import type { AccountantChoice } from '../accountantChoice';
+import { creditBalances } from '../../domain/creditBalance';
 import { accountantCsv, accountantFileName, exportDateOf, selectForExport, type ExportDate } from '../accountantExport';
 import { todayIso } from '../clock';
 import { czechPlural, INVOICES } from '../czechPlural';
@@ -84,7 +85,7 @@ export function AccountantExportBody({ invoices, vatPayer, today, choice, choose
 
   const download = () => {
     const name = accountantFileName(period, by);
-    downloadText(accountantCsv(selected, todayIso()), name, 'text/csv;charset=utf-8');
+    downloadText(accountantCsv(selected, creditBalances(invoices), todayIso()), name, 'text/csv;charset=utf-8');
     toast(`Export se stahuje jako ${name}.`);
   };
 

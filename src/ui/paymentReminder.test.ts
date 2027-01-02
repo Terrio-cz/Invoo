@@ -1,16 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../domain/invoice';
-import { fixtureDiscounted, fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
+import {
+  fixtureCredit,
+  fixtureDiscounted,
+  fixtureInvoice,
+  fixtureItem,
+  fixtureReverseCharge,
+} from '../test/invoiceFixture';
 import { paymentReminder } from './paymentReminder';
 
 const TODAY = '2026-09-20';
 const { supplier } = fixtureInvoice();
 
-const bodyOf = (overrides: Partial<Invoice>) => paymentReminder(fixtureInvoice(overrides), TODAY)?.body;
+const bodyOf = (overrides: Partial<Invoice>) => paymentReminder(fixtureInvoice(overrides), TODAY, [])?.body;
 
 describe('paymentReminder', () => {
+  it('asks for nothing once credit notes cancel the invoice', () => {
+    const invoice = fixtureInvoice();
+    expect(paymentReminder(invoice, TODAY, [fixtureCredit(invoice)])).toBeNull();
+  });
+
   it('names the number, amount, due date, account and variable symbol in plain Czech', () => {
-    expect(paymentReminder(fixtureInvoice(), TODAY)).toEqual({
+    expect(paymentReminder(fixtureInvoice(), TODAY, [])).toEqual({
       subject: 'Připomínka platby: faktura 2026-09-001',
       body: `Dobrý den,
 
@@ -37,11 +48,11 @@ Ukázka s.r.o.`,
   });
 
   it('asks for the amount after every discount', () => {
-    expect(paymentReminder(fixtureDiscounted(), TODAY)?.body).toContain('\nČástka: 7 657,20 Kč\n');
+    expect(paymentReminder(fixtureDiscounted(), TODAY, [])?.body).toContain('\nČástka: 7 657,20 Kč\n');
   });
 
   it('asks for a reverse charge item without VAT', () => {
-    expect(paymentReminder(fixtureReverseCharge(), TODAY)?.body).toContain('\nČástka: 9 367,20 Kč\n');
+    expect(paymentReminder(fixtureReverseCharge(), TODAY, [])?.body).toContain('\nČástka: 9 367,20 Kč\n');
   });
 
   it.each<[string, Partial<Invoice>]>([
@@ -51,7 +62,7 @@ Ukázka s.r.o.`,
     ['for nothing', { items: [fixtureItem('Vývoj', '1', 0)] }],
     ['with a negative total', { items: [fixtureItem('Dobropis', '1', -50_000)] }],
   ])('is not offered for an invoice %s', (_case, overrides) => {
-    expect(paymentReminder(fixtureInvoice(overrides), TODAY)).toBeNull();
+    expect(paymentReminder(fixtureInvoice(overrides), TODAY, [])).toBeNull();
   });
 
   it('leaves out the line of a missing account, variable symbol or supplier name', () => {
@@ -82,6 +93,7 @@ Děkuji a přeji hezký den`);
         },
       }),
       TODAY,
+      [],
     );
     expect(reminder?.subject).toBe('Připomínka platby: faktura 7 Bcc: a@b.cz');
     expect(reminder?.body).toContain('připomenout fakturu 7 Bcc: a@b.cz, u které');

@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../domain/invoice';
+import { creditBalances } from '../domain/creditBalance';
 import type { Period } from '../domain/period';
-import { fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
+import { fixtureCredit, fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
 import { accountantCsv, accountantFileName, selectForExport, type ExportDate } from './accountantExport';
 
 const PAYER = { ...fixtureInvoice().supplier, vatPayer: true };
 
 /** The data rows as cells, for invoices whose texts hold no semicolon. */
 function rows(invoices: Invoice[]): string[][] {
-  return accountantCsv(invoices, '2026-09-02')
+  return accountantCsv(invoices, creditBalances(invoices), '2026-09-02')
     .split('\r\n')
     .slice(1, -1)
     .map((line) => line.split(';'));
@@ -18,6 +19,13 @@ function rows(invoices: Invoice[]): string[][] {
 const amounts = (invoice: Invoice) => rows([invoice])[0]?.slice(7, 16);
 
 describe('accountantCsv', () => {
+  it('says an invoice is cancelled also when its credit note is not in the export', () => {
+    const invoice = fixtureInvoice();
+    const balances = creditBalances([invoice, fixtureCredit(invoice)]);
+    const [, row = ''] = accountantCsv([invoice], balances, '2026-12-01').split('\r\n');
+    expect(row.split(';').at(-1)).toBe('Zrušeno dobropisem');
+  });
+
   it('splits a payer invoice by rate and adds up to the total of the app', () => {
     const invoice = fixtureInvoice({
       supplier: PAYER,
@@ -51,7 +59,7 @@ describe('accountantCsv', () => {
 
   it('gives the reverse charge its own base, so the columns add up to the total', () => {
     // 6 120,00 + 1 285,20 + 225,00 + 27,00 + 90,00 + 1 620,00 = 9 367,20.
-    const [header = ''] = accountantCsv([], '2026-09-02').split('\r\n');
+    const [header = ''] = accountantCsv([], new Map(), '2026-09-02').split('\r\n');
     expect(header.split(';').slice(11, 13)).toEqual(['Základ 0 %', 'Základ v přenesené daňové povinnosti']);
     expect(amounts(fixtureReverseCharge())).toEqual([
       '6120',

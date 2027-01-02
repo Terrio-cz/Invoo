@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { creditBalances, creditsOf } from '../../domain/creditBalance';
 import { formatCzechDate } from '../../domain/dates';
 import type { Invoice } from '../../domain/invoice';
 import type { InvoiceMark } from '../../domain/invoiceMark';
@@ -30,7 +31,7 @@ import { paymentReminder } from '../paymentReminder';
 import { printInvoice } from '../printInvoice';
 import { navigate, toHash } from '../router';
 import { useStore } from '../StoreProvider';
-import { dueLabel, withStoredNote } from '../texts';
+import { stateLabel, withStoredNote } from '../texts';
 import { useCalmMotion } from '../useCalmMotion';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
@@ -80,7 +81,8 @@ export function InvoiceDetail({ id }: { id: string }) {
       pdfHadFocus.current = document.activeElement === button;
     };
   }, []);
-  useTone(invoice ? getStatus(invoice, todayIso()) : 'calm');
+  const balance = creditBalances(data.invoices).get(id);
+  useTone(invoice ? getStatus(invoice, todayIso(), balance) : 'calm');
   useDocumentTitle(invoice ? `Faktura ${invoice.number}` : 'Faktura nenalezena');
 
   // Another tab removed the mark under the open form (the own toggles close it first). Adjusted while rendering, so
@@ -100,8 +102,8 @@ export function InvoiceDetail({ id }: { id: string }) {
   if (!invoice) return <NotFound />;
 
   const today = todayIso();
-  const status = getStatus(invoice, today);
-  const reminder = paymentReminder(invoice, today);
+  const status = getStatus(invoice, today, balance);
+  const reminder = paymentReminder(invoice, today, creditsOf(data.invoices, invoice.id));
   const mail = reminder ? mailtoLink(reminder) : null;
   const next = invoice.paid
     ? 'none'
@@ -254,10 +256,10 @@ export function InvoiceDetail({ id }: { id: string }) {
             </p>
           </header>
           <div className="case__path">
-            <FlightPath invoice={invoice} today={today} />
+            <FlightPath invoice={invoice} status={status} today={today} />
             <p className={`chip chip--${status}`}>
               {invoice.paid ? <Eyes size={18} mood="happy" /> : null}
-              {next === 'send' ? 'čeká na odeslání' : dueLabel(invoice, today)}
+              {next === 'send' ? 'čeká na odeslání' : stateLabel(invoice, status, today)}
             </p>
           </div>
 

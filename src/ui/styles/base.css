@@ -595,6 +595,16 @@ select.input {
   color: var(--late-deep);
 }
 
+.chip--credited {
+  background: var(--credited-soft);
+  color: var(--credited-deep);
+}
+
+.chip--refund {
+  background: var(--refund-soft);
+  color: var(--refund-deep);
+}
+
 /* ---------- Messages ---------- */
 
 .toasts {

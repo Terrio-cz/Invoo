@@ -1,3 +1,4 @@
+import { creditBalances } from '../domain/creditBalance';
 import { formatCzechDate } from '../domain/dates';
 import type { Invoice } from '../domain/invoice';
 import { getStatus } from '../domain/invoiceStatus';
@@ -11,9 +12,10 @@ function oneLine(value: string): string {
 }
 
 /** The polite Czech reminder for an overdue invoice; null when nothing is overdue or owed. */
-export function paymentReminder(invoice: Invoice, today: string): MailText | null {
+export function paymentReminder(invoice: Invoice, today: string, credits: readonly Invoice[]): MailText | null {
   const { totalCents } = invoiceTotals(invoice);
-  if (getStatus(invoice, today) !== 'overdue' || totalCents <= 0) return null;
+  const balance = creditBalances([invoice, ...credits]).get(invoice.id);
+  if (getStatus(invoice, today, balance) !== 'overdue' || totalCents <= 0) return null;
   const number = oneLine(invoice.number);
   const account = oneLine(invoice.supplier.bankAccount);
   const variableSymbol = oneLine(invoice.variableSymbol);

@@ -9,6 +9,8 @@ export const STATUS_LABEL: Record<InvoiceStatus, string> = {
   paid: 'Zaplaceno',
   pending: 'Čeká na platbu',
   overdue: 'Po splatnosti',
+  credited: 'Zrušeno dobropisem',
+  refund: 'K vrácení',
 };
 
 /** "vystaveno 02. 09. 2026", or that the date is missing. */
@@ -76,3 +78,20 @@ export const INCOME_UNSAVED_PROFILE =
   'V Nastavení nemáš uložené údaje, za tvoje proto bereme IČO dodavatele z nejnovější faktury.';
 
 export const INCOME_REFUNDS = 'Vrácené platby převýšily příjmy, paušál je proto 0 Kč.';
+
+/** The state of a document in words; a credit note is about money going back, not coming in. */
+export function statusText(invoice: Invoice, status: InvoiceStatus): string {
+  if (!invoice.creditOf) return STATUS_LABEL[status];
+  if (!invoice.creditOf.refund) return 'Vyrovnáno';
+  return status === 'paid' ? 'Vráceno' : STATUS_LABEL.refund;
+}
+
+/** What the chip of a document says: `dueLabel`, or what credit notes made of it. */
+export function stateLabel(invoice: Invoice, status: InvoiceStatus, today: string): string {
+  if (invoice.creditOf) {
+    if (!invoice.creditOf.refund) return 'vyrovnáno';
+    if (status !== 'paid') return 'k vrácení';
+    return invoice.paidAt ? `vráceno ${formatCzechDate(invoice.paidAt)}` : 'vráceno';
+  }
+  return status === 'credited' ? 'zrušeno dobropisem' : dueLabel(invoice, today);
+}

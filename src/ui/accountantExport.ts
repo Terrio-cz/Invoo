@@ -1,3 +1,4 @@
+import type { CreditBalance } from '../domain/creditBalance';
 import { csvFile, type CsvCell } from '../domain/csv';
 import { isIsoDate } from '../domain/dates';
 import { importedRoundingCents, isImportedRounding } from '../domain/importedItems';
@@ -6,7 +7,7 @@ import { sortInvoices } from '../domain/invoiceSort';
 import { getStatus } from '../domain/invoiceStatus';
 import { filledItems, invoiceTotals } from '../domain/invoiceTotals';
 import type { DateRange, Period } from '../domain/period';
-import { STATUS_LABEL } from './texts';
+import { statusText } from './texts';
 
 export type ExportDate = 'issueDate' | 'taxableSupplyDate';
 
@@ -47,10 +48,15 @@ const HEADER: CsvCell[] = [
 ];
 
 /**
+ * `balances` are those of all stored documents: a credit note outside the export still cancels its invoice.
  * One row per invoice, by number; the amounts are those of the invoice itself. The rounding of an imported payer's
  * invoice is no supply at 0 %, so it has its own column; a non-payer's whole total is in theirs already.
  */
-export function accountantCsv(invoices: readonly Invoice[], today: string): string {
+export function accountantCsv(
+  invoices: readonly Invoice[],
+  balances: ReadonlyMap<string, CreditBalance>,
+  today: string,
+): string {
   const rows = invoices.map((invoice) => {
     const totals = invoiceTotals(invoice);
     return { invoice, totals, total: totals.totalCents };
@@ -82,7 +88,7 @@ export function accountantCsv(invoices: readonly Invoice[], today: string): stri
       roundingCents === 0 ? '' : { cents: roundingCents },
       { cents: totals.totalCents },
       { isoDate: invoice.paid ? (invoice.paidAt ?? '') : '' },
-      STATUS_LABEL[getStatus(invoice, today)],
+      statusText(invoice, getStatus(invoice, today, balances.get(invoice.id))),
     ];
   });
   return csvFile([HEADER, ...lines]);

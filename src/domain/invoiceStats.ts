@@ -1,3 +1,4 @@
+import { creditBalances } from './creditBalance';
 import { customerKey } from './customerKey';
 import type { Invoice } from './invoice';
 import { getStatus, type InvoiceStatus } from './invoiceStatus';
@@ -41,8 +42,9 @@ export function invoiceStats(invoices: Invoice[], today: string): InvoiceStats {
   const months = lastMonths(today, 12).map((month) => ({
     month,
     cents: 0,
-    byStatus: { paid: 0, pending: 0, overdue: 0 },
+    byStatus: { paid: 0, pending: 0, overdue: 0, credited: 0, refund: 0 },
   }));
+  const balances = creditBalances(invoices);
   const byCustomer = new Map<string, CustomerTotal>();
   const stats: InvoiceStats = {
     yearCents: 0,
@@ -67,7 +69,7 @@ export function invoiceStats(invoices: Invoice[], today: string): InvoiceStats {
     const month = months.find((m) => m.month === invoice.issueDate.slice(0, 7));
     if (month) {
       month.cents += cents;
-      month.byStatus[getStatus(invoice, today)] += cents;
+      month.byStatus[getStatus(invoice, today, balances.get(invoice.id))] += cents;
     }
     const key = customerKey(invoice.customer);
     const entry = byCustomer.get(key) ?? { key, name: invoice.customer.name, cents: 0, count: 0 };
