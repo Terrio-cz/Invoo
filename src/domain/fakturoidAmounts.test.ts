@@ -91,6 +91,12 @@ describe('fakturoidAmounts', () => {
       { subtotal: '89,37', total: '100,10' },
       { baseCents: 8_937, withVatCents: 10_010, vatRate: 12, roundingCents: 0, unconfirmedRate: true },
     ],
+    // 5,02 + 12 % (0,60) + 0,38 = 6,00. VAT taken out would fit the other base too: 4,64 + 0,98 of 5,62 at 21 %.
+    [
+      'a small rounded total that only VAT added to the base gives',
+      { subtotal: '5,02', total: '6,00', rounding: '0,38' },
+      { baseCents: 502, vatRate: 12, roundingCents: 38, unconfirmedRate: true },
+    ],
   ])('takes over %s', (_, row, expected) => {
     expect(amounts(row)).toEqual(expected);
   });

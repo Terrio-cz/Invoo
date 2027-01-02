@@ -107,8 +107,9 @@ export function fakturoidAmounts(row: FakturoidAmounts): AmountsResult {
       return [{ baseCents, rate, confirmed, ...(added ? {} : { withVatCents }) }];
     }),
   );
-  const confirmed = fits.filter((fit) => fit.confirmed);
-  const [fit, another] = confirmed.length > 0 ? confirmed : fits;
+  // VAT taken out of a small rounded total fits by chance too, so it counts only when VAT added to a base does not.
+  const ranked = [fits.filter((fit) => fit.confirmed), fits.filter((fit) => fit.withVatCents === undefined), fits];
+  const [fit, another] = ranked.find((group) => group.length > 0) ?? [];
   if (fit && another) return { skip: SKIP_AMOUNT.mixed };
   if (fit) {
     const { rate, confirmed: isConfirmed, ...amounts } = fit;
