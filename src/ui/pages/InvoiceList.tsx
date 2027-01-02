@@ -10,7 +10,6 @@ import { LoadFailed } from '../components/LoadFailed';
 import { DriveOffer } from '../components/DriveOffer';
 import { DriveReturning } from '../components/DriveReturning';
 import { InvoiceBrowser } from '../components/InvoiceBrowser';
-import { OldAddressLink } from '../components/OldAddressLink';
 import { SkyBoard } from '../components/SkyBoard';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
@@ -80,7 +79,6 @@ export function InvoiceList() {
             <span>Obnov faktury ze zálohy nebo si připoj soubor z jiného počítače.</span>
           </a>
           <DriveReturning />
-          <OldAddressLink />
         </section>
       ) : (
         <InvoiceBrowser

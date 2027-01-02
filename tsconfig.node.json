@@ -5,5 +5,5 @@
     "types": ["node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["tools", "vite.config.ts", "vite.oldAddress.config.ts", "eslint.config.js"]
+  "include": ["tools", "vite.config.ts", "eslint.config.js"]
 }

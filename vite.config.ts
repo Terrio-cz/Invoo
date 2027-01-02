@@ -6,8 +6,7 @@ import { serviceWorkerPlugin } from './tools/serviceWorkerPlugin.ts';
 export default defineConfig({
   base: './',
   plugins: [react(), serviceWorkerPlugin()],
-  // prenos.html takes over the invoices from the address Invoo ran at before.
-  build: { target: 'es2022', rolldownOptions: { input: ['index.html', 'prenos.html'] } },
+  build: { target: 'es2022' },
   // The browser specs in e2e/ belong to Playwright (pnpm test:browser).
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'tools/**/*.test.ts'],

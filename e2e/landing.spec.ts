@@ -315,8 +315,10 @@ test.describe('the drawing lost in the middle of the story', () => {
     await page.goto('./');
     await expect(hero.canvas(page)).toHaveCount(1);
     const heading = page.getByRole('heading', { name: 'Invoo hlídá termín' });
-    await heading.evaluate((element) => element.closest('section')!.scrollIntoView({ block: 'center' }));
-    await hero.canvas(page).evaluate((canvas: HTMLCanvasElement) => {
+    // At once, so that the page hears of the loss before it hears of the scroll.
+    await heading.evaluate((element) => {
+      element.closest('section')!.scrollIntoView({ block: 'center' });
+      const canvas = document.querySelector<HTMLCanvasElement>('.story__scene canvas')!;
       canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
     });
     await expect(hero.flat(page)).toHaveCount(1);
@@ -324,12 +326,59 @@ test.describe('the drawing lost in the middle of the story', () => {
   });
 });
 
-test('somebody new finds the way to the invoices of the old address, and back leads home again', async ({ page }) => {
+test('one wheel notch moves the plane of the call to action over several frames, never past its place', async ({
+  page,
+}) => {
   await page.goto('./');
-  await page.getByRole('link', { name: 'Přenes si faktury sem.' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Přenos faktur na invoo.cz' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Přenést ze staré adresy' })).toBeVisible();
+  const plane = page.locator('.cta__plane');
+  const left = () => plane.evaluate((element) => element.getBoundingClientRect().left);
+  await plane.evaluate((element) => element.scrollIntoView({ block: 'end', behavior: 'instant' }));
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  await expect.poll(() => plane.evaluate((element) => getComputedStyle(element).transform)).toMatch(/, 0, 0\)$/);
+  const rest = await left();
+  // Most of the section in: the plane has set off and is well short of its place.
+  await page.locator('.cta').evaluate((section: HTMLElement) => {
+    const top = section.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: top - window.innerHeight + section.offsetHeight * 0.65, behavior: 'instant' });
+  });
+  await expect.poll(left).toBeLessThan(rest - 100);
+  // Scroll-driven animations never finish; the transition does.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .map((animation) => animation.finished),
+    ),
+  );
 
-  await page.goBack();
-  await expect(hero.customer(page)).toBeVisible();
+  // One notch of a mouse wheel, and where the plane is in each of the frames after it.
+  const way = await plane.evaluate(async (element) => {
+    const seen = [element.getBoundingClientRect().left];
+    window.scrollBy({ top: 100, behavior: 'instant' });
+    for (let frame = 0; frame < 45; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      seen.push(element.getBoundingClientRect().left);
+    }
+    return seen;
+  });
+  expect(new Set(way.map(Math.round)).size).toBeGreaterThan(5);
+  expect(way).toEqual([...way].sort((a, b) => a - b));
+  expect(way.at(-1)).toBeLessThanOrEqual(rest + 0.5);
+});
+
+test('at the end of a phone page the plane rests clear of the button of the call to action', async ({ page }) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('./');
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    const button = page.getByRole('link', { name: 'Vystavit fakturu' });
+    const plane = page.locator('.cta__plane');
+    await expect
+      .poll(async () => {
+        const [a, b] = [(await button.boundingBox())!, (await plane.boundingBox())!];
+        return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+      })
+      .toBe(false);
+  }
 });
