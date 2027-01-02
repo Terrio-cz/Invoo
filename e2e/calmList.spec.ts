@@ -83,6 +83,10 @@ for (const size of SIZES) {
       await expect(reportsPage.heading(page)).toBeFocused();
       await expect(page.getByRole('region', { name: 'Rok 2026' })).toBeVisible();
       await expectNoSidewaysScroll(page);
+
+      // Who pays no VAT has no VAT summary to print.
+      await page.emulateMedia({ media: 'print' });
+      await expect(page.getByText('Vytisknout si můžeš Příjmy pro daňové přiznání. Na obrazovce')).toBeVisible();
     });
 
     test('a turnover near the VAT limit is said on the list', async ({ page }) => {

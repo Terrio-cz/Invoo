@@ -56,7 +56,8 @@ export function Reports() {
           <AccountantExport invoices={invoices} vatPayer={profile?.vatPayer ?? false} today={today} />
           {/* The cards are not on paper: Ctrl+P must not give a sheet with the heading alone. */}
           <p className="container reports-page__paper">
-            Přehled nejdřív na obrazovce otevři, pak u něj klikni na „Vytisknout nebo uložit PDF“.
+            Vytisknout si můžeš Příjmy pro daňové přiznání{profile?.vatPayer ? ' a DPH za měsíc nebo čtvrtletí' : null}.
+            Na obrazovce je otevři a klikni na „Vytisknout nebo uložit PDF“.
           </p>
         </>
       )}
