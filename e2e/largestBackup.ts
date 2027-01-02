@@ -33,7 +33,8 @@ const note = 'Děkujeme za spolupráci a těšíme se na další společné zak�
 /**
  * A version 3 backup with what the print CSS promises to fit on one page: 15 items, a long note, a logo, a footer.
  * With `discounts` a version 5 one, with 10 % off every item and 5 % off the invoice; with `reverseCharge` a
- * version 6 one, whose items take turns in the three rates and the reverse charge.
+ * version 6 one, whose items take turns in the three rates and the reverse charge. With `pricesWithVat` a version 8
+ * one, whose prices include VAT and whose item discounts are the same amounts in Kč, which has the longest titles.
  */
 export function largestBackup(
   template: 'invoo' | 'klasik' | 'minimal',
@@ -42,13 +43,17 @@ export function largestBackup(
     customer,
     discounts = false,
     reverseCharge = false,
+    pricesWithVat = false,
   }: {
     paidAt?: string | null;
     customer?: { name: string; street: string };
     discounts?: boolean;
     reverseCharge?: boolean;
+    pricesWithVat?: boolean;
   } = {},
 ) {
+  // 10 % of the 2 000,00 of a line.
+  const itemDiscount = pricesWithVat ? { kind: 'amount', cents: 20_000 } : { kind: 'percent', basisPoints: 1_000 };
   const treatments = reverseCharge ? [21, 12, 0, 'reverseCharge'] : [21, 12, 0];
   const invoice = {
     id: '2026-09-001',
@@ -73,9 +78,10 @@ export function largestBackup(
       unit: 'ks',
       unitPriceCents: 100_000,
       vatRate: treatments[i % treatments.length],
-      ...(discounts ? { discount: { kind: 'percent', basisPoints: 1_000 } } : {}),
+      ...(discounts ? { discount: itemDiscount } : {}),
     })),
     ...(discounts ? { discount: { kind: 'percent', basisPoints: 500 } } : {}),
+    ...(pricesWithVat ? { pricesWithVat: true } : {}),
     note,
     paymentMethod: 'Převodem',
     showQr: true,
@@ -84,7 +90,7 @@ export function largestBackup(
     savedAt: '2026-09-02T08:00:00.000Z',
   };
   const data = {
-    version: reverseCharge ? 6 : discounts ? 5 : 3,
+    version: pricesWithVat ? 8 : reverseCharge ? 6 : discounts ? 5 : 3,
     supplier: null,
     invoices: [invoice],
     customers: [],
