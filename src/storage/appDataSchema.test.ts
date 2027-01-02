@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   FIXTURE_LOGO,
+  fixtureCredit,
   fixtureDiscounted,
   fixtureInvoice,
   fixtureItem,
   fixtureProfile,
   fixtureReverseCharge,
 } from '../test/invoiceFixture';
+import type { Invoice } from '../domain/invoice';
 import { invoiceTotals } from '../domain/invoiceTotals';
 import { emptyAppData, type AppData } from './appData';
 import { parseAppData, parseDraft } from './appDataSchema';
@@ -56,7 +58,7 @@ describe('parseAppData', () => {
   });
 
   it('says so when a backup is from a newer Invoo', () => {
-    expect(() => parseAppData(JSON.stringify({ ...emptyAppData(), version: 7 }))).toThrow(
+    expect(() => parseAppData(JSON.stringify({ ...emptyAppData(), version: 8 }))).toThrow(
       'Záloha je z novější verze Invoo. Načti novou verzi aplikace a zkus to znovu.',
     );
   });
@@ -115,9 +117,9 @@ describe('parseAppData', () => {
   it('never pollutes a prototype and drops unknown keys', () => {
     // Written as text: assigning __proto__ in code would set the prototype instead of adding a key.
     const text = JSON.stringify(validData())
-      .replace('"version":6', '"version":6,"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}')
+      .replace('"version":7', '"version":7,"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}')
       .replace('"id":"2026-09-001"', '"__proto__":{"polluted":true},"extra":1,"id":"2026-09-001"');
-    expect(text).toContain('"version":6,"__proto__":{"polluted":true}');
+    expect(text).toContain('"version":7,"__proto__":{"polluted":true}');
     expect(text).toContain('"extra":1');
     const data = parseAppData(text);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -184,7 +186,7 @@ describe('looks and logos (since version 3)', () => {
     const current = validData();
     const read = parseAppData(olderAppData(current));
     expect(read).toEqual(current);
-    expect(read.version).toBe(6);
+    expect(read.version).toBe(7);
     expect(read.invoices[0]!.appearance).toEqual({ template: 'invoo', accent: null, logoId: null, brandFooter: true });
     expect(read.supplier!.appearance).toEqual({ template: 'invoo', accent: null, logoId: null, brandFooter: true });
   });
@@ -275,7 +277,7 @@ describe('sent and reminded dates (since version 4)', () => {
     expect(v3).not.toContain('sentAt');
     const read = parseAppData(v3);
     expect(read).toEqual(data);
-    expect(read).toMatchObject({ version: 6, invoices: [{ paidAt: '2026-09-10', sentAt: null, remindedAt: null }] });
+    expect(read).toMatchObject({ version: 7, invoices: [{ paidAt: '2026-09-10', sentAt: null, remindedAt: null }] });
   });
 
   it('are read back from a v4 backup', () => {
@@ -396,7 +398,7 @@ describe('the reverse charge (since version 6)', () => {
   const marked = { description: 'Montáž', unit: 'h', unitPriceCents: 50_000, vatRate: 'reverseCharge' as const };
   const markedData = (): AppData => ({ ...validData(), invoices: [fixtureReverseCharge()], items: [marked] });
 
-  it('is read back from a v6 backup, on an item and on a saved item', () => {
+  it('is read back from a backup, on an item and on a saved item', () => {
     expect(parseAppData(backupText(markedData()))).toEqual(markedData());
   });
 
@@ -440,5 +442,125 @@ describe('the reverse charge (since version 6)', () => {
   it('stays in a draft whose supplier has become a non-payer', () => {
     const draft = fixtureInvoice({ items: [fixtureItem('Montáž', '1', 100, 'reverseCharge')] });
     expect(parseDraft(JSON.stringify(draft))).toEqual(draft);
+  });
+});
+
+describe('credit notes (since version 7)', () => {
+  const invalid = (path: string) => `Záloha obsahuje neplatný údaj: faktura 2, dobropis${path}.`;
+  const original = fixtureDiscounted();
+  const withCredit = (credit: Invoice): AppData => ({ ...validData(), invoices: [original, credit] });
+  const part = fixtureCredit(
+    original,
+    { items: [fixtureItem('Vrácení', '1', 503, 21)], discount: undefined },
+    // 21 % of 5,03 is 1,06.
+    { refund: true, vatCents: { 21: 105 } },
+  );
+
+  /** A valid credit note with fields of its `creditOf` replaced by raw values, as text. */
+  const withOrigin = (fields: Record<string, unknown>): string => {
+    const credit = fixtureCredit(original);
+    return JSON.stringify({
+      ...validData(),
+      invoices: [original, { ...credit, creditOf: { ...credit.creditOf, ...fields } }],
+    });
+  };
+
+  it.each([
+    ['whole', fixtureCredit(original), -765_720],
+    ['partial, with a corrected VAT', part, -608],
+  ])('are read back from a backup: %s', (_, credit, totalCents) => {
+    const read = parseAppData(backupText(withCredit(credit)));
+    expect(read).toEqual(withCredit(credit));
+    expect(invoiceTotals(read.invoices[1]!).totalCents).toBe(totalCents);
+  });
+
+  it('are not in a v6 file, whose discounts, reverse charge and totals stay the same', () => {
+    const data: AppData = {
+      ...validData(),
+      invoices: [original, fixtureReverseCharge({ id: 'b', number: '2026-09-002' })],
+    };
+    const v6 = olderAppData(data, 6);
+    expect(v6).toContain('"version":6');
+    const read = parseAppData(v6);
+    expect(read).toEqual(data);
+    expect(read.version).toBe(7);
+    expect(read.invoices[0]).not.toHaveProperty('creditOf');
+    expect(read.invoices.map((invoice) => invoiceTotals(invoice).totalCents)).toEqual([765_720, 936_720]);
+  });
+
+  it.each([2, 3, 4, 5, 6])('are refused in a v%i file instead of becoming income', (version) => {
+    expect(() => parseAppData(JSON.stringify({ ...withCredit(fixtureCredit(original)), version }))).toThrow(
+      invalid(''),
+    );
+  });
+
+  it.each([[null], [[]], ['x'], [5]])('are refused when the key holds %j', (creditOf) => {
+    const text = JSON.stringify({ ...validData(), invoices: [original, { ...fixtureCredit(original), creditOf }] });
+    expect(() => parseAppData(text)).toThrow(invalid(''));
+  });
+
+  it.each<[Record<string, unknown>, string]>([
+    [{ id: '../x' }, ', id'],
+    [{ id: 'd2027-001' }, ', id'],
+    [{ number: ' ' }, ', number'],
+    [{ reason: '' }, ', reason'],
+    [{ issueDate: '2026-02-30' }, ', issueDate'],
+    [{ issueDate: '' }, ', issueDate'],
+    [{ taxableSupplyDate: null }, ', taxableSupplyDate'],
+    [{ refund: 'yes' }, ', refund'],
+    [{ vatCents: null }, ', vatCents'],
+    [{ vatCents: { 21: 1e9 } }, ', vatCents, 21'],
+    [{ vatCents: { 21: 1.5 } }, ', vatCents, 21'],
+    [{ vatCents: { 15: 1 } }, ', vatCents'],
+    // The VAT at 12 % is 27,00.
+    [{ vatCents: { 12: 2_751 } }, ', vatCents, 12'],
+  ])('are refused with %j and a Czech message naming the field', (fields, path) => {
+    expect(() => parseAppData(withOrigin(fields))).toThrow(invalid(path));
+  });
+
+  it('are refused with a reason over 300 characters', () => {
+    expect(() => parseAppData(withOrigin({ reason: 'x'.repeat(301) }))).toThrow(
+      'Záloha obsahuje příliš dlouhý text: faktura 2, dobropis, reason.',
+    );
+  });
+
+  it('may have a VAT 0,50 off the computed one', () => {
+    expect(invoiceTotals(parseAppData(withOrigin({ vatCents: { 12: 2_750 } })).invoices[1]!).vatCents).toBe(-131_270);
+  });
+
+  it('are refused with a VAT of a rate the document does not have', () => {
+    const credit = fixtureCredit(fixtureInvoice(), {}, { vatCents: { 21: 0 } });
+    expect(() => parseAppData(backupText(withCredit(credit)))).toThrow(invalid(', vatCents'));
+  });
+
+  it('are refused when they would add to the income', () => {
+    const credit = fixtureCredit(original, { items: [fixtureItem('a', '1', -100, 21)], discount: undefined });
+    expect(() => parseAppData(backupText(withCredit(credit)))).toThrow(invalid(', částka'));
+  });
+
+  it('are refused when they correct another credit note', () => {
+    const second = fixtureCredit(fixtureCredit(original), { id: 'd2', number: 'D2027-002' });
+    const data = { ...validData(), invoices: [fixtureCredit(original), second] };
+    expect(() => parseAppData(backupText(data))).toThrow(invalid(', id'));
+  });
+
+  it('load without the invoice they correct', () => {
+    const data = { ...validData(), invoices: [fixtureCredit(original)] };
+    expect(parseAppData(backupText(data))).toEqual(data);
+  });
+
+  it('keep only their own keys', () => {
+    const text = backupText(withCredit(part)).replace(
+      '"refund":true',
+      '"__proto__":{"polluted":true},"extra":1,"refund":true',
+    );
+    expect(text).toContain('"__proto__":{"polluted":true},"extra":1');
+    const { creditOf } = parseAppData(text).invoices[1]!;
+    expect(creditOf).toEqual(part.creditOf);
+    expect(Object.getPrototypeOf(creditOf)).toBe(Object.prototype);
+  });
+
+  it('are never a draft, which is always a new invoice', () => {
+    expect(parseDraft(JSON.stringify(fixtureCredit(original)))).not.toHaveProperty('creditOf');
   });
 });

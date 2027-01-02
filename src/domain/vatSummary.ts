@@ -1,6 +1,6 @@
 import { isIsoDate } from './dates';
 import { importedRoundingCents, isImportedRounding } from './importedItems';
-import { VAT_TREATMENTS, type Invoice, type VatTreatment } from './invoice';
+import { isCreditNote, VAT_TREATMENTS, type Invoice, type VatTreatment } from './invoice';
 import { compareInvoiceNumbers } from './invoiceSort';
 import { filledItems, invoiceTotals, type RateTotal, type Totals } from './invoiceTotals';
 import { hasOwnIco, isOwnSupplier } from './ownSupplier';
@@ -42,12 +42,21 @@ export interface VatSummary {
   /** No own IČO is known, so the invoices of every supplier are taken as own. */
   allSuppliers: boolean;
   counted: VatGroup;
-  /** A VAT payer's invoices without a DUZP, so of no known period. */
+  /** A VAT payer's documents without a DUZP, so of no known period. */
   undated: VatGroup;
   /** Issued under another IČO, in this period or without a DUZP. */
   otherSupplier: VatGroup;
-  /** Own invoices issued as a non-payer with an issue date in the period. */
+  /** Own invoices issued as a non-payer with an issue date in the period, credit notes left out. */
   nonPayerCount: number;
+}
+
+/**
+ * The day that decides the VAT period: the DUZP of an invoice; of a credit note the latest of the correction day, the
+ * issue date and the day it was sent, § 42(6) of Act 235/2004 Sb. Blank for a document without a DUZP.
+ */
+export function vatPeriodDate({ creditOf, taxableSupplyDate, sentAt, issueDate }: Invoice): string {
+  if (!creditOf || !isIsoDate(taxableSupplyDate)) return taxableSupplyDate;
+  return [issueDate, sentAt ?? ''].reduce((latest, date) => (date > latest ? date : latest), taxableSupplyDate);
 }
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -89,8 +98,8 @@ function entry(invoice: Invoice): VatEntry {
 }
 
 /**
- * Output VAT of issued invoices by their DUZP. Every figure is added from what each invoice itself prints, so VAT is
- * never computed from the base of a whole period. Only the rounding of an imported invoice is kept out of the bases.
+ * Output VAT by vatPeriodDate. Every figure is added from what each document itself prints, so VAT is never computed
+ * from the base of a whole period. Only the rounding of an imported invoice is kept out of the bases.
  */
 export function vatSummary(invoices: readonly Invoice[], ico: string, period: VatPeriod): VatSummary {
   // Never null for a month or a quarter.
@@ -99,11 +108,11 @@ export function vatSummary(invoices: readonly Invoice[], ico: string, period: Va
   const payer = invoices.filter((invoice) => invoice.supplier.vatPayer).map(entry);
   const ordered = payer.sort(
     (a, b) =>
-      byText(a.invoice.taxableSupplyDate, b.invoice.taxableSupplyDate) ||
+      byText(vatPeriodDate(a.invoice), vatPeriodDate(b.invoice)) ||
       compareInvoiceNumbers(a.invoice.number, b.invoice.number),
   );
-  const inPeriod = ({ invoice }: VatEntry) => inRange(invoice.taxableSupplyDate);
-  const isUndated = ({ invoice }: VatEntry) => !isIsoDate(invoice.taxableSupplyDate);
+  const inPeriod = ({ invoice }: VatEntry) => inRange(vatPeriodDate(invoice));
+  const isUndated = ({ invoice }: VatEntry) => !isIsoDate(vatPeriodDate(invoice));
   const own = ordered.filter(({ invoice }) => isOwnSupplier(invoice, ico));
   return {
     period,
@@ -115,7 +124,11 @@ export function vatSummary(invoices: readonly Invoice[], ico: string, period: Va
       ordered.filter((entry) => !isOwnSupplier(entry.invoice, ico) && (inPeriod(entry) || isUndated(entry))),
     ),
     nonPayerCount: invoices.filter(
-      (invoice) => !invoice.supplier.vatPayer && isOwnSupplier(invoice, ico) && inRange(invoice.issueDate),
+      (invoice) =>
+        !invoice.supplier.vatPayer &&
+        !isCreditNote(invoice) &&
+        isOwnSupplier(invoice, ico) &&
+        inRange(invoice.issueDate),
     ).length,
   };
 }
@@ -126,8 +139,8 @@ export function vatSummary(invoices: readonly Invoice[], ico: string, period: Va
  */
 export function vatPeriods(invoices: readonly Invoice[], kind: VatPeriodKind, today: string): VatPeriod[] {
   const used = invoices
-    .filter((i) => i.supplier.vatPayer && isIsoDate(i.taxableSupplyDate))
-    .map((i) => vatPeriodOf(i.taxableSupplyDate, kind));
+    .filter((i) => i.supplier.vatPayer && isIsoDate(vatPeriodDate(i)))
+    .map((i) => vatPeriodOf(vatPeriodDate(i), kind));
   const all = [vatPeriodOf(today, kind), lastFinishedVatPeriod(today, kind), ...used];
   const unique = new Map(all.map((period) => [vatPeriodKey(period), period]));
   return [...unique].sort(([a], [b]) => byText(b, a)).map(([, period]) => period);

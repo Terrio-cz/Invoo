@@ -2,7 +2,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../../domain/invoice';
 import { TEMPLATES } from '../../domain/invoiceAppearance';
-import { fixtureDiscounted, fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../../test/invoiceFixture';
+import {
+  fixtureCredit,
+  fixtureDiscounted,
+  fixtureInvoice,
+  fixtureItem,
+  fixtureReverseCharge,
+} from '../../test/invoiceFixture';
 import { InvoicePaper } from './InvoicePaper';
 
 /** The printed text, tags as "|", no-break spaces as plain ones. */
@@ -196,5 +202,60 @@ describe('InvoicePaper', () => {
   it('keeps the placeholders of the missing values on screen', () => {
     const markup = renderToStaticMarkup(<InvoicePaper invoice={transfer('', '')} logo={null} />);
     expect(markup.replace(/<[^>]*>/g, '')).toContain('Účet …, variabilní symbol …');
+  });
+});
+
+// A credit note stores what it takes back as positive lines; the paper must show it as money going away.
+describe('InvoicePaper of a credit note', () => {
+  /** All the text of the paper, without the tags, so a cell next to a cell reads as "a|b". */
+  const creditText = (credit: Invoice) => textOf(credit);
+
+  it('shows quantities, line amounts and totals negative, prices and percentages positive', () => {
+    const text = creditText(fixtureCredit(fixtureDiscounted()));
+    expect(text).toContain('|Dobropis|');
+    expect(text).toContain('|Opravný daňový doklad|');
+    expect(text).toContain('|-10 |ks|800,00 Kč|21 %|15 %|-6 800,00 Kč|');
+    expect(text).toContain('|-2 |ks|150,25 Kč|12 %|50,50 Kč|-250,00 Kč|');
+    expect(text).toContain('|Součet položek bez DPH|-7 050,00 Kč|Sleva 10 %|705,00 Kč|');
+    expect(text).toContain('|Celkem|-7 657,20 Kč|');
+  });
+
+  it('names the invoice and the reason and asks for no payment', () => {
+    const text = creditText(fixtureCredit(fixtureDiscounted()));
+    expect(text).toContain('|Datum opravy|05. 01. 2027|K faktuře|2026-09-001|Faktura ze dne|02. 09. 2026|');
+    expect(text).toContain('|Důvod opravy|Zrušení faktury|');
+    expect(text).toContain('|O 7 657,20 Kč se snižuje částka k úhradě faktury 2026-09-001.|');
+    for (const absent of ['QR', 'Splatnost', 'k úhradě|', 'Variabilní', 'IBAN', 'Účet']) {
+      expect(text).not.toContain(absent);
+    }
+  });
+
+  it('keeps the reverse charge apart from 0 % and never writes a negative zero', () => {
+    const text = creditText(fixtureCredit(fixtureReverseCharge()));
+    expect(text).toContain('|Daň odvede zákazník (PDP)|-1 620,00 Kč|Celkem|-8 055,00 Kč|-1 312,20 Kč|');
+    expect(text).toContain('|0 %|-90,00 Kč|0,00 Kč|');
+    expect(text).not.toContain('-0,00');
+  });
+
+  it('says nothing about VAT for a non-payer but that they are not one', () => {
+    const text = creditText(fixtureCredit(fixtureInvoice()));
+    expect(text.match(/DPH/g)).toEqual(['DPH']);
+    expect(text).toContain('|Neplátce DPH|');
+    expect(text).not.toContain('Datum opravy');
+  });
+
+  it('says the money goes back for a refund and stamps it only once it went', () => {
+    const invoice = fixtureInvoice({ paid: true, paidAt: '2026-09-03' });
+    const waiting = creditText(fixtureCredit(invoice));
+    expect(waiting).toContain('|Částka 8 000,00 Kč bude vrácena.|');
+    expect(waiting).not.toContain('Vráceno');
+    expect(creditText(fixtureCredit(invoice, { paid: true, paidAt: '2026-09-10' }))).toContain(
+      '|Vráceno 10. 09. 2026|',
+    );
+  });
+
+  it('puts no stamp on a credit note that is only settled with its paid invoice', () => {
+    const credit = fixtureCredit(fixtureInvoice(), { paid: true, paidAt: '2026-09-10' });
+    expect(creditText(credit)).not.toMatch(/Zaplaceno|Vráceno/);
   });
 });

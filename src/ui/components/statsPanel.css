@@ -82,6 +82,10 @@
   background: var(--late);
 }
 
+.s-credited {
+  background: var(--credited-deep);
+}
+
 /* Twelve columns side by side; the largest says its amount, the others when pointed at. */
 
 .months__caption {

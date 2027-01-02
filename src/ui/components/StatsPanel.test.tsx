@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { fixtureInvoice } from '../../test/invoiceFixture';
+import type { Invoice } from '../../domain/invoice';
+import { fixtureCredit, fixtureInvoice } from '../../test/invoiceFixture';
 import { StatsPanel } from './StatsPanel';
 
 vi.mock('../StoreProvider', () => ({ useStore: () => ({ data: { supplier: null, invoices: [] } }) }));
@@ -23,5 +24,25 @@ describe('StatsPanel', () => {
     const html = render('2026-12-20');
     expect(html).toContain('vystaveno na 1 faktuře');
     expect(html).not.toContain('letos zatím žádná faktura');
+  });
+});
+
+describe('StatsPanel legend', () => {
+  const invoice = fixtureInvoice();
+  const legend = (...credits: Partial<Invoice>[]) => {
+    const markup = renderToStaticMarkup(
+      <StatsPanel
+        invoices={[invoice, ...credits.map((credit) => fixtureCredit(invoice, credit))]}
+        today="2026-10-30"
+      />,
+    );
+    return markup.slice(markup.indexOf('class="legend"'), markup.indexOf('</ul>'));
+  };
+
+  it('names the cancelled state only when a month draws it', () => {
+    expect(legend()).not.toContain('dobropisem');
+    // Cancelled within its own month: the two net to nothing there.
+    expect(legend({ issueDate: '2026-09-03' })).not.toContain('dobropisem');
+    expect(legend({ issueDate: '2026-10-01' })).toContain('Zrušeno dobropisem');
   });
 });

@@ -29,3 +29,18 @@
 .paper__vs-first::first-letter {
   text-transform: uppercase;
 }
+
+/* A credit note: the reason takes a row of its own under the dates, and neither it nor a long number leaves the paper. */
+.paper__meta--credit > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.paper__meta--credit > .paper__reason {
+  grid-column: 1 / -1;
+}
+
+.paper__settlement {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureDiscounted, fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
+import {
+  fixtureCredit,
+  fixtureDiscounted,
+  fixtureInvoice,
+  fixtureItem,
+  fixtureReverseCharge,
+} from '../test/invoiceFixture';
 import { defaultIncomeYear, incomeSummary, incomeYears } from './incomeSummary';
 import type { Invoice } from './invoice';
 
@@ -117,5 +123,18 @@ describe('defaultIncomeYear', () => {
 describe('incomeYears', () => {
   it('offers an older year that has a payment', () => {
     expect(incomeYears([paid('2023-05-01')], '2026-09-02')).toEqual([2026, 2025, 2023]);
+  });
+});
+
+describe('incomeSummary with a credit note', () => {
+  it('lowers the year the money went back, not the year it came', () => {
+    const invoice = paid('2026-10-01');
+    const refund = fixtureCredit(invoice, {
+      items: [fixtureItem('Vrácení', '1', 300_000)],
+      paid: true,
+      paidAt: '2027-01-10',
+    });
+    expect(incomeSummary([invoice, refund], ICO, 2026).counted.cents).toBe(800_000);
+    expect(incomeSummary([invoice, refund], ICO, 2027).counted.cents).toBe(-300_000);
   });
 });

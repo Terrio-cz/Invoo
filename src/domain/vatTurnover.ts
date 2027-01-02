@@ -35,12 +35,15 @@ function turnoverState(cents: number): TurnoverState {
   return cents >= VAT_LIMITS.warnCents ? 'near' : 'below';
 }
 
+/** A credit note lowers the turnover of the year its invoice counts in: our reading of § 4a. */
+const turnoverDate = ({ creditOf, issueDate }: Invoice) => creditOf?.issueDate ?? issueDate;
+
 /** Turnover by issue date of the invoices of one IČO. */
 export function vatTurnover(invoices: Invoice[], ico: string, today: string): VatTurnover {
   const counted = invoices.filter((invoice) => isOwnSupplier(invoice, ico));
   const yearTurnover = (year: number): YearTurnover => {
     const cents = counted
-      .filter((invoice) => invoice.issueDate.slice(0, 4) === String(year))
+      .filter((invoice) => turnoverDate(invoice).slice(0, 4) === String(year))
       .reduce((sum, invoice) => sum + invoiceTotals(invoice).baseCents, 0);
     return { year, cents, state: turnoverState(cents) };
   };
@@ -50,6 +53,6 @@ export function vatTurnover(invoices: Invoice[], ico: string, today: string): Va
   return {
     current: yearTurnover(year),
     previousOver: previous.year >= VAT_LIMITS.firstYear && exceeded ? previous : null,
-    undatedCount: counted.filter((invoice) => !invoice.issueDate).length,
+    undatedCount: counted.filter((invoice) => !turnoverDate(invoice)).length,
   };
 }

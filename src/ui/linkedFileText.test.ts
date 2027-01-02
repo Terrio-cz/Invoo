@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAppData, type AppData } from '../storage/appData';
-import { fixtureInvoice, fixtureLogo, fixtureProfile } from '../test/invoiceFixture';
+import { fixtureCredit, fixtureInvoice, fixtureLogo, fixtureProfile } from '../test/invoiceFixture';
 import type { LinkState } from '../storage/linkedFileState';
 import {
   afterClearing,
@@ -168,5 +168,21 @@ describe('afterClearing', () => {
     ['saving is off', { kind: 'off' }, false, ONLY_HERE],
   ])('when %s', (_case, link, storing, expected) => {
     expect(afterClearing(link, storing)).toBe(expected);
+  });
+});
+
+describe('with a credit note', () => {
+  const [invoice] = invoices('001');
+  const credit = fixtureCredit(invoice!);
+  const held = { ...data, invoices: [invoice!, credit] };
+
+  it('is not the last invoice and is not counted as one', () => {
+    expect(lastInvoice(held.invoices)?.number).toBe('001');
+    expect(versionSummary(held)).toContain('1 faktura a 1 dobropis, ');
+    expect(versionSummary(held)).toContain('poslední faktura 001 z');
+  });
+
+  it('is named as a credit note where the versions differ', () => {
+    expect(versionDifference(held, { ...data, invoices: [invoice!] })).toBe('dobropis jen v prohlížeči D2027-001');
   });
 });

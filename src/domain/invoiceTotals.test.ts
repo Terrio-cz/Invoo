@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureDiscounted, fixtureItem as item, fixtureReverseCharge } from '../test/invoiceFixture';
+import {
+  fixtureCredit,
+  fixtureDiscounted,
+  fixtureInvoice,
+  fixtureItem as item,
+  fixtureReverseCharge,
+} from '../test/invoiceFixture';
 import type { Discount } from './discount';
 import { LIMITS } from './limits';
 import type { InvoiceItem } from './invoice';
@@ -295,5 +301,56 @@ describe('invoiceTotals with the reverse charge', () => {
 
   it('leaves no key in the totals of an invoice without it', () => {
     expect(invoiceTotals(fixtureDiscounted())).not.toHaveProperty('reverseChargeCents');
+  });
+});
+
+describe('invoiceTotals of a credit note', () => {
+  const credited = (items: InvoiceItem[], vatPayer: boolean, discount?: Discount) => {
+    const { supplier } = fixtureInvoice();
+    const invoice = fixtureInvoice({ items, supplier: { ...supplier, vatPayer }, ...(discount ? { discount } : {}) });
+    return invoiceTotals(fixtureCredit(invoice));
+  };
+
+  it('takes back every rate after the discounts', () => {
+    expect(invoiceTotals(fixtureCredit(fixtureDiscounted()))).toEqual({
+      baseCents: -634_500,
+      vatCents: -131_220,
+      totalCents: -765_720,
+      rates: [
+        { rate: 21, baseCents: -612_000, vatCents: -128_520 },
+        { rate: 12, baseCents: -22_500, vatCents: -2_700 },
+      ],
+      // 10 % of 6 800,00 + 250,00.
+      discount: { beforeCents: -705_000, cents: -70_500 },
+    });
+  });
+
+  it('takes back the reverse charge base', () => {
+    expect(invoiceTotals(fixtureCredit(fixtureReverseCharge()))).toMatchObject({
+      baseCents: -805_500,
+      reverseChargeCents: -162_000,
+      totalCents: -936_720,
+    });
+  });
+
+  it('takes an amount discount off before the sign changes', () => {
+    expect(credited([item('a', '1', 100_000, 21)], true, { kind: 'amount', cents: 10_000 })).toMatchObject({
+      baseCents: -90_000,
+      vatCents: -18_900,
+      totalCents: -108_900,
+    });
+  });
+
+  it('gives the odd haléř of a split discount to the rate the invoice gave it to', () => {
+    const items = [item('a', '1', 5, 21), item('b', '1', 5, 12)];
+    expect(credited(items, true, { kind: 'percent', basisPoints: 5_000 }).rates).toEqual([
+      { rate: 21, baseCents: -2, vatCents: 0 },
+      { rate: 12, baseCents: -3, vatCents: 0 },
+    ]);
+  });
+
+  it('keeps the line total of a migrated item, without a negative zero of VAT', () => {
+    const migrated = { ...item('a', '1', 33_333), legacyLineCents: 33_334 };
+    expect(credited([migrated], false)).toEqual({ baseCents: -33_334, vatCents: 0, totalCents: -33_334, rates: [] });
   });
 });

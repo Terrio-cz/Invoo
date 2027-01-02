@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useCallback, useId, useRef, useState } from 'react';
+import { creditBalances, creditsOf } from '../../domain/creditBalance';
+import { editLock } from '../../domain/creditLock';
 import { formatCzechDate } from '../../domain/dates';
 import type { Invoice } from '../../domain/invoice';
 import type { InvoiceMark } from '../../domain/invoiceMark';
@@ -7,7 +8,6 @@ import { getStatus } from '../../domain/invoiceStatus';
 import { invoiceTotals } from '../../domain/invoiceTotals';
 import { logoUrl } from '../../domain/logos';
 import { formatCzk } from '../../domain/money';
-import { MARK_GONE } from '../../domain/records';
 import { canDraw3d } from '../canDraw3d';
 import { todayIso } from '../clock';
 import { AdSlot } from '../components/AdSlot';
@@ -24,17 +24,18 @@ import { Plane } from '../components/Plane';
 import { ReminderCard } from '../components/ReminderCard';
 import { useToast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
-import { useLoadHold } from '../linkedFileContext';
 import { mailtoLink } from '../mailtoLink';
 import { paymentReminder } from '../paymentReminder';
 import { printInvoice } from '../printInvoice';
 import { navigate, toHash } from '../router';
+import { sentenceAmount } from '../sentenceAmount';
 import { useStore } from '../StoreProvider';
-import { dueLabel, withStoredNote } from '../texts';
+import { stateLabel, paymentMessage, withStoredNote } from '../texts';
 import { useCalmMotion } from '../useCalmMotion';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
 import { useFlightAhead } from '../useFlightAhead';
+import { useMarkForms } from '../useMarkForms';
 import { useTone } from '../useTone';
 
 // The longest amount that fits the sentence of a narrow phone at the full size, "9 999 999,00 Kč".
@@ -47,6 +48,7 @@ const NEXT = {
   remind: 'Otevře se tvůj e-mail s hotovým textem. Doplníš jen adresu. Invoo nic neposílá.',
   copy: 'Text připomínky najdeš níž. Zkopíruj ho a pošli zákazníkovi.',
   none: 'Hotovo, tady už nic dělat nemusíš.',
+  cancelled: 'Není co platit.',
 };
 
 export function InvoiceDetail({ id }: { id: string }) {
@@ -57,12 +59,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   const [remindedUsed, setRemindedUsed] = useState(false);
   const [removed, setRemoved] = useState<Invoice>();
   const invoice = data.invoices.find((item) => item.id === id) ?? removed;
-  const [editing, setEditing] = useState<InvoiceMark | null>(null);
-  // The open date form was filled from the current data, so newer data from the linked file waits for it. A form
-  // whose invoice is gone is not shown any more, and must not keep the data waiting.
-  useLoadHold(invoice !== undefined && editing !== null);
-  const [lostForms, setLostForms] = useState(0);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const { heading, afterChange, formState, closeForm } = useMarkForms(invoice);
   const paper = useRef<HTMLDivElement>(null);
   const calm = useCalmMotion();
   // The last flight stays after it has landed: how the paper comes back depends on its kind.
@@ -80,46 +77,47 @@ export function InvoiceDetail({ id }: { id: string }) {
       pdfHadFocus.current = document.activeElement === button;
     };
   }, []);
-  useTone(invoice ? getStatus(invoice, todayIso()) : 'calm');
+  const balance = creditBalances(data.invoices).get(id);
+  const tone = invoice ? getStatus(invoice, todayIso(), balance) : 'calm';
+  // A cancelled invoice asks for nothing, so its sky is the quiet one.
+  useTone(tone === 'credited' ? 'calm' : tone);
   useDocumentTitle(invoice ? `Faktura ${invoice.number}` : 'Faktura nenalezena');
-
-  // Another tab removed the mark under the open form (the own toggles close it first). Adjusted while rendering, so
-  // the form cannot come back when the mark is set again.
-  const marked = { sent: invoice?.sentAt !== null, reminded: invoice?.remindedAt !== null, paid: invoice?.paid };
-  if (invoice && editing !== null && !marked[editing]) {
-    setEditing(null);
-    setLostForms(lostForms + 1);
-  }
-  useEffect(() => {
-    if (lostForms === 0) return;
-    toast(MARK_GONE);
-    // Only when the focus fell with the form, not from wherever else the user has it.
-    if (document.activeElement === document.body) heading.current?.focus();
-  }, [lostForms, toast]);
 
   if (!invoice) return <NotFound />;
 
   const today = todayIso();
-  const status = getStatus(invoice, today);
-  const reminder = paymentReminder(invoice, today);
+  const status = getStatus(invoice, today, balance);
+  const reminder = paymentReminder(invoice, today, creditsOf(data.invoices, invoice.id));
   const mail = reminder ? mailtoLink(reminder) : null;
-  const next = invoice.paid
-    ? 'none'
-    : reminder
-      ? mail === null
-        ? 'copy'
-        : 'remind'
-      : invoice.sentAt === null
-        ? 'send'
-        : 'paid';
+  const credits = creditsOf(data.invoices, invoice.id);
+  const lock = editLock(data.invoices, invoice);
+  const totalCents = invoiceTotals(invoice).totalCents;
+  // Credit notes that lower the payment count before and after it; a refund goes back apart.
+  const owedCents = balance?.owedCents ?? totalCents;
+  const lowering = credits.filter(({ creditOf }) => !creditOf?.refund);
+  const cancelled = status === 'credited';
+  const creditable = totalCents > 0 && totalCents - (balance?.creditedCents ?? 0) > 0;
+  const next = cancelled
+    ? 'cancelled'
+    : invoice.paid
+      ? 'none'
+      : reminder
+        ? mail === null
+          ? 'copy'
+          : 'remind'
+        : invoice.sentAt === null
+          ? 'send'
+          : 'paid';
   const incomplete = invoice.supplier.bankAccount.trim() === '' || invoice.variableSymbol === '';
 
-  const total = formatCzk(invoiceTotals(invoice).totalCents);
+  const total = formatCzk(owedCents);
   const long = total.length > FULL_SIZE_TOTAL_CHARS;
   // A sentence reads better without ",00"; a very long amount is shown exactly as on the paper, only smaller.
-  const amount = <span className="case__amount">{long ? total : total.replace(/,00(?=\s*Kč$)/, '')}</span>;
-  const amountInSentence = !invoice.paid && (status === 'overdue' || next !== 'send');
-  const say = invoice.paid ? (
+  const amount = <span className="case__amount">{long ? total : sentenceAmount(owedCents)}</span>;
+  const amountInSentence = !invoice.paid && !cancelled && (status === 'overdue' || next !== 'send');
+  const say = cancelled ? (
+    'Zrušeno dobropisem'
+  ) : invoice.paid ? (
     'Zaplaceno'
   ) : status === 'overdue' ? (
     <>{amount} už mělo přijít</>
@@ -128,16 +126,6 @@ export function InvoiceDetail({ id }: { id: string }) {
   ) : (
     <>Na cestě je {amount}</>
   );
-
-  /** The change is made at once; if the pressed button left with it, the sentence that says the new state has focus. */
-  function afterChange<T>(change: () => T): T {
-    const done: { value?: T } = {};
-    flushSync(() => {
-      done.value = change();
-    });
-    if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
-    return done.value as T;
-  }
 
   /** The invoice folds and leaves, or comes back with its stamp. Decoration: the change is already made. */
   const fly = (kind: Flight['kind'], stamp?: string) => {
@@ -159,23 +147,23 @@ export function InvoiceDetail({ id }: { id: string }) {
   const togglePaid = () => {
     const paidAt = invoice.paid ? null : todayIso();
     const done = afterChange(() => {
-      setEditing((open) => (open === 'paid' ? null : open));
+      closeForm('paid');
       // An undone mark takes its flight with it.
       setInAir(false);
       return dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt });
     });
     if (paidAt === null) {
-      toast(withStoredNote(`Faktura ${invoice.number} je zpátky mezi nezaplacenými.`, done));
+      toast(withStoredNote(paymentMessage(invoice, false), done));
       return;
     }
     if (done.result !== 'rejected') fly('land', `Zaplaceno ${formatCzechDate(paidAt)}`);
     const tone = done.result === 'stored' ? 'happy' : 'watch';
-    toast(withStoredNote(`Faktura ${invoice.number} je zaplacená. Dobrá práce.`, done), tone);
+    toast(withStoredNote(paymentMessage(invoice, true), done), tone);
   };
 
   const markSent = (sent: boolean) => {
     const done = afterChange(() => {
-      setEditing((open) => (open === 'sent' ? null : open));
+      closeForm('sent');
       setInAir(false);
       return dispatch({ type: 'invoice/setSent', id: invoice.id, sentAt: sent ? todayIso() : null });
     });
@@ -185,7 +173,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   };
 
   const markReminded = (reminded: boolean) => {
-    setEditing((open) => (open === 'reminded' ? null : open));
+    closeForm('reminded');
     setRemindedUsed(true);
     const done = dispatch({ type: 'invoice/setReminded', id: invoice.id, remindedAt: reminded ? todayIso() : null });
     const message = reminded ? 'je označená jako připomenutá.' : 'už není označená jako připomenutá.';
@@ -202,13 +190,7 @@ export function InvoiceDetail({ id }: { id: string }) {
     if (done.result === 'rejected') heading.current?.focus();
   };
 
-  const formProps = (mark: InvoiceMark) => ({
-    mark,
-    open: editing === mark,
-    onOpen: () => setEditing(mark),
-    onClose: () => setEditing(null),
-    onSave: correctDate(mark),
-  });
+  const formProps = (mark: InvoiceMark) => ({ ...formState(mark), onSave: correctDate(mark) });
 
   const remove = () => {
     if (!window.confirm(`Smazat fakturu ${invoice.number}? Nejde to vrátit.`)) return;
@@ -249,17 +231,27 @@ export function InvoiceDetail({ id }: { id: string }) {
               <strong>{invoice.customer.name}</strong>
               <span>
                 Faktura {invoice.number}
-                {amountInSentence ? null : <>, {amount}</>}
+                {amountInSentence || cancelled ? null : <>, {amount}</>}
               </span>
+              {!cancelled && owedCents !== totalCents ? (
+                <span>
+                  z {sentenceAmount(totalCents)} po {lowering.length === 1 ? 'dobropisu' : 'dobropisech'}
+                </span>
+              ) : null}
             </p>
+            {cancelled ? (
+              <p className={`chip chip--${status} case__chip`}>{stateLabel(invoice, status, today)}</p>
+            ) : null}
           </header>
-          <div className="case__path">
-            <FlightPath invoice={invoice} today={today} />
-            <p className={`chip chip--${status}`}>
-              {invoice.paid ? <Eyes size={18} mood="happy" /> : null}
-              {next === 'send' ? 'čeká na odeslání' : dueLabel(invoice, today)}
-            </p>
-          </div>
+          {cancelled ? null : (
+            <div className="case__path">
+              <FlightPath invoice={invoice} status={status} today={today} />
+              <p className={`chip chip--${status}`}>
+                {invoice.paid ? <Eyes size={18} mood="happy" /> : null}
+                {next === 'send' ? 'čeká na odeslání' : stateLabel(invoice, status, today)}
+              </p>
+            </div>
+          )}
 
           <div className="case__main">
             <p className="case__next">{NEXT[next]}</p>
@@ -286,7 +278,7 @@ export function InvoiceDetail({ id }: { id: string }) {
                   Napsat připomínku
                 </a>
               ) : null}
-              {next === 'send' || invoice.paid ? null : (
+              {next === 'send' || invoice.paid || cancelled ? null : (
                 <button
                   key="paid"
                   type="button"
@@ -302,10 +294,12 @@ export function InvoiceDetail({ id }: { id: string }) {
 
           <div className="case__more">
             {next === 'send' ? null : pdf}
-            <a className="btn btn--light" href={toHash({ name: 'upravit', id: invoice.id })}>
-              <IconPencil size={18} />
-              Upravit
-            </a>
+            {lock === null ? (
+              <a className="btn btn--light" href={toHash({ name: 'upravit', id: invoice.id })}>
+                <IconPencil size={18} />
+                Upravit
+              </a>
+            ) : null}
             <button type="button" className="btn btn--light" onClick={() => duplicateOf(invoice)}>
               <IconCopy size={18} />
               Kopírovat
@@ -317,17 +311,28 @@ export function InvoiceDetail({ id }: { id: string }) {
                 Zaplaceno
               </button>
             ) : null}
-            <button type="button" className="btn btn--light btn--danger" onClick={remove}>
-              <IconTrash size={18} />
-              Smazat
-            </button>
-            {invoice.paid ? (
+            {lock === null ? (
+              <button type="button" className="btn btn--light btn--danger" onClick={remove}>
+                <IconTrash size={18} />
+                Smazat
+              </button>
+            ) : null}
+            {/* Money going back keeps the invoice paid. */}
+            {invoice.paid && !balance?.refundCents ? (
               <button key="unpay" type="button" className="btn btn--light case__unpay" onClick={togglePaid}>
                 <IconUndo size={18} />
                 Vrátit mezi nezaplacené
               </button>
             ) : null}
           </div>
+          {creditable ? (
+            <div className="case__credit">
+              <a className="btn btn--light" href={toHash({ name: 'dobropis', id: invoice.id })}>
+                Vystavit dobropis
+              </a>
+            </div>
+          ) : null}
+          {lock !== null ? <p className="case__tip">{lock}</p> : null}
           <p className="case__tip">PDF: v okně tisku vyber místo tiskárny „Uložit jako PDF“.</p>
           <IsdocDownload invoice={invoice} />
 
@@ -383,13 +388,32 @@ export function InvoiceDetail({ id }: { id: string }) {
               <p className="trail__what">
                 <span>Zaplaceno</span>
                 <span>
-                  {invoice.paid ? (invoice.paidAt ? formatCzechDate(invoice.paidAt) : 'bez data') : 'zatím ne'}
+                  {invoice.paid
+                    ? invoice.paidAt
+                      ? formatCzechDate(invoice.paidAt)
+                      : 'bez data'
+                    : cancelled
+                      ? 'není co platit'
+                      : 'zatím ne'}
                 </span>
               </p>
               <div className="trail__more">
                 {invoice.paid && <MarkDate {...formProps('paid')} date={invoice.paidAt} />}
               </div>
             </li>
+            {credits.map((credit) => (
+              <li key={credit.id} className="is-done">
+                <span className="trail__eye" aria-hidden="true" />
+                <p className="trail__what">
+                  <span>
+                    Dobropis <a href={toHash({ name: 'faktura', id: credit.id })}>{credit.number}</a>
+                  </span>
+                  <span>
+                    {formatCzechDate(credit.issueDate)}, {formatCzk(invoiceTotals(credit).totalCents)}
+                  </span>
+                </p>
+              </li>
+            ))}
           </ol>
 
           {reminder ? <ReminderCard reminder={reminder} incomplete={incomplete} /> : null}

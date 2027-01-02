@@ -6,7 +6,7 @@ import { isFileSaved } from '../../storage/linkedFileState';
 import { readBackupSnooze, saveBackupSnooze } from '../backupSnooze';
 import { browserStorage } from '../browserStorage';
 import { todayIso } from '../clock';
-import { czechPlural, INVOICES } from '../czechPlural';
+import { documentCount } from '../czechPlural';
 import { DRIVE_CONNECT } from '../driveText';
 import { useLinkedFile } from '../linkedFileContext';
 import { useStore } from '../StoreProvider';
@@ -67,7 +67,7 @@ export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
       <div className="banner__body">
         <p>
           {data.lastBackupAt === null
-            ? `Máš tu ${czechPlural(data.invoices.length, INVOICES)} a zatím žádnou zálohu. Kdyby se smazala data ` +
+            ? `Máš tu ${documentCount(data.invoices)} a zatím žádnou zálohu. Kdyby se smazala data ` +
               `prohlížeče, přijdeš o ně. ${toDrive ? 'Nech si faktury ukládat na Google Disk.' : 'Zálohu si ulož do souboru.'}`
             : `Poslední záloha je z ${formatCzechDate(data.lastBackupAt)}. ` +
               `${toDrive ? 'Nech si faktury ukládat na Google Disk' : 'Stáhni si novou'}, ať o nic nepřijdeš, ` +

@@ -3,7 +3,7 @@ import { emptyAppData, type AppData } from '../storage/appData';
 import type { DriveConnectionState } from '../storage/driveConnection';
 import type { LinkState } from '../storage/linkedFileState';
 import { formatCzk } from '../domain/money';
-import { fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
+import { fixtureCredit, fixtureInvoice, fixtureProfile } from '../test/invoiceFixture';
 import {
   changedOnSide,
   choiceLoss,
@@ -244,5 +244,23 @@ describe('connectText', () => {
     ],
   ])('for %s', (_case, args, text) => {
     expect(connectText(...args)).toBe(text);
+  });
+});
+
+describe('with a credit note', () => {
+  const held = withInvoices('001');
+  const credit = fixtureCredit(held.invoices[0]!);
+  const local = { ...held, invoices: [...held.invoices, credit] };
+
+  it('is counted and lost as a credit note', () => {
+    expect(invoicesSummary(local)).toBe('1 faktura a 1 dobropis, poslední 001 z 02. 09. 2026');
+    expect(choiceLoss('file', local, held)).toBe('Zmizí 1 dobropis: D2027-001.');
+    expect(choiceLoss('file', local, emptyAppData())).toBe('Zmizí 1 faktura a 1 dobropis: 001, D2027-001.');
+  });
+
+  it('is named where its content differs', () => {
+    const other = { ...local, invoices: [...held.invoices, { ...credit, note: 'jinak' }] };
+    expect(changedOnSide('browser', local, other)).toMatch(/^Dobropis D2027-001 je tu /);
+    expect(choiceLoss('browser', local, other)).toBe('Přepíše se dobropis D2027-001 z Google Disku.');
   });
 });
