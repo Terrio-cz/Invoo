@@ -1,13 +1,9 @@
-import { compactIco, isValidIco } from '../czech/ico';
-import { customerKey } from './customerKey';
-import { importedIco } from './importedIds';
 import type { Invoice, Party } from './invoice';
 import { invoiceSlug } from './invoiceNumber';
 import { compareInvoiceAge, compareInvoiceNumbers } from './invoiceSort';
 import { LIMITS } from './limits';
 import { mergeParties } from './partyMerge';
 import type { InvoiceRecords } from './records';
-import { withoutFillers } from './withoutFillers';
 
 /** An invoice of another program, before it is stored: storing gives it its id. Credit notes are not imported. */
 export type ImportedInvoice = Omit<Invoice, 'id' | 'savedAt' | 'creditOf'>;
@@ -17,37 +13,19 @@ export interface MergedCustomers {
   added: number;
   /** New customers there was no room for. */
   leftOut: number;
-  /** Invoices of the added customers whose IČO was a filler, so the saved customer has none. */
-  blanked: ImportedInvoice[];
 }
-
-// An IČO that only lost its leading zeros is not a filler.
-const hasInvalidIco = ({ ico }: Party) =>
-  compactIco(ico) !== '' && !isValidIco(compactIco(ico)) && importedIco(ico).remark !== 'zerosAdded';
 
 /**
  * The saved customers with those of the imported invoices, each as its newest invoice names it, merged as
- * `mergeParties` does. The customers of the `stored` invoices only help to tell a filler IČO.
+ * `mergeParties` does.
  */
-export function mergeCustomers(
-  saved: Party[],
-  invoices: readonly ImportedInvoice[],
-  stored: readonly Invoice[] = [],
-): MergedCustomers {
+export function mergeCustomers(saved: Party[], invoices: readonly ImportedInvoice[]): MergedCustomers {
   const newestFirst = [...invoices].sort((a, b) => compareInvoiceAge(b, a));
-  const parties = withoutFillers(
-    newestFirst.map(({ customer }) => customer),
+  const merged = mergeParties(
     saved,
-    hasInvalidIco,
-    stored.map(({ customer }) => customer),
+    newestFirst.map(({ customer }) => customer),
   );
-  const merged = mergeParties(saved, parties);
-  const added = new Set(merged.added.map(customerKey));
-  const blanked = newestFirst.filter(({ customer }, index) => {
-    const party = parties[index];
-    return party !== undefined && party !== customer && added.has(customerKey(party));
-  });
-  return { customers: merged.customers, added: merged.added.length, leftOut: merged.leftOut.length, blanked };
+  return { customers: merged.customers, added: merged.added.length, leftOut: merged.leftOut.length };
 }
 
 /** The Czech reason these invoices do not fit next to the stored ones, else null. */
@@ -96,6 +74,6 @@ export function importInvoices<T extends InvoiceRecords>(
   return {
     ...data,
     invoices: [...data.invoices, ...added].sort((a, b) => compareInvoiceNumbers(b.number, a.number)),
-    customers: mergeCustomers(data.customers, invoices, data.invoices).customers,
+    customers: mergeCustomers(data.customers, invoices).customers,
   };
 }

@@ -1,3 +1,4 @@
+import { isValidIco } from '../czech/ico';
 import { customerKey } from './customerKey';
 import { isImportedRounding } from './importedItems';
 import { isCreditNote, type CatalogItem, type Invoice, type InvoiceItem, type Party } from './invoice';
@@ -18,7 +19,10 @@ export interface InvoiceRecords {
   items: CatalogItem[];
 }
 
-/** Customers are the same when their IČO matches, or their name when neither has an IČO. */
+/**
+ * Customers are the same when their IČO matches and passes its check, or their name when neither has such an IČO: one
+ * that fails the check says nothing about who the customer is.
+ */
 export function sameParty(a: Party, b: Party): boolean {
   return customerKey(a) === customerKey(b);
 }
@@ -47,7 +51,10 @@ export function saveProblem(data: InvoiceRecords, invoice: Invoice, create = fal
 // Saved lists keep the most recently used entries: the oldest drop out at the limit, so stored data always loads.
 function upsertCustomer(customers: Party[], customer: Party): Party[] {
   if (!customer.name.trim()) return customers;
-  const rest = customers.filter((c) => !sameParty(c, customer));
+  // An IČO corrected or filled in on the invoice must not leave the customer behind under the wrong or missing one.
+  const corrects = (saved: Party) =>
+    isValidIco(customer.ico) && !isValidIco(saved.ico) && nameKey(saved.name) === nameKey(customer.name);
+  const rest = customers.filter((c) => !sameParty(c, customer) && !corrects(c));
   return [{ ...customer }, ...rest].slice(0, LIMITS.customers);
 }
 
@@ -168,8 +175,15 @@ export function correctMarkDate<T extends InvoiceRecords>(
   return { ...data, invoices: data.invoices.map((i) => (i === invoice ? { ...i, [field]: date } : i)) };
 }
 
+/**
+ * Removes the customer as it is written. Data saved by an older version may hold several customers that are one now
+ * (one name, IČO that fail the check), and the bin is for the clicked one. A customer not found as written is removed
+ * as the customer it is.
+ */
 export function deleteCustomer<T extends InvoiceRecords>(data: T, customer: Party): T {
-  return { ...data, customers: data.customers.filter((c) => !sameParty(c, customer)) };
+  const written = (c: Party) => c.ico === customer.ico && c.name === customer.name;
+  const gone = data.customers.some(written) ? written : (c: Party) => sameParty(c, customer);
+  return { ...data, customers: data.customers.filter((c) => !gone(c)) };
 }
 
 export function deleteCatalogItem<T extends InvoiceRecords>(data: T, description: string): T {

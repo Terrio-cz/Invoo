@@ -4,7 +4,9 @@ import { CUSTOMER_LIMITS, recogniseCustomerColumns } from './customerColumns';
 import { planCustomerImport } from './customerImport';
 import { readCustomers } from './customerRows';
 import { emptyParty, type Party } from './invoice';
-import { mergeParties } from './partyMerge';
+import { storeMerged } from './partyMerge';
+import { saveInvoice } from './records';
+import { fixtureInvoice } from '../test/invoiceFixture';
 
 const party = (overrides: Partial<Party>): Party => ({ ...emptyParty(), ...overrides });
 
@@ -12,12 +14,13 @@ const party = (overrides: Partial<Party>): Party => ({ ...emptyParty(), ...overr
 const plan = (csv: string, saved: Party[] = []) => {
   const table = recogniseCustomerColumns(parseCsv(csv, CUSTOMER_LIMITS));
   const result = planCustomerImport(readCustomers(table), saved);
-  return { ...result, customers: mergeParties(saved, [...result.added, ...result.completed]).customers };
+  return { ...result, customers: storeMerged(saved, [...result.added, ...result.completed]) };
 };
 
-const SHARED_ICO = 'Stejné neplatné IČO má víc odběratelů. Zůstane prázdné, doplň ho.';
-const INVALID_ICO = 'IČO neprošlo kontrolou. Necháme ho, jak je, zkontroluj ho.';
-const INVALID_DIC = 'České DIČ má tvar CZ a 8 až 10 číslic. Necháme ho, jak je, zkontroluj ho.';
+const INVALID_ICO = 'IČO neprošlo kontrolou, necháme ho, jak je. Oprav ho, až budeš odběrateli vystavovat fakturu.';
+const INVALID_DIC =
+  'České DIČ má tvar CZ a 8 až 10 číslic, tohle necháme, jak je. Oprav ho, až budeš odběrateli vystavovat fakturu.';
+const REPEATED = 'V souboru jsou víckrát. Bereme řádek s platným IČO, jinak ten první.';
 const SAME_NAME = 'Odběratele se stejným názvem, ale jiným nebo chybějícím IČO budeš mít v seznamu víckrát.';
 
 describe('planCustomerImport', () => {
@@ -63,35 +66,67 @@ describe('planCustomerImport', () => {
     expect(warnings).toEqual([{ text: INVALID_DIC, names: ['Alfa'] }]);
   });
 
-  it('blanks an invalid IČO two customers of the file share', () => {
+  it('keeps two customers of the file apart that share an invalid IČO, each with it as written', () => {
     const { customers, warnings } = plan('Název;IČO\nAlfa;12345678\nBeta;123 456 78\n');
-    expect(customers).toEqual([party({ name: 'Alfa' }), party({ name: 'Beta' })]);
-    expect(warnings).toEqual([{ text: SHARED_ICO, names: ['Alfa', 'Beta'] }]);
-  });
-
-  it('blanks a DIČ made of the shared IČO but no other', () => {
-    const { customers, warnings } = plan(
-      'Název;IČO;DIČ\nAlfa;12345678;12345678\nBeta;12345678;CZ12345678\nGama;12345678;CZ90000005\n',
-    );
-    expect(customers).toEqual([
-      party({ name: 'Alfa' }),
-      party({ name: 'Beta' }),
-      party({ name: 'Gama', dic: 'CZ90000005' }),
-    ]);
-    expect(warnings).toEqual([{ text: SHARED_ICO, names: ['Alfa', 'Beta', 'Gama'] }]);
+    expect(customers).toEqual([party({ name: 'Alfa', ico: '12345678' }), party({ name: 'Beta', ico: '12345678' })]);
+    expect(warnings).toEqual([{ text: INVALID_ICO, names: ['Alfa', 'Beta'] }]);
   });
 
   it('does not take a customer for the saved one with the same invalid IČO', () => {
     const alfa = party({ name: 'Alfa', ico: '12345678' });
     const { customers, warnings } = plan('Název;Město;IČO\nBeta;Brno;12345678\n', [alfa]);
-    expect(customers).toEqual([alfa, party({ name: 'Beta', city: 'Brno' })]);
-    expect(warnings).toEqual([{ text: SHARED_ICO, names: ['Beta'] }]);
+    expect(customers).toEqual([alfa, party({ name: 'Beta', city: 'Brno', ico: '12345678' })]);
+    expect(warnings).toEqual([{ text: INVALID_ICO, names: ['Beta'] }]);
   });
 
-  it('still knows the saved customer when the file gives their invalid IČO to somebody else too', () => {
+  it('knows a customer saved with an invalid IČO by its name, whatever invalid IČO the file gives it', () => {
     const alfa = party({ name: 'Alfa', ico: '12345678' });
-    const { customers } = plan('Název;IČO\nAlfa;12345678\nBeta;12345678\n', [alfa]);
-    expect(customers).toEqual([alfa, party({ name: 'Beta' })]);
+    const { customers, added, warnings } = plan('Název;IČO\nAlfa;87654321\n', [alfa]);
+    expect(customers).toEqual([alfa]);
+    expect([added, warnings]).toEqual([[], []]);
+  });
+
+  it('takes a row with an invalid IČO for the saved customer of its name with a valid one', () => {
+    const alfa = party({ name: 'Alfa', ico: '90000005' });
+    const { customers, added, allSaved, warnings } = plan('Název;IČO\nAlfa;12345678\n', [alfa]);
+    expect(customers).toEqual([alfa]);
+    expect([added, allSaved, warnings]).toEqual([[], true, []]);
+  });
+
+  it('names the saved customer that takes over an invalid DIČ from a row with an invalid IČO', () => {
+    const alfa = party({ name: 'Alfa', ico: '90000005' });
+    const { customers, warnings } = plan('Název;IČO;DIČ\nAlfa;12345678;CZ12\nAlfa;;CZ34\n', [alfa]);
+    expect(customers).toEqual([{ ...alfa, dic: 'CZ12' }, party({ name: 'Alfa', dic: 'CZ34' })]);
+    expect(warnings).toEqual([
+      { text: INVALID_DIC, names: ['Alfa', 'Alfa'] },
+      { text: SAME_NAME, names: ['Alfa'] },
+    ]);
+  });
+
+  it.each([
+    ['above', 'Alfa;12345678\nAlfa;90000005\n'],
+    ['below', 'Alfa;90000005\nAlfa;12345678\n'],
+  ])('adds one customer with the valid IČO when the row with an invalid one is %s it', (_, rows) => {
+    const { customers, warnings, notes } = plan(`Název;IČO\n${rows}`);
+    expect(customers).toEqual([party({ name: 'Alfa', ico: '90000005' })]);
+    expect([warnings, notes]).toEqual([[], [{ text: REPEATED, names: ['Alfa'] }]]);
+  });
+
+  it('takes two rows of one name with different invalid IČO for one customer', () => {
+    const { customers, warnings, notes } = plan('Název;IČO\nAlfa;12345678\nAlfa;87654321\n');
+    expect(customers).toEqual([party({ name: 'Alfa', ico: '12345678' })]);
+    expect(warnings).toEqual([{ text: INVALID_ICO, names: ['Alfa'] }]);
+    expect(notes).toEqual([{ text: REPEATED, names: ['Alfa'] }]);
+  });
+
+  it('adds nobody from the same file once an invalid IČO was corrected on an invoice', () => {
+    const csv = 'Název;IČO\nAlfa;12345678\n';
+    const corrected = { ...fixtureInvoice().customer, name: 'Alfa', ico: '90000005' };
+    const data = { invoices: [], customers: plan(csv).customers, items: [] };
+    const { customers } = saveInvoice(data, fixtureInvoice({ customer: corrected }), '2026-09-02T10:00:00Z', true);
+    const again = plan(csv, customers);
+    expect(again.customers).toEqual([corrected]);
+    expect(again.added).toEqual([]);
   });
 
   it('warns about a name that will be in the list twice', () => {
@@ -121,7 +156,7 @@ describe('planCustomerImport', () => {
     ]);
     expect(notes).toEqual([
       { text: 'Excel smazal nuly na začátku IČO, doplnili jsme je.', names: ['Beta'] },
-      { text: 'V souboru jsou víckrát, bereme první řádek.', names: ['Beta znovu'] },
+      { text: REPEATED, names: ['Beta znovu'] },
     ]);
   });
 });

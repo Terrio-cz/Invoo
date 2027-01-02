@@ -194,6 +194,57 @@ describe('a customer whose IČO was typed with spaces', () => {
   });
 });
 
+describe('a customer whose IČO fails its check', () => {
+  const imported = (name: string, ico: string) => ({
+    ...invoice('x', name, ico).customer,
+    street: '',
+    city: '',
+    zip: '',
+  });
+  const listed = (data: { customers: { name: string; ico: string }[] }) =>
+    data.customers.map(({ name, ico }) => [name, ico]);
+
+  it.each([
+    ['an IČO that fails its check', '12345678'],
+    ['no IČO', ''],
+  ])('is replaced when an invoice of that name brings a valid IČO for one saved with %s', (_, ico) => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', ico), imported('Beta', '12345678')] };
+    expect(listed(saveInvoice(data, invoice('2026-09-001', 'ALFA', '90000005'), 'a'))).toEqual([
+      ['ALFA', '90000005'],
+      ['Beta', '12345678'],
+    ]);
+  });
+
+  it('does not replace the saved customer of that name with a valid IČO', () => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', '90000005')] };
+    expect(listed(saveInvoice(data, invoice('2026-09-001', 'Alfa', '12345678'), 'a'))).toEqual([
+      ['Alfa', '12345678'],
+      ['Alfa', '90000005'],
+    ]);
+  });
+
+  it('leaves the saved customer of that name with another valid IČO when an invoice brings a valid one', () => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', '90000013'), imported('Alfa', '')] };
+    expect(listed(saveInvoice(data, invoice('2026-09-001', 'Alfa', '90000005'), 'a'))).toEqual([
+      ['Alfa', '90000005'],
+      ['Alfa', '90000013'],
+    ]);
+  });
+
+  it('does not replace another company saved with the same IČO', () => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', '12345678'), imported('Beta', '12345678')] };
+    expect(listed(saveInvoice(data, invoice('2026-09-001', 'Beta', '12345678'), 'a'))).toEqual([
+      ['Beta', '12345678'],
+      ['Alfa', '12345678'],
+    ]);
+  });
+
+  it('is deleted alone when older data holds a second one of its name', () => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', '12345678'), imported('Alfa', '87654321')] };
+    expect(listed(deleteCustomer(data, { ...data.customers[1]! }))).toEqual([['Alfa', '12345678']]);
+  });
+});
+
 describe('setPaid', () => {
   it('marks paid with a date and unpaid with null', () => {
     let data = saveInvoice(emptyAppData(), invoice('2026-09-001'), 'a');

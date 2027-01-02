@@ -7,6 +7,7 @@ import { readFakturoidExport } from './fakturoidExport';
 import { planFakturoidImport } from './fakturoidImport';
 import { importInvoices } from './importedRecords';
 import { createBlankInvoice } from './newInvoice';
+import { saveInvoice } from './records';
 import { vatTurnover } from './vatTurnover';
 
 const TODAY = '2026-12-15';
@@ -295,11 +296,7 @@ describe('an imported file', () => {
   });
 });
 
-describe('a filler IČO under several customers', () => {
-  const FILLER_WARNING = {
-    text: 'Stejné neplatné IČO má víc odběratelů. Na fakturách zůstane, u uložených odběratelů ho doplň.',
-    numbers: ['2026-09-002', '2026-09-001'],
-  };
+describe('a customer IČO that fails its check', () => {
   const row = (number: string, name: string, ico = '12345678'): FakturoidCells => ({
     Number: number,
     'Client name': name,
@@ -312,41 +309,63 @@ describe('a filler IČO under several customers', () => {
     return { planned, stored: importInvoices(data, planned.invoices, NOW) };
   };
   const filled = (data: AppData) => data.customers.map(({ name, ico }) => [name, ico]);
+  const party = (name: string, ico: string) => ({ ...fixtureInvoice().customer, name, ico, dic: '' });
 
-  it('saves the companies apart without the IČO, keeps it on their invoices and says so', () => {
+  it('saves two companies that share it apart, each with the IČO as written', () => {
     const { planned, stored } = run(both);
     expect(planned.newCustomers).toBe(2);
     expect(filled(stored)).toEqual([
-      ['Beta', ''],
-      ['Alfa', ''],
+      ['Beta', '12345678'],
+      ['Alfa', '12345678'],
     ]);
-    expect(stored.invoices.map(({ customer }) => customer.ico)).toEqual(['12345678', '12345678']);
-    expect(planned.warnings).toContainEqual(FILLER_WARNING);
-  });
-
-  it('drops a DIČ made of the filler from the saved customer only', () => {
-    const { stored } = run(both.map((cells) => ({ ...cells, 'Client vat no': 'CZ12345678' })));
-    expect(stored.customers.map(({ dic }) => dic)).toEqual(['', '']);
-    expect(stored.invoices.map(({ customer }) => customer.dic)).toEqual(['CZ12345678', 'CZ12345678']);
   });
 
   it.each([
-    ['the same file again', both],
-    ['a later file of one of the companies', [row('2026-09-003', 'Alfa')]],
-  ])('adds no customer and warns about none for %s', (_, rows) => {
-    const { planned, stored } = run(rows, run(both).stored);
+    ['the same file again', both, run(both).stored],
+    ['a later file of one of the companies', [row('2026-09-003', 'Alfa')], run(both).stored],
+    [
+      'an invoice of a company a customer list brought',
+      [row('2026-09-003', 'Alfa')],
+      { ...emptyAppData(), customers: [party('Beta', '12345678'), party('Alfa', '12345678')] },
+    ],
+  ])('adds no customer for %s', (_, rows, data) => {
+    const { planned, stored } = run(rows, data);
     expect(planned.newCustomers).toBe(0);
-    expect(planned.warnings.map(({ text }) => text)).not.toContain(FILLER_WARNING.text);
-    expect(stored.customers).toHaveLength(2);
+    expect(filled(stored)).toEqual([
+      ['Beta', '12345678'],
+      ['Alfa', '12345678'],
+    ]);
   });
 
-  it('leaves the IČO to the saved customer it belongs to', () => {
-    const alfa = { ...fixtureInvoice().customer, name: 'Alfa', ico: '12345678', dic: '' };
-    const { planned, stored } = run(both, { ...emptyAppData(), customers: [alfa] });
-    expect(planned.newCustomers).toBe(1);
+  it('takes the invoice with it for the company of that name with a valid IČO in the same file', () => {
+    const { planned, stored } = run([
+      row('2026-09-001', 'Alfa', '90000005'),
+      row('2026-09-002', 'Alfa'),
+      row('2026-09-003', 'Beta'),
+    ]);
+    expect(planned.newCustomers).toBe(2);
     expect(filled(stored)).toEqual([
-      ['Alfa', '12345678'],
-      ['Beta', ''],
+      ['Beta', '12345678'],
+      ['Alfa', '90000005'],
+    ]);
+  });
+
+  it('adds nobody and knows the invoice again once the IČO was corrected on it', () => {
+    const first = run([row('2026-09-001', 'Alfa')]).stored;
+    const invoice = first.invoices[0]!;
+    const corrected = saveInvoice(first, { ...invoice, customer: { ...invoice.customer, ico: '90000005' } }, NOW);
+    const { planned, stored } = run([row('2026-09-001', 'Alfa')], corrected);
+    expect(planned.skipped).toEqual([
+      { text: 'Faktury, které už v Invoo máš (zůstanou beze změny)', numbers: ['2026-09-001'] },
+    ]);
+    expect(planned.warnings).toEqual([]);
+    expect(filled(stored)).toEqual([['Alfa', '90000005']]);
+  });
+
+  it('does not take an invoice for the stored one of another company with the same IČO', () => {
+    const { planned } = run([row('2026-09-001', 'Beta')], run([row('2026-09-001', 'Alfa')]).stored);
+    expect(planned.skipped).toEqual([
+      { text: 'Čísla, pod kterými už máš v Invoo jinou fakturu', numbers: ['2026-09-001'] },
     ]);
   });
 

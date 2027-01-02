@@ -79,6 +79,14 @@ describe('paymentStats', () => {
     expect(stats.customers).toHaveLength(count);
   });
 
+  it('keeps two companies apart that share an IČO failing its check', () => {
+    const stats = paymentStats([
+      paid('Alfa', '2026-09-01', '2026-09-15', '2026-09-11', '12345678'),
+      paid('Beta', '2026-09-01', '2026-09-15', '2026-09-21', '12345678'),
+    ]);
+    expect(stats.customers.map(({ name }) => name)).toEqual(['Alfa', 'Beta']);
+  });
+
   const mixed = [
     paid('Chalupa', '2026-09-01', '2026-09-10', '2026-09-30'),
     paid('Chalupa', '2026-09-01', '2026-09-30', '2026-09-13'),

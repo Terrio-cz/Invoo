@@ -206,6 +206,36 @@ describe('appReducer', () => {
     expect(after.customers).toEqual([party('Uložený', 'Brno'), party('Nový')]);
   });
 
+  describe('with two customers older data holds under one name, each with an IČO that fails its check', () => {
+    const party = (ico: string, city = ''): Party => ({ ...emptyParty(), name: 'Alfa', ico, city });
+    const data = { ...emptyAppData(), customers: [party('12345678'), party('87654321')] };
+
+    it('loads both', () => {
+      expect(parseAppData(JSON.stringify(data)).customers).toEqual(data.customers);
+    });
+
+    it('deletes only the clicked one', () => {
+      const after = appReducer(data, { type: 'customer/delete', customer: party('12345678') });
+      expect(after.customers).toEqual([party('87654321')]);
+    });
+
+    it('does not fill in the other one with what a preview completed for the one deleted since', () => {
+      const left = { ...data, customers: [party('87654321')] };
+      const after = appReducer(left, { type: 'customers/import', added: [], completed: [party('12345678', 'Brno')] });
+      expect(after.customers).toEqual([party('87654321')]);
+    });
+  });
+
+  it('adds every customer a preview counted, without taking one for its namesake again', () => {
+    const party = (ico: string): Party => ({ ...emptyParty(), name: 'Beta', ico });
+    const after = appReducer(emptyAppData(), {
+      type: 'customers/import',
+      added: [party('12345678'), party('90000013')],
+      completed: [],
+    });
+    expect(after.customers).toEqual([party('12345678'), party('90000013')]);
+  });
+
   it('records the backup date and replaces everything on restore or reload', () => {
     const data = appReducer(saved(), { type: 'backup/exported', at: '2026-09-30' });
     expect(data.lastBackupAt).toBe('2026-09-30');

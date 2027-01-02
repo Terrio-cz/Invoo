@@ -1,12 +1,11 @@
 import { settleCredits } from '../domain/creditBalance';
 import { deleteLock, editLock, paidDateLock, paidLock, reminderLock } from '../domain/creditLock';
 import { issueCreditNote, type CreditRequest } from '../domain/creditNote';
-import { customerKey } from '../domain/customerKey';
 import { importInvoices, type ImportedInvoice } from '../domain/importedRecords';
 import type { Invoice, Party } from '../domain/invoice';
 import type { InvoiceMark } from '../domain/invoiceMark';
 import { pruneLogos, saveSupplierLogo } from '../domain/logos';
-import { mergeParties } from '../domain/partyMerge';
+import { storeMerged } from '../domain/partyMerge';
 import {
   correctMarkDate,
   deleteCatalogItem,
@@ -111,9 +110,11 @@ function change(data: AppData, action: AppAction): AppData {
     case 'data/reload':
       return action.data;
     case 'customers/import': {
-      const saved = new Set(data.customers.map(customerKey));
-      const completed = action.completed.filter((customer) => saved.has(customerKey(customer)));
-      return { ...data, customers: mergeParties(data.customers, [...action.added, ...completed]).customers };
+      // As written, not by the customer's key: older data may hold two customers that one key stands for.
+      const written = ({ ico, name }: Party) => JSON.stringify([ico, name]);
+      const saved = new Set(data.customers.map(written));
+      const completed = action.completed.filter((customer) => saved.has(written(customer)));
+      return { ...data, customers: storeMerged(data.customers, [...action.added, ...completed]) };
     }
   }
 }

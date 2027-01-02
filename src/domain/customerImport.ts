@@ -3,7 +3,6 @@ import type { ReadCustomers, RowRemark, RowSkip } from './customerRows';
 import { cutText } from './importedText';
 import type { Party } from './invoice';
 import { mergeParties } from './partyMerge';
-import { withoutFillers } from './withoutFillers';
 
 /** A Czech sentence or heading and the customers or rows it is about. */
 export interface CustomerNote {
@@ -25,19 +24,18 @@ export interface CustomerImportPlan {
   notes: CustomerNote[];
 }
 
-type Remark = RowRemark | 'icoShared';
-
-const REMARKS: Record<Remark, string> = {
-  icoInvalid: 'IČO neprošlo kontrolou. Necháme ho, jak je, zkontroluj ho.',
-  icoUnreadable: 'IČO v souboru zkrátil Excel a nejde přečíst. Zůstane prázdné, doplň ho.',
-  icoShared: 'Stejné neplatné IČO má víc odběratelů. Zůstane prázdné, doplň ho.',
-  dicInvalid: 'České DIČ má tvar CZ a 8 až 10 číslic. Necháme ho, jak je, zkontroluj ho.',
+// The saved customers can only be changed by saving an invoice, so that is where the advice sends the user.
+const REMARKS: Record<RowRemark, string> = {
+  icoInvalid: 'IČO neprošlo kontrolou, necháme ho, jak je. Oprav ho, až budeš odběrateli vystavovat fakturu.',
+  icoUnreadable: 'IČO v souboru zkrátil Excel a nejde přečíst. Doplň ho, až budeš odběrateli vystavovat fakturu.',
+  dicInvalid:
+    'České DIČ má tvar CZ a 8 až 10 číslic, tohle necháme, jak je. Oprav ho, až budeš odběrateli vystavovat fakturu.',
   zerosAdded: 'Excel smazal nuly na začátku IČO, doplnili jsme je.',
 };
 
 const SAME_NAME = 'Odběratele se stejným názvem, ale jiným nebo chybějícím IČO budeš mít v seznamu víckrát.';
 const OVER_LIMIT = 'Invoo pojme nejvýš 5 000 odběratelů. Tihle se už nevejdou.';
-const REPEATED = 'V souboru jsou víckrát, bereme první řádek.';
+const REPEATED = 'V souboru jsou víckrát. Bereme řádek s platným IČO, jinak ten první.';
 
 const SKIPPED: Record<RowSkip, string> = {
   aboveHeading: 'Řádky nad nadpisem',
@@ -57,28 +55,6 @@ function filled(notes: readonly (readonly [text: string, names: readonly string[
   return notes.filter(([, names]) => names.length > 0).map(([text, names]) => ({ text, names: names.map(shown) }));
 }
 
-interface Incoming {
-  party: Party;
-  remarks: Remark[];
-}
-
-/** The customers with a filler IČO blanked, their remarks saying so. */
-function withoutSharedIcos(customers: readonly Incoming[], saved: readonly Party[]): Incoming[] {
-  const parties = withoutFillers(
-    customers.map(({ party }) => party),
-    saved,
-    (_, index) => customers[index]?.remarks.includes('icoInvalid') ?? false,
-  );
-  return customers.map((customer, index) => {
-    const party = parties[index];
-    if (!party || party === customer.party) return customer;
-    const remarks = customer.remarks
-      .map((remark) => (remark === 'icoInvalid' ? 'icoShared' : remark))
-      .filter((remark) => remark !== 'dicInvalid' || party.dic !== '');
-    return { party, remarks };
-  });
-}
-
 /** The added customers whose name another customer has too, each name once. */
 function sameNames(customers: readonly Party[], added: readonly Party[]): string[] {
   const counts = new Map<string, number>();
@@ -92,10 +68,9 @@ function sameNames(customers: readonly Party[], added: readonly Party[]): string
 }
 
 export function planCustomerImport(read: ReadCustomers, saved: readonly Party[]): CustomerImportPlan {
-  const incoming = withoutSharedIcos(read.customers, saved);
   const merged = mergeParties(
     saved,
-    incoming.map(({ party }) => party),
+    read.customers.map(({ party }) => party),
   );
 
   const added = new Set(merged.added.map(customerKey));
@@ -105,12 +80,11 @@ export function planCustomerImport(read: ReadCustomers, saved: readonly Party[])
       return after && after.dic !== before.dic ? [customerKey(after)] : [];
     }),
   );
-  const seen = new Set<string>();
-  const remarked = new Map<Remark, string[]>();
-  for (const { party, remarks } of incoming) {
-    const key = customerKey(party);
-    if (seen.has(key)) continue;
-    seen.add(key);
+  const repeated = new Set(merged.repeated);
+  const remarked = new Map<RowRemark, string[]>();
+  read.customers.forEach(({ party, remarks }, index) => {
+    const key = merged.keys[index] ?? '';
+    if (repeated.has(party)) return;
     // A saved customer keeps its IČO, so only a DIČ taken over is worth checking there.
     for (const remark of remarks) {
       if (!added.has(key) && !(remark === 'dicInvalid' && dicFilled.has(key))) continue;
@@ -118,10 +92,10 @@ export function planCustomerImport(read: ReadCustomers, saved: readonly Party[])
       names.push(party.name);
       remarked.set(remark, names);
     }
-  }
+  });
 
   const namesOf = (parties: readonly Party[]) => parties.map(({ name }) => name);
-  const remarkNote = (remark: Remark) => [REMARKS[remark], remarked.get(remark) ?? []] as const;
+  const remarkNote = (remark: RowRemark) => [REMARKS[remark], remarked.get(remark) ?? []] as const;
   const skipNote = (reason: RowSkip) =>
     [SKIPPED[reason], read.skipped.filter((row) => row.reason === reason).map(({ label }) => label)] as const;
 
@@ -136,7 +110,6 @@ export function planCustomerImport(read: ReadCustomers, saved: readonly Party[])
     warnings: filled([
       remarkNote('icoInvalid'),
       remarkNote('icoUnreadable'),
-      remarkNote('icoShared'),
       remarkNote('dicInvalid'),
       [SAME_NAME, sameNames(merged.customers, merged.added)],
       [OVER_LIMIT, namesOf(merged.leftOut)],
