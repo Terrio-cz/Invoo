@@ -200,12 +200,13 @@ describe('DriveOffer', () => {
   it('leaves the word to the backup reminder once that one is due, so the two never stand together', () => {
     const data = withInvoices('001', '002', '003');
     expect(show(offer, { data })).toBe('');
-    expect(buttons(show(<BackupReminder hidden={false} onClose={() => {}} />, { data }))[0]).toBe(
+    expect(buttons(show(<BackupReminder snoozedOn={null} onSnooze={() => {}} onClose={() => {}} />, { data }))[0]).toBe(
       'Zálohovat na Google Disk',
     );
     // Put off for a week, the reminder is silent, and the offer does not take its place.
-    storage.setItem('invoo.backupReminder.v1', new Date().toISOString().slice(0, 10));
-    expect(show(<BackupReminder hidden={false} onClose={() => {}} />, { data })).toBe('');
+    const day = new Date().toISOString().slice(0, 10);
+    storage.setItem('invoo.backupReminder.v1', day);
+    expect(show(<BackupReminder snoozedOn={day} onSnooze={() => {}} onClose={() => {}} />, { data })).toBe('');
     expect(show(offer, { data })).toBe('');
   });
 
@@ -290,7 +291,7 @@ describe('DriveReturning', () => {
 
 describe('BackupReminder with an older backup', () => {
   const data = { ...withInvoices('001', '002', '003'), lastBackupAt: '2026-01-02' };
-  const reminder = <BackupReminder hidden={false} onClose={() => {}} />;
+  const reminder = <BackupReminder snoozedOn={null} onSnooze={() => {}} onClose={() => {}} />;
 
   it('speaks of Google Drive where the main button leads there', () => {
     const html = show(reminder, { data });

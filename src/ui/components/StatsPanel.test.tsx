@@ -1,14 +1,16 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../../domain/invoice';
 import { fixtureCredit, fixtureInvoice } from '../../test/invoiceFixture';
 import { StatsPanel } from './StatsPanel';
 
-vi.mock('../StoreProvider', () => ({ useStore: () => ({ data: { supplier: null, invoices: [] } }) }));
-
 const render = (today: string) =>
   renderToStaticMarkup(
-    <StatsPanel invoices={[fixtureInvoice({ issueDate: '2026-12-02', dueDate: '2026-12-16' })]} today={today} />,
+    <StatsPanel
+      invoices={[fixtureInvoice({ issueDate: '2026-12-02', dueDate: '2026-12-16' })]}
+      profile={null}
+      today={today}
+    />,
   ).replaceAll('\u00a0', ' ');
 
 describe('StatsPanel', () => {
@@ -33,6 +35,7 @@ describe('StatsPanel legend', () => {
     const markup = renderToStaticMarkup(
       <StatsPanel
         invoices={[invoice, ...credits.map((credit) => fixtureCredit(invoice, credit))]}
+        profile={null}
         today="2026-10-30"
       />,
     );

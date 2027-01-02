@@ -1,0 +1,52 @@
+import { savedProfile } from '../../domain/supplierProfile';
+import { AccountantExport } from '../components/AccountantExport';
+import { IconArrowLeft } from '../components/Icons';
+import { IncomeSummary } from '../components/IncomeSummary';
+import { StatsPanel } from '../components/StatsPanel';
+import { VatSummary } from '../components/VatSummary';
+import { toHash } from '../router';
+import { useStore } from '../StoreProvider';
+import { useDocumentTitle } from '../useDocumentTitle';
+import { useToday } from '../useToday';
+import { useTone } from '../useTone';
+import './reports.css';
+
+/** The summaries, taxes and exports of the stored invoices. */
+export function Reports() {
+  const { data } = useStore();
+  const { today } = useToday();
+  useDocumentTitle('Přehledy a daně');
+  useTone('calm');
+  const { invoices } = data;
+  const profile = savedProfile(data);
+  const saved = data.supplier !== null;
+
+  // Each card stays a direct child of .page (a printed summary hides what stands beside it), one import and one line
+  // each, in page order.
+  return (
+    <div className="page reports-page">
+      <div className="container reports-page__head">
+        <a className="back" href={toHash({ name: 'faktury' })}>
+          <IconArrowLeft size={20} />
+          Všechny faktury
+        </a>
+        <h1>Přehledy a daně</h1>
+      </div>
+      {invoices.length === 0 ? (
+        <section className="card">
+          <p>Zatím tu není co počítat. Přehledy se ukážou po první faktuře.</p>
+          <a className="btn btn--primary" href={toHash({ name: 'nova' })}>
+            Vystavit první fakturu
+          </a>
+        </section>
+      ) : (
+        <>
+          <StatsPanel invoices={invoices} profile={profile} today={today} />
+          <VatSummary invoices={invoices} profile={profile} profileSaved={saved} />
+          <IncomeSummary invoices={invoices} profile={profile} profileSaved={saved} today={today} />
+          <AccountantExport invoices={invoices} vatPayer={profile?.vatPayer ?? false} today={today} />
+        </>
+      )}
+    </div>
+  );
+}

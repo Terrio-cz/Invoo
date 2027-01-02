@@ -7,12 +7,17 @@ describe('parseHash', () => {
       { name: 'dobropis', id: 'd2027-001' },
       { name: 'uvod' },
       { name: 'faktury' },
+      { name: 'prehledy' },
       { name: 'nova' },
       { name: 'nastaveni' },
       { name: 'upravit', id: '2026-09-001' },
       { name: 'faktura', id: '2026-09-001-2' },
     ];
     for (const route of routes) expect(parseHash(toHash(route))).toEqual(route);
+  });
+
+  it('opens the page of summaries at its own address', () => {
+    expect(parseHash('#prehledy')).toEqual({ name: 'prehledy' });
   });
 
   it('treats an empty hash as no route', () => {

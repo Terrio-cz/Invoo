@@ -14,6 +14,16 @@ export interface ListView {
 
 export const FIRST_SHOWN = 100;
 
+/** From this many stored documents the list has its filter totals, search, sorting and month headings. */
+export const LIST_TOOLS_FROM = 5;
+
+const PLAIN_VIEW: ListView = { filter: 'all', query: '', sort: DEFAULT_SORT, shown: FIRST_SHOWN };
+
+/** The view the list is drawn with. A short list has no controls, so a kept filter must not hide a row there. */
+export function viewFor(view: ListView, documents: number): ListView {
+  return documents < LIST_TOOLS_FROM ? PLAIN_VIEW : view;
+}
+
 /**
  * The payment button of a row, shown only where `paidLock` allows the press: none for a credit note that only lowers
  * the payment, none to pay a fully credited invoice, and none to unpay one whose money goes back.
@@ -43,7 +53,7 @@ export function keepListView(view: ListView, invoices: readonly Invoice[]): void
  * of them) clears the filter and the search, so it is never filtered out. The shown rows stay as they were.
  */
 export function returnToListView(invoices: readonly Invoice[]): ListView {
-  if (!kept) return { filter: 'all', query: '', sort: DEFAULT_SORT, shown: FIRST_SHOWN };
+  if (!kept) return PLAIN_VIEW;
   const { view } = kept;
   const known = new Set(kept.invoices.map(identity));
   return invoices.every((invoice) => known.has(identity(invoice))) ? view : { ...view, filter: 'all', query: '' };

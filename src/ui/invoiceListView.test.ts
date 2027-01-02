@@ -3,7 +3,8 @@ import { creditBalances } from '../domain/creditBalance';
 import { paidLock } from '../domain/creditLock';
 import type { Invoice } from '../domain/invoice';
 import { fixtureCredit, fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
-import { keepListView, paymentButton, returnToListView, type ListView } from './invoiceListView';
+import { DEFAULT_SORT } from '../domain/invoiceSort';
+import { keepListView, paymentButton, returnToListView, viewFor, type ListView } from './invoiceListView';
 
 const first = fixtureInvoice({ id: 'a' });
 const second = fixtureInvoice({ id: 'b' });
@@ -44,6 +45,17 @@ describe('returnToListView', () => {
 
   it('keeps the view when an invoice was deleted', () => {
     expect(returnToListView([first])).toEqual(view);
+  });
+});
+
+describe('viewFor', () => {
+  // Below 5 documents there is no control to take a filter or a search back with.
+  it('ignores a kept filter, search and order at 4 documents', () => {
+    expect(viewFor(view, 4)).toEqual({ filter: 'all', query: '', sort: DEFAULT_SORT, shown: 100 });
+  });
+
+  it('keeps them from 5 documents', () => {
+    expect(viewFor(view, 5)).toBe(view);
   });
 });
 

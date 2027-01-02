@@ -41,7 +41,7 @@ describe('the export for the accountant on a page opened anew', () => {
   it('is open with the period the user picked', () => {
     tabWith('accountantExport', { open: true, kind: 'quarter', by: 'taxableSupplyDate', year: 2025, quarter: 2 });
     const html = render('2026-09-02');
-    expect(html).toContain('<details class="accountant-export" open="">');
+    expect(html).toContain('<details class="card yearly accountant-export" open="">');
     expect(html).toContain(selected('quarter', 'Čtvrtletí'));
     expect(html).toContain(selected('taxableSupplyDate', 'DUZP'));
     expect(html).toContain(selected(2025, '2025'));
@@ -64,7 +64,7 @@ describe('the export for the accountant on a page opened anew', () => {
   it('is as new when what was kept is not a period', () => {
     tabWith('accountantExport', { open: 1, kind: 'week', year: 2025.5, month: 13, from: '2026-02-30' });
     const html = render('2026-09-02');
-    expect(html).toContain('<details class="accountant-export">');
+    expect(html).toContain('<details class="card yearly accountant-export">');
     expect(html).toContain(selected('month', 'Měsíc'));
     expect(html).toContain(selected(2026, '2026'));
     expect(html).toContain(selected(8, 'Srpen'));
