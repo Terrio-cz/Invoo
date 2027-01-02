@@ -1,3 +1,4 @@
+import { customerKey } from '../domain/customerKey';
 import { importInvoices, type ImportedInvoice } from '../domain/importedRecords';
 import type { Invoice, Party } from '../domain/invoice';
 import type { InvoiceMark } from '../domain/invoiceMark';
@@ -34,8 +35,8 @@ export type AppAction =
   | { type: 'backup/exported'; at: string }
   | { type: 'backup/restore'; data: AppData }
   | { type: 'data/reload'; data: AppData }
-  /** Only the customers the import adds or completes: one another tab deleted meanwhile must not come back. */
-  | { type: 'customers/import'; customers: Party[] };
+  /** `completed` only fills in customers that are still saved: one another tab deleted meanwhile must not come back. */
+  | { type: 'customers/import'; added: Party[]; completed: Party[] };
 
 /** An invoice naming a logo that is no longer stored (removed in another tab) is saved without one. */
 function withKnownLogo<T extends Pick<Invoice, 'appearance'>>(data: AppData, invoice: T): T {
@@ -87,8 +88,11 @@ function change(data: AppData, action: AppAction): AppData {
     case 'backup/restore':
     case 'data/reload':
       return action.data;
-    case 'customers/import':
-      return { ...data, customers: mergeParties(data.customers, action.customers).customers };
+    case 'customers/import': {
+      const saved = new Set(data.customers.map(customerKey));
+      const completed = action.completed.filter((customer) => saved.has(customerKey(customer)));
+      return { ...data, customers: mergeParties(data.customers, [...action.added, ...completed]).customers };
+    }
   }
 }
 

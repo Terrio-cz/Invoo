@@ -181,8 +181,20 @@ describe('appReducer', () => {
     const data = saved();
     const known = data.customers[0]!;
     const fresh: Party = { ...emptyParty(), name: 'Ukázka s.r.o.', ico: '90000013' };
-    const after = appReducer(data, { type: 'customers/import', customers: [fresh, { ...known, city: 'Jinde' }] });
+    const after = appReducer(data, {
+      type: 'customers/import',
+      added: [fresh, { ...known, city: 'Jinde' }],
+      completed: [],
+    });
     expect(after).toEqual({ ...data, customers: [known, fresh] });
+  });
+
+  it('fills in a saved customer but does not bring back one deleted since the preview', () => {
+    const party = (name: string, city = ''): Party => ({ ...emptyParty(), name, city });
+    const data = { ...emptyAppData(), customers: [party('Uložený')] };
+    const completed = [party('Uložený', 'Brno'), party('Smazaný', 'Lhota')];
+    const after = appReducer(data, { type: 'customers/import', added: [party('Nový')], completed });
+    expect(after.customers).toEqual([party('Uložený', 'Brno'), party('Nový')]);
   });
 
   it('records the backup date and replaces everything on restore or reload', () => {

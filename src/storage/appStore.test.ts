@@ -1039,7 +1039,8 @@ describe('an import of invoices', () => {
 describe('an import of customers', () => {
   const importAll: AppStoreAction = {
     type: 'customers/import',
-    customers: Array.from({ length: 10 }, (_, i) => ({ ...emptyParty(), name: `Ukázka ${i}` })),
+    added: Array.from({ length: 10 }, (_, i) => ({ ...emptyParty(), name: `Ukázka ${i}` })),
+    completed: [],
   };
   const STORED = text(withInvoices(other(1)));
 
