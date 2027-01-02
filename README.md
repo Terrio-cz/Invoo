@@ -132,6 +132,12 @@ Smazáním dat prohlížeče zmizí, proto je v nastavení **Stáhnout zálohu**
 **Vrátit data ze zálohy** (i v jiném prohlížeči nebo počítači). Obnova soubor nejdřív zkontroluje (velikost do 10 MB,
 počty, typy a rozsahy všech údajů); neplatný soubor odmítne s českou hláškou a stávající data nechá být.
 
+Invoo dřív běželo na `terrio-cz.github.io/Invoo` a faktury uložené v prohlížeči na té adrese se na invoo.cz samy
+neobjeví. Přenese je stránka [invoo.cz/prenos.html](https://invoo.cz/prenos.html), na kterou vede odkaz **Přenes si
+faktury sem** z úvodní stránky, z prázdného přehledu faktur a z nastavení (viz
+[Stará adresa a přenos faktur](docs/stara-adresa.md)). Které faktury už přišly, si invoo.cz pamatuje v tomhle prohlížeči
+pod klíčem `invoo.transfer.v1`, aby je příště nepřidalo podruhé; klíč není součástí zálohy.
+
 Když máš uložené faktury a poslední záloha je starší než 30 dní (nebo žádnou nemáš a faktury jsou aspoň 3), Invoo to
 v aplikaci připomene a nabídne stažení. **Připomenout později** připomínku ztiší na 7 dní; den kliknutí se ukládá pod
 vlastním klíčem `invoo.backupReminder.v1`, není součástí zálohy. Připomínka se netiskne.

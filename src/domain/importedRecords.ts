@@ -1,6 +1,6 @@
 import { customerKey } from './customerKey';
+import { freeInvoiceIds } from './freeInvoiceIds';
 import type { Invoice, Party } from './invoice';
-import { invoiceSlug } from './invoiceNumber';
 import { compareInvoiceAge, compareInvoiceNumbers } from './invoiceSort';
 import { LIMITS } from './limits';
 import type { InvoiceRecords } from './records';
@@ -71,21 +71,7 @@ export function importInvoices<T extends InvoiceRecords>(
   const problem = importLimitProblem(data.invoices.length, invoices.length);
   if (problem) throw new Error(problem);
   const numbers = new Set(data.invoices.map((invoice) => invoice.number.trim()));
-  const ids = new Set(data.invoices.map((invoice) => invoice.id));
-  // Remembered per slug: many numbers with one slug would otherwise search from the start each time.
-  const lastSuffix = new Map<string, number>();
-  const freeId = (number: string): string => {
-    const slug = invoiceSlug(number);
-    let suffix = lastSuffix.get(slug) ?? 1;
-    let id = suffix === 1 ? slug : `${slug}-${suffix}`;
-    while (ids.has(id)) {
-      suffix += 1;
-      id = `${slug}-${suffix}`;
-    }
-    lastSuffix.set(slug, suffix);
-    ids.add(id);
-    return id;
-  };
+  const freeId = freeInvoiceIds(new Set(data.invoices.map((invoice) => invoice.id)));
   const added = invoices.map((invoice): Invoice => {
     const number = invoice.number.trim();
     if (numbers.has(number)) {

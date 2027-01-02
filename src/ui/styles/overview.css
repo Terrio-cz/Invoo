@@ -834,11 +834,15 @@
   padding-block: 8px 72px;
 }
 
+.starter .old-address {
+  grid-column: 1 / -1;
+}
+
 .starter .drive-returning {
   grid-column: 1 / -1;
 }
 
-.starter a {
+.starter > a {
   display: block;
   padding: 24px;
   border-radius: var(--r-l);
@@ -855,7 +859,7 @@
   line-height: 1.2;
 }
 
-.starter a:hover strong {
+.starter > a:hover strong {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 5px;

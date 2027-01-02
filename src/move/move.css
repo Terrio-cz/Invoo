@@ -1,0 +1,176 @@
+/* The page at the old address and the receiving page. They stand alone and take only the app's tokens. */
+@import '../ui/styles/tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  margin: 0;
+  background: linear-gradient(var(--sky-1), var(--sky-2) 46%, var(--sky-3) 76%, var(--air)) no-repeat var(--air);
+  background-size: 100% 900px;
+  color: var(--text);
+  font: 1.0625rem/1.55 var(--font);
+  font-synthesis: none;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem var(--gutter) 4rem;
+}
+
+.brand,
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+
+.brand {
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+h1,
+h2 {
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(1.85rem, 8vw, 2.75rem);
+}
+
+h2 {
+  font-size: 1.375rem;
+}
+
+p,
+ul,
+ol {
+  margin: 0.6rem 0;
+}
+
+ul,
+ol {
+  padding-left: 1.4rem;
+}
+
+li {
+  margin: 0.4rem 0;
+}
+
+/* A list of nothing but buttons. */
+.buttons {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.card,
+main > section,
+main > .status:not(:empty) {
+  padding: 1.5rem;
+  border-radius: var(--r-l);
+  background: var(--white);
+  box-shadow: var(--lift);
+}
+
+.card > :first-child,
+main > section > :first-child,
+main > .status > :first-child {
+  margin-top: 0;
+}
+
+.card > :last-child,
+main > section > :last-child,
+main > .status > :last-child {
+  margin-bottom: 0;
+}
+
+.note {
+  color: var(--muted);
+}
+
+.button {
+  display: inline-block;
+  max-width: 100%;
+  min-height: 3rem;
+  margin: 0.25rem 0;
+  padding: 0.7rem 1.25rem;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--ink);
+}
+
+.button--primary {
+  border-color: var(--orange);
+  background: var(--orange);
+}
+
+.button--primary:hover {
+  background: var(--orange-hover);
+}
+
+a:focus-visible,
+.button:focus-visible,
+.file:focus-visible + .button {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* The label next to it is the button; the field itself stays reachable by the keyboard and a screen reader. */
+.file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.status > * {
+  margin: 0.6rem 0 0;
+}
+
+/* Forced colours drop shadows and backgrounds, which draw the edges of the cards here. */
+@media (forced-colors: active) {
+  .card,
+  main > section,
+  main > .status:not(:empty) {
+    border: 1px solid ButtonBorder;
+  }
+}
