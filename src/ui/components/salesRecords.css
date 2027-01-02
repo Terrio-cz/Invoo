@@ -1,0 +1,33 @@
+/* On the list the card is as quiet as the Drive offer. */
+.sales-record {
+  gap: 12px;
+  padding: 22px;
+}
+
+.sales-record__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sales-record h2,
+.block > h3.card__title {
+  font-size: 20px;
+}
+
+.sales-record__actions,
+.sales-record__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.sales-record__links > a {
+  font-weight: 600;
+}
+
+@media print {
+  .list-page > .sales-record {
+    display: none;
+  }
+}

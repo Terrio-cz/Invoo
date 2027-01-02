@@ -209,6 +209,19 @@ describe('DriveOffer', () => {
     expect(show(offer, { data })).toBe('');
   });
 
+  it.each<[string, string | null, string[]]>([
+    ['the sales question', null, []],
+    ['the sales explanation', 'onSite', []],
+    ['neither, once the explanation is closed', 'read', ['Zálohovat na Google Disk', 'Teď ne']],
+  ])('keeps quiet beside %s', (_case, answer, offered) => {
+    vi.useFakeTimers({ now: new Date('2027-01-05T10:00:00+01:00') });
+    if (answer !== null) storage.setItem('invoo.salesRecords.v1', answer);
+    const paid = { ...emptyAppData(), invoices: [fixtureInvoice({ paid: true, paidAt: '2027-01-04' })] };
+    const html = show(offer, { data: paid });
+    vi.useRealTimers();
+    expect(buttons(html)).toEqual(offered);
+  });
+
   it('is not there where Google Drive cannot be connected', () => {
     expect(show(offer, { data: withInvoices('001'), noDrive: true })).toBe('');
     expect(show(<DriveReturning />, { data: emptyAppData(), noDrive: true })).toBe('');
