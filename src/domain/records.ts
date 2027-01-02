@@ -1,3 +1,4 @@
+import { compactIco } from '../czech/ico';
 import { asWritten } from './asWritten';
 import { customerKey } from './customerKey';
 import { isImportedRounding } from './importedItems';
@@ -49,15 +50,27 @@ export function saveProblem(data: InvoiceRecords, invoice: Invoice, create = fal
   return null;
 }
 
+/**
+ * The saved customer an invoice holds with a mistyped IČO, as it is remembered now: under its own name and IČO, with
+ * what the invoice says newer. A wholly blank address tells nothing, and a DIČ made of the mistyped IČO is as wrong as
+ * that one.
+ */
+function withNewerDetails(saved: Party, { street, city, zip, ico, dic }: Party): Party {
+  const noAddress = [street, city, zip].every((text) => text.trim() === '');
+  const noDic = dic.trim() === '' || dic.replace(/\D/g, '') === compactIco(ico);
+  return { ...saved, ...(noAddress ? {} : { street, city, zip }), ...(noDic ? {} : { dic }) };
+}
+
 // Saved lists keep the most recently used entries: the oldest drop out at the limit, so stored data always loads.
 function upsertCustomer(customers: Party[], customer: Party): Party[] {
   if (!customer.name.trim()) return customers;
   const key = whoAmong(customers)(customer);
-  // An invoice that still holds the mistyped IČO of a saved customer uses that one again, as it is saved.
   const owner = key === customerKey(customer) ? undefined : customers.find((saved) => customerKey(saved) === key);
-  // An IČO corrected or filled in on the invoice must not leave the customer behind under the wrong or missing one.
-  const rest = customers.filter((saved) => customerKey(saved) !== key && !standsFor(customer, saved));
-  return [owner ?? { ...customer }, ...rest].slice(0, LIMITS.customers);
+  const used = owner ? withNewerDetails(owner, customer) : { ...customer };
+  // An IČO mistyped, corrected or filled in on the invoice must not leave the customer behind under the wrong or
+  // missing one.
+  const rest = customers.filter((saved) => customerKey(saved) !== key && !standsFor(used, saved));
+  return [used, ...rest].slice(0, LIMITS.customers);
 }
 
 // The rounding of an imported invoice belongs to that one total: it is no item to offer again.
