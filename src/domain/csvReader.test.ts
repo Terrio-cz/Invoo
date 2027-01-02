@@ -79,6 +79,15 @@ describe('parseCsv', () => {
       ],
     ],
     ['a sep= line', 'sep=;\r\na,b,c;d', [['a,b,c', 'd']]],
+    [
+      'text a spreadsheet must not take for a number',
+      'a;b;c\n="00001121";x;="11000"\n="";y;=1+1',
+      [
+        ['a', 'b', 'c'],
+        ['00001121', 'x', '11000'],
+        ['', 'y', '=1+1'],
+      ],
+    ],
   ])('reads %s', (_, text, rows) => {
     expect(parseCsv(text, WIDE)).toEqual(rows);
   });
@@ -88,19 +97,34 @@ describe('parseCsv', () => {
   });
 
   it.each([
-    ['a quote that never ends', 'a,b\nc,"d\ne,f', 'Soubor je na řádku 2 poškozený.'],
+    [
+      'a quote that never ends',
+      'a,b\nc,"d\ne,f',
+      'Soubor je na řádku 2 poškozený. Ulož ho znovu jako CSV, nebo vyber jiný soubor.',
+    ],
     ['a quote inside an unquoted cell', 'a,b\nc,d"e', 'Soubor je na řádku 2 poškozený.'],
+    ['="..." that never ends', 'a,="b', 'Soubor je na řádku 1 poškozený.'],
+    ['="..." over a separator', 'a,="b,c"', 'Soubor je na řádku 1 poškozený.'],
+    ['="..." over a line end', 'a,="b\nc"', 'Soubor je na řádku 1 poškozený.'],
+    ['text after ="..."', 'a,="b"c', 'Soubor je na řádku 1 poškozený.'],
     ['text after a closing quote', '"a"b,c', 'Soubor je na řádku 1 poškozený.'],
     ['a NUL character', 'a,b\u0000', 'Tenhle soubor neobsahuje tabulku.'],
-    ['nothing but blank lines', '\ufeff\r\n\r\n', 'Soubor je prázdný.'],
+    ['nothing but blank lines', '\ufeff\r\n\r\n', 'Soubor je prázdný. Vyber jiný soubor.'],
   ])('refuses %s', (_, text, message) => {
     expect(() => parseCsv(text, WIDE)).toThrow(message);
   });
 
   it.each([
-    ['row below the heading', { ...WIDE, maxRows: 2 }, 'a\nb\nc', 'a\nb\nc\nd', 'Soubor má víc než 2 řádků.'],
+    [
+      'row below the heading',
+      { ...WIDE, maxRows: 2 },
+      'a\nb\nc',
+      'a\nb\nc\nd',
+      'Soubor má víc než 2 řádků. Vyber menší soubor.',
+    ],
     ['column', { ...WIDE, maxColumns: 2 }, 'a,b', 'a,b,c', 'Na řádku 1 je příliš mnoho údajů.'],
     ['character', { ...WIDE, maxCell: 3 }, 'abc', 'abcd', 'Na řádku 1 je příliš dlouhý text.'],
+    ['character of ="..."', { ...WIDE, maxCell: 3 }, '="abc"', '="abcd"', 'Na řádku 1 je příliš dlouhý text.'],
     ['quoted character', { ...WIDE, maxCell: 3 }, '"a""b"', '"a""bc"', 'Na řádku 1 je příliš dlouhý text.'],
   ])('accepts the last allowed %s but refuses one more', (_, options, allowed, over, message) => {
     expect(parseCsv(allowed, options).length).toBe(allowed.split('\n').length);
