@@ -4,7 +4,7 @@ import type { AccountProblem } from '../czech/bankAccountText';
 export const ACCOUNT_PROBLEMS: Record<AccountProblem, string> = {
   unreadable: 'Tady má být jen číslo účtu, třeba 19-2000145399/0800, nebo IBAN. Jiný text smaž.',
   missingDash:
-    'Mezi předčíslí a číslo účtu patří pomlčka, třeba 19-2000145399/0800. Jestli předčíslí nemáš, smaž mezeru.',
+    'Mezi předčíslí a číslo účtu patří pomlčka, třeba 19-2000145399/0800. Jestli předčíslí nemáš, smaž mezery.',
   prefixLong: 'Část před pomlčkou je moc dlouhá, má nejvýš 6 číslic.',
   numberLong: 'Číslo účtu je moc dlouhé, má nejvýš 10 číslic. Předčíslí odděl pomlčkou a kód banky lomítkem.',
   numberShort: 'Číslo účtu je moc krátké. Zkontroluj, jestli je tu celé.',
