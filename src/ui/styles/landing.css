@@ -503,6 +503,8 @@
   position: absolute;
   right: 12%;
   bottom: 26%;
+  /* A picture: on its way it must not take the clicks of the button. */
+  pointer-events: none;
   filter: drop-shadow(0 26px 18px rgb(20 50 80 / 0.25));
 }
 
@@ -556,17 +558,17 @@
     .cta {
       animation: fly linear both;
       animation-timeline: view();
-      /* It has arrived once the whole section is in, which every window can scroll to. */
-      animation-range: entry 0% entry 100%;
+      /* It sets off once it can be seen and has arrived once the whole section is in, which every window reaches. */
+      animation-range: entry 45% entry 100%;
     }
     .cta__plane {
       --flown: var(--fly);
       /* 1 at the start of the way, 0 where it rests. */
       --left: calc((1 - var(--flown)) * (1 - var(--flown)));
       transition: --flown 0.35s ease-out;
-      /* It dips, then climbs into its place at the angle it is drawn at; it turns with the curve. */
-      transform: translate(calc(-52vw * var(--left)), calc(52vw * var(--left) * (0.4877 - 0.8 * var(--left))))
-        rotate(calc(26deg - atan(0.4877 - 1.6 * var(--left))));
+      /* A level glide from below that pulls up into its place at the angle it is drawn at, turning with the curve. */
+      transform: translate(calc(-52vw * var(--left)), calc(52vw * var(--left) * (0.4877 - 0.25 * var(--left))))
+        rotate(calc(26deg - atan(0.4877 - 0.5 * var(--left))));
     }
     .night .clouds__layer--1,
     .cta .clouds__layer--1 {
@@ -685,7 +687,10 @@
   }
   .cta__plane {
     right: 8%;
+    /* Between the button and the clouds. */
+    bottom: 100px;
     width: 130px;
+    height: auto;
   }
 }
 

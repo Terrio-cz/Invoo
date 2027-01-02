@@ -334,11 +334,10 @@ test('one wheel notch moves the plane of the call to action over several frames,
   await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
   await expect.poll(() => plane.evaluate((element) => getComputedStyle(element).transform)).toMatch(/, 0, 0\)$/);
   const rest = await left();
-  await page.locator('.cta').evaluate((section) => {
-    window.scrollTo({
-      top: section.getBoundingClientRect().top + window.scrollY - window.innerHeight + 200,
-      behavior: 'instant',
-    });
+  // Most of the section in: the plane has set off and is well short of its place.
+  await page.locator('.cta').evaluate((section: HTMLElement) => {
+    const top = section.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: top - window.innerHeight + section.offsetHeight * 0.65, behavior: 'instant' });
   });
   await expect.poll(left).toBeLessThan(rest - 100);
   // Scroll-driven animations never finish; the transition does.
@@ -364,4 +363,20 @@ test('one wheel notch moves the plane of the call to action over several frames,
   expect(new Set(way.map(Math.round)).size).toBeGreaterThan(5);
   expect(way).toEqual([...way].sort((a, b) => a - b));
   expect(way.at(-1)).toBeLessThanOrEqual(rest + 0.5);
+});
+
+test('at the end of a phone page the plane rests clear of the button of the call to action', async ({ page }) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('./');
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    const button = page.getByRole('link', { name: 'Vystavit fakturu' });
+    const plane = page.locator('.cta__plane');
+    await expect
+      .poll(async () => {
+        const [a, b] = [(await button.boundingBox())!, (await plane.boundingBox())!];
+        return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+      })
+      .toBe(false);
+  }
 });
