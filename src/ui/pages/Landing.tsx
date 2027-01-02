@@ -15,6 +15,7 @@ import { DrivePrivacyLink } from '../components/DrivePrivacyLink';
 import { DriveReturning } from '../components/DriveReturning';
 import { FactPicture, type Fact } from '../components/FactPicture';
 import { Grow } from '../components/Grow';
+import { OldAddressLink } from '../components/OldAddressLink';
 import { Plane } from '../components/Plane';
 import { Story } from '../components/Story';
 import { writeWrittenZeros } from '../writtenZeros';
@@ -271,6 +272,7 @@ export function Landing() {
         Zdarma a bez registrace. Faktury zůstávají {offered ? 'u tebe' : 'v tvém prohlížeči'} a Invoo pohlídá, co je po
         splatnosti.
       </p>
+      {hasInvoices || data.supplier ? null : <OldAddressLink />}
     </div>
   );
 

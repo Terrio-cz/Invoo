@@ -74,7 +74,8 @@ až za 5 minut až několik hodin.
 Bez ověření ukazuje Google při přihlášení jen adresu webu, ne jméno Invoo. Přihlásit se jde i tak, takže ověření nespěchá.
 Google chce mít ověřené **všechny** domény z **Authorized domains**. Dokud je mezi nimi i stará `terrio-cz.github.io`,
 ověř v Search Console i ji (typ **Předpona adresy URL**, `https://terrio-cz.github.io/`); na to musí být na té adrese
-nějaká stránka. Dokud tam žádná není, ověření odlož.
+nějaká stránka. Ověřovací soubor od Googlu nahraj do repozitáře `terrio-cz.github.io` vedle složky `Invoo` (jak vznikne,
+popisuje [Stará adresa a přenos faktur](stara-adresa.md)). Dokud ten repozitář není, ověření odlož.
 
 1. Otevři <https://search.google.com/search-console> se **stejným účtem Google**, který vlastní projekt **Invoo**.
 2. Přidej službu typu **Doména** s hodnotou `invoo.cz`. Google ukáže řádek, který začíná `google-site-verification=`.
@@ -111,7 +112,8 @@ záznamy domény **Proxy status** nastavený na **DNS only** a v repozitáři na
 Výsledek: připojení Google Disku v nastavení Invoo na <https://invoo.cz/> otevře přihlášení. Stránka s
 `Error 400: redirect_uri_mismatch` znamená, že adresa v kroku 4 nesedí přesně, nebo změna ještě neplatí.
 
-Data v prohlížeči na novou adresu sama nepřejdou: kdo má připojený Disk, připojí ho tam znovu, ostatní potřebují zálohu.
+Faktury z prohlížeče na staré adrese přenese jedno tlačítko, viz [Stará adresa a přenos faktur](stara-adresa.md). Google
+Disk se nepřenáší, na nové adrese je potřeba ho připojit znovu.
 
 ## Pro vývojáře: kam patří client ID
 
