@@ -36,7 +36,10 @@ function lastMonths(today: string, count: number): string[] {
   });
 }
 
-/** Totals by issue date, each invoice with its own supplier's VAT status; the year is the calendar year of today. */
+/**
+ * Totals by issue date, each document with its own supplier's VAT status; the year is the calendar year of today. A
+ * credit note adds its negative total to its own month; counts are of invoices, and unpaid is what is still owed.
+ */
 export function invoiceStats(invoices: Invoice[], today: string): InvoiceStats {
   const year = today.slice(0, 4);
   const months = lastMonths(today, 12).map((month) => ({
@@ -57,24 +60,27 @@ export function invoiceStats(invoices: Invoice[], today: string): InvoiceStats {
   };
   for (const invoice of invoices) {
     const cents = invoiceTotals(invoice).totalCents;
+    const count = invoice.creditOf ? 0 : 1;
+    const balance = balances.get(invoice.id);
+    const status = getStatus(invoice, today, balance);
     if (invoice.issueDate.startsWith(year)) {
       stats.yearCents += cents;
-      stats.yearCount += 1;
+      stats.yearCount += count;
     }
-    if (!invoice.paid) {
-      stats.unpaidCents += cents;
+    if (status === 'pending' || status === 'overdue') {
+      stats.unpaidCents += balance?.owedCents ?? cents;
       stats.unpaidCount += 1;
-      if (invoice.dueDate && invoice.dueDate < today) stats.overdueCount += 1;
+      if (status === 'overdue') stats.overdueCount += 1;
     }
     const month = months.find((m) => m.month === invoice.issueDate.slice(0, 7));
     if (month) {
       month.cents += cents;
-      month.byStatus[getStatus(invoice, today, balances.get(invoice.id))] += cents;
+      month.byStatus[status] += cents;
     }
     const key = customerKey(invoice.customer);
     const entry = byCustomer.get(key) ?? { key, name: invoice.customer.name, cents: 0, count: 0 };
     entry.cents += cents;
-    entry.count += 1;
+    entry.count += count;
     byCustomer.set(key, entry);
   }
   stats.customers = [...byCustomer.values()].sort((a, b) => b.cents - a.cents);
