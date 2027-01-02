@@ -108,12 +108,13 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   sazbou z celého příjmu, nepočítá daň ani pojistné a není to daňová rada. Datum přijetí a paušál vycházejí z § 5
   odst. 1 a § 7 odst. 7 a 8 zákona č. 586/1992 Sb.
 - **Předvyplněné daňové přiznání** pod přehledem příjmů: soubor XML, který nahraješ na portál MOJE daně. Pro OSVČ
-  s výdaji procentem a jednou sazbou, ne pro paušální daň ani firmu. Obsahuje jen řádek 37 a přílohu č. 1 (příjmy,
-  výdaje paušálem a jejich rozdíl v celých korunách); dobropisy je snižují stejně jako v přehledu. Jde za roky 2024
-  a 2025, rok 2026 Invoo odmítne, dokud Finanční správa nezveřejní podobu souboru. Na kraj trvalého pobytu se zeptá
-  (podle něj se pozná finanční úřad) a neukládá ho. Všechno ostatní, třeba jméno, adresu, DIČ nebo rodné číslo, hlavní
-  činnost, další příjmy, slevy a zálohy, doplníš na portálu. Je to jen předvyplnění: Invoo nic nepodává, přiznání
-  zkontroluješ a podáš ty
+  s výdaji procentem a jednou sazbou, ne pro paušální daň ani firmu. Z částek obsahuje jen řádek 37 a přílohu č. 1
+  (příjmy, výdaje paušálem a jejich rozdíl v celých korunách); dobropisy je snižují stejně jako v přehledu. K nim rok,
+  finanční úřad podle kraje trvalého pobytu (Invoo se na kraj zeptá a neukládá ho) a dva předpoklady: je to řádné
+  přiznání a nepodává ho za tebe daňový poradce. Když to neplatí, změň na portálu řádek 03 nebo 05. Jde za roky 2024
+  a 2025, rok 2026 Invoo odmítne, dokud Finanční správa nezveřejní podobu souboru. Ostatní, třeba jméno, adresu, DIČ
+  nebo rodné číslo, hlavní činnost, další příjmy, slevy a zálohy, doplníš na portálu. Je to jen předvyplnění: Invoo nic
+  nepodává, přiznání zkontroluješ a podáš ty
 - **DPH za měsíc nebo čtvrtletí** v přehledu faktur, jen pro plátce DPH: podle DUZP sečte základ a daň po sazbách z
   faktur vystavených jako plátce, vypíše je a ukáže poslední skončený měsíc, po přepnutí poslední skončené čtvrtletí.
   Přenesená daňová povinnost má vlastní řádek bez daně, oddělený od sazby 0 %. Zaokrouhlení faktury přenesené
