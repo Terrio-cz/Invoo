@@ -3,9 +3,16 @@ import { VAT_TREATMENTS } from '../domain/invoice';
 import { hasOwnIco } from '../domain/ownSupplier';
 import type { SupplierProfile } from '../domain/supplierProfile';
 import { vatPeriodKey, type VatPeriod } from '../domain/vatPeriod';
-import type { VatEntry, VatSummary } from '../domain/vatSummary';
-import { INCOME_ALL_SUPPLIERS, INCOME_UNSAVED_PROFILE } from './texts';
-import { nonPayerText, VAT_NOTE, vatRoundingText, vatRowLabel, vatSummaryTitle } from './vatSummaryText';
+import { vatPeriodDate, type VatEntry, type VatSummary } from '../domain/vatSummary';
+import { documentKind, INCOME_ALL_SUPPLIERS, INCOME_UNSAVED_PROFILE } from './texts';
+import {
+  nonPayerText,
+  VAT_CREDIT_NOTE,
+  VAT_NOTE,
+  vatRoundingText,
+  vatRowLabel,
+  vatSummaryTitle,
+} from './vatSummaryText';
 
 const HEADER: CsvCell[] = [
   'DUZP',
@@ -25,6 +32,8 @@ const HEADER: CsvCell[] = [
   'Nezapočtený základ',
   'Nezapočtená DPH',
   'Důvod nezapočtení',
+  'Doklad',
+  'Opravuje fakturu',
 ];
 
 const UNDATED = 'Bez DUZP';
@@ -51,13 +60,15 @@ function row(entry: VatEntry, excluded: string): CsvCell[] {
   const amounts: CsvCell[] = [{ cents: baseCents }, { cents: totals.vatCents }];
   const counted = [...treatmentCells(entry), ...amounts, roundingCents === 0 ? '' : { cents: roundingCents }];
   return [
-    { isoDate: invoice.taxableSupplyDate },
+    { isoDate: vatPeriodDate(invoice) },
     invoice.number,
     { isoDate: invoice.issueDate },
     invoice.customer.name,
     invoice.customer.dic,
     ...(excluded ? counted.map(() => '') : counted),
     ...(excluded ? [...amounts, excluded] : ['', '', '']),
+    documentKind(invoice),
+    invoice.creditOf?.number ?? '',
   ];
 }
 
@@ -93,6 +104,8 @@ export function vatSummaryCsv(
     }
   }
   if (nonPayerCount > 0) figures.push([nonPayerText(nonPayerCount)]);
+  const listed = [counted, undated, otherSupplier].flatMap((group) => group.entries);
+  if (listed.some(({ invoice }) => invoice.creditOf)) figures.push([VAT_CREDIT_NOTE]);
   figures.push(['Poznámka', VAT_NOTE]);
   return csvFile([
     HEADER,

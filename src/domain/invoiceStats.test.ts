@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureDiscounted, fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
+import {
+  fixtureCredit,
+  fixtureDiscounted,
+  fixtureInvoice,
+  fixtureItem,
+  fixtureReverseCharge,
+} from '../test/invoiceFixture';
 import type { Invoice } from './invoice';
 import { invoiceStats } from './invoiceStats';
 
@@ -39,7 +45,7 @@ describe('invoiceStats', () => {
     expect(stats.months[11]).toEqual({
       month: '2026-10',
       cents: 250_000,
-      byStatus: { paid: 0, pending: 50_000, overdue: 200_000 },
+      byStatus: { paid: 0, pending: 50_000, overdue: 200_000, credited: 0, refund: 0 },
     });
     expect(stats.months.find((m) => m.month === '2025-12')?.cents).toBe(30_000);
   });
@@ -95,5 +101,28 @@ describe('invoiceStats', () => {
 
   it('counts a reverse charge item without VAT', () => {
     expect(invoiceStats([fixtureReverseCharge()], '2026-10-30').yearCents).toBe(936_720);
+  });
+});
+
+describe('invoiceStats with credit notes', () => {
+  const invoice = fixtureInvoice({ items: [fixtureItem('Práce', '1', 100_000)] });
+  const credit = (issueDate: string, cents: number) =>
+    fixtureCredit(invoice, { issueDate, items: [fixtureItem('Sleva', '1', cents)] });
+  const month = (stats: ReturnType<typeof invoiceStats>, key: string) => stats.months.find((m) => m.month === key)!;
+
+  it('nets a credit of the same month, counts the invoice alone and owes the rest', () => {
+    const stats = invoiceStats([invoice, credit('2026-09-03', 40_000)], '2026-09-10');
+    expect([stats.yearCents, stats.yearCount, stats.unpaidCents, stats.unpaidCount]).toEqual([60_000, 1, 60_000, 1]);
+    expect(month(stats, '2026-09').cents).toBe(60_000);
+    expect(stats.customers).toMatchObject([{ cents: 60_000, count: 1 }]);
+  });
+
+  it('puts a full credit into its own month, and the states of each month add up to it', () => {
+    const stats = invoiceStats([invoice, credit('2026-10-03', 100_000)], '2026-10-10');
+    const [september, october] = [month(stats, '2026-09'), month(stats, '2026-10')];
+    expect([september.cents, october.cents, stats.yearCents, stats.unpaidCount]).toEqual([100_000, -100_000, 0, 0]);
+    for (const { cents, byStatus } of [september, october]) {
+      expect(Object.values(byStatus).reduce((sum, value) => sum + value, 0)).toBe(cents);
+    }
   });
 });

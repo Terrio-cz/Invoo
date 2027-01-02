@@ -54,14 +54,28 @@ function summarise(rows: readonly InvoiceBrowserRow[], today: string) {
   const byDue = sortInvoices(rows, { key: 'dueDate', direction: 'asc' });
   const overdue = byDue.filter((row) => row.status === 'overdue');
   const pending = byDue.filter((row) => row.status === 'pending');
-  const sum = (list: InvoiceBrowserRow[]) => list.reduce((s, row) => s + row.total, 0);
+  const sum = (list: InvoiceBrowserRow[]) => list.reduce((s, row) => s + row.owed, 0);
+  // Money the user still has to give back; the total of a credit note is negative.
+  const refundSum = rows.reduce((s, row) => (row.status === 'refund' ? s - row.total : s), 0);
+  const credited = rows.some((row) => row.status === 'credited');
   const shown = pending.filter((row) => row.invoice.dueDate).slice(0, FLIGHTS_SHOWN);
-  const wide = shown.some((row) => formatCzkRound(row.total).length > AMOUNT_FITS);
+  const wide = shown.some((row) => formatCzkRound(row.owed).length > AMOUNT_FITS);
   const { flights, span } = place(shown, today, wide ? ROOM_WIDE : ROOM);
   // A date far ahead stretches the axis over years: the dates on it stay few enough to be read.
   const step = WEEK * Math.ceil(span / WEEK / (wide ? DATES_ON_AXIS - 2 : DATES_ON_AXIS));
   const ticks = Array.from({ length: Math.floor(span / step) }, (_, index) => (index + 1) * step);
-  return { overdue, pending, overdueSum: sum(overdue), pendingSum: sum(pending), flights, span, ticks, wide };
+  return {
+    overdue,
+    pending,
+    overdueSum: sum(overdue),
+    pendingSum: sum(pending),
+    refundSum,
+    credited,
+    flights,
+    span,
+    ticks,
+    wide,
+  };
 }
 
 /** The sum of the headline; its length lets the stylesheet shrink one too long for the line. */
@@ -82,7 +96,7 @@ interface SkyBoardProps {
 
 /** The first thing the overview says: how much is on its way, when it should land and what is late. */
 export function SkyBoard({ rows, today, onPaid }: SkyBoardProps) {
-  const { overdue, pending, overdueSum, pendingSum, flights, span, ticks, wide } = useMemo(
+  const { overdue, pending, overdueSum, pendingSum, refundSum, credited, flights, span, ticks, wide } = useMemo(
     () => summarise(rows, today),
     [rows, today],
   );
@@ -93,7 +107,7 @@ export function SkyBoard({ rows, today, onPaid }: SkyBoardProps) {
   const more = pending.length - flights.length;
   const next = pending[0];
   const nearest = next?.invoice.dueDate
-    ? `${formatCzkRound(next.total)} od ${next.invoice.customer.name}, ${dayText(next.invoice.dueDate)}`
+    ? `${formatCzkRound(next.owed)} od ${next.invoice.customer.name}, ${dayText(next.invoice.dueDate)}`
     : null;
 
   // The card of a paid invoice leaves with its button: focus goes to the next late one, else to the heading.
@@ -123,6 +137,8 @@ export function SkyBoard({ rows, today, onPaid }: SkyBoardProps) {
               <>
                 Na cestě je <HeadlineSum cents={pendingSum} />
               </>
+            ) : refundSum > 0 || credited ? (
+              'Nic nečeká'
             ) : (
               'Všechno je zaplacené'
             )}
@@ -138,7 +154,11 @@ export function SkyBoard({ rows, today, onPaid }: SkyBoardProps) {
                   ? nearest
                     ? `Nejdřív má přistát ${nearest}.`
                     : 'Faktury nemají datum splatnosti.'
-                  : 'Nic nečeká a nic se nezpozdilo. Hlídám dál.'}
+                  : refundSum > 0
+                    ? `Zákazníkům ještě vrať ${formatCzkRound(refundSum)}.`
+                    : credited
+                      ? 'Nic se nezpozdilo. Hlídám dál.'
+                      : 'Nic nečeká a nic se nezpozdilo. Hlídám dál.'}
           </p>
         </header>
 
@@ -155,12 +175,12 @@ export function SkyBoard({ rows, today, onPaid }: SkyBoardProps) {
 
         {overdue.length > 0 ? (
           <ul className="late" aria-label="Po splatnosti">
-            {overdue.slice(0, LATE_SHOWN).map(({ invoice, total }, index) => (
+            {overdue.slice(0, LATE_SHOWN).map(({ invoice, owed }, index) => (
               <li key={invoice.id} className="late__card">
                 <a className="late__name" href={toHash({ name: 'faktura', id: invoice.id })}>
                   {invoice.customer.name}
                 </a>
-                <span className="money">{formatCzk(total)}</span>
+                <span className="money">{formatCzk(owed)}</span>
                 <p>
                   <strong>{dueLabel(invoice, today)}</strong>
                   {invoice.remindedAt ? `, připomenuto ${dayText(invoice.remindedAt)}` : ''}
@@ -204,7 +224,7 @@ export function SkyBoard({ rows, today, onPaid }: SkyBoardProps) {
               ))}
             </div>
             <ul aria-label="Na cestě">
-              {flights.map(({ invoice, total, days, x, lane }, index) => (
+              {flights.map(({ invoice, owed, days, x, lane }, index) => (
                 <li
                   key={invoice.id}
                   className="flight"
@@ -214,7 +234,7 @@ export function SkyBoard({ rows, today, onPaid }: SkyBoardProps) {
                     <span className="flight__track" aria-hidden="true">
                       <Plane size={74} />
                     </span>
-                    <strong className="money">{formatCzkRound(total)}</strong>
+                    <strong className="money">{formatCzkRound(owed)}</strong>
                     <span className="flight__name">{invoice.customer.name}</span>
                     <span className="flight__due">{days === 0 ? 'dnes' : `za ${czechPlural(days, DAYS)}`}</span>
                   </a>

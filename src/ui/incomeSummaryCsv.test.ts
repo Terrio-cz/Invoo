@@ -24,10 +24,10 @@ describe('incomeSummaryCsv', () => {
     ];
     expect(incomeSummaryCsv(incomeSummary(invoices, '00001121', 2026), 60, fixtureProfile(), true, TODAY)).toBe(
       '\ufeffZaplaceno dne;Číslo faktury;Datum vystavení;Odběratel;IČO odběratele;Dodavatel plátce DPH;' +
-        'Částka na faktuře;Započtený příjem;Nezapočtená částka;Důvod nezapočtení\r\n' +
-        '2026-03-01;"\t2026-09-001";2026-09-02;Odběratel Test a.s.;;ne;8000;8000;;\r\n' +
-        '2026-10-01;"\t2026-09-002";2026-09-02;Odběratel Test a.s.;;ano;"7657,20";6345;;\r\n' +
-        ';"\t2026-09-003";2026-09-02;Odběratel Test a.s.;;ne;8000;;8000;Bez data úhrady\r\n' +
+        'Částka na faktuře;Započtený příjem;Nezapočtená částka;Důvod nezapočtení;Doklad;Opravuje fakturu\r\n' +
+        '2026-03-01;"\t2026-09-001";2026-09-02;Odběratel Test a.s.;;ne;8000;8000;;;Faktura;\r\n' +
+        '2026-10-01;"\t2026-09-002";2026-09-02;Odběratel Test a.s.;;ano;"7657,20";6345;;;Faktura;\r\n' +
+        ';"\t2026-09-003";2026-09-02;Odběratel Test a.s.;;ne;8000;;8000;Bez data úhrady;Faktura;\r\n' +
         '\r\n' +
         'Rok;2026\r\n' +
         'Stav k;2027-02-15\r\n' +
@@ -79,7 +79,7 @@ describe('incomeSummaryCsv', () => {
       supplier: { ...supplier, party: { ...supplier.party, ico: '90000005' } },
     });
     const csv = incomeSummaryCsv(incomeSummary([foreign], '00001121', 2026), 60, fixtureProfile(), true, TODAY);
-    expect(csv).toContain(';ne;8000;;8000;Jiné IČO dodavatele\r\n');
+    expect(csv).toContain(';ne;8000;;8000;Jiné IČO dodavatele;Faktura;\r\n');
     expect(csv).toContain('Jiné IČO dodavatele (nezapočteno);8000\r\n');
   });
 

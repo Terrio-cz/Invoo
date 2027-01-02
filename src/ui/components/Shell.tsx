@@ -47,7 +47,11 @@ export function Shell({ route, children }: ShellProps) {
               <IconShield size={18} />
               {onDrive ? 'Data u tebe a na Disku' : 'Data jen u tebe'}
             </a>
-            <a className="nav__link" href={toHash({ name: 'faktury' })} aria-current={current('faktury', 'faktura')}>
+            <a
+              className="nav__link"
+              href={toHash({ name: 'faktury' })}
+              aria-current={current('faktury', 'faktura', 'dobropis')}
+            >
               Faktury
             </a>
             <a className="nav__link" href={toHash({ name: 'nastaveni' })} aria-current={current('nastaveni')}>
@@ -87,7 +91,7 @@ export function Shell({ route, children }: ShellProps) {
 
       {inApp && !editing ? (
         <nav className="tabbar" aria-label="Aplikace">
-          <a href={toHash({ name: 'faktury' })} aria-current={current('faktury', 'faktura')}>
+          <a href={toHash({ name: 'faktury' })} aria-current={current('faktury', 'faktura', 'dobropis')}>
             <IconList size={22} />
             Faktury
           </a>

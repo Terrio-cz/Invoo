@@ -4,6 +4,7 @@ import { parseHash, preparePages, startRoute, subscribeHash, toHash, type Route 
 describe('parseHash', () => {
   it('reads the known routes and round-trips them', () => {
     const routes: Route[] = [
+      { name: 'dobropis', id: 'd2027-001' },
       { name: 'uvod' },
       { name: 'faktury' },
       { name: 'nova' },

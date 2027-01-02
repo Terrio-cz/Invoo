@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
+import { fixtureCredit, fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
 import { invoiceSearchText, matchesSearch } from './invoiceSearch';
 
 const invoice = fixtureInvoice({
@@ -81,6 +81,14 @@ describe('matchesSearch', () => {
   it('finds an item text "Sleva 500,-" by "500,-"', () => {
     const discount = fixtureInvoice({ items: [fixtureItem('Sleva 500,-', '1', 100)] });
     expect(matchesSearch(invoiceSearchText(discount, 100), '500,-')).toBe(true);
+  });
+
+  it.each(['2026-09-001', '09 001', 'D2027-001', 'dobropis'])('finds a credit note by "%s"', (query) => {
+    expect(matchesSearch(invoiceSearchText(fixtureCredit(fixtureInvoice()), -800_000), query)).toBe(true);
+  });
+
+  it('does not find an invoice by "dobropis"', () => {
+    expect(finds('dobropis')).toBe(false);
   });
 
   it.each(['', '   '])('matches everything for the blank query "%s"', (query) => {

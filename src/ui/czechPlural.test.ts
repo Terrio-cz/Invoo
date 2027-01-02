@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { czechPlural, INVOICES } from './czechPlural';
+import { fixtureCredit, fixtureInvoice } from '../test/invoiceFixture';
+import { czechPlural, documentCount, INVOICES } from './czechPlural';
 
 describe('czechPlural', () => {
   it('picks the Czech form by count', () => {
@@ -11,5 +12,16 @@ describe('czechPlural', () => {
       '5 faktur',
       '22 faktur',
     ]);
+  });
+});
+
+describe('documentCount', () => {
+  it('names invoices and credit notes apart', () => {
+    const invoice = {};
+    const credit = { creditOf: fixtureCredit(fixtureInvoice()).creditOf };
+    expect(documentCount([invoice, invoice, invoice])).toBe('3 faktury');
+    expect(documentCount([invoice, credit, invoice, invoice])).toBe('3 faktury a 1 dobropis');
+    expect(documentCount([credit])).toBe('1 dobropis');
+    expect(documentCount([])).toBe('0 faktur');
   });
 });

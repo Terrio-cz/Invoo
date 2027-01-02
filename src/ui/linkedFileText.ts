@@ -5,7 +5,7 @@ import type { LinkPlace, LinkState } from '../storage/linkedFileState';
 import type { ChoiceOutcome, VersionSource } from '../storage/syncChoice';
 import { isBlank } from '../storage/syncDecision';
 import { versionDiff } from '../storage/versionDiff';
-import { CUSTOMERS, czechPlural, INVOICES, ITEMS } from './czechPlural';
+import { CUSTOMERS, czechPlural, documentCount, ITEMS } from './czechPlural';
 
 const OFF =
   'Připoj si soubor a Invoo do něj bude data samo ukládat. Když ho dáš do složky, kterou synchronizuje OneDrive, ' +
@@ -161,14 +161,20 @@ export function logoStays(drive: boolean): string {
     : 'Zůstane jen v tomto prohlížeči, v záloze a v připojeném souboru.';
 }
 
-/** The invoice issued last; of those issued on the same day the one with the highest number. */
+/** The numbers under which either version holds a credit note. */
+export function creditNumbers(...versions: AppData[]): ReadonlySet<string> {
+  const credits = versions.flatMap(({ invoices }) => invoices.filter((invoice) => invoice.creditOf));
+  return new Set(credits.map(({ number }) => number));
+}
+
+/** The invoice issued last, no credit note; of those issued on the same day the one with the highest number. */
 export function lastInvoice(invoices: AppData['invoices']): AppData['invoices'][number] | null {
   const later = (a: AppData['invoices'][number], b: AppData['invoices'][number]) =>
     a.issueDate === b.issueDate
       ? a.number.localeCompare(b.number, 'cs', { numeric: true }) > 0
       : a.issueDate > b.issueDate;
   return invoices.reduce<AppData['invoices'][number] | null>(
-    (best, invoice) => (!best || later(invoice, best) ? invoice : best),
+    (best, invoice) => (!invoice.creditOf && (!best || later(invoice, best)) ? invoice : best),
     null,
   );
 }
@@ -176,7 +182,7 @@ export function lastInvoice(invoices: AppData['invoices']): AppData['invoices'][
 /** "3 faktury, 2 odběratelé, 5 položek, dodavatel Ukázka s.r.o., poslední faktura 2026-09-003 z 02. 09. 2026" */
 export function versionSummary(data: AppData): string {
   const parts = [
-    czechPlural(data.invoices.length, INVOICES),
+    documentCount(data.invoices),
     czechPlural(data.customers.length, CUSTOMERS),
     czechPlural(data.items.length, ITEMS),
     data.supplier === null ? 'bez údajů dodavatele' : `dodavatel ${data.supplier.party.name || 'bez názvu'}`,
@@ -189,12 +195,35 @@ export function versionSummary(data: AppData): string {
 /** What the two versions of a conflict differ in: "změněná faktura 001; údaje dodavatele". */
 export function versionDifference(local: AppData, file: AppData): string {
   const diff = versionDiff(local, file);
-  const invoices = (numbers: string[], one: string, more: string) =>
+  const credits = creditNumbers(local, file);
+  const named = (numbers: string[], one: string, more: string) =>
     numbers.length > 0 && `${numbers.length === 1 ? one : more} ${someNumbers(numbers)}`;
+  const documents = (numbers: string[], invoice: [string, string], credit: [string, string]) => [
+    named(
+      numbers.filter((number) => !credits.has(number)),
+      ...invoice,
+    ),
+    named(
+      numbers.filter((number) => credits.has(number)),
+      ...credit,
+    ),
+  ];
   const parts = [
-    invoices(diff.onlyLocal, 'faktura jen v prohlížeči', 'faktury jen v prohlížeči'),
-    invoices(diff.onlyFile, 'faktura jen v souboru', 'faktury jen v souboru'),
-    invoices(diff.changedInvoices, 'změněná faktura', 'změněné faktury'),
+    ...documents(
+      diff.onlyLocal,
+      ['faktura jen v prohlížeči', 'faktury jen v prohlížeči'],
+      ['dobropis jen v prohlížeči', 'dobropisy jen v prohlížeči'],
+    ),
+    ...documents(
+      diff.onlyFile,
+      ['faktura jen v souboru', 'faktury jen v souboru'],
+      ['dobropis jen v souboru', 'dobropisy jen v souboru'],
+    ),
+    ...documents(
+      diff.changedInvoices,
+      ['změněná faktura', 'změněné faktury'],
+      ['změněný dobropis', 'změněné dobropisy'],
+    ),
     diff.supplier && 'údaje dodavatele',
     diff.customers && 'uložení odběratelé',
     diff.items && 'uložené položky',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextInvoiceNumber, nextNumber, uniqueInvoiceId, variableSymbolFor } from './invoiceNumber';
+import { nextCreditNumber, nextInvoiceNumber, nextNumber, uniqueInvoiceId, variableSymbolFor } from './invoiceNumber';
 
 describe('invoice numbering', () => {
   it('continues the sequence within a month and restarts in a new one', () => {
@@ -32,5 +32,27 @@ describe('uniqueInvoiceId', () => {
     expect(uniqueInvoiceId('2026/09 001', new Set())).toBe('2026-09-001');
     expect(uniqueInvoiceId('2026-09-001', new Set(['2026-09-001', '2026-09-001-2']))).toBe('2026-09-001-3');
     expect(uniqueInvoiceId('***', new Set())).toBe('faktura');
+  });
+});
+
+describe('nextCreditNumber', () => {
+  it.each<[string, string[], string]>([
+    ['starts at 001', [], 'D2027-001'],
+    ['continues the highest one', ['D2027-002', 'D2027-009', 'D2027-004'], 'D2027-010'],
+    ['starts again in a new year', ['D2026-004'], 'D2027-001'],
+    ['grows past 999', ['D2027-999'], 'D2027-1000'],
+    ['skips a number an imported invoice has', ['2027-01-003', 'D2027-005'], 'D2027-006'],
+    ['leaves a number too long to count out', ['D2027-99999999999999999999'], 'D2027-001'],
+  ])('%s', (_, numbers, expected) => {
+    expect(
+      nextCreditNumber(
+        numbers.map((number) => ({ number })),
+        '2027-01-05',
+      ),
+    ).toBe(expected);
+  });
+
+  it('never shifts the invoice series', () => {
+    expect(nextNumber([{ number: '2027-01-003' }, { number: 'D2027-010' }], '2027-01-05')).toBe('2027-01-004');
   });
 });

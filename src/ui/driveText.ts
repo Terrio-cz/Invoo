@@ -7,8 +7,8 @@ import type { LinkedFileSnapshot, LinkState } from '../storage/linkedFileState';
 import type { ChoiceOutcome, VersionSource } from '../storage/syncChoice';
 import { isBlank } from '../storage/syncDecision';
 import { lastVersionDiff } from '../storage/versionDiff';
-import { czechPlural, INVOICES } from './czechPlural';
-import { dayOf, lastInvoice, someNumbers, timeOf } from './linkedFileText';
+import { documentCount } from './czechPlural';
+import { creditNumbers, dayOf, lastInvoice, someNumbers, timeOf } from './linkedFileText';
 
 // These texts are for people who never heard of synchronization, files or versions: they name only invoices, this
 // device and Google Drive.
@@ -157,7 +157,7 @@ export function connectText(
 export function invoicesSummary({ invoices }: AppData): string {
   const last = lastInvoice(invoices);
   if (!last) return 'žádné faktury';
-  return `${czechPlural(invoices.length, INVOICES)}, poslední ${last.number} z ${formatCzechDate(last.issueDate)}`;
+  return `${documentCount(invoices)}, poslední ${last.number} z ${formatCzechDate(last.issueDate)}`;
 }
 
 /**
@@ -175,8 +175,9 @@ export function changedOnSide(kept: VersionSource, local: AppData, onDrive: AppD
     `pro ${invoice.customer.name.trim() || 'odběratele bez názvu'} na ${formatCzk(invoiceTotals(invoice).totalCents)}`;
   // Invoices from before the time was kept have none.
   const timed = what(shown) === what(other) && !Number.isNaN(Date.parse(shown.savedAt));
-  const saved = timed ? `, uložená ${dayOf(shown.savedAt)} v ${timeOf(shown.savedAt)}` : '';
-  const one = `Faktura ${shown.number} je tu ${what(shown)}${saved}.`;
+  const [kind, savedWord] = shown.creditOf ? ['Dobropis', 'uložený'] : ['Faktura', 'uložená'];
+  const saved = timed ? `, ${savedWord} ${dayOf(shown.savedAt)} v ${timeOf(shown.savedAt)}` : '';
+  const one = `${kind} ${shown.number} je tu ${what(shown)}${saved}.`;
   return others.length > 0 ? `${one} Liší se i ${someNumbers(others)}.` : one;
 }
 
@@ -189,10 +190,17 @@ export function choiceLoss(kept: VersionSource, local: AppData, onDrive: AppData
   const lost = kept === 'file' ? onlyLocal : onlyFile;
   const from = kept === 'file' ? 'z tohohle zařízení' : 'z Google Disku';
   const [one] = changed;
+  const credits = creditNumbers(local, onDrive);
+  const lostSide = (kept === 'file' ? local : onDrive).invoices;
+  const gone = lost.map((number) => lostSide.find((invoice) => invoice.number === number) ?? { creditOf: undefined });
+  const changedCredits = changed.filter((number) => credits.has(number)).length;
+  const single = changedCredits > 0 ? 'dobropis' : 'faktura';
+  const several =
+    changedCredits === 0 ? 'faktury' : changedCredits === changed.length ? 'dobropisy' : 'faktury a dobropisy';
   const parts = [
-    lost.length > 0 && `Zmizí ${czechPlural(lost.length, INVOICES)}: ${someNumbers(lost)}.`,
-    changed.length === 1 && `Přepíše se faktura ${one} ${from}.`,
-    changed.length > 1 && `Přepíšou se faktury ${from}: ${someNumbers(changed)}.`,
+    lost.length > 0 && `Zmizí ${documentCount(gone)}: ${someNumbers(lost)}.`,
+    changed.length === 1 && `Přepíše se ${single} ${one} ${from}.`,
+    changed.length > 1 && `Přepíšou se ${several} ${from}: ${someNumbers(changed)}.`,
   ].filter((part) => part !== false);
   return parts.length > 0 ? parts.join(' ') : 'Žádná faktura nezmizí.';
 }

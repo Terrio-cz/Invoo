@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { formatCzechDate } from '../../domain/dates';
 import type { Invoice } from '../../domain/invoice';
 import { invoiceTotals } from '../../domain/invoiceTotals';
@@ -78,15 +78,16 @@ export function Story({ invoice, opening }: StoryProps) {
   const wasFlat = useRef(flat);
   const stamp = `Zaplaceno ${formatCzechDate(invoice.dueDate).replace(/ \d{4}$/, '')}`;
 
+  const measure = useCallback(() => {
+    if (!root.current) return;
+    place.current = placeOf(root.current);
+    const story = root.current.getBoundingClientRect();
+    reading.current = story.bottom > window.innerHeight / 2;
+    const words = root.current.querySelector('.hero');
+    if (words) floor.current = words.getBoundingClientRect().bottom - story.top;
+  }, []);
+
   useEffect(() => {
-    const measure = () => {
-      if (!root.current) return;
-      place.current = placeOf(root.current);
-      const story = root.current.getBoundingClientRect();
-      reading.current = story.bottom > window.innerHeight / 2;
-      const words = root.current.querySelector('.hero');
-      if (words) floor.current = words.getBoundingClientRect().bottom - story.top;
-    };
     measure();
     window.addEventListener('scroll', measure, { passive: true });
     window.addEventListener('resize', measure);
@@ -99,7 +100,7 @@ export function Story({ invoice, opening }: StoryProps) {
       window.removeEventListener('scroll', measure);
       window.removeEventListener('resize', measure);
     };
-  }, []);
+  }, [measure]);
 
   // The drawing can fail while somebody is far down the tall story: the short one keeps them at the same chapter.
   useLayoutEffect(() => {
@@ -129,7 +130,11 @@ export function Story({ invoice, opening }: StoryProps) {
                 box={scene}
                 trail={trail}
                 floor={floor}
-                onFail={() => setUndrawable(true)}
+                onFail={() => {
+                  // The loss can come before the page hears of the last scroll.
+                  measure();
+                  setUndrawable(true);
+                }}
               />
             ) : null}
             <Clouds>

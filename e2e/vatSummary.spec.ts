@@ -160,7 +160,7 @@ test('the rounding of an imported invoice is in no base on the screen and in the
   const download = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'Stáhnout přehled CSV' }).click();
   const csv = await readFile(await (await download).path(), 'utf8');
-  expect(csv).toContain(';1000;210;;;;;1000;210;"-0,48";;;\r\n');
+  expect(csv).toContain(';1000;210;;;;;1000;210;"-0,48";;;;Faktura;\r\n');
   expect(csv).toContain('\r\nSazba 21 %;1000;210\r\nCelkem;1000;210\r\n"Zaokrouhlení z Fakturoidu (-0,48');
 });
 
