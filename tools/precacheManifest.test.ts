@@ -7,17 +7,19 @@ describe('precacheEntries', () => {
     'CNAME',
     '.nojekyll',
     'favicon.svg',
+    'link-preview.png',
     'manifest.webmanifest',
     'icons\\icon-192.png',
     'licenses/OFL-Nunito.txt',
   ];
 
-  it('excludes sw.js, source maps, CNAME and dotfiles', () => {
+  it('excludes sw.js, source maps, CNAME, dotfiles and the link preview image', () => {
     const entries = precacheEntries(bundle, publicFiles);
     expect(entries).not.toContain('sw.js');
     expect(entries).not.toContain('assets/index-abc.js.map');
     expect(entries).not.toContain('CNAME');
     expect(entries).not.toContain('.nojekyll');
+    expect(entries).not.toContain('link-preview.png');
   });
 
   it('normalises Windows paths, sorts and dedupes', () => {
