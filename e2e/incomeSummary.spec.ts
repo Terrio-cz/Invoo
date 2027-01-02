@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
+import { fixtureCredit, fixtureInvoice, fixtureItem } from '../src/test/invoiceFixture';
 import { blobTypes, recordBlobTypes } from './blobTypes';
+import { backupOf } from './creditData';
 import { restoreBackup } from './forms';
 import { largestBackup } from './largestBackup';
 import { expectOneA4Page, pdfPages } from './pdf';
@@ -241,4 +243,38 @@ test('the prefilled tax return asks for the region, downloads and keeps nothing 
   for (const control of [region, button, box.locator('summary'), box.getByRole('link')]) {
     expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
+});
+
+test('the prefilled tax return takes a credit note off the income', async ({ page }) => {
+  const original = fixtureInvoice({
+    supplier: { ...fixtureInvoice().supplier, vatPayer: true },
+    items: [fixtureItem('Vývoj webu', '1', 1_000_000, 21)],
+    paid: true,
+    paidAt: '2025-03-10',
+  });
+  const credit = fixtureCredit(original, {
+    items: [fixtureItem('Sleva', '1', 50_040, 21)],
+    paid: true,
+    paidAt: '2025-04-10',
+  });
+  await page.goto('./');
+  await restoreBackup(page, backupOf([original, credit]));
+  await listPage.open(page);
+
+  const panel = page.locator('.income-summary');
+  await panel.locator('> summary').click();
+  await panel.getByLabel('Rok').selectOption('2025');
+  // 10 000,00 - 500,40 without VAT is 9 499,60; 60 % of it is 5 699,76.
+  await expect(panel.locator('.income-report').getByRole('definition')).toHaveText([
+    /^9\s499,60\sKč$/,
+    /^5\s699,76/,
+    /^3\s799,84/,
+  ]);
+  const box = panel.locator('.tax-return');
+  await expect(box.getByRole('definition')).toHaveText([/^9\s500\sKč$/, /^5\s700\sKč$/, /^3\s800\sKč$/]);
+  await box.getByLabel('Kraj trvalého pobytu').selectOption({ label: 'Jihomoravský kraj' });
+  const download = page.waitForEvent('download');
+  await box.getByRole('button', { name: 'Stáhnout soubor pro přiznání' }).click();
+  const xml = await readFile(await (await download).path(), 'utf8');
+  for (const part of ['kc_prij7="9500"', 'kc_vyd7="5700"', 'kc_hosp_rozd="3800"']) expect(xml).toContain(part);
 });

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { incomeSummary } from '../../domain/incomeSummary';
 import type { Invoice } from '../../domain/invoice';
 import type { LumpSumRate } from '../../domain/lumpSum';
-import { fixtureDiscounted, fixtureInvoice, fixtureItem } from '../../test/invoiceFixture';
+import { fixtureCredit, fixtureDiscounted, fixtureInvoice, fixtureItem } from '../../test/invoiceFixture';
 import { TaxReturnDownload } from './TaxReturnDownload';
 
 const OWN = '00001121';
@@ -51,6 +51,33 @@ describe('TaxReturnDownload', () => {
     const html = render([paid(100_000, { paidAt: `${year}-03-01` })], { year });
     expect(html).toContain(`Přiznání za rok ${year} už máš podané?`);
     expect(html).toContain(`Byly v přiznání za rok ${year - 1} skutečné výdaje?`);
+  });
+
+  const returned = (paidOn: string | null, refund: boolean, overrides: Partial<Invoice> = {}) =>
+    fixtureCredit(
+      paid(100_000),
+      { items: [fixtureItem('Vrácení', '1', 50_000)], paid: true, paidAt: paidOn, ...overrides },
+      { refund },
+    );
+
+  it.each<[string, Invoice[], string]>([
+    [
+      'a refund without its date',
+      [returned(null, true)],
+      'Dobropisy bez data úhrady nejsou v souboru (1 dobropis, -500,00 Kč). Datum doplníš v detailu faktury, u vrácených peněz v detailu dobropisu.',
+    ],
+    [
+      'an undated invoice with a lowering credit note',
+      [paid(70_000, { id: 'u', paidAt: null }), returned(null, false)],
+      'Faktury a dobropisy bez data úhrady nejsou v souboru (1 faktura a 1 dobropis, 200,00 Kč). Datum doplníš v detailu faktury.</li>',
+    ],
+    [
+      'a credit note of another IČO',
+      [returned('2025-04-01', true, { supplier: otherSupplier })],
+      'Dobropisy s jiným IČO dodavatele nejsou v souboru (1 dobropis, -500,00 Kč).',
+    ],
+  ])('names %s among what is left out', (_, leftOut, notice) => {
+    expect(render([paid(100_000), ...leftOut])).toContain(notice);
   });
 
   const NOTICES = {

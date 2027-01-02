@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import type { IncomeSummary } from '../../domain/incomeSummary';
+import { isCreditNote } from '../../domain/invoice';
 import type { LumpSumRate } from '../../domain/lumpSum';
 import { formatCzk, formatCzkRound } from '../../domain/money';
 import { TAX_OFFICES, type TaxOfficeCode } from '../../domain/taxOffice';
 import { taxReturn } from '../../domain/taxReturn';
 import { taxReturnFigures } from '../../domain/taxReturnFigures';
 import { downloadText } from '../../storage/backupFile';
-import { czechPlural, INVOICES } from '../czechPlural';
+import { documentCount } from '../czechPlural';
 import {
   TAX_RETURN_PORTAL_URL,
   TAX_RETURN_PREFILL_ONLY,
@@ -33,12 +34,18 @@ interface TaxReturnDownloadProps {
 
 /** What the user has to know before the file leaves: none of it blocks the download. */
 function notices({ counted, undated, otherSupplier, allSuppliers }: IncomeSummary, profileSaved: boolean): string[] {
-  const left = ({ entries, cents }: IncomeSummary['undated']) =>
-    `(${czechPlural(entries.length, INVOICES)}, ${formatCzk(cents)})`;
+  const left = (what: string, { entries, cents }: IncomeSummary['undated']) => {
+    const documents = entries.map(({ invoice }) => invoice);
+    const credits = documents.filter(isCreditNote).length;
+    const named = credits === 0 ? 'Faktury' : credits === documents.length ? 'Dobropisy' : 'Faktury a dobropisy';
+    return `${named} ${what} nejsou v souboru (${documentCount(documents)}, ${formatCzk(cents)}).`;
+  };
+  // A refund has its own date; any other credit note takes the one of its invoice.
+  const refundUndated = undated.entries.some(({ invoice }) => invoice.creditOf?.refund);
   return [
     undated.entries.length > 0 &&
-      `Faktury bez data úhrady nejsou v souboru ${left(undated)}. Datum doplníš v detailu faktury.`,
-    otherSupplier.entries.length > 0 && `Faktury s jiným IČO dodavatele nejsou v souboru ${left(otherSupplier)}.`,
+      `${left('bez data úhrady', undated)} Datum doplníš v detailu faktury${refundUndated ? ', u vrácených peněz v detailu dobropisu' : ''}.`,
+    otherSupplier.entries.length > 0 && left('s jiným IČO dodavatele', otherSupplier),
     allSuppliers && INCOME_ALL_SUPPLIERS,
     !allSuppliers && !profileSaved && INCOME_UNSAVED_PROFILE,
     counted.entries.some(({ invoice }) => invoice.supplier.vatPayer) && TAX_RETURN_VAT_PAYER,

@@ -5,7 +5,7 @@ import { referenceReturn, schemaErrors } from '../test/taxReturnCheck';
 const officialXsd = process.env.EPO_XSD;
 
 // The official dpfdp7_epo2.xsd has no licence to redistribute it, so it is not in the repository: EPO_XSD is the path to
-// a downloaded copy (the address is in taxReturnForm.ts). A wrong or empty path fails, only a missing variable skips.
+// a downloaded copy (the address is in README.md). A wrong or empty path fails, only a missing variable skips.
 describe.skipIf(officialXsd === undefined)('the official schema of the return', () => {
   const officialErrors = (xml: string) => schemaErrors(xml, readFileSync(officialXsd ?? '', 'utf8'));
 
