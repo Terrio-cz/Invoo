@@ -6,7 +6,8 @@ import { isBlank } from '../storage/syncDecision';
 import { syncMarker } from '../storage/syncMarker';
 import { todayIso } from '../ui/clock';
 import { olderTabFileName } from '../ui/olderTabNotice';
-import { newAddress, RECEIVER_PAGE, routeHash } from './addresses';
+import { newAddress, routeHash } from './addresses';
+import { RECEIVER_PAGE } from './receiverPage';
 import { element, paragraph } from './element';
 import {
   ASIDE_BUTTON,

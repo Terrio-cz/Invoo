@@ -1,11 +1,11 @@
+import { RECEIVER_PAGE } from './receiverPage';
+
 /** Where Invoo ran before: GitHub Pages of the organisation. */
 export const OLD_ORIGIN = 'https://terrio-cz.github.io';
 export const OLD_ADDRESS = `${OLD_ORIGIN}/Invoo/`;
 export const NEW_ORIGIN = 'https://invoo.cz';
 export const NEW_ADDRESS = `${NEW_ORIGIN}/`;
 
-/** The page of the new address that takes the invoices over. */
-export const RECEIVER_PAGE = 'prenos.html';
 /** In links to the old address: a browser may remember its former redirect for an address it has asked for before. */
 export const PAST_REDIRECT = 'prenos';
 
