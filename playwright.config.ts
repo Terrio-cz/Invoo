@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { realpathSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { defineConfig, devices } from '@playwright/test';
 
 // The first run in a checkout holds a loopback port derived from its path until it ends, even by a crash. A port taken by
 // anything else only means that the run gets its own results directory.
 function isFirstRunHere(): Promise<boolean> {
-  const hash = createHash('sha256')
-    .update(import.meta.dirname)
-    .digest();
+  // The path as the disk spells it: Windows keeps the letter case typed by whoever started the run.
+  const checkout = realpathSync.native(import.meta.dirname);
+  const hash = createHash('sha256').update(checkout).digest();
   return new Promise((resolve) => {
     const server = createServer();
     server.once('error', () => resolve(false));
