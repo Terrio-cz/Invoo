@@ -99,10 +99,7 @@ export function AccountantExportBody({ invoices, vatPayer, today, choice, choose
 
   return (
     <div className="accountant-export__body">
-      <p>
-        Stáhne seznam faktur za zvolené období jako CSV pro Excel nebo LibreOffice. Počítá se všemi fakturami, hledání a
-        filtr seznamu na něj nemají vliv.
-      </p>
+      <p>Stáhne seznam faktur za zvolené období jako CSV pro Excel nebo LibreOffice. Počítá se všemi fakturami.</p>
       <div className="accountant-export__fields">
         <Field label="Období" htmlFor="ae-kind">
           <select
