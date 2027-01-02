@@ -236,12 +236,15 @@ function originalProblem(original: Invoice, data: InvoiceBook): string | null {
   return null;
 }
 
-function tooMuch(treatment: VatTreatment, maxCents: number, vatPayer: boolean): string {
-  if (!vatPayer) return `Vrátit jde nejvýš ${formatCzk(maxCents)}.`;
+// Until the invoice is paid nothing goes back, so its messages speak of lowering the price.
+function tooMuch(treatment: VatTreatment, maxCents: number, { paid, supplier }: Invoice): string {
+  const max = `${paid ? '' : 'o '}${formatCzk(maxCents)}`;
+  const can = paid ? 'vrátit' : 'snížit';
+  if (!supplier.vatPayer) return `${paid ? 'Vrátit' : 'Snížit'} jde nejvýš ${max}.`;
   if (treatment === 'reverseCharge') {
-    return `Z položek, u kterých daň odvádí zákazník, jde vrátit nejvýš ${formatCzk(maxCents)}.`;
+    return `${paid ? 'Z' : 'U'} položek, u kterých daň odvádí zákazník, jde ${can} nejvýš ${max}.`;
   }
-  return `V sazbě ${vatLabel(treatment)} jde vrátit nejvýš ${formatCzk(maxCents)} bez DPH.`;
+  return `V sazbě ${vatLabel(treatment)} jde ${can} nejvýš ${max} bez DPH.`;
 }
 
 function amountProblem(original: Invoice, data: InvoiceBook, request: CreditRequest): string | null {
@@ -254,13 +257,16 @@ function amountProblem(original: Invoice, data: InvoiceBook, request: CreditRequ
     for (const treatment of VAT_TREATMENTS) {
       const group = left.groups.find((g) => g.treatment === treatment);
       const maxCents = Math.max(0, group?.baseCents ?? 0);
-      if (askedCents(amounts, treatment) > maxCents) return tooMuch(treatment, maxCents, original.supplier.vatPayer);
+      if (askedCents(amounts, treatment) > maxCents) return tooMuch(treatment, maxCents, original);
     }
   }
   const credit = buildCreditNote(data, request);
   // Above these limits the stored data would not load again.
   if (credit.items.some((item) => Math.abs(item.unitPriceCents) > LIMITS.unitPriceCents)) {
-    return `V jedné sazbě jde najednou vrátit nejvýš ${formatCzk(LIMITS.unitPriceCents)}. Zbytek vrať dalším dobropisem.`;
+    const max = formatCzk(LIMITS.unitPriceCents);
+    return original.paid
+      ? `V jedné sazbě jde najednou vrátit nejvýš ${max}. Zbytek vrať dalším dobropisem.`
+      : `V jedné sazbě jde najednou snížit nejvýš o ${max}. Zbytek sniž dalším dobropisem.`;
   }
   const { rates } = invoiceTotals({ ...credit, creditOf: undefined });
   const corrected = credit.creditOf?.vatCents ?? {};
@@ -269,10 +275,13 @@ function amountProblem(original: Invoice, data: InvoiceBook, request: CreditRequ
   );
   if (tooFar) return 'DPH dřívějších dobropisů neodpovídá faktuře. Smaž je a vystav je znovu.';
   const creditedCents = 0 - invoiceTotals(credit).totalCents;
-  if (creditedCents <= 0) return 'Zadej, kolik chceš vrátit.';
+  if (creditedCents <= 0) {
+    return original.paid ? 'Zadej, kolik chceš vrátit.' : 'Zadej, o kolik chceš fakturu snížit.';
+  }
   // Next to a negative row or rounding, a part within every rate may still take back more than the invoice asks for.
   if (!takesRest(amounts, left) && creditedCents >= left.totalCents) {
-    return 'Tolik už z faktury vrátit nejde. Zadej menší částku, nebo zruš všechno, co z ní zbývá.';
+    const no = original.paid ? 'Tolik už z faktury vrátit nejde.' : 'O tolik už fakturu snížit nejde.';
+    return `${no} Zadej menší částku, nebo zruš všechno, co z ní zbývá.`;
   }
   return null;
 }

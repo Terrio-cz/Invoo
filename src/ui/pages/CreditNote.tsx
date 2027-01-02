@@ -20,6 +20,7 @@ import { formatCzk } from '../../domain/money';
 import type { AppData } from '../../storage/appData';
 import { applyAppAction } from '../../storage/appReducer';
 import { todayIso } from '../clock';
+import { creditSentence } from '../creditSentence';
 import { Clouds } from '../components/Clouds';
 import { Field } from '../components/Field';
 import { IconArrowLeft } from '../components/Icons';
@@ -160,13 +161,13 @@ function CreditForm({ id }: { id: string }) {
   const creditedCents = 0 - totals.totalCents;
   const readable = !part || groups.every(({ treatment }) => !unreadable.has(treatment));
   const credits = creditsOf(previewData.invoices, id);
-  const what = credits.length > 0 ? 'zbytek faktury' : 'celou fakturu';
-  const whole = sentenceAmount(credits.length > 0 ? remaining.totalCents : invoiceTotals(original).totalCents);
-  const sentence = part
-    ? `Z faktury na ${sentenceAmount(invoiceTotals(original).totalCents)} vrátíš jen část` +
-      (refund ? ' a zákazníkovi ty peníze pošleš.' : '. Zákazník ještě neplatil, takže nic nevracíš.')
-    : `Zrušíš ${what} na ${whole}` +
-      (refund ? ' a zákazníkovi tyhle peníze vrátíš.' : '. Zákazník ještě neplatil, takže nic nevracíš.');
+  const sentence = creditSentence({
+    part,
+    refund,
+    invoiceCents: invoiceTotals(original).totalCents,
+    // Null until an earlier credit note took a part of the invoice.
+    restCents: credits.length > 0 ? remaining.totalCents : null,
+  });
 
   /** Any change of the form answers the last refusal. */
   const edit = <T,>(set: (value: T) => void) => {
@@ -330,7 +331,7 @@ function CreditForm({ id }: { id: string }) {
           </button>
 
           <More
-            title="Vrátit jen část, změnit číslo nebo datum"
+            title="Jen část, jiné číslo nebo datum"
             note={`${number}, ${formatCzechDate(issueDate)}`}
             openFor={
               refusal && ['amount', 'number', 'issueDate', 'correctionDate'].includes(refusal.field) ? refusal : null
@@ -350,6 +351,7 @@ function CreditForm({ id }: { id: string }) {
                   groups={groups}
                   entered={entered}
                   vatPayer={vatPayer}
+                  refund={refund}
                   invalid={invalidAmount}
                   onAmount={(treatment, cents) => edit(setEntered)({ ...entered, [treatment]: cents })}
                   onReadable={(treatment, isReadable) =>

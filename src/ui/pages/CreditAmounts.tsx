@@ -14,10 +14,12 @@ function parseAmount(text: string): number | null {
   return cents !== null && cents >= 0 ? cents : null;
 }
 
-function label(treatment: VatTreatment, vatPayer: boolean): string {
-  if (!vatPayer) return 'Kolik vrátit';
-  if (treatment === 'reverseCharge') return 'Kolik vrátit u položek, kde daň odvádí zákazník';
-  return `Kolik vrátit v sazbě ${vatLabel(treatment)}, bez DPH`;
+/** Until the invoice is paid nothing goes back: the price gets lower. The rate is named only to tell fields apart. */
+function label(treatment: VatTreatment, vatPayer: boolean, refund: boolean, several: boolean): string {
+  const ask = refund ? 'Kolik vrátit' : 'O kolik fakturu snížit';
+  if (!vatPayer) return ask;
+  if (treatment === 'reverseCharge') return `${ask} u položek, kde daň odvádí zákazník`;
+  return several ? `${ask} v sazbě ${vatLabel(treatment)}, bez DPH` : `${ask}, bez DPH`;
 }
 
 interface CreditAmountsProps {
@@ -25,6 +27,8 @@ interface CreditAmountsProps {
   groups: readonly TaxGroup[];
   entered: Partial<Record<VatTreatment, number>>;
   vatPayer: boolean;
+  /** The invoice is paid, so the money goes back. */
+  refund: boolean;
   /** The field the last refusal points at. */
   invalid: VatTreatment | null;
   onAmount: (treatment: VatTreatment, cents: number) => void;
@@ -33,13 +37,25 @@ interface CreditAmountsProps {
 }
 
 /** How much of each part of the price goes back. */
-export function CreditAmounts({ groups, entered, vatPayer, invalid, onAmount, onReadable }: CreditAmountsProps) {
+export function CreditAmounts({
+  groups,
+  entered,
+  vatPayer,
+  refund,
+  invalid,
+  onAmount,
+  onReadable,
+}: CreditAmountsProps) {
   return groups.map(({ treatment, baseCents }) => (
     <div
       key={treatment}
       onInput={(event) => onReadable(treatment, parseAmount((event.target as HTMLInputElement).value) !== null)}
     >
-      <Field label={label(treatment, vatPayer)} htmlFor={amountId(treatment)} hint={`Nejvýš ${formatCzk(baseCents)}`}>
+      <Field
+        label={label(treatment, vatPayer, refund, groups.length > 1)}
+        htmlFor={amountId(treatment)}
+        hint={`Nejvýš ${formatCzk(baseCents)}`}
+      >
         <DecimalInput
           id={amountId(treatment)}
           value={entered[treatment] ?? 0}

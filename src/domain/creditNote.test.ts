@@ -249,40 +249,48 @@ describe('findCreditProblem for an amount', () => {
   const partly = issued(payer([fixtureItem('a', '1', 1_007, 21)]), [[at21(503), -609]]);
 
   it.each<[string, AppData, CreditAmount[], string]>([
-    ['above what is left by one haléř', partly, at21(505), 'V sazbě 21 % jde vrátit nejvýš 5,04 Kč bez DPH.'],
-    ['at a rate the invoice does not have', partly, at12(1), 'V sazbě 12 % jde vrátit nejvýš 0,00 Kč bez DPH.'],
-    ['of zero', partly, at21(0), 'Zadej, kolik chceš vrátit.'],
+    ['above what is left by one haléř', partly, at21(505), 'V sazbě 21 % jde snížit nejvýš o 5,04 Kč bez DPH.'],
+    ['at a rate the invoice does not have', partly, at12(1), 'V sazbě 12 % jde snížit nejvýš o 0,00 Kč bez DPH.'],
+    ['of zero', partly, at21(0), 'Zadej, o kolik chceš fakturu snížit.'],
     ['below zero', partly, at21(-1), 'Zadej částku jako kladné číslo, třeba 500.'],
     ['that is no whole number of haléře', partly, at21(1.5), 'Zadej částku jako kladné číslo, třeba 500.'],
     [
       'of a non-payer above the price',
       dataWith(fixtureInvoice()),
       [{ treatment: 0, baseCents: 800_001 }],
-      'Vrátit jde nejvýš 8 000,00 Kč.',
+      'Snížit jde nejvýš o 8 000,00 Kč.',
     ],
     [
       'of the reverse charge above its base, without naming a rate',
       dataWith(fixtureReverseCharge()),
       [{ treatment: 'reverseCharge', baseCents: 162_001 }],
-      'Z položek, u kterých daň odvádí zákazník, jde vrátit nejvýš 1 620,00 Kč.',
+      'U položek, u kterých daň odvádí zákazník, jde snížit nejvýš o 1 620,00 Kč.',
     ],
     [
       // 80,00 and its VAT are 96,80, while the invoice asks for 121,00 - 50,00.
       'that fits its rate but is more than the customer pays',
       dataWith(payer([fixtureItem('Práce', '1', 10_000, 21), fixtureItem('Vratka', '1', -5_000, 0)])),
       at21(8_000),
-      'Tolik už z faktury vrátit nejde. Zadej menší částku, nebo zruš všechno, co z ní zbývá.',
+      'O tolik už fakturu snížit nejde. Zadej menší částku, nebo zruš všechno, co z ní zbývá.',
     ],
     [
       'of one row above the highest price the data can hold',
       dataWith(fixtureInvoice({ items: [fixtureItem('Most', '2', 100_000_000_000)] })),
       [{ treatment: 0, baseCents: 100_000_000_001 }],
-      'V jedné sazbě jde najednou vrátit nejvýš 1 000 000 000,00 Kč. Zbytek vrať dalším dobropisem.',
+      'V jedné sazbě jde najednou snížit nejvýš o 1 000 000 000,00 Kč. Zbytek sniž dalším dobropisem.',
     ],
   ])('refuses one %s', (_, data, amounts, message) => {
     const problem = findCreditProblem(data, request(data, { amounts }));
     expect(problem?.field).toBe('amount');
     expect(problem?.message.replace(/\s/g, ' ')).toBe(message);
+  });
+
+  it('speaks of money going back once the invoice is paid', () => {
+    const data = dataWith(fixtureInvoice({ paid: true, paidAt: '2026-09-03' }));
+    const message = (baseCents: number) =>
+      findCreditProblem(data, request(data, { amounts: [{ treatment: 0, baseCents }] }))?.message.replace(/\s/g, ' ');
+    expect(message(800_001)).toBe('Vrátit jde nejvýš 8 000,00 Kč.');
+    expect(message(0)).toBe('Zadej, kolik chceš vrátit.');
   });
 
   it('refuses the rest when the VAT of earlier credit notes is so wrong that the data would not load again', () => {

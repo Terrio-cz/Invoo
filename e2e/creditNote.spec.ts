@@ -228,7 +228,7 @@ test('by keyboard, Enter never issues and a wrong amount inside the closed optio
   await creditPage.issue(page).focus();
   await page.keyboard.press('Enter');
   await expect(creditPage.amount(page)).toBeFocused();
-  await expect(creditPage.alert(page)).toHaveText(/^V sazbě 21\s% jde vrátit nejvýš 10\s000,00\sKč bez DPH\.$/);
+  await expect(creditPage.alert(page)).toHaveText(/^V sazbě 21\s% jde snížit nejvýš o 10\s000,00\sKč bez DPH\.$/);
 
   // A text that is no number leaves the button without an amount, and the press goes to the field.
   await creditPage.amount(page).fill('abc');
