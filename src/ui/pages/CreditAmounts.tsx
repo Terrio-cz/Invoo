@@ -31,6 +31,8 @@ interface CreditAmountsProps {
   refund: boolean;
   /** The field the last refusal points at. */
   invalid: VatTreatment | null;
+  /** What that refusal says, under the field it points at. */
+  error: string | null;
   onAmount: (treatment: VatTreatment, cents: number) => void;
   /** Told with every keystroke whether the typed text is a number at all. */
   onReadable: (treatment: VatTreatment, readable: boolean) => void;
@@ -43,6 +45,7 @@ export function CreditAmounts({
   vatPayer,
   refund,
   invalid,
+  error,
   onAmount,
   onReadable,
 }: CreditAmountsProps) {
@@ -55,6 +58,7 @@ export function CreditAmounts({
         label={label(treatment, vatPayer, refund, groups.length > 1)}
         htmlFor={amountId(treatment)}
         hint={`Nejvýš ${formatCzk(baseCents)}`}
+        error={invalid === treatment ? error : null}
       >
         <DecimalInput
           id={amountId(treatment)}
@@ -63,7 +67,6 @@ export function CreditAmounts({
           parse={parseAmount}
           onCommit={(cents) => onAmount(treatment, cents)}
           invalidHint="Zadej částku jako kladné číslo, třeba 500."
-          aria-invalid={invalid === treatment}
         />
       </Field>
     </div>

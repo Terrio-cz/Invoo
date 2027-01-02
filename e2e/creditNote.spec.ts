@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test';
+import { fixtureInvoice } from '../src/test/invoiceFixture';
+import { backupOf } from './creditData';
 import { creditPage } from './creditPage';
 import { detailPage } from './detailPage';
-import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { editor, fillNewInvoice, restoreBackup, saveInvoice, saveSupplier } from './forms';
 import { listPage } from './listPage';
 import { expect, test } from './test';
 
@@ -252,4 +254,76 @@ test('a saved invoice of a new number still opens in the editor', async ({ page 
   await payerInvoice(page);
   await detailPage.edit(page).click();
   await expect(editor.save(page)).toBeVisible();
+});
+
+/** Issues a credit note for 500,00 without VAT, so 605,00, from the open invoice and goes back to it. */
+async function creditAPart(page: Page): Promise<void> {
+  await creditPage.start(page).click();
+  await creditPage.more(page).click();
+  await creditPage.part(page).click();
+  await creditPage.amount(page).fill('500');
+  await creditPage.issue(page).click();
+  await detailPage.side(page).getByRole('link', { name: '2026-09-001' }).click();
+}
+
+test('a partly credited invoice paid later shows what was really paid', async ({ page }) => {
+  await payerInvoice(page);
+  await creditAPart(page);
+  await detailPage.markPaid(page).click();
+
+  await expect(detailPage.number(page, '2026-09-001')).toHaveText(/^Faktura 2026-09-001, 11\s495\sKč$/);
+  await expect(detailPage.side(page).getByText(/^z 12\s100\sKč po dobropisu$/)).toBeVisible();
+});
+
+test('an invoice paid before its credit note keeps showing the whole payment', async ({ page }) => {
+  await payerInvoice(page);
+  await detailPage.markPaid(page).click();
+  await creditAPart(page);
+
+  await expect(detailPage.number(page, '2026-09-001')).toHaveText(/^Faktura 2026-09-001, 12\s100\sKč$/);
+  await expect(detailPage.side(page).getByText(/po dobropisu/)).toHaveCount(0);
+});
+
+test('an offered reason follows the switch to a part, a typed one stays', async ({ page }) => {
+  await payerInvoice(page);
+  await creditPage.start(page).click();
+  await page.getByRole('button', { name: 'Chyba na faktuře' }).click();
+  await creditPage.more(page).click();
+  await creditPage.part(page).click();
+  await expect(creditPage.reason(page)).toHaveValue('Snížení ceny');
+
+  await creditPage.reason(page).fill('Domluvená sleva');
+  await page.getByRole('button', { name: 'Celou fakturu' }).click();
+  await expect(creditPage.reason(page)).toHaveValue('Domluvená sleva');
+});
+
+test('the day of correction of a payer is never later than the day of issue', async ({ page }) => {
+  const { supplier: base } = fixtureInvoice();
+  const supplier = { ...base, vatPayer: true, party: { ...base.party, dic: 'CZ00001121' } };
+  const old = fixtureInvoice({ supplier, issueDate: '2026-08-01', taxableSupplyDate: '2026-08-01' });
+  await page.goto('./');
+  await restoreBackup(page, backupOf([old]));
+  await listPage.open(page);
+  await listPage.openInvoice(page, '2026-09-001').click();
+  await creditPage.start(page).click();
+  await creditPage.more(page).click();
+  const correction = page.getByLabel('Datum opravy');
+  await expect(correction).toHaveValue('2026-09-02');
+  await creditPage.issueDate(page).fill('2026-08-20');
+  await expect(correction).toHaveValue('2026-08-20');
+});
+
+test('money given back before the credit note is sent can be marked at once', async ({ page }) => {
+  await payerInvoice(page);
+  await detailPage.markPaid(page).click();
+  await creditPage.start(page).click();
+  await creditPage.issue(page).click();
+  await expect(detailPage.title(page, 'Hotovo, teď ho pošli')).toBeVisible();
+
+  await creditPage.returned(page).click();
+
+  await expect(creditPage.returned(page)).toHaveCount(0);
+  await expect(creditPage.notReturned(page)).toBeVisible();
+  const { invoices } = await stored(page);
+  expect(invoices.find(({ number }) => number === 'D2026-001')).toMatchObject({ paid: true, paidAt: '2026-09-02' });
 });

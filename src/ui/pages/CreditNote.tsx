@@ -57,6 +57,7 @@ const TARGETS: Record<Exclude<CreditField, 'original' | 'amount' | 'correctionDa
 };
 
 const later = (a: string, b: string) => (a > b ? a : b);
+const earlier = (a: string, b: string) => (a < b ? a : b);
 
 function Back({ id }: { id: string }) {
   return (
@@ -140,8 +141,9 @@ function CreditForm({ id }: { id: string }) {
 
   const base = creditRequest(original, previewData, today);
   const issueDate = typedIssue ?? base.issueDate;
+  // A payer's untouched day of correction is today, but never after the issue nor before the original supply.
   const correctionDate = vatPayer
-    ? (typedCorrection ?? base.correctionDate)
+    ? (typedCorrection ?? later(original.taxableSupplyDate, earlier(today, issueDate)))
     : later(issueDate, original.taxableSupplyDate);
   const number =
     typedNumber ?? nextCreditNumber(previewData.invoices, isIsoDate(issueDate) ? issueDate : base.issueDate);
@@ -182,6 +184,8 @@ function CreditForm({ id }: { id: string }) {
   const switchPart = edit((next: boolean) => {
     setPart(next);
     setUnreadable(new Set());
+    // An offered reason speaks of the whole or of a part; only the user's own words fit both.
+    if (typedReason !== null && [...REASONS.rest, ...REASONS.part].includes(typedReason)) setReason(null);
   });
 
   /** The first wrong thing of the form, or null when the credit note can be issued. */
@@ -353,6 +357,7 @@ function CreditForm({ id }: { id: string }) {
                   vatPayer={vatPayer}
                   refund={refund}
                   invalid={invalidAmount}
+                  error={errorOf('amount')}
                   onAmount={(treatment, cents) => edit(setEntered)({ ...entered, [treatment]: cents })}
                   onReadable={(treatment, isReadable) =>
                     setUnreadable((before) => {
@@ -363,11 +368,6 @@ function CreditForm({ id }: { id: string }) {
                     })
                   }
                 />
-                {errorOf('amount') ? (
-                  <p className="field__hint field__hint--error" role="alert">
-                    {errorOf('amount')}
-                  </p>
-                ) : null}
                 <p className="credit__gives" role="status">
                   {gives}
                 </p>
