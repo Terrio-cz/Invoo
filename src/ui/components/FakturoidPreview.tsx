@@ -1,19 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { formatCzechDate } from '../../domain/dates';
-import {
-  SKIP_IN_FILE,
-  STORED_LEFT_OUT,
-  type FakturoidImportPlan,
-  type FakturoidNote,
-} from '../../domain/fakturoidImport';
+import { SKIP_IN_FILE, STORED_LEFT_OUT, type FakturoidImportPlan } from '../../domain/fakturoidImport';
 import { formatCzk } from '../../domain/money';
 import { CUSTOMERS, czechPlural, INVOICES, type PluralForms } from '../czechPlural';
-import { Unbroken } from './Unbroken';
+import { ImportNote } from './ImportNote';
 
 /** After a verb: "Přidáme 1 fakturu". */
 const INVOICES_ACCUSATIVE: PluralForms = ['fakturu', 'faktury', 'faktur'];
-/** More invoice numbers than this are folded away. */
-const SHOWN_NUMBERS = 5;
 
 interface FakturoidPreviewProps {
   plan: FakturoidImportPlan;
@@ -55,25 +48,6 @@ function skippedFootnote({ skipped, warnings }: FakturoidImportPlan): string | n
   return unchanged ? `${missing} U těch, které už v Invoo máš, se nic nemění.` : missing;
 }
 
-function Note({ text, numbers }: FakturoidNote) {
-  return (
-    <li>
-      {text}
-      {numbers.length > SHOWN_NUMBERS ? (
-        <details>
-          <summary>{czechPlural(numbers.length, INVOICES)}</summary>
-          <p className="fakturoid__numbers">{numbers.join(', ')}</p>
-        </details>
-      ) : null}
-      {numbers.length > 0 && numbers.length <= SHOWN_NUMBERS ? (
-        <p className="fakturoid__numbers">
-          <Unbroken text={numbers.join(', ')} />
-        </p>
-      ) : null}
-    </li>
-  );
-}
-
 /** What the import will do, before anything is stored: the result first, the rest folded away. */
 export function FakturoidPreview({ plan, fileName, error, onConfirm, onCancel }: FakturoidPreviewProps) {
   const lead = useRef<HTMLHeadingElement>(null);
@@ -83,8 +57,8 @@ export function FakturoidPreview({ plan, fileName, error, onConfirm, onCancel }:
   const footnote = skippedFootnote(plan);
 
   return (
-    <div className="fakturoid__preview">
-      <h3 className="fakturoid__lead" ref={lead} tabIndex={-1}>
+    <div className="import-preview">
+      <h3 className="import-lead" ref={lead} tabIndex={-1}>
         {leadText(plan)}
       </h3>
       {importable ? (
@@ -94,20 +68,20 @@ export function FakturoidPreview({ plan, fileName, error, onConfirm, onCancel }:
         </p>
       ) : null}
       {warnings.length > 0 && problem === null ? (
-        <ul className="fakturoid__notes fakturoid__notes--warning" aria-label="Na co si dát pozor">
+        <ul className="import-notes import-notes--warning" aria-label="Na co si dát pozor">
           {warnings.map((note) => (
-            <Note key={note.text} {...note} />
+            <ImportNote key={note.text} text={note.text} names={note.numbers} forms={INVOICES} separator=", " />
           ))}
         </ul>
       ) : null}
       {skippedCount > 0 && problem === null ? (
         <details open={invoices.length === 0}>
           <summary>Přeskočíme {czechPlural(skippedCount, INVOICES_ACCUSATIVE)}</summary>
-          <ul className="fakturoid__notes">
+          <ul className="import-notes">
             {skipped.map(({ text, numbers }) => (
               <li key={text}>
                 <strong>{text}</strong>
-                <p className="fakturoid__numbers">{numbers.join(', ')}</p>
+                <p className="import-names">{numbers.join(', ')}</p>
               </li>
             ))}
           </ul>
@@ -117,7 +91,7 @@ export function FakturoidPreview({ plan, fileName, error, onConfirm, onCancel }:
       {supplier && problem === null ? (
         <details>
           <summary>Podrobnosti</summary>
-          <ul className="fakturoid__notes">
+          <ul className="import-notes">
             <li>Soubor: {fileName}</li>
             <li>
               Dodavatel: {supplier.party.name}, IČO {supplier.party.ico}, {supplier.vatPayer ? 'plátce' : 'neplátce'}{' '}
@@ -125,7 +99,7 @@ export function FakturoidPreview({ plan, fileName, error, onConfirm, onCancel }:
             </li>
             <li>Do seznamu přibude: {czechPlural(newCustomers, CUSTOMERS)}</li>
             {notes.map((note) => (
-              <Note key={note.text} {...note} />
+              <ImportNote key={note.text} text={note.text} names={note.numbers} forms={INVOICES} separator=", " />
             ))}
           </ul>
         </details>
@@ -135,7 +109,7 @@ export function FakturoidPreview({ plan, fileName, error, onConfirm, onCancel }:
           {error ?? problem}
         </p>
       ) : null}
-      <div className="fakturoid__actions">
+      <div className="import-actions">
         {importable ? (
           <button type="button" className="btn btn--primary" onClick={onConfirm}>
             Importovat {czechPlural(invoices.length, INVOICES_ACCUSATIVE)}

@@ -13,7 +13,7 @@ const SEP_LINE = /^sep=([,;\t])(?:\r\n|\r|\n|$)/i;
 const rows = new Intl.NumberFormat('cs-CZ');
 
 function damaged(row: number): never {
-  throw new Error(`Soubor je na řádku ${row} poškozený. Stáhni ho znovu a vyber ho bez jakýchkoli úprav.`);
+  throw new Error(`Soubor je na řádku ${row} poškozený. Ulož ho znovu jako CSV, nebo vyber jiný soubor.`);
 }
 
 /** The separator used most in the first row, outside quotes; a comma when there is none. */
@@ -30,7 +30,8 @@ function detectSeparator(text: string): string {
 
 /**
  * A separated text file (RFC 4180: quoted cells, doubled quotes, line breaks inside quotes) as rows of cells. Accepts
- * CRLF, LF and CR and a byte order mark, and leaves blank lines out. Throws a Czech message for a damaged file and as
+ * CRLF, LF and CR and a byte order mark, and leaves blank lines out. An unquoted `="00001121"`, written so that a
+ * spreadsheet keeps the zeros, is the text inside. Throws a Czech message for a damaged file and as
  * soon as a limit is passed; the scan is linear.
  */
 export function parseCsv(source: string, options: CsvOptions): string[][] {
@@ -45,7 +46,9 @@ export function parseCsv(source: string, options: CsvOptions): string[][] {
   const result: string[][] = [];
   let row: string[] = [];
   let at = 0;
-  const line = () => result.length + 1;
+  let blankRows = 0;
+  /** As the user sees it in the spreadsheet, blank rows included. */
+  const line = () => result.length + blankRows + 1;
 
   const checkCell = (length: number) => {
     if (length > options.maxCell) {
@@ -55,6 +58,15 @@ export function parseCsv(source: string, options: CsvOptions): string[][] {
 
   /** Reads the cell at `at` and leaves `at` on what follows it. */
   const readCell = (): string => {
+    if (text.startsWith('="', at)) {
+      const start = at + 2;
+      const end = text.indexOf('"', start);
+      const value = text.slice(start, Math.max(start, end));
+      if (end < 0 || value.includes(separator) || /[\r\n]/.test(value)) damaged(line());
+      checkCell(value.length);
+      at = end + 1;
+      return value;
+    }
     if (text[at] !== '"') {
       const start = at;
       while (at < text.length) {
@@ -80,11 +92,11 @@ export function parseCsv(source: string, options: CsvOptions): string[][] {
 
   const endRow = () => {
     const blank = row.length === 1 && row[0]?.trim() === '';
-    if (!blank) {
+    if (blank) {
+      blankRows += 1;
+    } else {
       if (result.length > options.maxRows) {
-        throw new Error(
-          `Soubor má víc než ${rows.format(options.maxRows)} řádků. Vyber menší soubor, třeba jen za jeden rok.`,
-        );
+        throw new Error(`Soubor má víc než ${rows.format(options.maxRows)} řádků. Vyber menší soubor.`);
       }
       result.push(row);
     }
@@ -109,6 +121,6 @@ export function parseCsv(source: string, options: CsvOptions): string[][] {
     }
   }
   if (row.length > 0) endRow();
-  if (result.length === 0) throw new Error('Soubor je prázdný. Stáhni ho znovu a vyber ho ještě jednou.');
+  if (result.length === 0) throw new Error('Soubor je prázdný. Vyber jiný soubor.');
   return result;
 }

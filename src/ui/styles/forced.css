@@ -17,7 +17,8 @@
     .leave,
     .block,
     .savebar,
-    .restore
+    .restore,
+    .import-notes--warning
   ),
   :is(.segmented, .jump) button,
   .say .grow > .input,

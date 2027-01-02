@@ -8,6 +8,7 @@ import {
   fixtureCredit,
 } from '../test/invoiceFixture';
 import { mergeCustomers } from './importedRecords';
+import type { Party } from './invoice';
 import { invoiceTotals } from './invoiceTotals';
 import { createBlankInvoice } from './newInvoice';
 import { parseAppData } from '../storage/appDataSchema';
@@ -191,6 +192,101 @@ describe('a customer whose IČO was typed with spaces', () => {
   it('is not added again by an import', () => {
     const incoming = invoice('2026-09-002', 'Alfa', '90000005');
     expect(mergeCustomers(spaced().customers, [incoming]).added).toBe(0);
+  });
+});
+
+describe('a customer whose IČO fails its check', () => {
+  const imported = (name: string, ico: string) => ({
+    ...invoice('x', name, ico).customer,
+    street: '',
+    city: '',
+    zip: '',
+  });
+  const listed = (data: { customers: { name: string; ico: string }[] }) =>
+    data.customers.map(({ name, ico }) => [name, ico]);
+
+  it.each([
+    ['an IČO that fails its check', '12345678'],
+    ['no IČO', ''],
+  ])('is replaced when an invoice of that name brings a valid IČO for one saved with %s', (_, ico) => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', ico), imported('Beta', '12345678')] };
+    expect(listed(saveInvoice(data, invoice('2026-09-001', 'ALFA', '90000005'), 'a'))).toEqual([
+      ['ALFA', '90000005'],
+      ['Beta', '12345678'],
+    ]);
+  });
+
+  describe('on an invoice of the one saved customer of that name with a valid IČO', () => {
+    const saved = (ico: string, street: string, dic = '') => ({ ...imported('Alfa', ico), street, dic });
+    const mistyped = (details: Partial<Party>) => {
+      const issued = invoice('2026-09-001', 'ALFA', '12345678');
+      return { ...issued, customer: { ...issued.customer, street: 'Nová 2', city: '', zip: '', ...details } };
+    };
+
+    it('keeps the name and IČO of the saved customer, with the address of the invoice', () => {
+      const data = { ...emptyAppData(), customers: [imported('Beta', '90000013'), saved('90000005', 'Stará 1')] };
+      const after = saveInvoice(data, mistyped({}), 'a');
+      expect(after.customers).toEqual([saved('90000005', 'Nová 2'), imported('Beta', '90000013')]);
+      expect(after.invoices[0]?.customer.ico).toBe('12345678');
+    });
+
+    it('leaves one row where the customer was also saved with the mistyped IČO', () => {
+      const data = { ...emptyAppData(), customers: [saved('12345678', 'Stará 1'), saved('90000005', 'Jiná 5')] };
+      expect(saveInvoice(data, mistyped({}), 'a').customers).toEqual([saved('90000005', 'Nová 2')]);
+    });
+
+    it('keeps the saved address when the invoice has none', () => {
+      const data = { ...emptyAppData(), customers: [{ ...saved('90000005', 'Stará 1'), city: 'Brno' }] };
+      const after = saveInvoice(data, mistyped({ street: ' ' }), 'a');
+      expect(after.customers).toEqual([{ ...saved('90000005', 'Stará 1'), city: 'Brno' }]);
+    });
+
+    it.each([
+      ['takes a DIČ the invoice brings', 'CZ90000005', 'CZ90000005'],
+      ['keeps the saved DIČ when the one of the invoice is made of the mistyped IČO', 'CZ12345678', 'CZ90000021'],
+      ['keeps the saved DIČ when the invoice has none', '', 'CZ90000021'],
+    ])('%s', (_, dic, stored) => {
+      const data = { ...emptyAppData(), customers: [saved('90000005', 'Stará 1', 'CZ90000021')] };
+      expect(saveInvoice(data, mistyped({ dic }), 'a').customers).toEqual([saved('90000005', 'Nová 2', stored)]);
+    });
+  });
+
+  it('is added next to two saved customers of that name with a valid IČO', () => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', '90000005'), imported('Alfa', '90000013')] };
+    expect(listed(saveInvoice(data, invoice('2026-09-001', 'Alfa', '12345678'), 'a'))).toEqual([
+      ['Alfa', '12345678'],
+      ['Alfa', '90000005'],
+      ['Alfa', '90000013'],
+    ]);
+  });
+
+  it('is not the saved customer of that name with a valid IČO when the invoice has no IČO at all', () => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', '90000005')] };
+    expect(listed(saveInvoice(data, invoice('2026-09-001', 'Alfa', ''), 'a'))).toEqual([
+      ['Alfa', ''],
+      ['Alfa', '90000005'],
+    ]);
+  });
+
+  it('leaves the saved customer of that name with another valid IČO when an invoice brings a valid one', () => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', '90000013'), imported('Alfa', '')] };
+    expect(listed(saveInvoice(data, invoice('2026-09-001', 'Alfa', '90000005'), 'a'))).toEqual([
+      ['Alfa', '90000005'],
+      ['Alfa', '90000013'],
+    ]);
+  });
+
+  it('does not replace another company saved with the same IČO', () => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', '12345678'), imported('Beta', '12345678')] };
+    expect(listed(saveInvoice(data, invoice('2026-09-001', 'Beta', '12345678'), 'a'))).toEqual([
+      ['Beta', '12345678'],
+      ['Alfa', '12345678'],
+    ]);
+  });
+
+  it('is deleted alone when older data holds a second one of its name', () => {
+    const data = { ...emptyAppData(), customers: [imported('Alfa', '12345678'), imported('Alfa', '87654321')] };
+    expect(listed(deleteCustomer(data, { ...data.customers[1]! }))).toEqual([['Alfa', '12345678']]);
   });
 });
 

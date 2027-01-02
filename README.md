@@ -86,7 +86,8 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
 - dobropis k faktuře, kterou jsi vystavil ještě jako plátce DPH, je s DPH, i když už plátcem nejsi: řídí se údaji na
   faktuře, ne nastavením. Opravu po zrušení registrace upravuje § 42a zákona č. 235/2004 Sb.; přiznání k ní Invoo
   nepřipraví, proto ji prober s účetní
-- uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
+- uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur; odběratele jde nahrát i z tabulky
+  (viz [Import odběratelů z CSV](#import-odběratelů-z-csv))
 - rozepsaná nová faktura přežije zavření stránky; když odcházíš od upravované uložené faktury se změnami, Invoo se zeptá, jestli je uložit
 - data se můžou sama ukládat do souboru, který si připojíš, a při dalším otevření se z něj načíst; ve složce
   synchronizované s cloudem tak máš stejná data na víc počítačích (Chrome a Edge na počítači, viz
@@ -356,12 +357,44 @@ v Excelu už nemusí jít přečíst. Soubor se čte jen v prohlížeči, nikam 
 - Faktura, jejíž číslo už v Invoo je, se nepřidá ani nepřepíše. Stejný soubor jde proto vybrat znovu.
   Má-li faktura se stejným číslem v Invoo jiného odběratele nebo jinou částku, náhled na to upozorní.
 - Uložení odběratelé zůstanou, jak jsou, doplní se jim jen chybějící adresa nebo DIČ. Noví se přidají do seznamu.
+  Odběratele pozná Invoo podle IČO, které projde kontrolou, jinak podle názvu, stejně jako při
+  [importu odběratelů z CSV](#import-odběratelů-z-csv).
 - Přidané faktury najdeš v přehledu faktur a počítají se do statistik, přeskočené ne. Do obratu pro DPH, do přehledu DPH a do příjmů
   pro daňové přiznání se počítají jen faktury s tvým IČO; na ty s jiným IČO dodavatele náhled upozorní. Faktury, které už
   v Invoo máš, se importem nemění a počítají se jako dosud, s jednou výjimkou: nemáš-li v Nastavení uložené údaje, bere
   Invoo za tvoje IČO z nejnovější faktury, a když je nejnovější faktura ze souboru a má jiné IČO, přestanou se do obratu,
   přehledu DPH a příjmů počítat. Náhled na to upozorní; své údaje si proto v Nastavení ulož ještě před importem.
 - Přidají se všechny faktury z náhledu, nebo žádná: když se do prohlížeče nevejdou, nic se nezmění.
+
+## Import odběratelů z CSV
+
+Máš odběratele v tabulce, třeba z Excelu nebo z jiného fakturačního programu? V nastavení je v kartě **Uložení
+odběratelé** tlačítko **Importovat CSV**. Vyber soubor, zkontroluj náhled a potvrď. Soubor se čte jen v prohlížeči,
+nikam se neposílá (nejvýš 10 MB a 20 000 řádků).
+
+- Sloupce pozná Invoo podle nadpisů, českých, slovenských i anglických: název (také firma, odběratel, zákazník, klient
+  nebo jméno a příjmení), ulice nebo adresa, číslo popisné, město, PSČ, IČO a DIČ. IČO a DIČ pozná i podle hodnot.
+  Když nenajde sloupec s názvem, zeptá se na něj. Co nepoznal nadpis, jde v náhledu vybrat ručně, a jde i říct, že
+  první řádek nadpisy nejsou.
+- Soubor může mít údaje oddělené čárkou, středníkem i tabulátorem. Čte se v kódování UTF-8. Soubor, který český Excel
+  uložil ve svém kódování (windows-1250), přečte Invoo taky a v náhledu tě požádá, ať zkontroluješ háčky a čárky ve
+  jménech. Sešit (`.xlsx`, `.xls`) přečíst neumí: v Excelu dej **Uložit jako** a vyber typ **CSV UTF-8**.
+- Nuly, které Excel smazal na začátku IČO, Invoo doplní, když pak IČO projde kontrolou, a v náhledu to řekne. IČO, které
+  Excel zkrátil (`####` nebo `1,2E+07`), přečíst nejde a zůstane prázdné.
+- Uložení odběratelé zůstanou, jak jsou, doplní se jim jen úplně prázdná adresa a prázdné DIČ. Noví se přidají do
+  seznamu. Stejný soubor jde proto vybrat znovu.
+- Odběratele pozná Invoo podle IČO, které projde kontrolou, jinak podle názvu. IČO, které kontrolou neprojde (třeba
+  `12345678` u všech, u kterých ho nikdo neznal), zůstane, jak je, a náhled na něj upozorní. O tom, kdo je kdo, ale
+  nerozhoduje: dvě firmy se stejným neplatným IČO jsou dva odběratelé. Řádek s neplatným IČO patří odběrateli stejného
+  názvu s platným IČO, když je takový právě jeden.
+- Neplatné nebo chybějící IČO opravíš na faktuře: jakmile odběrateli uložíš fakturu s platným IČO, nahradí v seznamu
+  odběratele stejného názvu, který platné IČO nemá.
+- Odběratel bez IČO vedle odběratele stejného názvu s platným IČO a dva odběratelé stejného názvu s různým platným IČO
+  budou v seznamu oba. Náhled na to upozorní.
+- Řádky bez názvu, s údaji navíc (nejspíš kvůli čárce v názvu) a s textem delším než 300 znaků se přeskočí a náhled je
+  vypíše. Je-li odběratel v souboru víckrát, bere se řádek s platným IČO, jinak ten první.
+- Seznam pojme 5 000 odběratelů. Ty, kteří se už nevejdou, náhled vyjmenuje.
+- Přidají se všichni odběratelé z náhledu, nebo žádný: když se do prohlížeče nevejdou, nic se nezmění.
 
 ## Vývoj
 

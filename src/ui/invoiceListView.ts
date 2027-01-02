@@ -1,5 +1,5 @@
 import type { CreditBalance } from '../domain/creditBalance';
-import { customerKey } from '../domain/customerKey';
+import { asWritten } from '../domain/asWritten';
 import type { Invoice } from '../domain/invoice';
 import { DEFAULT_SORT, type InvoiceSort } from '../domain/invoiceSort';
 import type { InvoiceStatus } from '../domain/invoiceStatus';
@@ -31,7 +31,7 @@ export function paymentButton(invoice: Invoice, balance: CreditBalance | undefin
 let kept: { view: ListView; invoices: readonly Invoice[] } | null = null;
 
 // The id alone is the number, which a restored backup can reuse for another invoice.
-const identity = ({ id, issueDate, customer }: Invoice) => JSON.stringify([id, issueDate, customerKey(customer)]);
+const identity = ({ id, issueDate, customer }: Invoice) => JSON.stringify([id, issueDate, asWritten(customer)]);
 
 export function keepListView(view: ListView, invoices: readonly Invoice[]): void {
   // Runs after every keystroke, so the identities are built only on return.

@@ -88,6 +88,17 @@ describe('invoiceStats', () => {
     expect(keys).toEqual(['00001121', '00000019']);
   });
 
+  it('keeps two companies apart that share an IČO failing its check', () => {
+    const alfa = saved('2026-09-02', '2026-09-16', 121_000, false, 'Alfa');
+    const beta = saved('2026-09-03', '2026-09-17', 121_000, false, 'Beta');
+    alfa.customer = { ...alfa.customer, ico: '12345678' };
+    beta.customer = { ...beta.customer, ico: '12345678' };
+    expect(invoiceStats([alfa, beta], '2026-10-30').customers.map((c) => [c.name, c.cents, c.count])).toEqual([
+      ['Alfa', 121_000, 1],
+      ['Beta', 121_000, 1],
+    ]);
+  });
+
   it('counts each invoice with its own supplier VAT status', () => {
     const payer = { ...saved('2026-10-02', '2026-10-16', 10_000, false, 'Acme'), id: 'p', number: 'p' };
     payer.supplier = { ...payer.supplier, vatPayer: true };
