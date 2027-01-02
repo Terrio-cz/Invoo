@@ -1,5 +1,10 @@
 /* The two once-a-year summaries: output VAT and income. Each is closed under a heading that says what it is for. */
 
+/* The hidden content of a closed card is still a flex item, so the gap of the card would stand under its text. */
+.card.yearly:not([open]) {
+  gap: 0;
+}
+
 .yearly summary {
   position: relative;
   display: flex;
@@ -209,7 +214,7 @@
   }
 
   .yearly__amount,
-  .vat-summary .yearly__date {
+  .yearly__duzp {
     order: 2;
   }
 
@@ -231,7 +236,7 @@
     margin-left: auto;
   }
 
-  .vat-summary .yearly__date::before {
+  .yearly__duzp::before {
     content: 'DUZP ';
   }
 
@@ -264,38 +269,20 @@
   margin-top: 16px;
 }
 
-/*
- * On paper a panel exists only while its own print button is printing it; then nothing beside it does. A VAT mark that
- * a missing `afterprint` left here gives way to the panel marked later.
- */
+/* On paper a panel exists only while its own print button is printing it; then nothing beside it does. */
 @media print {
-  .card.vat-summary {
+  .card.yearly {
     display: none;
   }
 
-  .page:has(> .vat-summary[data-printing]):not(:has(> [data-printing]:not(.vat-summary))) > .card.vat-summary {
+  .card.yearly[data-printing] {
     display: block;
     padding: 0;
     border-radius: 0;
     background: none;
   }
 
-  .page:has(> .vat-summary[data-printing]):not(:has(> [data-printing]:not(.vat-summary))) > :not(.vat-summary) {
-    display: none !important;
-  }
-
-  .card.income-summary {
-    display: none;
-  }
-
-  .card.income-summary[data-printing] {
-    display: block;
-    padding: 0;
-    border-radius: 0;
-    background: none;
-  }
-
-  .page:has(> .income-summary[data-printing]) > :not(.income-summary) {
+  .page:has(> .yearly[data-printing]) > :not([data-printing]) {
     display: none !important;
   }
 
