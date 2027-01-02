@@ -61,6 +61,14 @@ describe('InvoicePaper', () => {
     expect(text).toContain('|21 %|82,64 Kč|17,36 Kč|Celkem|82,64 Kč|17,36 Kč|Celkem k úhradě|100,00 Kč|');
   });
 
+  // 33,34 is the last part of 100,00 after 33,33 twice: it holds 5,79 of VAT, but 5,80 is left to take back.
+  it('prints the base of the last partial credit note as its unit price', () => {
+    const items = [fixtureItem('Snížení ceny', '1', 3_334, 21)];
+    const text = textOf(fixtureCredit(fixtureWithVat(), { items }, { vatCents: { 21: 580 } }));
+    expect(text).toMatch(/\|27,54 Kč\|21 %\|-33,34 Kč\|/);
+    expect(text).toContain('|21 %|-27,54 Kč|-5,80 Kč|');
+  });
+
   it('says that discounts in Kč and the sum of the lines include VAT where the prices do', () => {
     const text = textOf(fixtureDiscounted({ pricesWithVat: true }));
     expect(text).toContain('|Cena bez DPH|DPH|Sleva s DPH|Celkem s DPH|');

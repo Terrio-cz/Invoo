@@ -1,4 +1,4 @@
-import type { Invoice, InvoiceItem } from '../domain/invoice';
+import type { CreditOrigin, Invoice, InvoiceItem } from '../domain/invoice';
 import { filledItems } from '../domain/invoiceTotals';
 import { priceWithoutVatCents } from '../domain/vatPrice';
 import { sumsWithVat } from './vatNote';
@@ -11,6 +11,15 @@ export interface PaperPrices {
   /** Beside the sum of the lines, which only an invoice discount brings. */
   sumLabel: string;
   unitPriceCents: (item: InvoiceItem) => number;
+}
+
+/**
+ * A partial credit note that takes the last of a rate states the VAT that is left, not the one its price holds. It has
+ * one row of one piece for each rate, so the unit price is the base of that rate.
+ */
+function withoutVatCents({ unitPriceCents, vatRate }: InvoiceItem, creditOf: CreditOrigin | undefined): number {
+  const leftVatCents = vatRate === 21 || vatRate === 12 ? creditOf?.vatCents?.[vatRate] : undefined;
+  return leftVatCents === undefined ? priceWithoutVatCents(unitPriceCents, vatRate) : unitPriceCents - leftVatCents;
 }
 
 /**
@@ -37,6 +46,6 @@ export function paperPrices(invoice: Invoice): PaperPrices {
     discountTitle: allWithVat && inCrowns ? 'Sleva s DPH' : 'Sleva',
     lineTitle: allWithVat ? 'Celkem s DPH' : 'Celkem',
     sumLabel: allWithVat ? 'Součet položek s DPH' : 'Součet položek',
-    unitPriceCents: (item) => priceWithoutVatCents(item.unitPriceCents, item.vatRate),
+    unitPriceCents: (item) => withoutVatCents(item, invoice.creditOf),
   };
 }

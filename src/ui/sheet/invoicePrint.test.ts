@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../../domain/invoice';
-import { fixtureInvoice, fixtureWithVat } from '../../test/invoiceFixture';
+import { fixtureCredit, fixtureInvoice, fixtureItem, fixtureWithVat } from '../../test/invoiceFixture';
 import { drawInvoice } from './invoicePrint';
 
 interface Written {
@@ -61,6 +61,12 @@ describe('drawInvoice', () => {
       expect.arrayContaining(['Cena bez DPH', 'Celkem s DPH', '82,64 Kč', '17,36 Kč', '100,00 Kč']),
     );
     expect(texts.filter((text) => text === 'Základ')).toHaveLength(1);
+  });
+
+  it('prices the last partial credit note at its base as the page does', () => {
+    const items = [fixtureItem('Snížení ceny', '1', 3_334, 21)];
+    const credit = fixtureCredit(fixtureWithVat(), { items }, { vatCents: { 21: 580 } });
+    expect(written(credit).map(({ text }) => text.replace(/\s/g, ' '))).toContain('27,54 Kč');
   });
 
   it('writes the account, the symbol and why there is no QR code as the page does', () => {
