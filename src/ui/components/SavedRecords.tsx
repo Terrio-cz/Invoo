@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import type { CatalogItem, Party, VatTreatment } from '../../domain/invoice';
+import type { CatalogItem, Party } from '../../domain/invoice';
 import { centsToInput } from '../../domain/money';
 import { vatLabel } from '../../domain/vatTreatment';
 import { useFocusAfterRemoval } from '../useFocusAfterRemoval';
@@ -15,9 +15,10 @@ interface SavedRecordsProps {
   onDeleteItem: (item: CatalogItem) => void;
 }
 
-function vatText(treatment: VatTreatment): string {
-  if (treatment === 0) return '';
-  return treatment === 'reverseCharge' ? ` · ${vatLabel(treatment)}` : ` · DPH ${vatLabel(treatment)}`;
+function vatText({ vatRate, pricesWithVat }: CatalogItem): string {
+  if (vatRate === 0) return '';
+  if (vatRate === 'reverseCharge') return ` · ${vatLabel(vatRate)}`;
+  return ` · ${pricesWithVat ? 'včetně ' : ''}DPH ${vatLabel(vatRate)}`;
 }
 
 /**
@@ -109,7 +110,7 @@ export function SavedRecords({
                   <strong>{item.description}</strong>
                   <span>
                     {centsToInput(item.unitPriceCents)} Kč / {item.unit || 'ks'}
-                    {vatText(item.vatRate)}
+                    {vatText(item)}
                   </span>
                 </div>
                 <button

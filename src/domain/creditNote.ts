@@ -43,7 +43,7 @@ export interface CreditProblem {
   field: CreditField;
 }
 
-/** What is left of one group; `enteredCents` is its sum as the invoice states its prices, so as a credit is asked for. */
+/** What is left of one group; `enteredCents` is its sum as the invoice states its prices, the way a credit asks. */
 export interface RemainingGroup extends TaxGroup {
   enteredCents: number;
 }

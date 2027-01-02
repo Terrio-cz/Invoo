@@ -174,7 +174,7 @@ function readDiscount(record: JsonRecord, path: string): Discount | undefined {
 // Before version 5 a `discount` key meant nothing; reading it there would change the total of an issued invoice.
 const hasDiscounts = (source: InvoiceSource) => since(source, 5);
 
-/** Whether prices include VAT; the key is `true` or missing. Before version 8 it meant nothing, like `discount` above. */
+/** Whether prices include VAT; the key is `true` or missing. Before version 8 it meant nothing, like `discount`. */
 function readPricesWithVat(record: JsonRecord, path: string, source: InvoiceSource): boolean {
   const value = since(source, 8) ? own(record, 'pricesWithVat') : undefined;
   if (value === undefined) return false;
@@ -248,9 +248,9 @@ function readCreditOrigin(value: unknown, path: string, invoice: Invoice): Credi
 }
 
 // A draft may hold a line over the limit, a price VAT was added to over its own one or a discount above its base while
-// it is typed; the editor refuses to save it, the draft still loads. Likewise a reverse charge item after the supplier became a non-payer: saving turns it
-// into 0 %, and the prices with VAT of such a draft, which count again when the supplier becomes a payer. A draft is
-// always an invoice: a credit note is issued at once and never edited.
+// it is typed; the editor refuses to save it, the draft still loads. Likewise a reverse charge item after the supplier
+// became a non-payer: saving turns it into 0 %, and the prices with VAT of such a draft, which count again when the
+// supplier becomes a payer. A draft is always an invoice: a credit note is issued at once and never edited.
 function readInvoice(value: unknown, path: string, source: InvoiceSource): Invoice {
   const r = asRecord(value, path);
   const items = readArray(r, 'items', path, LIMITS.itemsPerInvoice, `${path} má příliš mnoho položek.`);
