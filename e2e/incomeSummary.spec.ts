@@ -45,7 +45,7 @@ test('the income summary prints alone on one page and downloads as CSV', async (
   ];
   // Seen on the screen first: an element that does not exist would pass as hidden on paper.
   for (const shown of beside) await expect(page.locator(shown)).toBeVisible();
-  const onPaper = page.getByText('Vytisknout jde přehled, který po otevření nabízí tlačítko');
+  const onPaper = page.getByText('Přehled nejdřív na obrazovce otevři');
   await expect(onPaper).toBeHidden();
   await print.click();
   await page.emulateMedia({ media: 'print' });
