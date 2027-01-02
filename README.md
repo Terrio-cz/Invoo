@@ -107,6 +107,14 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   označení počítá celou k jednomu datu; chybí v něm přijaté zálohy a příjmy, které v Invoo nefakturuješ. Počítá jednou
   sazbou z celého příjmu, nepočítá daň ani pojistné a není to daňová rada. Datum přijetí a paušál vycházejí z § 5
   odst. 1 a § 7 odst. 7 a 8 zákona č. 586/1992 Sb.
+- **Předvyplněné daňové přiznání** pod přehledem příjmů: soubor XML, který nahraješ na portál MOJE daně. Pro OSVČ
+  s výdaji procentem a jednou sazbou, ne pro paušální daň ani firmu. Z částek obsahuje jen řádek 37 a přílohu č. 1
+  (příjmy, výdaje paušálem a jejich rozdíl v celých korunách); dobropisy je snižují stejně jako v přehledu. K nim rok,
+  finanční úřad podle kraje trvalého pobytu (Invoo se na kraj zeptá a neukládá ho) a tři předpoklady: je to řádné
+  přiznání, nepodává ho za tebe daňový poradce a nemáš povinný audit. Co neplatí, změň na portálu v řádku 03, 05 nebo
+  05a. Jde za roky 2024 a 2025, rok 2026 Invoo odmítne, dokud Finanční správa nezveřejní podobu souboru. Ostatní, třeba jméno, adresu, DIČ
+  nebo rodné číslo, hlavní činnost, další příjmy, slevy a zálohy, doplníš na portálu. Je to jen předvyplnění: Invoo nic
+  nepodává, přiznání zkontroluješ a podáš ty
 - **DPH za měsíc nebo čtvrtletí** v přehledu faktur, jen pro plátce DPH: podle DUZP sečte základ a daň po sazbách z
   faktur vystavených jako plátce, vypíše je a ukáže poslední skončený měsíc, po přepnutí poslední skončené čtvrtletí.
   Přenesená daňová povinnost má vlastní řádek bez daně, oddělený od sazby 0 %. Zaokrouhlení faktury přenesené
@@ -387,6 +395,19 @@ je v `public/licenses/`.
 Soubory ISDOC se v testech ověřují proti oficiálnímu schématu z [isdoc.cz](https://isdoc.cz). Leží beze změny
 v `src/test/isdoc/isdoc-invoice-6.0.2.xsd`, jeho licence (volné použití a šíření se zachovanou hlavičkou) je v hlavičce
 souboru. Slouží jen testům, v sestavené aplikaci není.
+
+## Schéma daňového přiznání
+
+Soubor pro přiznání se v testech ověřuje proti `src/test/epo/dpfdp7-subset.xsd`, našemu schématu jen pro to, co Invoo
+vyplňuje. Oficiální schéma `dpfdp7_epo2.xsd` v repozitáři není, protože jsme nenašli licenci k jeho šíření. Stáhneš ho
+z [adisspr.mfcr.cz](https://adisspr.mfcr.cz/adis/jepo/schema/dpfdp7_epo2.xsd) a ověření proti němu spustíš s cestou ke
+stažené kopii v proměnné `EPO_XSD`:
+
+```bash
+EPO_XSD=/cesta/k/dpfdp7_epo2.xsd pnpm exec vitest run src/domain/taxReturn.official.test.ts
+```
+
+Bez proměnné se tento test přeskočí.
 
 ## Instalace a offline
 

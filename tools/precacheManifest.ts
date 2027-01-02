@@ -3,7 +3,8 @@ export interface HashedFile {
   content: Uint8Array | string;
 }
 
-const EXCLUDED_NAMES = new Set(['sw.js', 'CNAME']);
+// link-preview.png is read only by the crawlers that build a shared link's card, never by the app.
+const EXCLUDED_NAMES = new Set(['sw.js', 'CNAME', 'link-preview.png']);
 
 export function normalise(name: string): string {
   return name.replaceAll('\\', '/').replace(/^\.?\//, '');

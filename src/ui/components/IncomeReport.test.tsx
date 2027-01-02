@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { incomeSummary } from '../../domain/incomeSummary';
 import type { Invoice } from '../../domain/invoice';
-import { fixtureInvoice, fixtureItem, fixtureProfile } from '../../test/invoiceFixture';
+import { fixtureCredit, fixtureInvoice, fixtureItem, fixtureProfile } from '../../test/invoiceFixture';
 import { IncomeReport } from './IncomeReport';
 
 function paid(cents: number, overrides: Partial<Invoice> = {}): Invoice {
@@ -97,5 +97,18 @@ describe('IncomeReport', () => {
     const html = render([paid(-600_000)]);
     expect(html).toContain('Vrácené platby převýšily příjmy');
     expect(html).toContain('<dd>0,00 Kč</dd>');
+  });
+
+  const undated = paid(100_000, { paidAt: null });
+
+  it.each<[string, Invoice, string]>([
+    ['an invoice', undated, 'Datum doplníš v detailu faktury.</p>'],
+    [
+      'a refund',
+      fixtureCredit(undated, { paid: true }, { refund: true }),
+      'Datum doplníš v detailu faktury, u vrácených peněz v detailu dobropisu.</p>',
+    ],
+  ])('says where to date %s paid without a date', (_, invoice, advice) => {
+    expect(render([invoice])).toContain(advice);
   });
 });

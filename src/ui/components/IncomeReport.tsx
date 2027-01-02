@@ -7,6 +7,7 @@ import type { SupplierProfile } from '../../domain/supplierProfile';
 import { documentCount } from '../czechPlural';
 import { toHash } from '../router';
 import { INCOME_ALL_SUPPLIERS, INCOME_NOTE, INCOME_REFUNDS, INCOME_UNSAVED_PROFILE, LUMP_SUM_ACTIVITY } from '../texts';
+import { undatedAdvice } from '../undatedAdvice';
 
 interface TableProps {
   titleId: string;
@@ -146,7 +147,9 @@ export function IncomeReport({ summary, rate, profile, profileSaved, today }: In
             amountLabel="Nezapočteno"
             showPaid={false}
           />
-          <p>Celkem bez data úhrady: {formatCzk(undated.cents)}. Datum doplníš v detailu faktury.</p>
+          <p>
+            Celkem bez data úhrady: {formatCzk(undated.cents)}. {undatedAdvice(undated.entries)}
+          </p>
         </>
       )}
       {otherSupplier.entries.length > 0 && (
