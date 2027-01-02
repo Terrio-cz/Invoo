@@ -7,6 +7,7 @@ import { savedProfile } from '../../domain/supplierProfile';
 import { DriveOffer } from '../components/DriveOffer';
 import { DriveReturning } from '../components/DriveReturning';
 import { InvoiceBrowser } from '../components/InvoiceBrowser';
+import { SalesRecordNote } from '../components/SalesRecordNote';
 import { SkyBoard } from '../components/SkyBoard';
 import { VatLimitWarning } from '../components/VatLimitWarning';
 import { LIST_TOOLS_FROM } from '../invoiceListView';
@@ -53,14 +54,20 @@ export function InvoiceList() {
     };
   }, [rows]);
 
-  // A short list comes first: the offer of Google Drive must not push the only invoice off a phone screen.
+  // A short list comes first: no card may push the only invoice off a phone screen.
   const short = data.invoices.length < LIST_TOOLS_FROM;
-  const offer = <DriveOffer onClose={() => page.current?.querySelector('h1')?.focus({ preventScroll: true })} />;
+  const focusHeading = () => page.current?.querySelector('h1')?.focus({ preventScroll: true });
+  const asides = (
+    <>
+      <SalesRecordNote onClose={focusHeading} />
+      <DriveOffer onClose={focusHeading} />
+    </>
+  );
   return (
     <div className="page list-page" ref={page}>
       <SkyBoard rows={rows} today={today} onPaid={markPaid} />
       <VatLimitWarning invoices={data.invoices} profile={savedProfile(data)} today={today} />
-      {short && rows.length > 0 ? null : offer}
+      {short && rows.length > 0 ? null : asides}
       {rows.length === 0 ? (
         <section className="container starter" aria-label="Jak začít">
           <a href={toHash({ name: 'nastaveni' })}>
@@ -91,7 +98,7 @@ export function InvoiceList() {
           }
         />
       )}
-      {short && rows.length > 0 ? offer : null}
+      {short && rows.length > 0 ? asides : null}
     </div>
   );
 }

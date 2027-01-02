@@ -3,6 +3,7 @@ import { Eyes } from '../components/Eyes';
 import { FakturoidImport } from '../components/FakturoidImport';
 import { InvoicePaper } from '../components/InvoicePaper';
 import { LeaveDialog } from '../components/LeaveDialog';
+import { SalesRecordSetting } from '../components/SalesRecordSetting';
 import { todayIso } from '../clock';
 import { previewInvoice } from '../previewInvoice';
 import { useDocumentTitle } from '../useDocumentTitle';
@@ -36,6 +37,7 @@ export function Settings() {
         <SaveBar settings={settings} />
         <DataSection settings={settings} />
         <FakturoidImport />
+        <SalesRecordSetting />
         <RecordsSection settings={settings} />
       </form>
 

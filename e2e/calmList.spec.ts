@@ -125,6 +125,17 @@ test.describe('the only invoice on a phone', () => {
     });
   }
 
+  test('is on the first screen with the question about sales in person under it', async ({ page, context }) => {
+    // The question comes from 2027 on, after the first paid invoice.
+    await context.clock.setFixedTime(new Date('2027-01-05T10:00:00+01:00'));
+    await openList(page, [fixtureInvoice({ paid: true, paidAt: '2027-01-04' })]);
+    const question = page.getByRole('heading', { name: 'Platí ti zákazníci na místě?' });
+    await expect(question).toBeVisible();
+    await expectRowOnFirstScreen(page);
+    const row = (await page.locator('.invoice-row').boundingBox())!;
+    expect((await question.boundingBox())!.y).toBeGreaterThan(row.y);
+  });
+
   test('is on the first screen with the reminder of an old backup', async ({ page }) => {
     await openList(page, [fixtureInvoice()], '2026-07-01');
     await expect(page.getByRole('region', { name: 'Připomenutí zálohy' })).toBeVisible();
