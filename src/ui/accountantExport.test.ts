@@ -23,7 +23,7 @@ describe('accountantCsv', () => {
     const invoice = fixtureInvoice();
     const balances = creditBalances([invoice, fixtureCredit(invoice)]);
     const [, row = ''] = accountantCsv([invoice], balances, '2026-12-01').split('\r\n');
-    expect(row.split(';').at(-1)).toBe('Zrušeno dobropisem');
+    expect(row.split(';').at(-4)).toBe('Zrušeno dobropisem');
   });
 
   it('splits a payer invoice by rate and adds up to the total of the app', () => {
@@ -128,7 +128,7 @@ describe('accountantCsv', () => {
   });
 
   it('invents no paid date for an invoice paid without one', () => {
-    expect(rows([fixtureInvoice({ paid: true, paidAt: null })])[0]?.slice(16)).toEqual(['', 'Zaplaceno']);
+    expect(rows([fixtureInvoice({ paid: true, paidAt: null })])[0]?.slice(16, 18)).toEqual(['', 'Zaplaceno']);
   });
 
   it('gives an unpaid invoice no paid date, even with one stored', () => {
@@ -179,5 +179,34 @@ describe('accountantFileName', () => {
     [{ kind: 'year', year: 202 }, 'issueDate', 'invoo-faktury-0202-podle-vystaveni.csv'],
   ])('names the file of %o by %s', (period, by, name) => {
     expect(accountantFileName(period, by)).toBe(name);
+  });
+});
+
+describe('accountant export of credit notes', () => {
+  const invoice = fixtureInvoice({ supplier: PAYER, taxableSupplyDate: '2026-12-01', issueDate: '2026-12-01' });
+  const credit = fixtureCredit(invoice, {
+    taxableSupplyDate: '2026-12-30',
+    issueDate: '2026-12-30',
+    sentAt: '2027-02-02',
+  });
+
+  it('names the document, what it corrects and why, and keeps a formula in the reason as text', () => {
+    const [header = '', first = '', second = ''] = accountantCsv(
+      [invoice, { ...credit, creditOf: { ...credit.creditOf!, reason: '=1+1' } }],
+      creditBalances([invoice, credit]),
+      '2027-03-01',
+    ).split('\r\n');
+    expect(header.split(';').slice(-3)).toEqual(['Doklad', 'Opravuje fakturu', 'Důvod opravy']);
+    expect(first.split(';').slice(-3)).toEqual(['Faktura', '', '']);
+    const [kind, corrected, reason] = second.split(';').slice(-3);
+    expect([kind, reason]).toEqual(['Dobropis', "'=1+1"]);
+    expect(corrected).toContain('2026-09-001');
+  });
+
+  it('places a credit sent later into the period of that day by DUZP, not by issue date', () => {
+    const range = { from: '2027-02-01', to: '2027-02-28' };
+    expect(selectForExport([invoice, credit], 'taxableSupplyDate', range).selected).toEqual([credit]);
+    expect(selectForExport([invoice, credit], 'issueDate', range).selected).toEqual([]);
+    expect(rows([credit])[0]?.[2]).toBe('2027-02-02');
   });
 });

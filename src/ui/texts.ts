@@ -95,3 +95,8 @@ export function stateLabel(invoice: Invoice, status: InvoiceStatus, today: strin
   }
   return status === 'credited' ? 'zrušeno dobropisem' : dueLabel(invoice, today);
 }
+
+/** The kind of a document in an export. */
+export function documentKind(invoice: Invoice): string {
+  return invoice.creditOf ? 'Dobropis' : 'Faktura';
+}

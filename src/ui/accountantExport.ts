@@ -7,13 +7,18 @@ import { sortInvoices } from '../domain/invoiceSort';
 import { getStatus } from '../domain/invoiceStatus';
 import { filledItems, invoiceTotals } from '../domain/invoiceTotals';
 import type { DateRange, Period } from '../domain/period';
-import { statusText } from './texts';
+import { vatPeriodDate } from '../domain/vatSummary';
+import { documentKind, statusText } from './texts';
 
 export type ExportDate = 'issueDate' | 'taxableSupplyDate';
 
-/** The date that puts an invoice into a period. A non-payer's paper shows no DUZP, so theirs is the issue date. */
+/**
+ * The date that puts a document into a period. A non-payer's paper shows no DUZP, so theirs is the issue date. By
+ * DUZP a payer's credit note counts on the day that decides its VAT period, as in the VAT report.
+ */
 export function exportDateOf(invoice: Invoice, by: ExportDate): string {
-  return invoice.supplier.vatPayer ? invoice[by] : invoice.issueDate;
+  if (!invoice.supplier.vatPayer || by === 'issueDate') return invoice.issueDate;
+  return vatPeriodDate(invoice);
 }
 
 /** The invoices inside the range, and those without a usable date, which no range can hold. */
@@ -45,11 +50,14 @@ const HEADER: CsvCell[] = [
   'Celkem',
   'Zaplaceno dne',
   'Stav',
+  'Doklad',
+  'Opravuje fakturu',
+  'Důvod opravy',
 ];
 
 /**
  * `balances` are those of all stored documents: a credit note outside the export still cancels its invoice.
- * One row per invoice, by number; the amounts are those of the invoice itself. The rounding of an imported payer's
+ * One row per document, by number; the amounts are those of the document itself, negative for a credit note. The rounding of an imported payer's
  * invoice is no supply at 0 %, so it has its own column; a non-payer's whole total is in theirs already.
  */
 export function accountantCsv(
@@ -77,7 +85,7 @@ export function accountantCsv(
     return [
       invoice.number,
       { isoDate: invoice.issueDate },
-      { isoDate: vatPayer ? invoice.taxableSupplyDate : '' },
+      { isoDate: vatPayer ? vatPeriodDate(invoice) : '' },
       { isoDate: invoice.dueDate },
       invoice.customer.name,
       invoice.customer.ico,
@@ -89,6 +97,9 @@ export function accountantCsv(
       { cents: totals.totalCents },
       { isoDate: invoice.paid ? (invoice.paidAt ?? '') : '' },
       statusText(invoice, getStatus(invoice, today, balances.get(invoice.id))),
+      documentKind(invoice),
+      invoice.creditOf?.number ?? '',
+      invoice.creditOf?.reason ?? '',
     ];
   });
   return csvFile([HEADER, ...lines]);

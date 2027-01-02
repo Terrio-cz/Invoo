@@ -4,7 +4,7 @@ import type { Invoice } from '../../domain/invoice';
 import { LUMP_SUM_RATES, type LumpSumRate } from '../../domain/lumpSum';
 import { formatCzk } from '../../domain/money';
 import type { SupplierProfile } from '../../domain/supplierProfile';
-import { czechPlural, INVOICES } from '../czechPlural';
+import { documentCount } from '../czechPlural';
 import { isFlag, isOneOf, isWholeWithin, usePanelChoice, type ChoiceChecks } from '../panelChoice';
 import { LUMP_SUM_ACTIVITY } from '../texts';
 import { Field } from './Field';
@@ -91,7 +91,8 @@ export function IncomeSummary({ invoices, profile, profileSaved, today }: Income
         </Field>
       </div>
       <p className="visually-hidden" role="status">
-        Rok {year}: {czechPlural(summary.counted.entries.length, INVOICES)}, {formatCzk(summary.counted.cents)}
+        Rok {year}: {documentCount(summary.counted.entries.map(({ invoice }) => invoice))},{' '}
+        {formatCzk(summary.counted.cents)}
       </p>
     </YearlyPanel>
   );

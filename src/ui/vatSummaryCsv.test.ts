@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../domain/invoice';
 import type { VatPeriod } from '../domain/vatPeriod';
 import { vatSummary } from '../domain/vatSummary';
-import { fixtureInvoice, fixtureItem, fixtureProfile, fixtureReverseCharge } from '../test/invoiceFixture';
+import {
+  fixtureCredit,
+  fixtureInvoice,
+  fixtureItem,
+  fixtureProfile,
+  fixtureReverseCharge,
+} from '../test/invoiceFixture';
 import { accountantCsv } from './accountantExport';
 import { vatSummaryCsv, vatSummaryFileName } from './vatSummaryCsv';
 
@@ -36,10 +42,10 @@ describe('vatSummaryCsv', () => {
         [
           'DUZP;Číslo faktury;Datum vystavení;Odběratel;DIČ odběratele;Základ 21 %;DPH 21 %;Základ 12 %;DPH 12 %;' +
             'Základ 0 %;Základ v přenesené daňové povinnosti;Základ celkem;DPH celkem;Zaokrouhlení;' +
-            'Nezapočtený základ;Nezapočtená DPH;Důvod nezapočtení',
-          `2026-10-31;"\t2026-09-001";${tail};6120;"1285,20";225;27;90;1620;8055;"1312,20";;;;`,
-          `;"\t2026-09-002";${tail};;;;;;;;;;100;21;Bez DUZP`,
-          `2026-10-05;"\t2026-09-003";${tail};;;;;;;;;;200;24;Jiné IČO dodavatele`,
+            'Nezapočtený základ;Nezapočtená DPH;Důvod nezapočtení;Doklad;Opravuje fakturu',
+          `2026-10-31;"\t2026-09-001";${tail};6120;"1285,20";225;27;90;1620;8055;"1312,20";;;;;Faktura;`,
+          `;"\t2026-09-002";${tail};;;;;;;;;;100;21;Bez DUZP;Faktura;`,
+          `2026-10-05;"\t2026-09-003";${tail};;;;;;;;;;200;24;Jiné IČO dodavatele;Faktura;`,
           '',
           'DPH z vystavených faktur za říjen 2026',
           'Od;2026-10-01',
@@ -90,8 +96,8 @@ describe('vatSummaryCsv', () => {
     it('gives it its own column, the bases without it and the sentence of the screen', () => {
       const lines = csv([imported('1', -48), imported('2', -48, { taxableSupplyDate: '' })]).split('\r\n');
       expect(lines.slice(1, 3)).toEqual([
-        `2026-10-05;1;${tail};1000;210;;;;;1000;210;"-0,48";;;`,
-        `;2;${tail};;;;;;;;;;1000;210;Bez DUZP`,
+        `2026-10-05;1;${tail};1000;210;;;;;1000;210;"-0,48";;;;Faktura;`,
+        `;2;${tail};;;;;;;;;;1000;210;Bez DUZP;Faktura;`,
       ]);
       expect(lines.slice(10, 14)).toEqual([
         'Sazba 21 %;1000;210',
@@ -104,8 +110,8 @@ describe('vatSummaryCsv', () => {
     it('writes each rounding but no sentence when they cancel out', () => {
       const file = csv([imported('1', -48), imported('2', 48)]);
       expect(file).toContain(';2000;420\r\n');
-      expect(file).toContain(';1000;210;"-0,48";;;\r\n');
-      expect(file).toContain(';1000;210;"0,48";;;\r\n');
+      expect(file).toContain(';1000;210;"-0,48";;;;Faktura;\r\n');
+      expect(file).toContain(';1000;210;"0,48";;;;Faktura;\r\n');
       expect(file).not.toContain('Zaokrouhlení z Fakturoidu');
       expect(file).not.toContain('Sazba 0 %');
     });
@@ -155,5 +161,23 @@ describe('vatSummaryCsv', () => {
   it('names the file by the month or the quarter', () => {
     expect(vatSummaryFileName(OCTOBER)).toBe('invoo-dph-2026-10.csv');
     expect(vatSummaryFileName({ kind: 'quarter', year: 2026, quarter: 4 })).toBe('invoo-dph-2026-Q4.csv');
+  });
+});
+
+describe('vatSummaryCsv with a credit note', () => {
+  it('lists it in the month it was sent, with its negative amounts and the sentence on when it counts', () => {
+    const invoice = fixtureReverseCharge({ taxableSupplyDate: '2026-12-01', discount: undefined });
+    const credit = fixtureCredit(invoice, {
+      taxableSupplyDate: '2026-12-30',
+      issueDate: '2026-12-30',
+      sentAt: '2027-02-02',
+    });
+    const summary = vatSummary([invoice, credit], '00001121', { kind: 'month', year: 2027, month: 2 });
+    const lines = vatSummaryCsv(summary, null, true, '2027-03-01').split('\r\n');
+    expect(lines[1]).toMatch(/^2027-02-02;.*;Dobropis;"\t2026-09-001"$/);
+    expect(lines[1]).toContain(';-6800;-1428;');
+    expect(lines.join('\n')).toContain('Dobropis se počítá podle dne opravy.');
+    const december = vatSummary([invoice, credit], '00001121', { kind: 'month', year: 2026, month: 12 });
+    expect(vatSummaryCsv(december, null, true, '2027-03-01')).not.toContain('Dobropis');
   });
 });

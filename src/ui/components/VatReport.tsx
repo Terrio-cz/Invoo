@@ -2,11 +2,12 @@ import { formatCzechDate } from '../../domain/dates';
 import { formatCzk } from '../../domain/money';
 import { hasOwnIco } from '../../domain/ownSupplier';
 import type { SupplierProfile } from '../../domain/supplierProfile';
-import type { VatEntry, VatGroup, VatSummary } from '../../domain/vatSummary';
+import { vatPeriodDate, type VatEntry, type VatGroup, type VatSummary } from '../../domain/vatSummary';
 import { toHash } from '../router';
 import { INCOME_ALL_SUPPLIERS, INCOME_UNSAVED_PROFILE } from '../texts';
 import {
   nonPayerText,
+  VAT_CREDIT_NOTE,
   VAT_NOTE,
   vatPeriodLabel,
   vatRoundingText,
@@ -98,9 +99,10 @@ function InvoiceTable({ titleId, title, entries }: { titleId: string; title: str
           {entries.map(({ invoice, totals, baseCents }) => (
             <tr key={invoice.id} role="row">
               <td role="cell" className="yearly__date">
-                {formatCzechDate(invoice.taxableSupplyDate) || '–'}
+                {formatCzechDate(vatPeriodDate(invoice)) || '–'}
               </td>
               <td role="cell" className="yearly__number">
+                {invoice.creditOf ? 'Dobropis ' : null}
                 <a href={toHash({ name: 'faktura', id: invoice.id })}>{invoice.number}</a>
               </td>
               <td role="cell" className="yearly__customer">
@@ -136,6 +138,9 @@ export function VatReport({ summary, profile, profileSaved, today }: VatReportPr
   const supplier = [profile?.party.name, profile && hasOwnIco(profile.party.ico) && `IČO ${profile.party.ico}`]
     .filter(Boolean)
     .join(', ');
+  const hasCredit = [counted, undated, otherSupplier].some((group) =>
+    group.entries.some(({ invoice }) => invoice.creditOf),
+  );
 
   return (
     <div className="yearly__report">
@@ -146,6 +151,7 @@ export function VatReport({ summary, profile, profileSaved, today }: VatReportPr
       <p>
         Podle DUZP od {formatCzechDate(range.from)} do {formatCzechDate(range.to)}
       </p>
+      {hasCredit && <p>{VAT_CREDIT_NOTE}</p>}
       {/* Plain paragraphs: a .notice is not printed. */}
       {summary.allSuppliers && <p>{INCOME_ALL_SUPPLIERS}</p>}
       {!summary.allSuppliers && !profileSaved && <p>{INCOME_UNSAVED_PROFILE}</p>}
