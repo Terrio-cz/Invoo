@@ -181,12 +181,16 @@ function CreditForm({ id }: { id: string }) {
   };
   const errorOf = (field: Refusal['field']) => (refusal?.field === field && refusal.target ? refusal.message : null);
 
-  const switchPart = edit((next: boolean) => {
+  const changePart = edit((next: boolean) => {
     setPart(next);
     setUnreadable(new Set());
     // An offered reason speaks of the whole or of a part; only the user's own words fit both.
     if (typedReason !== null && [...REASONS.rest, ...REASONS.part].includes(typedReason)) setReason(null);
   });
+  // The pressed choice pressed again changes nothing: the fields stay mounted with their text.
+  const switchPart = (next: boolean) => {
+    if (next !== part) changePart(next);
+  };
 
   /** The first wrong thing of the form, or null when the credit note can be issued. */
   const findRefusal = (): Refusal | null => {
@@ -357,7 +361,7 @@ function CreditForm({ id }: { id: string }) {
                   vatPayer={vatPayer}
                   refund={refund}
                   invalid={invalidAmount}
-                  error={errorOf('amount')}
+                  error={errorOf('amount') || null}
                   onAmount={(treatment, cents) => edit(setEntered)({ ...entered, [treatment]: cents })}
                   onReadable={(treatment, isReadable) =>
                     setUnreadable((before) => {

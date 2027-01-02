@@ -327,3 +327,41 @@ test('money given back before the credit note is sent can be marked at once', as
   const { invoices } = await stored(page);
   expect(invoices.find(({ number }) => number === 'D2026-001')).toMatchObject({ paid: true, paidAt: '2026-09-02' });
 });
+
+async function openPart(page: Page): Promise<void> {
+  await creditPage.start(page).click();
+  await creditPage.more(page).click();
+  await creditPage.part(page).click();
+}
+
+test('pressing the active part choice keeps an unreadable amount refused', async ({ page }) => {
+  await payerInvoice(page);
+  await openPart(page);
+  await creditPage.amount(page).fill('500');
+  await creditPage.amount(page).fill('500x');
+  await creditPage.part(page).click();
+  await creditPage.issue(page).click();
+
+  await expect(creditPage.amount(page)).toBeFocused();
+  await expect(creditPage.issue(page)).toHaveText('Vystavit dobropis');
+  expect((await stored(page)).invoices).toHaveLength(1);
+});
+
+test('pressing the active part choice keeps the chosen reason', async ({ page }) => {
+  await payerInvoice(page);
+  await openPart(page);
+  await page.getByRole('button', { name: 'Reklamace' }).click();
+  await creditPage.part(page).click();
+
+  await expect(creditPage.reason(page)).toHaveValue('Reklamace');
+});
+
+test('a refused unreadable amount stays described by its limit', async ({ page }) => {
+  await payerInvoice(page);
+  await openPart(page);
+  await creditPage.amount(page).fill('500x');
+  await creditPage.issue(page).click();
+
+  await expect(page.getByText(/^Nejvýš 10\s000,00\sKč$/)).toBeVisible();
+  await expect(creditPage.amount(page)).toHaveAccessibleDescription(/Nejvýš 10\s000,00\sKč.*Zadej částku/);
+});
