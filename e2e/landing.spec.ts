@@ -315,8 +315,10 @@ test.describe('the drawing lost in the middle of the story', () => {
     await page.goto('./');
     await expect(hero.canvas(page)).toHaveCount(1);
     const heading = page.getByRole('heading', { name: 'Invoo hlídá termín' });
-    await heading.evaluate((element) => element.closest('section')!.scrollIntoView({ block: 'center' }));
-    await hero.canvas(page).evaluate((canvas: HTMLCanvasElement) => {
+    // At once, so that the page hears of the loss before it hears of the scroll.
+    await heading.evaluate((element) => {
+      element.closest('section')!.scrollIntoView({ block: 'center' });
+      const canvas = document.querySelector<HTMLCanvasElement>('.story__scene canvas')!;
       canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
     });
     await expect(hero.flat(page)).toHaveCount(1);

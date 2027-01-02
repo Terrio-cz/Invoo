@@ -180,6 +180,7 @@ test.describe('the flight and the paper', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await expect(flight(page)).toHaveCount(0);
+    await expect.poll(() => paperOpacity(page)).toBe('1');
   });
 
   test('slow frames do not cut the flight off in mid-air', async ({ page }) => {
