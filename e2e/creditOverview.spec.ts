@@ -103,3 +103,30 @@ test('nothing scrolls sideways on a narrow screen, the year and its reports incl
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(await overflow()).toBeLessThanOrEqual(0);
 });
+
+for (const [name, documents, count] of [
+  ['with the fifth filter', creditedDocuments(), 5],
+  ['without it', creditedDocuments().filter((document) => !document.creditOf), 4],
+] as const) {
+  test(`every filter label stays on one line at every width, ${name}`, async ({ page }) => {
+    await openList(page, backupOf([...documents]));
+    const filters = page.getByRole('group', { name: 'Filtr podle stavu' }).getByRole('button');
+    await expect(filters).toHaveCount(count);
+    for (const width of [320, 480, 481, 760, 761, 1080, 1081, 1100, 1240, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const wrong = await filters.evaluateAll((buttons) =>
+        buttons.flatMap((button) => {
+          const label = button.querySelector('span')!;
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const box = range.getBoundingClientRect();
+          const oneLine = range.getClientRects().length === 1;
+          return oneLine && box.right <= button.getBoundingClientRect().right ? [] : [label.textContent];
+        }),
+      );
+      expect(wrong, `at ${width} px`).toEqual([]);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `at ${width} px`).toBeLessThanOrEqual(0);
+    }
+  });
+}
