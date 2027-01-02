@@ -25,8 +25,7 @@ interface CustomerPreviewProps {
   asked: boolean;
   unused: readonly CustomerColumn[];
   fileName: string;
-  /** The encoding was guessed, so the letters need a look. */
-  guessed: boolean;
+  unsureLetters: boolean;
   /** Why the last confirmation did not go through. */
   error: string | null;
   onConfirm: () => void;
@@ -69,7 +68,7 @@ function People({ customers }: { customers: readonly Party[] }) {
 }
 
 /** What the import would do to the customers: the result first, the rest folded away. */
-function PlanDetails({ plan, guessed }: { plan: CustomerImportPlan; guessed: boolean }) {
+function PlanDetails({ plan, unsureLetters }: { plan: CustomerImportPlan; unsureLetters: boolean }) {
   const { added, completed, skipped, warnings } = plan;
   const saved = savedText(plan);
   const rest = added.slice(SHOWN_CUSTOMERS);
@@ -84,9 +83,10 @@ function PlanDetails({ plan, guessed }: { plan: CustomerImportPlan; guessed: boo
         </details>
       ) : null}
       {saved !== null ? <p>{saved}</p> : null}
-      {guessed && added.length + completed.length > 0 ? (
+      {unsureLetters && added.length + completed.length > 0 ? (
         <p>
-          <strong>Zkontroluj, že ve jménech sedí háčky a čárky.</strong>
+          <strong>Zkontroluj, že ve jménech sedí háčky a čárky.</strong> Když ne, ulož tabulku v Excelu jako CSV UTF-8 a
+          vyber ji znovu.
         </p>
       ) : null}
       {warnings.length > 0 ? (
@@ -120,7 +120,7 @@ export function CustomerPreview({
   asked,
   unused,
   fileName,
-  guessed,
+  unsureLetters,
   error,
   onConfirm,
   onCancel,
@@ -140,7 +140,7 @@ export function CustomerPreview({
         </h3>
       </div>
       {asked ? columns : null}
-      {plan !== null ? <PlanDetails plan={plan} guessed={guessed} /> : null}
+      {plan !== null ? <PlanDetails plan={plan} unsureLetters={unsureLetters} /> : null}
       {asked ? null : columns}
       <details>
         <summary>Podrobnosti</summary>

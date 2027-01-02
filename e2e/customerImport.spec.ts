@@ -126,8 +126,11 @@ test('a first row that is the only one cannot be a heading', async ({ page }) =>
   await input(page).setInputFiles(csv(Buffer.from('Jan Vzorný;Brno\n')));
   const heading = card(page).getByRole('switch', { name: 'První řádek jsou nadpisy sloupců' });
   await heading.press('Space');
-  await expect(card(page).getByRole('alert')).toContainText('V souboru není žádný odběratel.');
+  await expect(card(page).getByRole('alert')).toHaveText('Pod prvním řádkem nic není, takže to nadpisy být nemůžou.');
   await expect(heading).not.toBeChecked();
+  await card(page).getByLabel('Název odběratele').selectOption('Sloupec 1 (např. Jan Vzorný)');
+  await expect(lead(page)).toHaveText('Přidáme 1 odběratele.');
+  await expect(card(page).getByRole('alert')).toHaveCount(0);
 });
 
 test('an Excel workbook is refused with what to do about it', async ({ page }) => {

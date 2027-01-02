@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { applyChoices } from './customerChoice';
 import { recogniseCustomerColumns } from './customerColumns';
 import { readCustomers } from './customerRows';
 
-const read = (...table: string[][]) => readCustomers(recogniseCustomerColumns(table), {});
+const read = (...table: string[][]) => readCustomers(recogniseCustomerColumns(table));
 
 const parties = (...table: string[][]) => read(...table).customers.map(({ party }) => party);
 
@@ -210,7 +211,7 @@ describe('readCustomers', () => {
       ['Název', 'DIČ', 'IČ DPH'],
       ['Ukázka', 'CZ90000005', 'SK2020202020'],
     ]);
-    expect(readCustomers(table, { dic: 1 }).customers[0]?.party.dic).toBe('CZ90000005');
+    expect(readCustomers(applyChoices(table, { dic: 1 }).table).customers[0]?.party.dic).toBe('CZ90000005');
   });
 
   it('reads the columns the user picked, also instead of a recognised one', () => {
@@ -218,7 +219,7 @@ describe('readCustomers', () => {
       ['Firma', 'IČO', 'Evidenční IČO'],
       ['Ukázka s.r.o.', 'A1', '90000005'],
     ]);
-    const { customers } = readCustomers(table, { ico: 2 });
+    const { customers } = readCustomers(applyChoices(table, { ico: 2 }).table);
     expect(customers.map(({ party }) => [party.name, party.ico])).toEqual([['Ukázka s.r.o.', '90000005']]);
   });
 });

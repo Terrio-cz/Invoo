@@ -1,4 +1,9 @@
-import type { ChosenColumns, CustomerColumn, CustomerField, CustomerTable } from '../domain/customerColumns';
+import {
+  CUSTOMER_FIELDS,
+  type CustomerColumn,
+  type CustomerField,
+  type CustomerTable,
+} from '../domain/customerColumns';
 
 export const FIELD_LABEL: Record<CustomerField, string> = {
   name: 'Název odběratele',
@@ -9,33 +14,28 @@ export const FIELD_LABEL: Record<CustomerField, string> = {
   dic: 'DIČ',
 };
 
-const FIELDS = Object.keys(FIELD_LABEL) as CustomerField[];
-
 /** "Firma (např. Ukázka s.r.o.)", without a heading "Sloupec 1 (např. Ukázka s.r.o.)". */
 export function columnOption({ index, heading, sample }: CustomerColumn): string {
   const title = heading || `Sloupec ${index + 1}`;
   return sample ? `${title} (např. ${sample})` : title;
 }
 
-/** The columns no field reads, neither recognised nor chosen. */
-export function freeColumns(table: CustomerTable, chosen: ChosenColumns): CustomerColumn[] {
-  const taken = new Set(Object.values(chosen));
-  return table.unused.filter(({ index }) => !taken.has(index));
-}
-
-/** Where each field is read from: "Název odběratele: sloupec Firma". */
-export function usedColumns(table: CustomerTable, chosen: ChosenColumns): string[] {
+/** Where the details are read from: "Název odběratele: sloupec Firma". Not the fields of the selects that show it. */
+export function usedColumns(table: CustomerTable, shown: readonly CustomerField[]): string[] {
+  const line = (label: string, indexes: readonly number[]) =>
+    indexes.length > 0
+      ? [`${label}: ${indexes.map((index) => `sloupec ${table.columns[index]?.heading || index + 1}`).join(', ')}`]
+      : [];
   const indexesOf = (field: CustomerField): readonly number[] => {
-    const own = chosen[field];
-    if (own !== undefined) return [own];
     if (field === 'name') return table.nameColumns.flat();
     if (field === 'dic') return table.dicColumns;
-    const found = table.found.get(field);
-    const houseNumber = field === 'street' && table.houseNumber !== null ? [table.houseNumber] : [];
-    return [...(found === undefined ? [] : [found]), ...houseNumber];
+    const index = table.found.get(field);
+    return index === undefined ? [] : [index];
   };
-  return FIELDS.flatMap((field) => {
-    const names = indexesOf(field).map((index) => `sloupec ${table.columns[index]?.heading || index + 1}`);
-    return names.length > 0 ? [`${FIELD_LABEL[field]}: ${names.join(', ')}`] : [];
-  });
+  return [
+    ...CUSTOMER_FIELDS.filter((field) => !shown.includes(field)).flatMap((field) =>
+      line(FIELD_LABEL[field], indexesOf(field)),
+    ),
+    ...line('Číslo domu', table.houseNumber === null ? [] : [table.houseNumber]),
+  ];
 }

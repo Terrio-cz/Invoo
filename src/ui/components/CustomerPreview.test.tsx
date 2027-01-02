@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../../domain/csvReader';
-import { chosenColumns, type ColumnChoices } from '../../domain/customerChoice';
+import { applyChoices, type ColumnChoices } from '../../domain/customerChoice';
 import { CUSTOMER_LIMITS, recogniseCustomerColumns } from '../../domain/customerColumns';
 import { planCustomerImport } from '../../domain/customerImport';
 import { readCustomers } from '../../domain/customerRows';
@@ -13,16 +13,16 @@ const nothing = () => undefined;
 const party = (overrides: Partial<Party>): Party => ({ ...emptyParty(), ...overrides });
 const textOf = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 
-function preview(csv: string, saved: Party[] = [], guessed = false): string {
+function preview(csv: string, saved: Party[] = [], unsureLetters = false): string {
   const table = recogniseCustomerColumns(parseCsv(csv, CUSTOMER_LIMITS));
   return renderToStaticMarkup(
     <CustomerPreview
-      plan={planCustomerImport(readCustomers(table, {}), saved)}
+      plan={planCustomerImport(readCustomers(table), saved)}
       columns={null}
       asked={false}
       unused={table.unused}
       fileName="odberatele.csv"
-      guessed={guessed}
+      unsureLetters={unsureLetters}
       error={null}
       onConfirm={nothing}
       onCancel={nothing}
@@ -34,9 +34,7 @@ function choice(csv: string, choices: ColumnChoices = {}, asked = true): string 
   const table = recogniseCustomerColumns(parseCsv(csv, CUSTOMER_LIMITS));
   return renderToStaticMarkup(
     <CustomerColumnChoice
-      table={table}
-      choices={choices}
-      chosen={chosenColumns(table, choices)}
+      chosen={applyChoices(table, choices)}
       asked={asked}
       headingError={null}
       onChoose={nothing}
@@ -88,8 +86,9 @@ describe('CustomerPreview', () => {
     );
   });
 
-  it('asks to check the letters only when the encoding was guessed', () => {
-    const question = 'Zkontroluj, že ve jménech sedí háčky a čárky.';
+  it('asks to check the letters and says what to do only when they may be wrong', () => {
+    const question =
+      'Zkontroluj, že ve jménech sedí háčky a čárky. Když ne, ulož tabulku v Excelu jako CSV UTF-8 a vyber ji znovu.';
     expect(textOf(preview('Název\nAlfa', [], true))).toContain(question);
     expect(textOf(preview('Název\nAlfa'))).not.toContain(question);
   });

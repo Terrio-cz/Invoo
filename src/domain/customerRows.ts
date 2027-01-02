@@ -1,6 +1,6 @@
 import { cellText, isFilled } from './csvCell';
 import { splitAddress, withHouseNumber } from './customerAddress';
-import type { ChosenColumns, CustomerField, CustomerTable } from './customerColumns';
+import type { CustomerField, CustomerTable } from './customerColumns';
 import { importedDic, importedIco, type IdRemark, type ImportedId } from './importedIds';
 import type { Party } from './invoice';
 import { LIMITS } from './limits';
@@ -33,11 +33,8 @@ const tooLong = (values: readonly string[]) => values.some((value) => value.leng
 
 const filledTexts = (cells: readonly string[]) => cells.filter(isFilled).slice(0, LABEL_CELLS).map(cellText);
 
-/** The customers of the table, and the rows that hold none. A chosen column wins over a recognised one. */
-export function readCustomers(table: CustomerTable, chosen: ChosenColumns): ReadCustomers {
-  const nameColumns = chosen.name === undefined ? table.nameColumns : [[chosen.name]];
-  const dicColumns = chosen.dic === undefined ? table.dicColumns : [chosen.dic];
-
+/** The customers of the table, and the rows that hold none. */
+export function readCustomers(table: CustomerTable): ReadCustomers {
   const customers: ReadCustomer[] = [];
   const skipped = table.aboveHeading.map((label): ReadCustomers['skipped'][number] => ({
     reason: 'aboveHeading',
@@ -45,13 +42,13 @@ export function readCustomers(table: CustomerTable, chosen: ChosenColumns): Read
   }));
   for (const row of table.body) {
     const at = (index: number | null | undefined) => cellText(row[index ?? -1] ?? '');
-    const read = (field: CustomerField) => at(chosen[field] ?? table.found.get(field));
+    const read = (field: CustomerField) => at(table.found.get(field));
     const nameOf = (columns: readonly number[]) =>
       columns
         .map(at)
         .filter((text) => text !== '')
         .join(' ');
-    const name = nameColumns.map(nameOf).find((text) => text !== '') ?? '';
+    const name = table.nameColumns.map(nameOf).find((text) => text !== '') ?? '';
     const skip = (reason: RowSkip) => {
       const texts = filledTexts(row).filter((text) => text !== '');
       if (texts.length > 0) skipped.push({ reason, label: name || `řádek s údaji ${texts.join(', ')}` });
@@ -68,7 +65,7 @@ export function readCustomers(table: CustomerTable, chosen: ChosenColumns): Read
     const written = { street: read('street'), city: read('city'), zip: read('zip') };
     const houseNumber = at(table.houseNumber);
     const icoText = read('ico');
-    const dicTexts = dicColumns.map(at);
+    const dicTexts = table.dicColumns.map(at);
     if (tooLong([name, ...Object.values(written), houseNumber, icoText, ...dicTexts])) {
       skip('tooLong');
       continue;

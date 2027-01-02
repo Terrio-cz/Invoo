@@ -11,7 +11,7 @@ const party = (overrides: Partial<Party>): Party => ({ ...emptyParty(), ...overr
 /** The plan, and the customers once what it adds and completes is stored. */
 const plan = (csv: string, saved: Party[] = []) => {
   const table = recogniseCustomerColumns(parseCsv(csv, CUSTOMER_LIMITS));
-  const result = planCustomerImport(readCustomers(table, {}), saved);
+  const result = planCustomerImport(readCustomers(table), saved);
   return { ...result, customers: mergeParties(saved, [...result.added, ...result.completed]).customers };
 };
 

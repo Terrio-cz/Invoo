@@ -7,9 +7,6 @@ import { rowsUnderHeading, rowsWithoutHeading } from './unquotedNames';
 
 export type CustomerField = keyof Party;
 
-/** Columns the user picked, also instead of the recognised ones. */
-export type ChosenColumns = Partial<Record<CustomerField, number>>;
-
 export interface CustomerColumn {
   index: number;
   heading: string;
@@ -36,7 +33,7 @@ export interface CustomerTable {
 
 export const CUSTOMER_LIMITS = { maxRows: 20_000, maxColumns: 200, maxCell: 10_000 } as const;
 
-const FIELDS: readonly CustomerField[] = ['name', 'street', 'city', 'zip', 'ico', 'dic'];
+export const CUSTOMER_FIELDS: readonly CustomerField[] = ['name', 'street', 'city', 'zip', 'ico', 'dic'];
 
 const SHOWN_TEXT = 40;
 
@@ -101,7 +98,7 @@ export function recogniseCustomerColumns(table: readonly (readonly string[])[], 
   );
   const dicColumns = byRole.get('dic') ?? [];
   const found = new Map<CustomerField, number>();
-  for (const field of FIELDS) {
+  for (const field of CUSTOMER_FIELDS) {
     const index = field === 'name' ? nameColumns[0]?.[0] : best(field);
     if (index !== undefined) found.set(field, index);
   }
@@ -115,7 +112,7 @@ export function recogniseCustomerColumns(table: readonly (readonly string[])[], 
     dicColumns,
     houseNumber: best('houseNumber') ?? null,
     found,
-    missing: FIELDS.filter((field) => !found.has(field)),
+    missing: CUSTOMER_FIELDS.filter((field) => !found.has(field)),
     unused: columns.filter((column) => !used.has(column.index) && (column.heading !== '' || column.sample !== '')),
     body: hasHeading ? body : body.map((row) => (row.length > columns.length ? row.slice(0, columns.length) : row)),
   };
