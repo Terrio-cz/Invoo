@@ -294,3 +294,68 @@ describe('an imported file', () => {
     expect(parseAppData(JSON.stringify(data))).toEqual(data);
   });
 });
+
+describe('a filler IČO under several customers', () => {
+  const FILLER_WARNING = {
+    text: 'Stejné neplatné IČO má víc odběratelů. Na fakturách zůstane, u uložených odběratelů ho doplň.',
+    numbers: ['2026-09-002', '2026-09-001'],
+  };
+  const row = (number: string, name: string, ico = '12345678'): FakturoidCells => ({
+    Number: number,
+    'Client name': name,
+    'Client registration no': ico,
+    'Client vat no': '',
+  });
+  const both = [row('2026-09-001', 'Alfa'), row('2026-09-002', 'Beta')];
+  const run = (rows: FakturoidCells[], data: AppData = emptyAppData()) => {
+    const planned = plan(rows, data);
+    return { planned, stored: importInvoices(data, planned.invoices, NOW) };
+  };
+  const filled = (data: AppData) => data.customers.map(({ name, ico }) => [name, ico]);
+
+  it('saves the companies apart without the IČO, keeps it on their invoices and says so', () => {
+    const { planned, stored } = run(both);
+    expect(planned.newCustomers).toBe(2);
+    expect(filled(stored)).toEqual([
+      ['Beta', ''],
+      ['Alfa', ''],
+    ]);
+    expect(stored.invoices.map(({ customer }) => customer.ico)).toEqual(['12345678', '12345678']);
+    expect(planned.warnings).toContainEqual(FILLER_WARNING);
+  });
+
+  it('drops a DIČ made of the filler from the saved customer only', () => {
+    const { stored } = run(both.map((cells) => ({ ...cells, 'Client vat no': 'CZ12345678' })));
+    expect(stored.customers.map(({ dic }) => dic)).toEqual(['', '']);
+    expect(stored.invoices.map(({ customer }) => customer.dic)).toEqual(['CZ12345678', 'CZ12345678']);
+  });
+
+  it.each([
+    ['the same file again', both],
+    ['a later file of one of the companies', [row('2026-09-003', 'Alfa')]],
+  ])('adds no customer and warns about none for %s', (_, rows) => {
+    const { planned, stored } = run(rows, run(both).stored);
+    expect(planned.newCustomers).toBe(0);
+    expect(planned.warnings.map(({ text }) => text)).not.toContain(FILLER_WARNING.text);
+    expect(stored.customers).toHaveLength(2);
+  });
+
+  it('leaves the IČO to the saved customer it belongs to', () => {
+    const alfa = { ...fixtureInvoice().customer, name: 'Alfa', ico: '12345678', dic: '' };
+    const { planned, stored } = run(both, { ...emptyAppData(), customers: [alfa] });
+    expect(planned.newCustomers).toBe(1);
+    expect(filled(stored)).toEqual([
+      ['Alfa', '12345678'],
+      ['Beta', ''],
+    ]);
+  });
+
+  it('keeps a valid IČO under two names one customer, named by its newest invoice', () => {
+    const { planned, stored } = run([
+      row('2026-09-001', 'Alfa', '90000005'),
+      row('2026-09-002', 'Alfa nově', '90000005'),
+    ]);
+    expect(planned.newCustomers).toBe(1);
+    expect(filled(stored)).toEqual([['Alfa nově', '90000005']]);
+  });
+});

@@ -250,7 +250,13 @@ export function planFakturoidImport(
   if (free !== offered) {
     warnings.add(`Příští faktuře dej číslo ${free}. Nižší číslo už má některá z přeskočených faktur.`);
   }
-  const { added, leftOut } = mergeCustomers(data.customers, invoices);
+  const { added, leftOut, blanked } = mergeCustomers(data.customers, invoices, data.invoices);
+  for (const { number } of blanked) {
+    warnings.add(
+      'Stejné neplatné IČO má víc odběratelů. Na fakturách zůstane, u uložených odběratelů ho doplň.',
+      shortNumber(number),
+    );
+  }
   if (leftOut > 0) {
     notes.add(`Odběratelů je moc, ${leftOut} z nich se neuloží do seznamu odběratelů. Na fakturách zůstanou.`);
   }

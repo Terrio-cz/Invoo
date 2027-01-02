@@ -1,9 +1,9 @@
-import { compactIco } from '../czech/ico';
 import { customerKey } from './customerKey';
 import type { ReadCustomers, RowRemark, RowSkip } from './customerRows';
 import { cutText } from './importedText';
 import type { Party } from './invoice';
 import { mergeParties } from './partyMerge';
+import { withoutFillers } from './withoutFillers';
 
 /** A Czech sentence or heading and the customers or rows it is about. */
 export interface CustomerNote {
@@ -62,34 +62,20 @@ interface Incoming {
   remarks: Remark[];
 }
 
-/**
- * An invalid IČO under several names, in the file or among the saved customers, is a filler ("12345678") that would make
- * one customer of them. Only the saved customer it belongs to keeps it. A DIČ made of the filler goes with it.
- */
-function withoutFillers(customers: readonly Incoming[], saved: readonly Party[]): Incoming[] {
-  const isInvalid = ({ remarks }: Incoming) => remarks.includes('icoInvalid');
-  const savedNames = new Map<string, Set<string>>();
-  const allNames = new Map<string, Set<string>>();
-  const remember = (names: Map<string, Set<string>>, party: Party) => {
-    const key = customerKey(party);
-    names.set(key, (names.get(key) ?? new Set()).add(nameKey(party)));
-  };
-  for (const party of saved) {
-    remember(savedNames, party);
-    remember(allNames, party);
-  }
-  for (const { party } of customers.filter(isInvalid)) remember(allNames, party);
-
-  return customers.map((customer) => {
-    const { party, remarks } = customer;
-    const key = customerKey(party);
-    const shared = isInvalid(customer) && (allNames.get(key)?.size ?? 0) > 1;
-    if (!shared || savedNames.get(key)?.has(nameKey(party))) return customer;
-    const shownRemarks = remarks.map((remark) => (remark === 'icoInvalid' ? 'icoShared' : remark));
-    if (compactIco(party.dic).replace(/^CZ/i, '') !== compactIco(party.ico)) {
-      return { party: { ...party, ico: '' }, remarks: shownRemarks };
-    }
-    return { party: { ...party, ico: '', dic: '' }, remarks: shownRemarks.filter((remark) => remark !== 'dicInvalid') };
+/** The customers with a filler IČO blanked, their remarks saying so. */
+function withoutSharedIcos(customers: readonly Incoming[], saved: readonly Party[]): Incoming[] {
+  const parties = withoutFillers(
+    customers.map(({ party }) => party),
+    saved,
+    (_, index) => customers[index]?.remarks.includes('icoInvalid') ?? false,
+  );
+  return customers.map((customer, index) => {
+    const party = parties[index];
+    if (!party || party === customer.party) return customer;
+    const remarks = customer.remarks
+      .map((remark) => (remark === 'icoInvalid' ? 'icoShared' : remark))
+      .filter((remark) => remark !== 'dicInvalid' || party.dic !== '');
+    return { party, remarks };
   });
 }
 
@@ -106,7 +92,7 @@ function sameNames(customers: readonly Party[], added: readonly Party[]): string
 }
 
 export function planCustomerImport(read: ReadCustomers, saved: readonly Party[]): CustomerImportPlan {
-  const incoming = withoutFillers(read.customers, saved);
+  const incoming = withoutSharedIcos(read.customers, saved);
   const merged = mergeParties(
     saved,
     incoming.map(({ party }) => party),
