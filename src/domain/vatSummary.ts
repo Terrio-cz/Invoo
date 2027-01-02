@@ -86,14 +86,23 @@ function group(entries: VatEntry[]): VatGroup {
   };
 }
 
-function entry(invoice: Invoice): VatEntry {
-  const totals = invoiceTotals(invoice);
+/**
+ * The rates of `invoice` without the rounding an import wrote, which is no supply. A 0 % rate made of that rounding
+ * alone is left out.
+ */
+export function supplyRates(invoice: Invoice, rates: readonly RateTotal[]): RateTotal[] {
   const roundingCents = importedRoundingCents(invoice);
-  const rates = totals.rates.flatMap((rate) => {
+  return rates.flatMap((rate) => {
     if (rate.rate !== 0 || roundingCents === 0) return rate;
     const supply = filledItems(invoice.items).some((item) => item.vatRate === 0 && !isImportedRounding(item));
     return supply ? { ...rate, baseCents: rate.baseCents - roundingCents } : [];
   });
+}
+
+function entry(invoice: Invoice): VatEntry {
+  const totals = invoiceTotals(invoice);
+  const roundingCents = importedRoundingCents(invoice);
+  const rates = supplyRates(invoice, totals.rates);
   return { invoice, totals, rates, baseCents: totals.baseCents - roundingCents, roundingCents };
 }
 

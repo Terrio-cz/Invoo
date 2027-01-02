@@ -7,6 +7,7 @@ import { DRIVE_CONNECT, DRIVE_OFFER } from '../driveText';
 import { useLinkedFile } from '../linkedFileContext';
 import { useStore } from '../StoreProvider';
 import { useDriveActions } from '../useDriveActions';
+import { useOpenSalesRecord } from '../useOpenSalesRecord';
 import { DrivePrivacyLink } from './DrivePrivacyLink';
 import './drive.css';
 
@@ -17,7 +18,8 @@ interface DriveOfferProps {
 
 /**
  * Offers Google Drive once there is an invoice to lose, until the user connects it or says no for good. From the day
- * the backup reminder is due it is that one that offers it, also while it is put off: one voice at a time.
+ * the backup reminder is due it is that one that offers it, also while it is put off; while the sales card is open, the
+ * offer waits: one voice at a time.
  */
 export function DriveOffer({ onClose }: DriveOfferProps) {
   const { data, persistent, canWrite, legacyBlocking } = useStore();
@@ -25,6 +27,7 @@ export function DriveOffer({ onClose }: DriveOfferProps) {
   const actions = useDriveActions();
   const { storage } = browserStorage();
   const [closed, setClosed] = useState(() => isDriveOfferClosed(storage));
+  const salesOpen = useOpenSalesRecord() !== null;
   const saving = persistent && canWrite && !legacyBlocking;
   const reminded =
     backupReminder({
@@ -38,7 +41,7 @@ export function DriveOffer({ onClose }: DriveOfferProps) {
       fileSaved: false,
     }) !== null;
   const due = saving && !reminded && link.kind === 'off' && data.invoices.length > 0;
-  if (!actions || closed || !due || drive?.state.phase !== 'idle') return null;
+  if (!actions || closed || salesOpen || !due || drive?.state.phase !== 'idle') return null;
 
   const close = () => {
     closeDriveOffer(storage);

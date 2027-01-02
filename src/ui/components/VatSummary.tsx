@@ -49,8 +49,8 @@ export function VatSummary(props: VatSummaryProps) {
   const open = choice.open ?? false;
   const kind = choice.kind ?? 'month';
   if (!props.profile?.vatPayer) return null;
-  // Read here, not handed down: the switch, the select and opening the panel render only this component, and the list
-  // page's day is as old as its last own render.
+  // Read here, not handed down: the switch, the select and opening the panel render only this component, and the day
+  // of the page it is on is as old as that page's last own render.
   const today = todayIso();
   const period = choice[kind] ?? lastFinishedVatPeriod(today, kind);
   // The chosen period stays on offer when its last invoice disappears.
