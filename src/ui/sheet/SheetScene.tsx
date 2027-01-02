@@ -18,13 +18,17 @@ interface SheetSceneProps {
   /** The second picture, with a stamp over it. */
   stamp?: string | undefined;
   example?: boolean;
-  /** The sheets at this moment (seconds since the start). */
+  /** The sheets at this moment: seconds of drawing since the picture was there. */
   frame: (seconds: number, size: SceneSize) => readonly SheetPose[];
   /** The browser draws no 3D, or stopped drawing it: the page shows its flat picture instead. */
   onFail: () => void;
+  /** The first picture is on the screen. */
+  onStart?: (() => void) | undefined;
 }
 
 const MAX_DENSITY = 2;
+/** A slow frame or a hidden tab moves the scene on by no more than this, so it never jumps. */
+const LONGEST_FRAME = 0.05;
 
 /** A logo that does not decode is left off the sheet. */
 async function decoded(source: string | null): Promise<HTMLImageElement | null> {
@@ -40,12 +44,12 @@ async function decoded(source: string | null): Promise<HTMLImageElement | null> 
 }
 
 /** A transparent canvas with sheets of paper. It draws only while it is on the screen of a visible tab. */
-export function SheetScene({ invoice, logo, stamp, example = false, frame, onFail }: SheetSceneProps) {
+export function SheetScene({ invoice, logo, stamp, example = false, frame, onFail, onStart }: SheetSceneProps) {
   const host = useRef<HTMLSpanElement>(null);
-  const renderer = useRef<SheetRenderer | null>(null);
-  const latest = useRef({ frame, onFail });
+  const scene = useRef<{ renderer: SheetRenderer; show: () => void } | null>(null);
+  const latest = useRef({ frame, onFail, onStart });
   useEffect(() => {
-    latest.current = { frame, onFail };
+    latest.current = { frame, onFail, onStart };
   });
 
   useEffect(() => {
@@ -61,25 +65,43 @@ export function SheetScene({ invoice, logo, stamp, example = false, frame, onFai
       latest.current.onFail();
       return;
     }
-    renderer.current = made;
-    const started = performance.now();
     let request = 0;
+    let printed = false;
+    let started = false;
+    let seconds = 0;
+    let last: number | undefined;
     let onScreen = true;
-    const draw = () => {
+    const draw = (now?: number) => {
       const { clientWidth: width, clientHeight: height } = element;
-      if (width === 0 || height === 0) return;
+      // A sheet without its picture would flash white.
+      if (!printed || width === 0 || height === 0) return;
       const density = Math.min(window.devicePixelRatio || 1, MAX_DENSITY);
       const [w, h] = [Math.round(width * density), Math.round(height * density)];
       if (element.width !== w || element.height !== h) Object.assign(element, { width: w, height: h });
-      const seconds = (performance.now() - started) / 1000;
+      if (now !== undefined) {
+        if (last !== undefined) seconds += Math.min((now - last) / 1000, LONGEST_FRAME);
+        last = now;
+      }
       made.draw(latest.current.frame(seconds, { width, height, half: (VIEW_HEIGHT / 2) * (width / height) }));
+      if (!started) {
+        started = true;
+        latest.current.onStart?.();
+      }
     };
-    const loop = () => {
-      draw();
+    scene.current = {
+      renderer: made,
+      show: () => {
+        printed = true;
+        draw();
+      },
+    };
+    const loop = (now: number) => {
+      draw(now);
       request = requestAnimationFrame(loop);
     };
     const wake = () => {
       cancelAnimationFrame(request);
+      last = undefined;
       request = onScreen && !document.hidden ? requestAnimationFrame(loop) : 0;
     };
     const watcher = new IntersectionObserver(([entry]) => {
@@ -93,7 +115,7 @@ export function SheetScene({ invoice, logo, stamp, example = false, frame, onFai
       cancelAnimationFrame(request);
       watcher.disconnect();
       document.removeEventListener('visibilitychange', wake);
-      renderer.current = null;
+      scene.current = null;
       made.dispose();
       element.remove();
     };
@@ -103,15 +125,17 @@ export function SheetScene({ invoice, logo, stamp, example = false, frame, onFai
     let current = true;
     // Without the fonts the picture is still drawn, in the browser's own.
     void Promise.all([printFonts().catch(() => []), decoded(logo)]).then(([, image]) => {
-      if (!current || !renderer.current) return;
+      const { renderer, show } = scene.current ?? {};
+      if (!current || !renderer || !show) return;
       try {
         const picture = document.createElement('canvas');
         drawInvoice(picture, invoice, { example, logo: image });
-        renderer.current.print(picture, 0);
+        renderer.print(picture, 0);
         if (stamp) {
           drawInvoice(picture, invoice, { stamp, example, logo: image });
-          renderer.current.print(picture, 1);
+          renderer.print(picture, 1);
         }
+        show();
       } catch {
         latest.current.onFail();
       }

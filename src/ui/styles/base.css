@@ -1282,6 +1282,8 @@ select.input {
   height: 100%;
 }
 
+/* Before its first picture the flight is there with the same box, but does not hide the paper yet. */
+.flight-wait,
 .flight-overlay {
   position: fixed;
   inset: 0;
