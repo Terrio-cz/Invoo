@@ -139,7 +139,11 @@ export function ItemTray({
             id={`i-discount-${item.id}`}
             value={item.discount}
             kindLabel="Typ slevy"
-            onChange={(discount) => onChange({ discount })}
+            onChange={(discount) => {
+              // A discount that was there from the start is cleared to write another: its field stays too.
+              setDiscounting(true);
+              onChange({ discount });
+            }}
           />
         </Field>
       ) : null}

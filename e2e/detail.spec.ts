@@ -3,7 +3,7 @@ import { detailPage } from './detailPage';
 import { restoreBackup } from './forms';
 import { largestBackup } from './largestBackup';
 import { listPage } from './listPage';
-import { expect, test } from './test';
+import { expect, holdClock, test } from './test';
 
 interface StoredInvoice {
   dueDate: string;
@@ -38,13 +38,6 @@ async function openReadyToFly(page: Page): Promise<void> {
   const fetched = page.waitForResponse(FLIGHT_CODE);
   await openInvoice(page);
   await (await fetched).finished();
-}
-
-/** Stops the page's timers, so that a flight stays in the air however slow the machine is; `runFor` lets it land. */
-async function holdClock(page: Page): Promise<void> {
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.install({ time: now });
-  await page.clock.pauseAt(now + 1000);
 }
 
 const sentButton = (page: Page) => page.getByRole('button', { name: 'Odesláno' });
