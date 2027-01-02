@@ -87,3 +87,31 @@ test('the answer can be changed in Settings', async ({ page }) => {
   await page.reload();
   await expect(onSite).toBeChecked();
 });
+
+const EET_OFF = 'S příplatkem EET OFF k paušální dani evidovat nemusíš.';
+const HOW_TO_OPT_OUT =
+  ' Jsi v prvním pásmu a máš příjmy do milionu ročně? Oznam ho finančnímu úřadu do 11. ledna 2027, později to pro letošek nejde.';
+
+for (const { day, sentence, links } of [
+  { day: '2027-01-11', sentence: EET_OFF + HOW_TO_OPT_OUT, links: 1 },
+  { day: '2027-01-12', sentence: EET_OFF, links: 0 },
+]) {
+  test(`on ${day} the way to EET OFF is offered ${links} time(s)`, async ({ page, context }) => {
+    await context.clock.setFixedTime(new Date(`${day}T10:00:00+01:00`));
+    await page.reload();
+    await listPage.markPaid(page, NUMBER).click();
+    await page.getByRole('button', { name: 'Ano, i na místě' }).click();
+    await expect(page.getByText(EET_OFF)).toHaveText(sentence);
+    await expect(page.getByRole('link', { name: 'Jak na EET OFF' })).toHaveCount(links);
+  });
+}
+
+test('on a phone the explanation fits the width and stays out of print', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await listPage.markPaid(page, NUMBER).click();
+  await page.getByRole('button', { name: 'Ano, i na místě' }).click();
+  await expect(explanation(page)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await page.emulateMedia({ media: 'print' });
+  await expect(explanation(page)).toBeHidden();
+});

@@ -1,27 +1,23 @@
-import { useState } from 'react';
-import { asksAboutSales } from '../../domain/salesRecords';
 import { browserStorage } from '../browserStorage';
-import { todayIso } from '../clock';
-import { readSalesRecordAnswer, saveSalesRecordAnswer, type SalesRecordAnswer } from '../salesRecordAnswer';
-import { useStore } from '../StoreProvider';
+import { saveSalesRecordAnswer } from '../salesRecordAnswer';
 import { useLazyModule } from '../useLazyModule';
+import { useOpenSalesRecord } from '../useOpenSalesRecord';
 
 // Most visits have nothing to ask, so the card is not in the first load.
 const loadCard = () => import('./SalesRecordCard');
 
 /** The question about payments in person on the list, until it is answered and the explanation closed. */
 export function SalesRecordNote({ onClose }: { onClose: () => void }) {
-  const { data } = useStore();
-  const { storage } = browserStorage();
-  const [answer, setAnswer] = useState(() => readSalesRecordAnswer(storage));
-  const open = answer === null || answer === 'onSite' ? { answer } : null;
-  const due = open !== null && asksAboutSales(data.invoices, todayIso());
-  const card = useLazyModule(due ? loadCard : null);
-  if (!due || !card.module) return null;
+  const open = useOpenSalesRecord();
+  const card = useLazyModule(open ? loadCard : null);
+  if (!open || !card.module) return null;
 
-  const save = (next: SalesRecordAnswer) => {
-    saveSalesRecordAnswer(storage, next);
-    setAnswer(next);
-  };
-  return <card.module.SalesRecordCard answer={open.answer} onAnswer={save} onClose={onClose} />;
+  const { storage } = browserStorage();
+  return (
+    <card.module.SalesRecordCard
+      answer={open.answer}
+      onAnswer={(answer) => saveSalesRecordAnswer(storage, answer)}
+      onClose={onClose}
+    />
+  );
 }

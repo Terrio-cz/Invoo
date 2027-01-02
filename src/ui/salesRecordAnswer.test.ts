@@ -16,9 +16,9 @@ describe('sales record answer', () => {
     expect(readSalesRecordAnswer(storage)).toBeNull();
   });
 
-  it('does not throw when the storage refuses the write', () => {
+  it('keeps the answer for the visit when the storage refuses the write', () => {
     const storage = new QuotaStorage(0);
-    expect(() => saveSalesRecordAnswer(storage, 'remote')).not.toThrow();
-    expect(readSalesRecordAnswer(storage)).toBeNull();
+    saveSalesRecordAnswer(storage, 'remote');
+    expect(readSalesRecordAnswer(storage)).toBe('remote');
   });
 });

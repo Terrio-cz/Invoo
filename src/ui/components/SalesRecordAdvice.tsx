@@ -28,6 +28,7 @@ interface SalesRecordAdviceProps {
 
 /** What to do about payments taken in person. */
 export function SalesRecordAdvice({ heading: Heading, headingId, headingRef }: SalesRecordAdviceProps) {
+  const optOut = canStillOptOut(todayIso());
   return (
     <>
       <Heading className="card__title" id={headingId} ref={headingRef} tabIndex={-1}>
@@ -39,22 +40,20 @@ export function SalesRecordAdvice({ heading: Heading, headingId, headingRef }: S
       </p>
       <p className="sales-record__links">
         <OutsideLink href={MOJE_EET_URL} label="Jak začít s MOJE eet" />
-        <OutsideLink href={WHO_URL} label="Koho se EET týká" />
+        <OutsideLink href={WHO_URL} label="Koho se EET týká a kdo má výjimku" />
       </p>
       <p className="field__hint">Fakturu, kterou ti někdo zaplatí převodem z domova, evidovat nemusíš.</p>
-      {canStillOptOut(todayIso()) ? (
-        <>
-          <p>
-            Jsi v prvním pásmu paušální daně a máš příjmy do milionu ročně? Do 11. ledna 2027 můžeš místo evidence
-            platit příplatek (EET OFF).
-          </p>
-          <p className="sales-record__links">
-            <OutsideLink href={EET_OFF_URL} label="Jak na EET OFF" />
-          </p>
-        </>
-      ) : (
-        <p>Kdo si k paušální dani platí příplatek EET OFF, evidovat nemusí.</p>
-      )}
+      <p>
+        S příplatkem EET OFF k paušální dani evidovat nemusíš.
+        {optOut
+          ? ' Jsi v prvním pásmu a máš příjmy do milionu ročně? Oznam ho finančnímu úřadu do 11. ledna 2027, později to pro letošek nejde.'
+          : null}
+      </p>
+      {optOut ? (
+        <p className="sales-record__links">
+          <OutsideLink href={EET_OFF_URL} label="Jak na EET OFF" />
+        </p>
+      ) : null}
     </>
   );
 }

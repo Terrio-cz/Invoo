@@ -1,3 +1,5 @@
+import { keepChoice, readKeptChoice } from './keptChoice';
+
 /** Outside the app data, so it is not part of a backup. */
 const KEY = 'invoo.salesRecords.v1';
 
@@ -5,16 +7,19 @@ const KEY = 'invoo.salesRecords.v1';
 export type SalesRecordAnswer = 'remote' | 'onSite' | 'read';
 
 const ANSWERS: readonly string[] = ['remote', 'onSite', 'read'] satisfies SalesRecordAnswer[];
+const listeners = new Set<() => void>();
 
 export function readSalesRecordAnswer(storage: Storage): SalesRecordAnswer | null {
-  const stored = storage.getItem(KEY);
+  const stored = readKeptChoice(storage, KEY);
   return stored !== null && ANSWERS.includes(stored) ? (stored as SalesRecordAnswer) : null;
 }
 
 export function saveSalesRecordAnswer(storage: Storage, answer: SalesRecordAnswer): void {
-  try {
-    storage.setItem(KEY, answer);
-  } catch {
-    // A full storage must not break the button: the answer then lasts for the visit, in component state.
-  }
+  keepChoice(storage, KEY, answer);
+  listeners.forEach((listener) => listener());
+}
+
+export function subscribeSalesRecordAnswer(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
