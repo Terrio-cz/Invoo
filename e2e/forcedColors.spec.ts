@@ -93,7 +93,7 @@ for (const [state, cents] of [
     await page.goto('./#prehledy');
     await page.reload();
 
-    const gauge = page.getByRole('region', { name: 'Rok 2026' }).locator('.gauge');
+    const gauge = page.locator('.vat-turnover .gauge');
     // The border of the gauge is CanvasText.
     const text = await gauge.evaluate((node) => getComputedStyle(node).borderTopColor);
     await expect(gauge.locator('i')).toHaveAttribute('data-state', state);

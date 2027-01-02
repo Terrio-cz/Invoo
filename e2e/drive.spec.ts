@@ -318,9 +318,11 @@ test.describe('with Google Drive', () => {
     await expect(offer(list)).toBeVisible();
     const row = (await list.locator('.invoice-row').boundingBox())!;
     const raised = (await list.locator('.tabbar__new span').boundingBox())!;
-    console.log(`drive offer: row bottom ${row.y + row.height}, tab bar top ${raised.y}`);
     expect(row.y + row.height).toBeLessThanOrEqual(raised.y);
     expect((await offer(list).boundingBox())!.y).toBeGreaterThan(row.y);
+    await list.emulateMedia({ media: 'print' });
+    await expect(list.locator('.invoice-row')).toBeVisible();
+    await expect(offer(list)).toBeHidden();
   });
 
   test('one click saves the invoices there, and after an hour it goes on without another', async ({ context }) => {

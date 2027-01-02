@@ -3,6 +3,7 @@ import { emptyAppData } from '../src/storage/appData';
 import { DATA_KEY } from '../src/storage/appDataStorage';
 import type { Invoice } from '../src/domain/invoice';
 import { fixtureCredit, fixtureInvoice, fixtureItem, fixtureProfile } from '../src/test/invoiceFixture';
+import { detailPage } from './detailPage';
 import { listPage } from './listPage';
 import { reportsPage } from './reportsPage';
 import { expect, test } from './test';
@@ -91,34 +92,74 @@ for (const size of SIZES) {
       await expectNoSidewaysScroll(page);
       await warning.getByRole('link', { name: 'Co to pro mě znamená' }).click();
       await expect(reportsPage.heading(page)).toBeVisible();
+      const answer = page.getByRole('heading', { name: 'Obrat a limit pro DPH' });
+      await expect(answer).toHaveCount(1);
+      await expect(answer).toBeInViewport({ ratio: 1 });
+      await expectNoSidewaysScroll(page);
     });
   });
+}
+
+/** The row ends above the tab bar, whose raised button reaches above the bar itself. */
+async function expectRowOnFirstScreen(page: Page) {
+  const row = page.locator('.invoice-row');
+  await expect(row).toBeVisible();
+  const box = (await row.boundingBox())!;
+  const raised = (await page.locator('.tabbar__new span').boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(raised.y);
+  await expectNoSidewaysScroll(page);
 }
 
 test.describe('the only invoice on a phone', () => {
   test.use({ viewport: PHONE });
 
-  for (const [state, invoice, lastBackupAt] of [
-    ['waiting', fixtureInvoice(), null],
-    ['late', fixtureInvoice({ issueDate: '2026-08-01', dueDate: '2026-08-15' }), null],
-    ['paid', fixtureInvoice({ paid: true, paidAt: '2026-09-02' }), null],
-    ['with an old backup', fixtureInvoice(), '2026-07-01'],
-    ['near the VAT limit', fixtureInvoice({ items: [fixtureItem('Vývoj', '1', 160_000_000)] }), null],
+  for (const [state, invoice] of [
+    ['waiting', fixtureInvoice()],
+    ['late', fixtureInvoice({ issueDate: '2026-08-01', dueDate: '2026-08-15' })],
+    ['paid', fixtureInvoice({ paid: true, paidAt: '2026-09-02' })],
+    ['near the VAT limit', fixtureInvoice({ items: [fixtureItem('Vývoj', '1', 160_000_000)] })],
   ] as const) {
     test(`is on the first screen while ${state}`, async ({ page }) => {
-      await openList(page, [invoice], lastBackupAt);
-      const row = page.locator('.invoice-row');
-      await expect(row).toBeVisible();
-      if (lastBackupAt) await expect(page.getByRole('region', { name: 'Připomenutí zálohy' })).toBeVisible();
-      // The raised button reaches above the bar itself.
-      const raised = (await page.locator('.tabbar__new span').boundingBox())!;
-      const box = (await row.boundingBox())!;
-      console.log(`${state}: row bottom ${Math.round(box.y + box.height)}, tab bar top ${Math.round(raised.y)}`);
-      expect(box.y + box.height).toBeLessThanOrEqual(raised.y);
-      await expectNoSidewaysScroll(page);
+      await openList(page, [invoice]);
+      await expectRowOnFirstScreen(page);
     });
   }
+
+  test('is on the first screen with the reminder of an old backup', async ({ page }) => {
+    await openList(page, [fixtureInvoice()], '2026-07-01');
+    await expect(page.getByRole('region', { name: 'Připomenutí zálohy' })).toBeVisible();
+    await expectRowOnFirstScreen(page);
+  });
 });
+
+test('a search kept from five invoices hides none of the four left after one is deleted', async ({ page }) => {
+  await openList(page, invoices(5));
+  await listPage.search(page).fill('2026-09-003');
+  await expect(page.locator('.invoice-row')).toHaveCount(1);
+  await listPage.openInvoice(page, '2026-09-003').click();
+  page.on('dialog', (dialog) => void dialog.accept());
+  await detailPage.remove(page).click();
+  await listPage.open(page);
+  await expect(page.locator('.invoice-row')).toHaveCount(4);
+  await expect(listPage.search(page)).toHaveCount(0);
+});
+
+for (const [count, controls] of [
+  [1, ['.banner', '.list-reports a', '.invoice-row__actions button', '.invoice-row__quick']],
+  [5, ['.banner', '.tally', '.toolbar .search', '.toolbar .sort', '.toolbar a', '.invoice-row__actions button']],
+] as const) {
+  test(`the printed list of ${count} has its rows and no controls`, async ({ page }) => {
+    await openList(page, invoices(count), '2026-07-01');
+    // Seen on the screen first: an element that does not exist would pass as hidden on paper.
+    for (const control of controls) await expect(page.locator(control).first()).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.invoice-row')).toHaveCount(count);
+    for (const row of await page.locator('.invoice-row').all()) await expect(row).toBeVisible();
+    for (const control of controls) await expect(page.locator(control).first()).toBeHidden();
+    await expect(page.locator('.invoice-row__quick').first()).toBeHidden();
+    await expect(page.getByRole('link', { name: 'Přehledy a daně' })).toBeHidden();
+  });
+}
 
 test('a list without controls takes the new day when the user returns to it', async ({ page, context }) => {
   await openList(page, invoices(1));

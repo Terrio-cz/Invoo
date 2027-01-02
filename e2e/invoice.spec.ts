@@ -185,6 +185,7 @@ test('long names without spaces and the largest total do not widen the pages or 
     vatRate: 21,
   }));
   await page.goto('./');
+  await page.clock.install({ time: await page.evaluate(() => Date.now()) });
   await restoreBackup(page, { ...backup, buffer: Buffer.from(JSON.stringify(data)) });
   await listPage.open(page);
   const open = listPage.openAnyInvoice(page);
@@ -208,6 +209,8 @@ test('long names without spaces and the largest total do not widen the pages or 
     await expect.poll(() => overflow('html'), `detail at ${width}`).toBe(0);
     await expect.poll(() => overflow(detailPage.summarySelector), `summary card at ${width}`).toBe(0);
 
+    // A toast leaves on a timer, which a loaded machine can outrun while it draws 200 lines: the timers stand.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
     await detailPage.sentLabel(page).click();
     const toast = page
       .locator('.toast')
@@ -217,6 +220,7 @@ test('long names without spaces and the largest total do not widen the pages or 
     await expect
       .poll(() => toast.evaluate((element) => element.scrollWidth - element.clientWidth), `toast at ${width}`)
       .toBe(0);
+    await page.clock.resume();
 
     await detailPage.edit(page).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText(long('j'));
