@@ -1,11 +1,11 @@
-import type { RefObject } from 'react';
+import { useRef, type RefObject } from 'react';
 import type { Invoice } from '../../domain/invoice';
+import { follow, type Follow } from './follow';
 import { smooth } from './pose';
 import { SheetScene, type SceneSize } from './SheetScene';
 import { VIEW_HEIGHT } from './sheetRenderer';
-import { LANDING, route, storySheets, TAKEOFF, upright } from './storyPose';
-
-const TRAIL_POINTS = 60;
+import { storySheets, upright } from './storyPose';
+import { trailPoints } from './trail';
 
 export interface StorySceneProps {
   invoice: Invoice;
@@ -22,12 +22,22 @@ export interface StorySceneProps {
 
 /** The sheet of the landing story and everything that moves with it. */
 export function StoryScene({ invoice, stamp, place, box, trail, floor, onFail }: StorySceneProps) {
+  const glide = useRef<{ seconds: number; at?: Follow; floor?: Follow }>({ seconds: 0 });
   // The scene reads it through a ref, so it needs no memo.
   const frame = (seconds: number, size: SceneSize) => {
-    const at = place.current;
+    const last = glide.current;
+    const dt = seconds - last.seconds;
+    // Everything follows the one place, so the sheet, the eyes, the evening and the trail stay together.
+    const next = { seconds, at: follow(last.at, place.current, dt), floor: follow(last.floor, floor.current, dt) };
+    glide.current = next;
+    const at = next.at.shown;
     // Room for the gap under the words and for the sheet's breathing.
-    const ceiling = (size.height / 2 - floor.current - 16) / (size.height / VIEW_HEIGHT);
-    const poses = storySheets(at, seconds, size, ceiling);
+    const ceiling = (size.height / 2 - next.floor.shown - 16) / (size.height / VIEW_HEIGHT);
+    const alpha = smooth(seconds, 0, 0.35);
+    const poses = storySheets(at, seconds, size, ceiling).map((sheet) => ({
+      ...sheet,
+      alpha: (sheet.alpha ?? 1) * alpha,
+    }));
     const [pose] = poses;
     const style = box.current?.style;
     if (style && pose) {
@@ -42,12 +52,11 @@ export function StoryScene({ invoice, stamp, place, box, trail, floor, onFail }:
       style.setProperty('--look-y', (dy / far).toFixed(3));
       style.setProperty('--rise', (smooth(at, 2.1, 2.7) - smooth(at, 3.35, 3.8)).toFixed(3));
       style.setProperty('--evening', (smooth(at, 2.2, 3) - smooth(at, 3.3, 3.9)).toFixed(3));
-      const flown = smooth(at, TAKEOFF, LANDING);
-      const points = Array.from({ length: Math.max(2, Math.ceil(flown * TRAIL_POINTS)) }, (_, i) => {
-        const p = route(Math.max(0, Math.min(i / TRAIL_POINTS, flown - 0.09)), size, narrow);
-        return `${(size.width / 2 + p.x * unit).toFixed(1)} ${(size.height / 2 - p.y * unit).toFixed(1)}`;
-      });
-      trail.current?.setAttribute('d', flown > 0.1 && flown < 1 ? `M${points.join('L')}` : '');
+      style.setProperty('--trail', (smooth(at, 2.3, 2.6) - smooth(at, 3.35, 3.7)).toFixed(3));
+      const points = trailPoints(at, pose.scale, size, ceiling).map(
+        (p) => `${(size.width / 2 + p.x * unit).toFixed(1)} ${(size.height / 2 - p.y * unit).toFixed(1)}`,
+      );
+      trail.current?.setAttribute('d', points.length > 1 ? `M${points.join('L')}` : '');
     }
     return poses;
   };
