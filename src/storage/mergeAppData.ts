@@ -26,7 +26,6 @@ export interface MergeReport {
   movedIds: ReadonlyMap<string, string>;
   /** `kept`: the target has other details of the user, and they stay. */
   profile: 'taken' | 'kept' | 'same';
-  /** Added invoices for whose logo there was no room. */
   /** The numbers here of the added invoices whose logo found no room. */
   withoutLogo: string[];
 }
