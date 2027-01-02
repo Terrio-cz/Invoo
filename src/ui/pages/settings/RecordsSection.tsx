@@ -1,4 +1,5 @@
 import { byDescription, byName } from '../../../domain/records';
+import { CustomerImport } from '../../components/CustomerImport';
 import { DraftQuestion } from '../../components/DraftQuestion';
 import { SavedRecords } from '../../components/SavedRecords';
 import type { SettingsState } from './useSettings';
@@ -21,6 +22,7 @@ export function RecordsSection({ settings }: { settings: SettingsState }) {
         customers={[...data.customers].sort(byName)}
         items={[...data.items].sort(byDescription)}
         asked={asked ? { customer: asked, question } : null}
+        importCustomers={<CustomerImport />}
         onNewInvoice={newInvoiceFor}
         onDeleteCustomer={deleteCustomer}
         onDeleteItem={deleteItem}

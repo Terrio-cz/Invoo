@@ -10,6 +10,8 @@ interface SavedRecordsProps {
   items: CatalogItem[];
   /** What is asked about a new invoice for one of the customers; shown in that customer's row. */
   asked?: { customer: Party; question: ReactNode } | null;
+  /** The way to bring customers from a file, above their list. */
+  importCustomers?: ReactNode;
   onNewInvoice: (customer: Party) => void;
   onDeleteCustomer: (customer: Party) => void;
   onDeleteItem: (item: CatalogItem) => void;
@@ -42,6 +44,7 @@ export function SavedRecords({
   customers,
   items,
   asked = null,
+  importCustomers,
   onNewInvoice,
   onDeleteCustomer,
   onDeleteItem,
@@ -50,20 +53,16 @@ export function SavedRecords({
   const [itemHeading, onItemClick, markItem] = useFocusAfterBin();
   return (
     <>
-      <section
-        className="card saved"
-        id="sekce-ulozene"
-        tabIndex={-1}
-        aria-labelledby="saved-customers"
-        onClick={onCustomerClick}
-      >
+      <section className="card saved" id="sekce-ulozene" tabIndex={-1} aria-labelledby="saved-customers">
         <h2 className="card__title" id="saved-customers" ref={customerHeading} tabIndex={-1}>
           Uložení odběratelé
         </h2>
+        {importCustomers}
         {customers.length === 0 ? (
           <p className="field__hint">Odběratel se uloží sám, když uložíš fakturu.</p>
         ) : (
-          <ul className="saved__list">
+          // Not on the card: the import above the list looks after its own focus.
+          <ul className="saved__list" onClick={onCustomerClick}>
             {customers.map((customer, index) => (
               <li key={`${customer.ico}-${customer.name}`} className="saved__row">
                 <div className="saved__text">
