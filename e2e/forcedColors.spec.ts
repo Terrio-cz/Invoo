@@ -44,7 +44,7 @@ test('in forced colours the charts keep their bars and tell paid, waiting and la
   };
   await page.goto('./');
   await page.evaluate(([key, stored]) => localStorage.setItem(key, stored), [DATA_KEY, JSON.stringify(data)] as const);
-  await page.goto('./#faktury');
+  await page.goto('./#prehledy');
   await page.reload();
 
   const stats = page.getByRole('region', { name: 'Rok 2026' });
@@ -90,7 +90,7 @@ for (const [state, cents] of [
       DATA_KEY,
       JSON.stringify(data),
     ] as const);
-    await page.goto('./#faktury');
+    await page.goto('./#prehledy');
     await page.reload();
 
     const gauge = page.getByRole('region', { name: 'Rok 2026' }).locator('.gauge');

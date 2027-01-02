@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
 import { listPage } from './listPage';
 import { navLink } from './navigation';
+import { reportsPage } from './reportsPage';
 import { expect, test } from './test';
 
 // The worker would answer for the blocked or delayed file.
@@ -91,7 +92,7 @@ test('in a visit that stores nothing, no part that failed sends the user to relo
       throw new Error('blocked');
     };
   });
-  const lost = new Set(['StatsPanel', 'AccountantExportBody', 'IncomeSummaryBody', 'isdoc', 'FakturoidPicked']);
+  const lost = new Set(['AccountantExportBody', 'IncomeSummaryBody', 'isdoc', 'FakturoidPicked']);
   await page.route('**/assets/*.js', (route) =>
     lost.has(/assets\/([A-Za-z]+)-/.exec(route.request().url())?.[1] ?? '') ? route.abort() : route.continue(),
   );
@@ -102,17 +103,12 @@ test('in a visit that stores nothing, no part that failed sends the user to relo
   await saveSupplier(page);
   await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '100' }]);
   await saveInvoice(page);
-  await navLink(page, 'Faktury').click();
-  await expect(said('Přehled za rok se nepodařilo načíst.')).toHaveText(noReload);
-  lost.delete('StatsPanel');
-  await page.getByRole('button', { name: 'Zkusit znovu' }).press('Enter');
-  const income = page.locator('.income-summary > summary');
-  await expect(income).toBeFocused();
-
-  await income.click();
+  await reportsPage.open(page);
+  await page.locator('.income-summary > summary').click();
   await expect(said('Přehled se nepodařilo načíst.')).toHaveText(noReload);
-  await listPage.accountantExport(page).click();
+  await reportsPage.accountantExport(page).click();
   await expect(said('Export se nepodařilo načíst.')).toHaveText(noReload);
+  await listPage.open(page);
   await listPage.numberLink(page, '2026-09-001').click();
   await page.getByRole('button', { name: 'Stáhnout ISDOC' }).click();
   await expect(said('Soubor se nepodařilo vytvořit.')).toHaveText(noReload);

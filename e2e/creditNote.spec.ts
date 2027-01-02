@@ -5,6 +5,7 @@ import { creditPage } from './creditPage';
 import { detailPage } from './detailPage';
 import { editor, fillNewInvoice, restoreBackup, saveInvoice, saveSupplier } from './forms';
 import { listPage } from './listPage';
+import { reportsPage } from './reportsPage';
 import { expect, test } from './test';
 
 /** A saved invoice of a VAT payer for 10 000,00 at 21 %, so 12 100,00 to pay, left open on its page. */
@@ -96,7 +97,7 @@ test('a paid invoice gives a refund that is returned, undone and lowers the inco
   await expect(detailPage.title(page, /^Teď vrať/)).toBeVisible();
   await creditPage.returned(page).click();
 
-  await listPage.open(page);
+  await reportsPage.open(page);
   const panel = page.locator('.income-summary');
   await panel.getByText('Příjmy pro daňové přiznání').click();
   await expect(panel.getByRole('definition').first()).toHaveText(/^0,00\sKč$/);

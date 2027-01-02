@@ -7,6 +7,7 @@ import { fixtureInvoice, fixtureItem, fixtureProfile } from '../src/test/invoice
 import { restoreBackup } from './forms';
 import { largestBackup } from './largestBackup';
 import { expectOneA4Page, pdfPages } from './pdf';
+import { reportsPage } from './reportsPage';
 import { expect, test } from './test';
 
 // The clock stands at 2. 9. 2026, so the panel opens on August, while the invoices are of September.
@@ -14,7 +15,7 @@ import { expect, test } from './test';
 async function openList(page: Page, file = largestBackup('invoo', { reverseCharge: true })) {
   await page.goto('./');
   await restoreBackup(page, file);
-  await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Faktury' }).click();
+  await reportsPage.open(page);
   return page.locator('.vat-summary');
 }
 
@@ -76,9 +77,8 @@ test('each summary prints alone, whichever was printed before without an afterpr
   };
 
   const beside = [
-    '.board',
+    '.reports-page__head',
     '.accountant-export',
-    '.list-main',
     '.stats-panel',
     '.vat-summary__controls',
     '.vat-summary__actions',
@@ -95,7 +95,7 @@ test('each summary prints alone, whichever was printed before without an afterpr
   await print(panel, panel, income);
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await expect(panel).toBeHidden();
-  await expect(page.getByRole('region', { name: 'Seznam faktur' })).toBeVisible();
+  await expect(reportsPage.heading(page)).toBeVisible();
 
   // The other order, from a page without any mark.
   await print(income, income, panel);
@@ -108,14 +108,14 @@ test('an untouched period moves on with the day, a chosen one stays', async ({ p
   await open(panel);
   const chosen = panel.getByLabel('Období').locator('option:checked');
   await expect(chosen).toHaveText('srpen 2026');
-  // The list page takes the new day when its view changes.
-  const filters = page.getByRole('group', { name: 'Filtr podle stavu' }).getByRole('button');
+  // The page takes the new day when the user returns to it.
+  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await context.clock.setFixedTime(new Date('2026-10-02T10:00:00+02:00'));
-  await filters.nth(1).click();
+  await comeBack();
   await expect(chosen).toHaveText('září 2026');
   await panel.getByLabel('Období').selectOption({ label: 'říjen 2026' });
   await context.clock.setFixedTime(new Date('2026-12-02T10:00:00+01:00'));
-  await filters.nth(0).click();
+  await comeBack();
   await expect(panel.getByRole('heading', { level: 2 })).toHaveText('DPH z vystavených faktur za říjen 2026');
   await expect(chosen).toHaveText('říjen 2026');
 });
@@ -126,7 +126,7 @@ test('the first press of the quarter switch on a page open over a quarter end', 
   await open(panel);
   const chosen = panel.getByLabel('Období').locator('option:checked');
   await expect(chosen).toHaveText('srpen 2026');
-  // Nothing renders the list page in between: the panel takes the day itself.
+  // Nothing renders the page in between: the panel takes the day itself.
   await context.clock.setFixedTime(new Date('2026-10-01T10:00:00+02:00'));
   await panel.getByRole('button', { name: 'Čtvrtletně' }).click();
   await expect(chosen).toHaveText('3. čtvrtletí 2026');
@@ -295,7 +295,7 @@ test('the turnover gauge over the immediate limit has the colour of being over, 
       DATA_KEY,
       JSON.stringify(data),
     ] as const);
-    await page.goto('./#faktury');
+    await page.goto('./#prehledy');
     await page.reload();
     const bar = page.locator('.gauge i');
     await expect(bar).toHaveAttribute('data-state', state);

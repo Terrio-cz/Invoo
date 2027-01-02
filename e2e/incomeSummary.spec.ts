@@ -6,13 +6,13 @@ import { backupOf } from './creditData';
 import { restoreBackup } from './forms';
 import { largestBackup } from './largestBackup';
 import { expectOneA4Page, pdfPages } from './pdf';
-import { listPage } from './listPage';
+import { reportsPage } from './reportsPage';
 import { expect, test } from './test';
 
 test('the income summary prints alone on one page and downloads as CSV', async ({ page }) => {
   await page.goto('./');
   await restoreBackup(page, largestBackup('invoo', { paidAt: '2026-03-10' }));
-  await listPage.open(page);
+  await reportsPage.open(page);
 
   const panel = page.locator('.income-summary');
   await panel.getByText('Příjmy pro daňové přiznání').click();
@@ -35,11 +35,9 @@ test('the income summary prints alone on one page and downloads as CSV', async (
     window.print = () => {};
   });
   const print = panel.getByRole('button', { name: 'Vytisknout nebo uložit PDF' });
-  const list = page.getByRole('region', { name: 'Seznam faktur' });
   const beside = [
-    '.board',
+    '.reports-page__head',
     '.accountant-export',
-    '.list-main',
     '.stats-panel',
     '.income-summary__controls',
     '.income-summary__actions',
@@ -55,7 +53,7 @@ test('the income summary prints alone on one page and downloads as CSV', async (
 
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await expect(page).toHaveTitle(title);
-  await expect(list).toBeVisible();
+  await expect(reportsPage.heading(page)).toBeVisible();
   await expect(panel).toBeHidden();
 
   await page.emulateMedia({ media: null });
@@ -84,7 +82,7 @@ function manyPaid(count: number, customerName: string, firstNumber?: string) {
 async function openList(page: Page, count: number, customerName = 'Odběratel Test a.s.', firstNumber?: string) {
   await page.goto('./');
   await restoreBackup(page, manyPaid(count, customerName, firstNumber));
-  await listPage.open(page);
+  await reportsPage.open(page);
   return page.locator('.income-summary');
 }
 
@@ -200,7 +198,7 @@ for (const width of [320, 360]) {
 test('the prefilled tax return asks for the region, downloads and keeps nothing of it', async ({ page, baseURL }) => {
   await page.goto('./');
   await restoreBackup(page, largestBackup('invoo', { paidAt: '2025-03-10' }));
-  await listPage.open(page);
+  await reportsPage.open(page);
   const requests: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
   const downloads: string[] = [];
@@ -259,7 +257,7 @@ test('the prefilled tax return takes a credit note off the income', async ({ pag
   });
   await page.goto('./');
   await restoreBackup(page, backupOf([original, credit]));
-  await listPage.open(page);
+  await reportsPage.open(page);
 
   const panel = page.locator('.income-summary');
   await panel.locator('> summary').click();

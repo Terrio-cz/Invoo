@@ -39,10 +39,11 @@ for (const [state, now] of [
   test(`a total in the hundreds of millions is readable whole while ${state}`, async ({ page, context }) => {
     await context.clock.setFixedTime(new Date(now));
     await page.goto('./');
-    await restoreBackup(page, hugeInvoices(2));
+    // The filters, which this reads too, come with the fifth invoice.
+    await restoreBackup(page, hugeInvoices(5));
     await listPage.open(page);
     const board = listPage.board(page);
-    await expect(board.getByRole('heading', { level: 1 })).toContainText(/2\s000\s000\s000\sKč/);
+    await expect(board.getByRole('heading', { level: 1 })).toContainText(/5\s000\s000\s000\sKč/);
 
     for (const width of [320, 375, 800, 1100, 1280]) {
       await page.setViewportSize({ width, height: 800 });

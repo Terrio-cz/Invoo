@@ -4,10 +4,10 @@ import { DATA_KEY } from '../src/storage/appDataStorage';
 import { fixtureInvoice } from '../src/test/invoiceFixture';
 import { blobTypes, recordBlobTypes } from './blobTypes';
 import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
-import { listPage } from './listPage';
+import { reportsPage } from './reportsPage';
 import { expect, test } from './test';
 
-test('the accountant export downloads the chosen month, whatever the list is searching for', async ({ page }) => {
+test('the accountant export downloads the chosen month', async ({ page }) => {
   await page.goto('./');
   await saveSupplier(page, { dic: 'CZ90000005' });
   await fillNewInvoice(page, [
@@ -21,10 +21,9 @@ test('the accountant export downloads the chosen month, whatever the list is sea
   await editor.dueDate(page).fill('2026-09-16');
   await saveInvoice(page);
   await expect(page.getByRole('article')).toBeVisible();
-  await listPage.open(page);
-  await listPage.search(page).fill('nic takového');
+  await reportsPage.open(page);
 
-  await listPage.accountantExport(page).click();
+  await reportsPage.accountantExport(page).click();
   const month = page.getByLabel('Měsíc', { exact: true });
   const button = page.getByRole('button', { name: 'Stáhnout CSV' });
   await expect(month).toHaveValue('8');
@@ -74,9 +73,9 @@ test('a picked period stays the same period when the tab lives into the next mon
     DATA_KEY,
     JSON.stringify({ ...emptyAppData(), invoices: [fixtureInvoice()] }),
   ] as const);
-  await page.goto('./#faktury');
+  await page.goto('./#prehledy');
   await page.reload();
-  await listPage.accountantExport(page).click();
+  await reportsPage.accountantExport(page).click();
   await expect(month).toHaveValue('5');
   // The year alone is picked: what is shown is May 2025, and that is what was chosen.
   await year.selectOption('2025');
@@ -89,7 +88,7 @@ test('a picked period stays the same period when the tab lives into the next mon
   await page.evaluate(() => sessionStorage.clear());
   await on('2027-01-15');
   await page.reload();
-  await listPage.accountantExport(page).click();
+  await reportsPage.accountantExport(page).click();
   await expect(year).toHaveValue('2026');
   await month.selectOption({ label: 'Listopad' });
   await expect.poll(kept).toContain('"month":11');
@@ -101,7 +100,7 @@ test('a picked period stays the same period when the tab lives into the next mon
   // What was never touched goes on following the day.
   await page.evaluate(() => sessionStorage.clear());
   await page.reload();
-  await listPage.accountantExport(page).click();
+  await reportsPage.accountantExport(page).click();
   await expect(month).toHaveValue('1');
   await expect(year).toHaveValue('2027');
 });
@@ -117,8 +116,8 @@ test.describe('when the fields of the export do not load', () => {
     await saveSupplier(page);
     await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '100' }]);
     await saveInvoice(page);
-    await listPage.open(page);
-    await listPage.accountantExport(page).click();
+    await reportsPage.open(page);
+    await reportsPage.accountantExport(page).click();
     const said = page.getByRole('alert').filter({ hasText: 'Export se nepodařilo načíst.' });
     const again = page.getByRole('button', { name: 'Zkusit znovu' });
 

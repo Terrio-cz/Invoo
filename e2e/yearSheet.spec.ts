@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { restoreBackup } from './forms';
 import { largestBackup } from './largestBackup';
-import { listPage } from './listPage';
+import { reportsPage } from './reportsPage';
 import { expect, test } from './test';
 
 for (const width of [320, 760, 1280]) {
@@ -15,7 +15,7 @@ for (const width of [320, 760, 1280]) {
     invoice.items = [{ ...invoice.items[0], quantity: '1', unitPriceCents: 99_999_999_999, vatRate: 0 }];
     await page.goto('./');
     await restoreBackup(page, { ...file, buffer: Buffer.from(JSON.stringify(data)) });
-    await listPage.open(page);
+    await reportsPage.open(page);
     await page.setViewportSize({ width, height: 800 });
 
     const months = page.getByRole('list', { name: 'Fakturováno za posledních 12 měsíců' }).getByRole('listitem');
@@ -53,13 +53,13 @@ async function twoMillions(page: Page) {
   }));
   await page.goto('./');
   await restoreBackup(page, { ...file, buffer: Buffer.from(JSON.stringify({ ...data, invoices })) });
-  await listPage.open(page);
+  await reportsPage.open(page);
 }
 
 test('a million widens neither its column nor the sheet', async ({ page }) => {
   await twoMillions(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  // The year's sheet is loaded after the list.
+  // The year's sheet is loaded with its page.
   await expect(page.locator('.months__bar')).toHaveCount(12);
   const widths = await page
     .locator('.months__bar')

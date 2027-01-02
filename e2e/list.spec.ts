@@ -12,6 +12,8 @@ test('search and sorting survive opening an invoice and returning, outside the U
     ['Údržba webu', '100'],
     ['Fotografie', '200'],
     ['Údržba serveru', '300'],
+    ['Logo', '400'],
+    ['Tisk', '500'],
   ] as const) {
     await fillNewInvoice(page, [{ description, quantity: '1', price }]);
     await saveInvoice(page);
@@ -19,7 +21,7 @@ test('search and sorting survive opening an invoice and returning, outside the U
   }
   await listPage.open(page);
   const numbers = listPage.numbers(page);
-  await expect(numbers).toHaveText(['2026-09-003', '2026-09-002', '2026-09-001']);
+  await expect(numbers).toHaveText(['2026-09-005', '2026-09-004', '2026-09-003', '2026-09-002', '2026-09-001']);
 
   const search = listPage.search(page);
   const sort = listPage.sort(page);
@@ -72,7 +74,7 @@ test('every match of a long list is reachable by keyboard and counted in full', 
 
 test('a list left open past midnight shows the new statuses on the next search', async ({ page, context }) => {
   await page.goto('./');
-  await restoreBackup(page, manyInvoices(3, 1));
+  await restoreBackup(page, manyInvoices(5, 1));
   await listPage.open(page);
   const overdue = listPage.filter(page, /^Po splatnosti/);
   const count = listPage.filterCount(page, /^Po splatnosti/);
@@ -82,14 +84,14 @@ test('a list left open past midnight shows the new statuses on the next search',
   await context.clock.setFixedTime(new Date('2026-09-17T10:00:00+02:00'));
   await listPage.search(page).fill('alfa');
   await expect(overdue).toBeVisible();
-  await expect(count).toHaveText('3');
+  await expect(count).toHaveText('5');
   const row = listPage.rowOf(page, '2026-09-001');
   await expect(row.getByText('1 den po splatnosti', { exact: true })).toBeVisible();
 });
 
 test('focus stays in the list when marking paid removes the row from a status filter', async ({ page }) => {
   await page.goto('./');
-  await restoreBackup(page, manyInvoices(3, 1));
+  await restoreBackup(page, manyInvoices(5, 1));
   await listPage.open(page);
   const pending = listPage.filter(page, /^Čekají na platbu/);
   const link = (number: string) => listPage.numberLink(page, number);
@@ -102,12 +104,16 @@ test('focus stays in the list when marking paid removes the row from a status fi
   await pay('2026-09-001').press('Enter');
   await expect(link('2026-09-003')).toBeFocused();
   await pay('2026-09-003').press('Enter');
+  await expect(link('2026-09-004')).toBeFocused();
+  await pay('2026-09-004').press('Enter');
+  await expect(link('2026-09-005')).toBeFocused();
+  await pay('2026-09-005').press('Enter');
   await expect(pending).toBeFocused();
 });
 
 test('focus goes to the filter when showing everything removes the empty state', async ({ page }) => {
   await page.goto('./');
-  await restoreBackup(page, manyInvoices(3, 1));
+  await restoreBackup(page, manyInvoices(5, 1));
   await listPage.open(page);
   await listPage.filter(page, /^Čekají na platbu/).click();
   await listPage.search(page).fill('zzz');
