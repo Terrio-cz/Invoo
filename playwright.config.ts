@@ -1,41 +1,52 @@
-import { rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { realpathSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { defineConfig, devices } from '@playwright/test';
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
+// The first run in a checkout holds a loopback port derived from its path until it ends, even by a crash. A port taken by
+// anything else only means that the run gets its own results directory.
+function isFirstRunHere(): Promise<boolean> {
+  // The path as the disk spells it: Windows keeps the letter case typed by whoever started the run.
+  const checkout = realpathSync.native(import.meta.dirname);
+  const hash = createHash('sha256').update(checkout).digest();
+  return new Promise((resolve) => {
     const server = createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() =>
-        address !== null && typeof address === 'object' ? resolve(address.port) : reject(new Error('No free port.')),
-      );
-    });
+    server.once('error', () => resolve(false));
+    server.listen(20_000 + (hash.readUInt32BE(0) % 10_000), '127.0.0.1', () => resolve(true));
+    server.unref();
   });
 }
 
-// Other worktrees run the suite at the same time, so the port comes from the OS. It is asked once, in the runner: the
-// workers load this file again and must see the same value.
-process.env.E2E_PORT ??= String(await freePort());
-const port = process.env.E2E_PORT;
+const isRunner = process.env.TEST_WORKER_INDEX === undefined;
+// Playwright empties the results directory when a run starts, so a second run in the same checkout needs another one. The
+// runner decides once: the workers load this file again and must see the same value.
+const ownResultsDir = `test-results-${process.pid}`;
+process.env.E2E_RESULTS_DIR ??= (await isFirstRunHere()) ? 'test-results' : ownResultsDir;
+const resultsDir = process.env.E2E_RESULTS_DIR;
 // Each run builds into its own directory: a shared dist/ can be rebuilt by someone else while the suite reads it.
-const outDir = `node_modules/.cache/e2e-dist-${port}`;
-// Only the runner removes it, on exit, when the server is already stopped or was never started.
-if (process.env.TEST_WORKER_INDEX === undefined) {
-  process.once('exit', () => {
-    try {
-      rmSync(new URL(outDir, import.meta.url), { recursive: true, force: true, maxRetries: 3 });
-    } catch {
-      // A leftover build in the cache must not fail the run.
-    }
+const outDir = `node_modules/.cache/e2e-dist-${process.pid}`;
+
+function removeDir(dir: string): void {
+  try {
+    rmSync(new URL(dir, import.meta.url), { recursive: true, force: true, maxRetries: 3 });
+  } catch {
+    // A leftover directory must not fail the run.
+  }
+}
+
+// Only the runner cleans up, on exit, when the server is already stopped or was never started.
+if (isRunner) {
+  process.once('exit', (code) => {
+    removeDir(outDir);
+    // The traces of a failed run stay.
+    if (code === 0 && resultsDir === ownResultsDir) removeDir(ownResultsDir);
   });
 }
-const baseURL = `http://127.0.0.1:${port}/`;
 const ci = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: 'e2e',
+  outputDir: resultsDir,
   fullyParallel: true,
   forbidOnly: ci,
   retries: 0,
@@ -46,7 +57,8 @@ export default defineConfig({
   expect: { timeout: 30_000 },
   reporter: ci ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL,
+    // Known only to the workers: they start after the server has printed its port.
+    baseURL: process.env.E2E_PORT === undefined ? undefined : `http://127.0.0.1:${process.env.E2E_PORT}/`,
     locale: 'cs-CZ',
     timezoneId: 'Europe/Prague',
     trace: 'retain-on-failure',
@@ -58,10 +70,10 @@ export default defineConfig({
   // The production build: the service worker does not exist under `vite dev`.
   webServer: {
     command:
-      `pnpm build --outDir ${outDir} && ` +
-      `pnpm exec vite preview --outDir ${outDir} --host 127.0.0.1 --port ${port} --strictPort`,
-    // Ready only when our own Vite says so: a URL check would accept a foreign server that took the port meanwhile.
-    wait: { stdout: new RegExp(`Local:\\s+http://127\\.0\\.0\\.1:${port}/`) },
+      `pnpm build --outDir ${outDir} && ` + `pnpm exec vite preview --outDir ${outDir} --host 127.0.0.1 --port 0`,
+    // Port 0: Vite takes a free port when it starts to listen. A port picked before the build could be taken by another
+    // worktree meanwhile. Playwright stores the named group in E2E_PORT.
+    wait: { stdout: /Local:\s+http:\/\/127\.0\.0\.1:(?<e2e_port>\d+)\// },
     timeout: 120_000,
   },
 });
