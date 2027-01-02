@@ -56,11 +56,19 @@ class Google {
   gate: Promise<void> = Promise.resolve();
   /** Sign-in pages answered, or given up by the browser meanwhile. */
   answers = 0;
+  /** The checks whether Google answers: how many came, how many before the access ran out, and when the last one did. */
+  checks = 0;
+  checksWithAccess = 0;
+  checkedAt = 0;
 
   constructor(readonly drive: FakeDrive) {}
 
   async serve(context: BrowserContext): Promise<void> {
     await context.route('https://accounts.google.com/**', async (route) => {
+      if (!route.request().isNavigationRequest()) {
+        this.checks += 1;
+        this.checkedAt = Date.now();
+      }
       if (!this.reachable) return route.abort('internetdisconnected');
       if (!route.request().isNavigationRequest()) return route.fulfill({ body: '{}' });
       const asked = new URL(route.request().url()).searchParams;
@@ -133,14 +141,15 @@ const returning = (page: Page) => page.getByText('Už máš faktury na Google Di
 const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 /**
  * Waits for the sign-ins the app makes by itself. It gives up on a Google that answers late, as a loaded PC makes the
- * fake one do, and asks again only at its next look: once it had the time to ask, the tab is shown again.
+ * fake one do, and asks again only at its next look. So the tab is shown again, but only after the app has asked
+ * without that since the access ran out, and has had its time to give up.
  */
 async function renewed(page: Page, google: Google, signIns: (string | null)[]): Promise<void> {
-  const patience = Date.now() + 3_000;
   await expect
     .poll(async () => {
       // The page may be leaving for Google at this very moment.
-      if (google.signIns.length < signIns.length && Date.now() > patience) await comeBack(page).catch(() => undefined);
+      const gaveUp = google.checks > google.checksWithAccess && Date.now() - google.checkedAt > 3_000;
+      if (google.signIns.length < signIns.length && gaveUp) await comeBack(page).catch(() => undefined);
       return google.signIns;
     })
     .toEqual(signIns);
@@ -212,8 +221,13 @@ async function signInBy(page: Page, button: Locator): Promise<void> {
 
 const connect = (page: Page) => signInBy(page, connectButton(page));
 
-async function anHourLater(context: BrowserContext, page: Page): Promise<void> {
+async function accessRunsOut(context: BrowserContext, google: Google): Promise<void> {
+  google.checksWithAccess = google.checks;
   await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
+}
+
+async function anHourLater(context: BrowserContext, page: Page, google: Google): Promise<void> {
+  await accessRunsOut(context, google);
   await page.reload();
 }
 
@@ -310,7 +324,7 @@ test.describe('with Google Drive', () => {
     await expect(backupReminder(page)).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('invoo.drive.offer.v1'))).toBe('closed');
 
-    await anHourLater(context, page);
+    await anHourLater(context, page, google);
     await renewed(page, google, ['select_account', 'none']);
     await expect(invoiceLink(page, '001')).toBeVisible();
     await expect(notice(page)).toHaveCount(0);
@@ -324,7 +338,7 @@ test.describe('with Google Drive', () => {
     const page = await openWith(context, ['001', '002', '003']);
     await connect(page);
     google.answer = { error: 'interaction_required' };
-    await anHourLater(context, page);
+    await anHourLater(context, page, google);
     await renewed(page, google, ['select_account', 'none']);
     await expect(notice(page)).toContainText('Google chce, aby ses znovu přihlásil. Faktury zatím ukládám jen tady.');
     await page.reload();
@@ -343,7 +357,7 @@ test.describe('with Google Drive', () => {
     await connect(page);
     google.reachable = false;
     const checked = page.waitForEvent('requestfailed', (request) => request.url().startsWith('https://accounts.'));
-    await anHourLater(context, page);
+    await anHourLater(context, page, google);
     await checked;
     await invoiceLink(page, '002').click();
     await expect(page.getByRole('article', { name: 'Faktura 002' })).toBeVisible();
@@ -361,7 +375,7 @@ test.describe('with Google Drive', () => {
       (request) => request.isNavigationRequest() && request.url().includes('/o/oauth2/'),
     );
     // The reload ends only once the app is shown.
-    await anHourLater(context, page);
+    await anHourLater(context, page, google);
     await renewed(page, google, ['select_account', 'none']);
     await left;
     await expect(invoiceLink(page, '002')).toBeVisible();
@@ -387,7 +401,7 @@ test.describe('with Google Drive', () => {
     await page.goto(`${appUrl}#nova-faktura`);
     await expect(editor.customerName(page)).toBeVisible();
     const checks = googleChecks(page);
-    await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
+    await accessRunsOut(context, google);
     await comeBack(page);
     await looked(page);
     expect(checks).toEqual([]);
@@ -407,7 +421,7 @@ test.describe('with Google Drive', () => {
     await what.fill('káva');
     await what.blur();
     const checks = googleChecks(page);
-    await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
+    await accessRunsOut(context, google);
     await comeBack(page);
     await looked(page);
     expect(checks).toEqual([]);
@@ -448,7 +462,7 @@ test.describe('with Google Drive', () => {
     const page = await openWith(context, ['001', '002', '003']);
     await connect(page);
     google.answer = { account: 'petr' };
-    await anHourLater(context, page);
+    await anHourLater(context, page, google);
     await renewed(page, google, ['select_account', 'none']);
     await expect(notice(page)).toContainText(
       'Tohle je jiný účet Google (petr@example.test). Faktury máš v účtu jana@example.test.',
@@ -551,7 +565,7 @@ test.describe('with Google Drive', () => {
 
     // Nothing signs in by itself afterwards, and nothing more is sent.
     const sent = google.drive.requests.length;
-    await anHourLater(context, page);
+    await anHourLater(context, page, google);
     await expect(card.getByRole('button', { name: 'Zálohovat na Google Disk' })).toBeVisible();
     await page.goto(`${appUrl}#faktury`);
     await expect(invoiceLink(page, '001')).toBeVisible();
@@ -626,7 +640,7 @@ test.describe('with Google Drive', () => {
     });
     const question = page.getByText('Obnovit data? Přepíše to všechno, co je teď uložené.');
     await expect(question).toContainText('Změní se i faktury na Google Disku.');
-    await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
+    await accessRunsOut(context, google);
     await staysAfterComingBack('#nastaveni');
     await expect(question).toBeVisible();
     await page.getByRole('button', { name: 'Zrušit', exact: true }).click();
@@ -689,7 +703,7 @@ test.describe('with Google Drive', () => {
     await expect(notice(page)).toHaveCount(0);
 
     // An hour later the page leaves for Google by itself and opens anew: every pick is there again.
-    await context.clock.setFixedTime(new Date('2026-09-02T11:00:00+02:00'));
+    await accessRunsOut(context, google);
     await comeBack(page);
     await renewed(page, google, ['select_account', 'select_account', 'none']);
     await expect(invoiceLink(page, '001')).toBeVisible();
