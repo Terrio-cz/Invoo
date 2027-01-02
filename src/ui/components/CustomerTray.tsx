@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { isValidDic } from '../../czech/dic';
 import { isValidIco } from '../../czech/ico';
-import type { Invoice, Party } from '../../domain/invoice';
+import { isCreditNote, type Invoice, type Party } from '../../domain/invoice';
 import { LIMITS } from '../../domain/limits';
 import { nameKey } from '../../domain/nameKey';
 import { hasDetails, isSavedAs, leftBehind } from '../../domain/savedCustomer';
@@ -46,7 +46,8 @@ export function CustomerTray(props: CustomerTrayProps) {
 
   const recent = useMemo(() => {
     const last = new Map<string, string>();
-    for (const invoice of invoices) {
+    // A credit note is no new business with the customer.
+    for (const invoice of invoices.filter((i) => !isCreditNote(i))) {
       const key = nameKey(invoice.customer.name);
       if (invoice.issueDate > (last.get(key) ?? '')) last.set(key, invoice.issueDate);
     }
