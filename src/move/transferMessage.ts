@@ -37,7 +37,7 @@ export function transferResult(outcome: TransferOutcome): TransferResult {
   const { draft, report } = outcome;
   const left: Record<LeftBehind, boolean> = {
     draft: draft === 'kept' || draft === 'failed',
-    versions: report.kept.length > 0 || report.marked.length > 0 || report.withoutLogo > 0,
+    versions: report.kept.length > 0 || report.marked.length > 0 || report.withoutLogo.length > 0,
   };
   return { outcome: 'stored', left: LEFT.filter((what) => left[what]) };
 }

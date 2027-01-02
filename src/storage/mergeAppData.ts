@@ -27,7 +27,8 @@ export interface MergeReport {
   /** `kept`: the target has other details of the user, and they stay. */
   profile: 'taken' | 'kept' | 'same';
   /** Added invoices for whose logo there was no room. */
-  withoutLogo: number;
+  /** The numbers here of the added invoices whose logo found no room. */
+  withoutLogo: string[];
 }
 
 export interface MergedAppData {
@@ -127,7 +128,7 @@ function addInvoices(target: AppData, incoming: AppData, arriving: Invoice[], lo
   const targetIds = new Set(target.invoices.map(({ id }) => id));
   const freeId = freeInvoiceIds(new Set([...targetIds, ...arriving.map(({ id }) => id)]));
   const renumbered: MergeReport['renumbered'] = [];
-  let withoutLogo = 0;
+  const withoutLogo: string[] = [];
 
   const freeNumber = (invoice: Invoice): string => {
     const from = numberOf(invoice);
@@ -140,7 +141,7 @@ function addInvoices(target: AppData, incoming: AppData, arriving: Invoice[], lo
     const number = freeNumber(invoice);
     numbers.add(number.trim());
     const logoId = logos.take(invoice.appearance.logoId);
-    if (logoId === null && invoice.appearance.logoId !== null) withoutLogo += 1;
+    if (logoId === null && invoice.appearance.logoId !== null) withoutLogo.push(number);
     const id = targetIds.has(invoice.id) ? freeId(invoice.number) : invoice.id;
     return { ...invoice, id, number, appearance: { ...invoice.appearance, logoId } };
   });
@@ -160,7 +161,7 @@ export function mergeAppData(target: AppData, incoming: AppData, remembered?: Re
     marked: [],
     renumbered: [],
     movedIds: new Map<string, string>(),
-    withoutLogo: 0,
+    withoutLogo: [],
   };
   if (isBlank(incoming)) return { data: target, report: { ...untouched, invoices, profile: 'same' } };
   if (isBlank(target)) return { data: incoming, report: { ...untouched, invoices, profile: 'taken' } };

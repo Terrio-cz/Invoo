@@ -94,7 +94,9 @@ test('one click takes both invoices along', async ({ context, page }) => {
   const receiver = await moveInvoices(page);
   await expectDesignFonts(receiver);
   await expect(receiver.getByRole('status')).toHaveText('Hotovo, 2 faktury ze staré adresy jsou na invoo.cz.');
-  await expect(page.getByRole('status')).toHaveText('Hotovo, všechno je na invoo.cz. Tady to zůstalo taky.');
+  await expect(page.getByRole('status')).toHaveText(
+    'Hotovo, přenos na invoo.cz je za tebou. Tady zůstalo všechno taky.',
+  );
   await showInvoices(receiver).click();
   await expect(receiver).toHaveURL(`${NEW}#faktury`);
   await expect(listPage.rowOf(receiver, '2026-09-001')).toContainText('8 000,00 Kč');
@@ -332,6 +334,32 @@ test('with the new window blocked the invoices go by a file, next to those alrea
   await expect(page.getByRole('status')).toHaveText('Hotovo, 2 faktury ze souboru jsou na invoo.cz.');
   await showInvoices(page).click();
   await expect(listPage.openAnyInvoice(page)).toHaveCount(3);
+});
+
+test('a page that breaks while it shows what a file brought says so', async ({ context, page }) => {
+  await serveAddresses(context);
+  // A mistake of a later invoo.cz: the page breaks once, when it is to show the result.
+  await context.addInitScript(() => {
+    window.addEventListener(
+      'change',
+      () => {
+        const show = Object.getOwnPropertyDescriptor(Element.prototype, 'replaceChildren');
+        const broken = () => {
+          Object.defineProperty(Element.prototype, 'replaceChildren', { ...show });
+          throw new TypeError('A later Invoo broke here.');
+        };
+        Object.defineProperty(Element.prototype, 'replaceChildren', { ...show, value: broken });
+      },
+      { capture: true },
+    );
+  });
+  await page.goto(`${NEW}prenos.html`);
+  const buffer = Buffer.from(JSON.stringify(TWO));
+  await page
+    .getByLabel('Vybrat stažený soubor')
+    .setInputFiles({ name: 'invoo-zaloha.json', mimeType: 'application/json', buffer });
+  await expect(page.getByRole('status')).toContainText('Přenos se nepovedl, na téhle stránce nastala chyba.');
+  await expect(page.getByRole('button', { name: 'Zkusit znovu' })).toBeVisible();
 });
 
 test('a file that is no backup changes nothing and another one can be chosen', async ({ context, page }) => {

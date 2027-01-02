@@ -344,7 +344,7 @@ describe('mergeAppData', () => {
       );
       const { data, report } = mergeAppData(target, incoming);
       const logoOf = (number: string) => data.invoices.find((i) => i.number === number)?.appearance.logoId;
-      expect([logoOf('01'), logoOf('02'), report.withoutLogo]).toEqual([null, 'logo-1', 1]);
+      expect([logoOf('01'), logoOf('02'), report.withoutLogo]).toEqual([null, 'logo-1', ['01']]);
     });
   });
 

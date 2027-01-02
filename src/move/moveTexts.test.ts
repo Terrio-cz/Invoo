@@ -13,7 +13,7 @@ function result(report: Partial<MergeReport>, draft: DraftOutcome = 'none', link
     renumbered: [],
     movedIds: new Map(),
     profile: 'same',
-    withoutLogo: 0,
+    withoutLogo: [],
   };
   const outcome = { result: 'stored' as const, report: { ...nothing, ...report }, draft, linked };
   return resultParts(outcome, 'oldAddress', wasLinked);
@@ -29,6 +29,21 @@ describe('resultParts', () => {
     [{}, 'none', 'Hotovo, uložené údaje jsou na invoo.cz.'],
   ])('a transfer without a complication is one sentence: %j, draft %s', (report, draft, text) => {
     expect(result(report, draft)).toEqual([{ text }]);
+  });
+
+  it('names the invoices that came without their logo and says where the logo still is', () => {
+    const parts = result({ invoices: 3, withoutLogo: ['002', '003 (stará adresa)'] });
+    expect(parts.slice(1)).toEqual([
+      {
+        text: 'Tyhle faktury tu nemají logo, Invoo jich víc než 20 různých nepojme:',
+        entries: ['002', '003 (stará adresa)'],
+      },
+      {
+        text:
+          'Faktury jsou v pořádku, chybí jim jen logo; potřebuješ-li ho, nech si zálohu ze staré adresy (tam ' +
+          'tlačítko Stáhnout zálohu).',
+      },
+    ]);
   });
 
   it('names the invoices that are not here as they came, by the numbers they have here', () => {
@@ -84,13 +99,13 @@ describe('senderReport', () => {
 
   it('calls it done, whatever was stored there, and gives the advice on the old icon when nothing is left', () => {
     expect(senderReport('done', [])).toEqual({
-      text: 'Hotovo, všechno je na invoo.cz. Tady to zůstalo taky.',
+      text: 'Hotovo, přenos na invoo.cz je za tebou. Tady zůstalo všechno taky.',
       advice: true,
     });
   });
 
   it.each<[SenderState, string]>([
-    ['draftLeft', `Ostatní je na invoo.cz, ale ${DRAFT}. Jak ji přenést, najdeš v druhém okně. ${KEEP}`],
+    ['draftLeft', `Přenos na invoo.cz proběhl, ale ${DRAFT}. Jak ji přenést, najdeš v druhém okně. ${KEEP}`],
     [
       'versionsLeft',
       `Faktury jsou na invoo.cz. Některé z nich jsou ale ${VERSIONS} jen tady. Které to jsou a co s nimi, najdeš v ` +
@@ -98,7 +113,7 @@ describe('senderReport', () => {
     ],
     [
       'bothLeft',
-      `Ostatní je na invoo.cz, ale ${DRAFT}. Některé faktury jsou navíc ${VERSIONS} taky jen tady. Co s tím, najdeš ` +
+      `Přenos na invoo.cz proběhl, ale ${DRAFT}. Některé faktury jsou navíc ${VERSIONS} taky jen tady. Co s tím, najdeš ` +
         `v druhém okně. ${KEEP}`,
     ],
   ])('after %s says what stayed and to keep everything, without Hotovo and the advice', (state, text) => {
@@ -106,7 +121,7 @@ describe('senderReport', () => {
   });
 
   it.each<[SenderState, string]>([
-    ['done', `Co se přenáší, je na invoo.cz a tady to zůstalo taky. ${ASIDE} ${KEEP}`],
+    ['done', `Přenos na invoo.cz je za tebou. Tady zůstalo všechno taky. ${ASIDE} ${KEEP}`],
     ['draftLeft', `Rozepsaná faktura zůstala jen tady. Jak ji přenést, najdeš v druhém okně. ${ASIDE} ${KEEP}`],
     [
       'versionsLeft',

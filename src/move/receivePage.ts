@@ -114,7 +114,9 @@ file.addEventListener('change', () => {
   void readBackup(chosen)
     .then(
       (data) =>
-        receive({ state: 'ok', data, draft: null }).then((outcome) => showOutcome(outcome, 'file', false), showFailure),
+        receive({ state: 'ok', data, draft: null })
+          .then((outcome) => showOutcome(outcome, 'file', false))
+          .catch(showFailure),
       (error: unknown) => {
         next.hidden = true;
         const reason = error instanceof Error ? error.message : 'Soubor se nepodařilo přečíst.';

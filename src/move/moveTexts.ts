@@ -60,7 +60,7 @@ const SENDER_TEXT: Record<Exclude<SenderState, LeftState>, string> = {
   unanswered:
     'Přenos trvá déle, než má. Jak dopadl, najdeš v druhém okně. Dokud to nevíš, nic tu nemaž a starou ikonu Invoo ' +
     'neodebírej.',
-  done: 'Hotovo, všechno je na invoo.cz. Tady to zůstalo taky.',
+  done: 'Hotovo, přenos na invoo.cz je za tebou. Tady zůstalo všechno taky.',
   refused: 'Na invoo.cz se nic neuložilo. Proč a co s tím, najdeš v druhém okně. Tady zůstalo všechno, jak bylo.',
   unclear: 'Invoo.cz odpovědělo. Jak přenos dopadl a co dál, najdeš v druhém okně. Tady nic nemaž.',
   blocked:
@@ -100,7 +100,7 @@ export function senderReport(state: SenderState, aside: readonly AsideKind[]): {
   const offered = aside.length > 0;
   if (state === 'done') {
     if (!offered) return { text: SENDER_TEXT.done, advice: true };
-    const moved = 'Co se přenáší, je na invoo.cz a tady to zůstalo taky.';
+    const moved = 'Přenos na invoo.cz je za tebou. Tady zůstalo všechno taky.';
     return { text: `${moved} ${ASIDE_ONLY_HERE} ${KEEP_ALL_HERE}`, advice: false };
   }
   if (state !== 'draftLeft' && state !== 'versionsLeft' && state !== 'bothLeft') {
@@ -109,7 +109,7 @@ export function senderReport(state: SenderState, aside: readonly AsideKind[]): {
   // "Ostatní" would take in the other stored data, which is not at invoo.cz.
   const draft = offered
     ? 'Rozepsaná faktura zůstala jen tady'
-    : 'Ostatní je na invoo.cz, ale rozepsaná faktura zůstala jen tady';
+    : 'Přenos na invoo.cz proběhl, ale rozepsaná faktura zůstala jen tady';
   return {
     text: [LEFT_TEXT[state](draft), ...(offered ? [ASIDE_ONLY_HERE] : []), KEEP_ALL_HERE].join(' '),
     advice: false,
@@ -128,7 +128,6 @@ const ALREADY_HERE: PluralForms = [
   'už tu byly, podruhé se nepřidaly',
   'už tu bylo, podruhé se nepřidalo',
 ];
-const WITHOUT_LOGO: PluralForms = ['faktuře', 'fakturám', 'fakturám'];
 const MARK: Record<InvoiceMark, string> = { paid: 'zaplacená', sent: 'odeslaná', reminded: 'připomenutá' };
 const NOTHING_CHANGED = 'Nic se nepřeneslo a na obou adresách zůstalo všechno, jak bylo.';
 
@@ -225,7 +224,13 @@ export function resultParts(
       'nastav ho u nich na invoo.cz taky:',
     marked.map(({ number, marks }) => `${number} (${marks.map((mark) => MARK[mark]).join(', ')})`),
   );
-  say(withoutLogo > 0, `${czechPlural(withoutLogo, WITHOUT_LOGO)} chybí logo, Invoo jich víc než 20 různých nepojme.`);
+  say(withoutLogo.length > 0, 'Tyhle faktury tu nemají logo, Invoo jich víc než 20 různých nepojme:', [...withoutLogo]);
+  say(
+    withoutLogo.length > 0,
+    `Faktury jsou v pořádku, chybí jim jen logo; potřebuješ-li ho, nech si ${
+      source === 'file' ? 'ten soubor' : 'zálohu ze staré adresy (tam tlačítko Stáhnout zálohu)'
+    }.`,
+  );
   say(profile === 'kept', 'Tvoje údaje v Nastavení zůstaly ty z invoo.cz.');
   say(draft === 'stored' && invoices > 0, 'Rozepsaná faktura je tu taky, pokračuj v ní přes Nová faktura.');
   say(
