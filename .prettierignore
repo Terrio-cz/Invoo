@@ -1,5 +1,4 @@
 dist
-dist-old-address
 playwright-report
 test-results
 pnpm-lock.yaml

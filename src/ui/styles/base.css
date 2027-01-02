@@ -1273,16 +1273,6 @@ select.input {
   }
 }
 
-.old-address {
-  color: var(--text-2);
-  font-size: 15px;
-}
-
-.old-address a {
-  font-weight: 600;
-  text-underline-offset: 3px;
-}
-
 /* ---------- The 3D sheet of paper ---------- */
 
 .sheet-scene {

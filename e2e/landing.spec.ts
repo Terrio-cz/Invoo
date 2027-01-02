@@ -323,13 +323,3 @@ test.describe('the drawing lost in the middle of the story', () => {
     await expect(heading).toBeInViewport();
   });
 });
-
-test('somebody new finds the way to the invoices of the old address, and back leads home again', async ({ page }) => {
-  await page.goto('./');
-  await page.getByRole('link', { name: 'Přenes si faktury sem.' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Přenos faktur na invoo.cz' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Přenést ze staré adresy' })).toBeVisible();
-
-  await page.goBack();
-  await expect(hero.customer(page)).toBeVisible();
-});
