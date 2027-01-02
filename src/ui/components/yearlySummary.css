@@ -1,5 +1,10 @@
 /* The two once-a-year summaries: output VAT and income. Each is closed under a heading that says what it is for. */
 
+/* The hidden content of a closed card is still a flex item, so the gap of the card would stand under its text. */
+.card.yearly:not([open]) {
+  gap: 0;
+}
+
 .yearly summary {
   position: relative;
   display: flex;

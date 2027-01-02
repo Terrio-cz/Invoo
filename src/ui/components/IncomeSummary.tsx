@@ -33,8 +33,8 @@ export function IncomeSummary({ invoices, profile, profileSaved }: IncomeSummary
   const panel = useRef<HTMLDetailsElement>(null);
   // Kept over a page that opens anew, as after the access to Google Drive was renewed.
   const [choice, choose] = usePanelChoice('incomeSummary', CHECKS);
-  // Read here, not handed down: opening the panel renders only this component, and the list page's day is as old as
-  // its last own render.
+  // Read here, not handed down: opening the panel renders only this component, and the day of the page it is on is as
+  // old as that page's last own render.
   const today = todayIso();
   // `Number` shows the compiler's lint that the year is a value of its own, which the memo below may depend on.
   const year = Number(choice.year ?? defaultIncomeYear(today));

@@ -105,7 +105,8 @@ test('the closed panel renders no report and keeps the chosen year and rate', as
 test('the panel of a page open over 30 June takes the new day when it is opened', async ({ page, context }) => {
   await context.clock.setFixedTime(new Date('2026-06-30T10:00:00+02:00'));
   const panel = await openList(page, 1);
-  await expect(panel.getByLabel('Rok')).toBeHidden();
+  // The panel comes with the old day: its code arriving later would render the page with the new one.
+  await expect(panel.locator('> summary')).toBeVisible();
   // Nothing renders the list page in between: the panel takes the day itself.
   await context.clock.setFixedTime(new Date('2026-07-01T10:00:00+02:00'));
   await panel.locator('> summary').click();

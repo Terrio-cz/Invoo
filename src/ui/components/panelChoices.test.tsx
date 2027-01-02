@@ -115,12 +115,15 @@ describe('the income summary on a page opened anew', () => {
     expect(html).toMatch(/<option value="40" selected="">40 %/);
   });
 
-  it('moves an untouched year on with the day, and takes no rate the law does not know', () => {
-    vi.useFakeTimers({ now: new Date('2026-06-30T08:00:00.000Z') });
+  it('takes no rate the law does not know', () => {
     tabWith('incomeSummary', { rate: 50 });
-    const html = render();
-    expect(html).toMatch(/<option value="60" selected="">60 %/);
-    expect(year(html)).toBe('2025');
+    expect(render()).toMatch(/<option value="60" selected="">60 %/);
+  });
+
+  it('moves an untouched year on with the day', () => {
+    vi.useFakeTimers({ now: new Date('2026-06-30T08:00:00.000Z') });
+    tabWith('incomeSummary', { rate: 40 });
+    expect(year(render())).toBe('2025');
     vi.setSystemTime(new Date('2026-07-01T08:00:00.000Z'));
     expect(year(render())).toBe('2026');
   });
