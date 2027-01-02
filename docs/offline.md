@@ -59,8 +59,8 @@ i připojený soubor nebo Google Disk a nahrazenou verzi dat; soubor sám zůsta
 - `pnpm dev` service worker neregistruje, běží jen v produkčním sestavení. Vyzkoušíš ho přes `pnpm build && pnpm preview`.
 - Vite plugin `tools/serviceWorkerPlugin.ts` při sestavení vytvoří `dist/sw.js`, dosadí seznam souborů a verzi (hash
   obsahu všech souborů). Sestavení selže, když `sw.js` obsahuje `import`/`export` nebo nedosazený zástupný znak.
-- Sestavení navíc po zápisu ověří, že seznam souborů v `sw.js` odpovídá souborům v `dist` (bez `sw.js`, `CNAME`, map
-  a souborů s tečkou).
+- Sestavení navíc po zápisu ověří, že seznam souborů v `sw.js` odpovídá souborům v `dist` (bez `sw.js`, `CNAME`,
+  `link-preview.png`, map a souborů s tečkou).
 - Každé nasazení musí vždy nést `sw.js` na stejné adrese. Když zmizí, nainstalované kopie zůstanou na staré verzi a
   nová se k nim nedostane.
 - TypeScript je rozdělený na projekty `tsconfig.app.json` (prohlížeč, bez Node typů), `tsconfig.test.json` a
@@ -68,4 +68,8 @@ i připojený soubor nebo Google Disk a nahrazenou verzi dat; soubor sám zůsta
 - Všechny adresy jsou relativní, takže stejné sestavení funguje na `https://invoo.cz/` i pod cestou `/Invokit/`.
 - `pnpm icons` přegeneruje PNG ikony (`tools/generateIcons.ts`, Node 22 bez dalších závislostí); test hlídá, že
   uložené soubory odpovídají generátoru.
+- `pnpm link-preview` vykreslí obrázek pro náhled sdíleného odkazu z `tools/linkPreview/linkPreview.html` do
+  `public/link-preview.png` (Chromium z Playwrightu). Aplikace ho nenačítá a offline se neukládá. Test ho s generátorem
+  neporovnává, protože písmo se na každém systému vykreslí trochu jinak. Aplikace, kam se odkaz posílá, si starý náhled
+  pamatují i několik dní.
 - Kontrola instalovatelnosti: DevTools → Application → Manifest.
