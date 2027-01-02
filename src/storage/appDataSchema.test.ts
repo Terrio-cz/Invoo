@@ -7,6 +7,7 @@ import {
   fixtureItem,
   fixtureProfile,
   fixtureReverseCharge,
+  fixtureWithVat,
 } from '../test/invoiceFixture';
 import type { Invoice } from '../domain/invoice';
 import { invoiceTotals } from '../domain/invoiceTotals';
@@ -58,7 +59,7 @@ describe('parseAppData', () => {
   });
 
   it('says so when a backup is from a newer Invoo', () => {
-    expect(() => parseAppData(JSON.stringify({ ...emptyAppData(), version: 8 }))).toThrow(
+    expect(() => parseAppData(JSON.stringify({ ...emptyAppData(), version: 9 }))).toThrow(
       'Záloha je z novější verze Invoo. Načti novou verzi aplikace a zkus to znovu.',
     );
   });
@@ -117,9 +118,9 @@ describe('parseAppData', () => {
   it('never pollutes a prototype and drops unknown keys', () => {
     // Written as text: assigning __proto__ in code would set the prototype instead of adding a key.
     const text = JSON.stringify(validData())
-      .replace('"version":7', '"version":7,"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}')
+      .replace('"version":8', '"version":8,"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}')
       .replace('"id":"2026-09-001"', '"__proto__":{"polluted":true},"extra":1,"id":"2026-09-001"');
-    expect(text).toContain('"version":7,"__proto__":{"polluted":true}');
+    expect(text).toContain('"version":8,"__proto__":{"polluted":true}');
     expect(text).toContain('"extra":1');
     const data = parseAppData(text);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -186,7 +187,7 @@ describe('looks and logos (since version 3)', () => {
     const current = validData();
     const read = parseAppData(olderAppData(current));
     expect(read).toEqual(current);
-    expect(read.version).toBe(7);
+    expect(read.version).toBe(8);
     expect(read.invoices[0]!.appearance).toEqual({ template: 'invoo', accent: null, logoId: null, brandFooter: true });
     expect(read.supplier!.appearance).toEqual({ template: 'invoo', accent: null, logoId: null, brandFooter: true });
   });
@@ -277,7 +278,7 @@ describe('sent and reminded dates (since version 4)', () => {
     expect(v3).not.toContain('sentAt');
     const read = parseAppData(v3);
     expect(read).toEqual(data);
-    expect(read).toMatchObject({ version: 7, invoices: [{ paidAt: '2026-09-10', sentAt: null, remindedAt: null }] });
+    expect(read).toMatchObject({ version: 8, invoices: [{ paidAt: '2026-09-10', sentAt: null, remindedAt: null }] });
   });
 
   it('are read back from a v4 backup', () => {
@@ -483,7 +484,7 @@ describe('credit notes (since version 7)', () => {
     expect(v6).toContain('"version":6');
     const read = parseAppData(v6);
     expect(read).toEqual(data);
-    expect(read.version).toBe(7);
+    expect(read.version).toBe(8);
     expect(read.invoices[0]).not.toHaveProperty('creditOf');
     expect(read.invoices.map((invoice) => invoiceTotals(invoice).totalCents)).toEqual([765_720, 936_720]);
   });
@@ -562,5 +563,74 @@ describe('credit notes (since version 7)', () => {
 
   it('are never a draft, which is always a new invoice', () => {
     expect(parseDraft(JSON.stringify(fixtureCredit(original)))).not.toHaveProperty('creditOf');
+  });
+});
+
+describe('prices with VAT (since version 8)', () => {
+  const invalid = (path: string) => `Záloha obsahuje neplatný údaj: ${path}.`;
+  const savedItem = {
+    description: 'Kniha',
+    unit: 'ks',
+    unitPriceCents: 10_000,
+    vatRate: 21 as const,
+    pricesWithVat: true as const,
+  };
+  const original = fixtureWithVat();
+  /** The last of three partial credit notes: 5,80 of VAT in 33,34, where VAT added to it would be 7,00. */
+  const credit = fixtureCredit(
+    original,
+    { items: [fixtureItem('Snížení ceny', '1', 3_334, 21)] },
+    { vatCents: { 21: 580 } },
+  );
+  const withVat: AppData = { ...validData(), invoices: [original, credit], items: [savedItem] };
+
+  it('are read back from a backup: an invoice, its credit note with a corrected VAT and a saved item', () => {
+    const read = parseAppData(backupText(withVat));
+    expect(read).toEqual(withVat);
+    expect(read.invoices.map((invoice) => invoiceTotals(invoice).vatCents)).toEqual([1_736, -580]);
+  });
+
+  it('are not in a v7 file, whose invoices and credit notes keep their totals', () => {
+    const discounted = fixtureDiscounted();
+    const data: AppData = { ...validData(), invoices: [discounted, fixtureCredit(discounted)] };
+    const v7 = olderAppData(data, 7);
+    expect(v7).toContain('"version":7');
+    const read = parseAppData(v7);
+    expect(read).toEqual(data);
+    expect(read.version).toBe(8);
+    expect(read.invoices[0]).not.toHaveProperty('pricesWithVat');
+    expect(read.invoices.map((invoice) => invoiceTotals(invoice).totalCents)).toEqual([765_720, -765_720]);
+  });
+
+  it('are not turned on by a key in a v7 file, where it meant nothing', () => {
+    const read = parseAppData(JSON.stringify({ ...withVat, invoices: [original], version: 7 }));
+    expect(invoiceTotals(read.invoices[0]!).totalCents).toBe(12_100);
+    expect(read.items[0]).not.toHaveProperty('pricesWithVat');
+  });
+
+  it.each([false, 1, 'true', null, {}])('are refused when the key holds %j', (pricesWithVat) => {
+    expect(() => parseAppData(withInvoiceField('pricesWithVat', pricesWithVat))).toThrow(
+      invalid('faktura 1, pricesWithVat'),
+    );
+    const items = [{ ...savedItem, pricesWithVat }];
+    expect(() => parseAppData(JSON.stringify({ ...validData(), items }))).toThrow(
+      invalid('uložená položka 1, pricesWithVat'),
+    );
+  });
+
+  it('are left out of the saved invoice of a non-payer', () => {
+    const read = parseAppData(withInvoiceField('pricesWithVat', true));
+    expect(read).toEqual(validData());
+  });
+
+  it('do not lose a draft whose price went over the limit when VAT was added to it', () => {
+    // 1 000 000 000,00 and 21 % of it.
+    const draft = fixtureWithVat({ items: [fixtureItem('Most', '1', 121_000_000_000, 21)] });
+    expect(parseDraft(JSON.stringify(draft))?.items).toEqual(draft.items);
+  });
+
+  it('stay in a draft, also while its supplier is a non-payer', () => {
+    const draft = fixtureInvoice({ pricesWithVat: true });
+    expect(parseDraft(JSON.stringify(draft))).toEqual(draft);
   });
 });

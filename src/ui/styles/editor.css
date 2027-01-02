@@ -360,6 +360,10 @@ html:has(.savebar) {
   gap: 14px;
 }
 
+.tray > .toggle {
+  margin-top: 18px;
+}
+
 .tray__foot:not(:has(button)) {
   display: none;
 }

@@ -1,10 +1,11 @@
 import { formatCzechDate } from './dates';
 import type { Invoice, VatTreatment } from './invoice';
 import { invoiceSlug } from './invoiceNumber';
-import { invoiceTotals } from './invoiceTotals';
+import { hasPricesWithVat, invoiceTotals } from './invoiceTotals';
 import { isdocLines, type IsdocLine } from './isdocLines';
 import { customerParty, supplierParty } from './isdocParty';
 import { isdocPayment } from './isdocPayment';
+import { roundHalfAway } from './money';
 import { taxGroups, type TaxGroup } from './taxGroups';
 import { uuidV5 } from './uuid';
 import { element, xmlDocument, type XmlElement } from './xml';
@@ -25,11 +26,23 @@ const amount = (name: string, cents: number) => element(name, decimal(BigInt(cen
 
 const percentOf = (treatment: VatTreatment) => (treatment === 'reverseCharge' ? 0 : treatment);
 
-function lineElement(line: IsdocLine, id: number, vatPayer: boolean): XmlElement {
+/** UnitPrice and UnitPriceTaxInclusive; the one that is computed has four decimals. */
+function unitPrices({ unitPriceCents, treatment }: IsdocLine, withVat: boolean): XmlElement[] {
+  const percentWithVat = BigInt(100 + percentOf(treatment));
+  const cents = BigInt(unitPriceCents);
+  if (!withVat) {
+    // Exact: haléře × percent has four decimals.
+    return [amount('UnitPrice', unitPriceCents), element('UnitPriceTaxInclusive', decimal(cents * percentWithVat, 4))];
+  }
+  return [
+    element('UnitPrice', decimal(roundHalfAway(cents * 10_000n, percentWithVat), 4)),
+    element('UnitPriceTaxInclusive', decimal(cents * 100n, 4)),
+  ];
+}
+
+function lineElement(line: IsdocLine, id: number, vatPayer: boolean, withVat: boolean): XmlElement {
   const percent = percentOf(line.treatment);
   const reverseCharge = line.treatment === 'reverseCharge';
-  // Exact: haléře × percent has four decimals.
-  const unitPriceWithVat = BigInt(line.unitPriceCents) * BigInt(100 + percent);
   return element('InvoiceLine', [
     element('ID', String(id)),
     element('InvoicedQuantity', line.quantity, line.unit ? { unitCode: line.unit } : {}),
@@ -39,11 +52,11 @@ function lineElement(line: IsdocLine, id: number, vatPayer: boolean): XmlElement
       : amount('LineExtensionAmountBeforeDiscount', line.beforeDiscountCents),
     amount('LineExtensionAmountTaxInclusive', line.baseCents + line.vatCents),
     amount('LineExtensionTaxAmount', line.vatCents),
-    amount('UnitPrice', line.unitPriceCents),
-    element('UnitPriceTaxInclusive', decimal(unitPriceWithVat, 4)),
+    ...unitPrices(line, withVat),
     element('ClassifiedTaxCategory', [
       element('Percent', String(percent)),
-      element('VATCalculationMethod', '0'),
+      // 1 is VAT taken out of the price with VAT ("Shora"), 0 is VAT added to the price without it ("Zdola").
+      element('VATCalculationMethod', withVat && percent > 0 ? '1' : '0'),
       element('VATApplicable', String(vatPayer)),
       // The code of the supply is required, but may be empty: Invoo does not know it and must not invent one.
       reverseCharge ? element('LocalReverseCharge', [element('LocalReverseChargeCode', '')]) : null,
@@ -103,6 +116,7 @@ function paidNote({ paid, paidAt }: Invoice): string {
 /** The ISDOC file of an invoice isdocProblem has nothing against; its amounts are those of invoiceTotals. */
 export function isdocXml(invoice: Invoice, uuid: string): string {
   const { vatPayer } = invoice.supplier;
+  const withVat = hasPricesWithVat(invoice);
   const { baseCents, vatCents, totalCents } = invoiceTotals(invoice);
   const note = [invoice.note.trim(), ...isdocPayment(invoice).notes, paidNote(invoice)]
     .filter((text) => text !== '')
@@ -127,7 +141,7 @@ export function isdocXml(invoice: Invoice, uuid: string): string {
         element('AccountingCustomerParty', [customerParty(invoice.customer)]),
         element(
           'InvoiceLines',
-          isdocLines(invoice).map((line, i) => lineElement(line, i + 1, vatPayer)),
+          isdocLines(invoice).map((line, i) => lineElement(line, i + 1, vatPayer, withVat)),
         ),
         element('TaxTotal', [
           ...taxGroups(invoice).map((group) => subtotalElement(group, vatPayer)),

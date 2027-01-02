@@ -4,6 +4,7 @@ import type { Invoice } from '../../domain/invoice';
 import { variableSymbolFor } from '../../domain/invoiceNumber';
 import { invoiceDiscountProblem } from '../../domain/invoiceValidation';
 import { LIMITS } from '../../domain/limits';
+import { discountHint, sumsWithVat, vatNote } from '../vatNote';
 import { DiscountInput } from './DiscountInput';
 import { Field } from './Field';
 import { More } from './More';
@@ -31,14 +32,13 @@ interface InvoiceOptionsProps {
   problem: { message: string; targetId: string } | null;
   /** A field among these options that was clicked on the paper. */
   pointed: { id: string } | null;
-  discountHint: string;
   onChange: (change: (current: Invoice) => Invoice) => void;
   onDiscount: (discount: Discount | undefined) => void;
 }
 
 /** Everything about an invoice that its sentence does not say. */
 export function InvoiceOptions(props: InvoiceOptionsProps) {
-  const { invoice, draft, isNew, problem, pointed, discountHint, onChange, onDiscount } = props;
+  const { invoice, draft, isNew, problem, pointed, onChange, onDiscount } = props;
   const vatPayer = invoice.supplier.vatPayer;
   const account = invoice.supplier.bankAccount.trim();
   const errorFor = (targetId: string) => (problem?.targetId === targetId ? problem.message : null);
@@ -81,7 +81,7 @@ export function InvoiceOptions(props: InvoiceOptionsProps) {
         label="Sleva z celé faktury (nepovinné)"
         htmlFor="f-discount"
         className="items__discount"
-        hint={vatPayer ? discountHint : undefined}
+        hint={vatPayer ? discountHint(vatNote(sumsWithVat(invoice))) : undefined}
         error={invoiceDiscountProblem(invoice)}
       >
         <DiscountInput

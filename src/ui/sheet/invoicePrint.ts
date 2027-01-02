@@ -8,6 +8,7 @@ import { filledItems, invoiceTotals, itemTotalCents } from '../../domain/invoice
 import { formatCzk, formatQuantity } from '../../domain/money';
 import { vatLabel } from '../../domain/vatTreatment';
 import { EXAMPLE_QR } from '../exampleQr';
+import { paperPrices } from '../paperPrices';
 import { qrMatrix } from '../qrMatrix';
 import { BODY, sheetLook } from './sheetLook';
 
@@ -170,21 +171,22 @@ export function drawInvoice(
 
   const items = filledItems(invoice.items).slice(0, MAX_ITEMS);
   const discounted = items.some((item) => item.discount);
+  const prices = paperPrices(invoice);
   type Item = (typeof items)[number];
   // The columns of numbers, from the right edge: each is its title, width and value.
   const numbers: [string, number, (item: Item) => string][] = [
-    [payer ? 'Základ' : 'Celkem', 100, (item) => formatCzk(itemTotalCents(item))],
+    [prices.lineTitle, 100, (item) => formatCzk(itemTotalCents(item))],
     ...(discounted
       ? [
           [
-            'Sleva',
-            70,
+            prices.discountTitle,
+            80,
             (item: Item) => (item.discount ? formatDiscount(item.discount) : ''),
           ] as (typeof numbers)[number],
         ]
       : []),
     ...(payer ? [['DPH', 60, (item: Item) => vatLabel(item.vatRate)] as (typeof numbers)[number]] : []),
-    [payer ? 'Cena bez DPH' : 'Cena za j.', 110, (item) => formatCzk(item.unitPriceCents)],
+    [prices.unitTitle, 110, (item) => formatCzk(prices.unitPriceCents(item))],
     ['Množství', 80, (item) => `${formatQuantity(item.quantity)} ${item.unit}`.trim()],
   ];
   let right = RIGHT;
@@ -219,7 +221,7 @@ export function drawInvoice(
     y += 20;
   };
   if (invoice.discount && totals.discount) {
-    recap(payer ? 'Součet položek bez DPH' : 'Součet položek', [formatCzk(totals.discount.beforeCents)]);
+    recap(prices.sumLabel, [formatCzk(totals.discount.beforeCents)]);
     const { kind } = invoice.discount;
     recap(kind === 'percent' ? `Sleva ${formatDiscount(invoice.discount)}` : 'Sleva', [
       formatCzk(0 - totals.discount.cents),

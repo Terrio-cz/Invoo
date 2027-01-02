@@ -5,6 +5,7 @@ import {
   fixtureInvoice,
   fixtureItem,
   fixtureReverseCharge,
+  fixtureWithVat,
 } from '../test/invoiceFixture';
 import { defaultIncomeYear, incomeSummary, incomeYears } from './incomeSummary';
 import type { Invoice } from './invoice';
@@ -39,6 +40,12 @@ describe('incomeSummary', () => {
   it('takes each invoice by its own VAT status when the status changed during the year', () => {
     const payer = fixtureDiscounted({ paid: true, paidAt: '2026-10-01' });
     expect(incomeSummary([paid('2026-03-01'), payer], ICO, 2026).counted.cents).toBe(1_434_500);
+  });
+
+  // 100,00 with 21 % VAT inside.
+  it('counts prices including VAT without it', () => {
+    const invoice = fixtureWithVat({ paid: true, paidAt: '2026-10-01' });
+    expect(incomeSummary([invoice], ICO, 2026).counted.cents).toBe(8_264);
   });
 
   it('counts the reverse charge base', () => {

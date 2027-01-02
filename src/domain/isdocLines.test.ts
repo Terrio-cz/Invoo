@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
+import { fixtureInvoice, fixtureItem, fixtureWithVat } from '../test/invoiceFixture';
 import type { Invoice, InvoiceItem } from './invoice';
 import { isdocLines } from './isdocLines';
 
@@ -32,6 +32,16 @@ describe('isdocLines', () => {
       [1003, 211],
       [1003, 210],
       [-201, -42],
+    ]);
+  });
+
+  it('takes VAT out of lines with prices including it so that they add up to the 17,36 of the invoice', () => {
+    // 5,7846 twice and 5,7863: two haléře are missing, the largest remainder first.
+    const lines = isdocLines(fixtureWithVat({ items: [at21(3_333, 1), at21(3_333, 2), at21(3_334, 3)] }));
+    expect(lines.map((line) => [line.baseCents, line.vatCents])).toEqual([
+      [2_754, 579],
+      [2_755, 578],
+      [2_755, 579],
     ]);
   });
 
