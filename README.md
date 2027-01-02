@@ -57,8 +57,8 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
 - **Pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo
   DUZP (faktury neplátce se řadí vždy podle data vystavení); sloupce jsou číslo, data vystavení, DUZP a splatnosti,
   odběratel s IČO a DIČ, základ a DPH podle sazeb, základ v přenesené daňové povinnosti, částka neplátce, zaokrouhlení,
-  celkem, datum úhrady a stav; ve sloupci Zaokrouhlení je zaokrouhlení faktury plátce DPH přenesené z Fakturoidu, které
-  nepatří do základu 0 % (u faktury se slevou na celou fakturu zůstává v základu 0 %); částky jsou v Kč s desetinnou
+  celkem, datum úhrady, stav, druh dokladu a u dobropisu opravovaná faktura a důvod; ve sloupci
+  Zaokrouhlení je zaokrouhlení faktury plátce DPH přenesené z Fakturoidu, které nepatří do základu 0 % (u faktury se slevou na celou fakturu zůstává v základu 0 %); částky jsou v Kč s desetinnou
   čárkou, stav platí ke dni exportu, u faktury zaplacené bez data zůstane datum úhrady prázdné; faktury bez data se do
   exportu nedostanou a panel vyjmenuje nejvýš pět z nich. Text,
   který by tabulkový program mohl převést na číslo, datum nebo pravdivostní hodnotu (třeba IČO s nulami, číslo faktury
@@ -72,6 +72,16 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   stažení řekne. Zaplacená faktura má v poznámce „Zaplaceno“ a datum úhrady, pokud ho Invoo zná. Zemi odběratele
   soubor uvádí, jen když ji Invoo pozná z DIČ, nebo z IČO a českého PSČ. Na sazbu 0 %, kterou po převodu z Invokitu
   nikdo nepotvrdil, Invoo při stažení upozorní. Když faktuře něco chybí, řekne místo souboru co a kde to doplnit
+- dobropis k uložené faktuře (**Vystavit dobropis** v jejím detailu) na celou částku nebo na část, u plátce DPH po
+  sazbách. Je to samostatný doklad se zápornými částkami, důvodem, číslem a datem původní faktury a vlastní číselnou
+  řadou `DRRRR-NNN`; u plátce se tiskne jako opravný daňový doklad. U nezaplacené faktury sníží, kolik zbývá zaplatit,
+  u zaplacené si poznamenáš, kdy jsi peníze vrátil. Víc dobropisů dohromady nevrátí víc, než na faktuře je, a když ji
+  zruší celou, sedí i DPH na haléř. Vystavený dobropis nejde upravit, jen smazat a vystavit znovu, a dokud ho faktura má, nejde
+  upravit ani smazat ona. Statistiky, obrat, DPH i příjmy ho odečtou; do DPH patří podle nejpozdějšího ze dne opravy,
+  vystavení a odeslání. QR platbu ani ISDOC dobropis nemá
+- dobropis k faktuře, kterou jsi vystavil ještě jako plátce DPH, je s DPH, i když už plátcem nejsi: řídí se údaji na
+  faktuře, ne nastavením. Opravu po zrušení registrace upravuje § 42a zákona č. 235/2004 Sb.; přiznání k ní Invoo
+  nepřipraví, proto ji prober s účetní
 - uložení odběratelé a položky (nabízí je editor), duplikování a mazání faktur
 - rozepsaná nová faktura přežije zavření stránky; když odcházíš od upravované uložené faktury se změnami, Invoo se zeptá, jestli je uložit
 - data se můžou sama ukládat do souboru, který si připojíš, a při dalším otevření se z něj načíst; ve složce
@@ -142,7 +152,12 @@ Když máš uložené faktury a poslední záloha je starší než 30 dní (nebo
 v aplikaci připomene a nabídne stažení. **Připomenout později** připomínku ztiší na 7 dní; den kliknutí se ukládá pod
 vlastním klíčem `invoo.backupReminder.v1`, není součástí zálohy. Připomínka se netiskne.
 
-Záloha má verzi 6: `vatRate` položky faktury i uložené položky je sazba `21`, `12` nebo `0`, nebo `"reverseCharge"`
+Záloha má verzi 7: dobropis je v ní faktura s údajem `creditOf` (id, číslo, datum vystavení a DUZP původní faktury,
+důvod, `refund`, jestli se peníze vracejí, a případně `vatCents`, DPH sazby tam, kde se liší od vypočtené). Položky
+dobropisu jsou v záloze kladné, záporné jsou až jeho součty. Zálohy a uložená data verzí 1 až 6 dobropisy nemají a načtou
+se dál se stejnými částkami; soubor, který dobropis nese ve starší verzi, nebo dobropis k dobropisu Invoo odmítne.
+
+Od verze 6 je `vatRate` položky faktury i uložené položky sazba `21`, `12` nebo `0`, nebo `"reverseCharge"`
 (přenesená daňová povinnost). Zálohy a uložená data verzí 1 až 5 ji nemají a načtou se dál se stejnými částkami;
 soubor, který ji nese ve starší verzi nebo na faktuře neplátce, Invoo odmítne.
 
@@ -161,9 +176,9 @@ jednou, i když je používá víc faktur (nejvýš 20 log). Loga se v záloze k
 jen PNG, JPEG nebo WebP, nejvýš 50 000 znaků, žádné SVG ani odkazy jinam. Zálohy a uložená data verze 2 (a 1) se
 načtou dál a dostanou vzhled Invoo bez barvy a loga, s patičkou.
 
-Data verzí 4 až 6 zůstávají pod klíčem `invoo.data.v3` (rozepsaná faktura `invoo.draft.v3`), klíč si jméno z verze 3
-nechal. Data verzí 3 až 5 se pod ním jen přečtou, jako verze 6 se zapíšou až s první změnou. Záložka s verzí Invoo,
-která zná jen data verze 3, 4 nebo 5, pak pozná novější data, přestane ukládat a požádá o obnovení stránky, takže
+Data verzí 4 až 7 zůstávají pod klíčem `invoo.data.v3` (rozepsaná faktura `invoo.draft.v3`), klíč si jméno z verze 3
+nechal. Data verzí 3 až 6 se pod ním jen přečtou, jako verze 7 se zapíšou až s první změnou. Záložka s verzí Invoo,
+která zná jen data verze 3 až 6, pak pozná novější data, přestane ukládat a požádá o obnovení stránky, takže
 uložená data nepřepíše. Rozepsanou fakturu s PDP by ale psaním ve svém prázdném formuláři nahradit mohla, proto záložky
 se starším Invoo obnov dřív, než ji začneš psát.
 
@@ -353,11 +368,12 @@ Hlavní cesty aplikací (vystavení a uložení, tisk na jednu A4, záloha a obn
 v `e2e/` nad produkčním sestavením. Poprvé stáhni prohlížeč (`pnpm exec playwright install chromium`), potom stačí
 `pnpm test:browser`.
 
-Formát uložených dat má číslo verze (`version`, teď 6). Každá změna, kterou by už vydaná verze Invoo neuměla přečíst,
+Formát uložených dat má číslo verze (`version`, teď 7). Každá změna, kterou by už vydaná verze Invoo neuměla přečíst,
 musí číslo zvýšit: vyšší verzi starší Invoo pozná a nechá být, kdežto data, která jen nedokáže přečíst, otevřená
 záložka ignoruje a při dalším uložení přepíše. Číslo zvyšuje i každý přidaný údaj, který by starší verze při svém dalším
 uložení zahodila (proto vznikly verze 4 a 5). Verze 6 přidala přenesenou daňovou povinnost jako další hodnotu
-`vatRate`, kterou by starší verze odmítla přečíst.
+`vatRate`, kterou by starší verze odmítla přečíst. Verze 7 přidala dobropisy, které by starší verze počítala jako
+příjem.
 
 Push do `main` nasadí aplikaci na GitHub Pages (`.github/workflows/pages.yml`). `public/CNAME` nese doménu `invoo.cz`;
 vlastní doménu je potřeba nastavit i v Settings → Pages a v DNS.
