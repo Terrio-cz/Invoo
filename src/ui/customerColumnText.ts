@@ -23,9 +23,11 @@ export function freeColumns(table: CustomerTable, chosen: ChosenColumns): Custom
   return table.unused.filter(({ index }) => !taken.has(index));
 }
 
-/** Where each recognised field is read from: "Název odběratele: sloupec Firma". */
-export function recognisedColumns(table: CustomerTable): string[] {
+/** Where each field is read from: "Název odběratele: sloupec Firma". */
+export function usedColumns(table: CustomerTable, chosen: ChosenColumns): string[] {
   const indexesOf = (field: CustomerField): readonly number[] => {
+    const own = chosen[field];
+    if (own !== undefined) return [own];
     if (field === 'name') return table.nameColumns.flat();
     if (field === 'dic') return table.dicColumns;
     const found = table.found.get(field);

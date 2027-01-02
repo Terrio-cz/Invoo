@@ -1,10 +1,6 @@
 import { useMemo, useState } from 'react';
-import {
-  recogniseCustomerColumns,
-  type ChosenColumns,
-  type CustomerField,
-  type CustomerTable,
-} from '../../domain/customerColumns';
+import { chosenColumns, type ColumnChoices } from '../../domain/customerChoice';
+import { recogniseCustomerColumns, type CustomerField, type CustomerTable } from '../../domain/customerColumns';
 import { planCustomerImport } from '../../domain/customerImport';
 import { readCustomers } from '../../domain/customerRows';
 import { freeColumns } from '../customerColumnText';
@@ -24,21 +20,14 @@ interface CustomerPickedProps {
 
 const isNameMissing = (table: CustomerTable) => table.missing.includes('name');
 
-/** The choices that still have their column and are still asked for. */
-function keptChoices(chosen: ChosenColumns, table: CustomerTable): ChosenColumns {
-  return Object.fromEntries(
-    Object.entries(chosen).filter(
-      ([field, index]) => index < table.columns.length && table.missing.includes(field as CustomerField),
-    ),
-  );
-}
-
 /** What the picked list would add, the choice of its columns, and the import itself. */
 export function CustomerPicked({ file, fileName, onClose }: CustomerPickedProps) {
   const { data, dispatch } = useStore();
   const toast = useToast();
   const [table, setTable] = useState(file.table);
-  const [chosen, setChosen] = useState<ChosenColumns>({});
+  // Kept as they were made, also through a change of the heading: a suggestion never comes back over one.
+  const [choices, setChoices] = useState<ColumnChoices>({});
+  const chosen = useMemo(() => chosenColumns(table, choices), [table, choices]);
   // Once asked for, the choice stays in its place: it must not jump away from under the hand.
   const [asked, setAsked] = useState(isNameMissing(file.table));
   const [headingError, setHeadingError] = useState<string | null>(null);
@@ -51,10 +40,7 @@ export function CustomerPicked({ file, fileName, onClose }: CustomerPickedProps)
 
   const choose = (field: CustomerField, column: number | null) => {
     setError(null);
-    const next = { ...chosen };
-    if (column === null) delete next[field];
-    else next[field] = column;
-    setChosen(next);
+    setChoices({ ...choices, [field]: column });
   };
 
   const setHeading = (hasHeading: boolean) => {
@@ -62,7 +48,6 @@ export function CustomerPicked({ file, fileName, onClose }: CustomerPickedProps)
     try {
       const next = recogniseCustomerColumns(file.rows, hasHeading);
       setTable(next);
-      setChosen(keptChoices(chosen, next));
       if (isNameMissing(next)) setAsked(true);
       setHeadingError(null);
     } catch (reason) {
@@ -73,7 +58,7 @@ export function CustomerPicked({ file, fileName, onClose }: CustomerPickedProps)
   const confirm = () => {
     if (!plan) return;
     const { added, completed } = plan;
-    const outcome = dispatch({ type: 'customers/import', customers: [...added, ...completed] });
+    const outcome = dispatch({ type: 'customers/import', added, completed });
     if (outcome.result === 'rejected') {
       setError(outcome.reason);
       return;
@@ -90,6 +75,7 @@ export function CustomerPicked({ file, fileName, onClose }: CustomerPickedProps)
       columns={
         <CustomerColumnChoice
           table={table}
+          choices={choices}
           chosen={chosen}
           asked={asked}
           headingError={headingError}

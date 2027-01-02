@@ -64,7 +64,32 @@ test('a list saved by Excel is previewed, imported once and never leaves the bro
   expect(foreign).toEqual([]);
 });
 
-test('a list whose name column is not recognised asks for it, then imports', async ({ page }) => {
+test('a list whose name column is not recognised asks for it alone, then imports', async ({ page }) => {
+  await openSettings(page);
+  await input(page).setInputFiles(csv(Buffer.from('Kdo;Kód\nJan Vzorný;90000005\nJana Zkušební;1121\n')));
+  await expect(lead(page)).toHaveText('Nepoznali jsme, ve kterém sloupci je název odběratele. Vyber ho.');
+  await expect(card(page).getByLabel('IČO').locator('option:checked')).toHaveText('Kód (např. 90000005)');
+  await card(page).getByLabel('Název odběratele').selectOption('Kdo (např. Jan Vzorný)');
+  await button(page, 'Importovat 2 odběratele').click();
+  await expect(card(page).getByRole('listitem').filter({ hasText: 'Jana Zkušební' })).toContainText('IČO 00001121');
+});
+
+test('a suggested column the user turned down stays out when the heading changes', async ({ page }) => {
+  await openSettings(page);
+  await input(page).setInputFiles(csv(Buffer.from('Jan Vzorný;90000005\nJana Zkušební;90000013\n')));
+  const ico = card(page).getByLabel('IČO');
+  await expect(ico).toHaveValue('1');
+  await ico.selectOption('V souboru není');
+  const heading = card(page).getByRole('switch', { name: 'První řádek jsou nadpisy sloupců' });
+  await heading.press('Space');
+  await expect(heading).toBeChecked();
+  await expect(ico).toHaveValue('');
+  await heading.press('Space');
+  await expect(heading).not.toBeChecked();
+  await expect(ico).toHaveValue('');
+});
+
+test('a first row of unknown words can be made the heading while the name is being chosen', async ({ page }) => {
   await openSettings(page);
   const list = 'Kdo;Kde\nJan Vzorný;Brno\nJana Zkušební;Lhota\n';
   await input(page).setInputFiles(csv(Buffer.from(list)));

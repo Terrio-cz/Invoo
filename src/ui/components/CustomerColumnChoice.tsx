@@ -1,10 +1,14 @@
+import type { ColumnChoices } from '../../domain/customerChoice';
 import type { ChosenColumns, CustomerField, CustomerTable } from '../../domain/customerColumns';
-import { columnOption, FIELD_LABEL, freeColumns, recognisedColumns } from '../customerColumnText';
+import { columnOption, FIELD_LABEL, freeColumns, usedColumns } from '../customerColumnText';
 import { Field } from './Field';
 import { Toggle } from './Toggle';
 
 interface CustomerColumnChoiceProps {
   table: CustomerTable;
+  /** What the user chose. */
+  choices: ColumnChoices;
+  /** What is read: the choices and the suggestions. */
   chosen: ChosenColumns;
   /** The user has to choose, so nothing is folded away. */
   asked: boolean;
@@ -17,6 +21,7 @@ interface CustomerColumnChoiceProps {
 /** Which column holds what: asked only for what was not recognised. */
 export function CustomerColumnChoice({
   table,
+  choices,
   chosen,
   asked,
   headingError,
@@ -24,14 +29,15 @@ export function CustomerColumnChoice({
   onHeading,
 }: CustomerColumnChoiceProps) {
   const { missing, unused, columns } = table;
-  const free = freeColumns(table, chosen);
-  /** What the field may be: a free column or the one it has. A name is a must, so then any column will do. */
+  /** All but what the user chose for another field; a suggestion may be wrong. A name is a must: any column will do. */
   const optionsOf = (field: CustomerField) => {
     if (field === 'name' && unused.length === 0) return columns.filter(({ heading, sample }) => heading || sample);
-    return unused.filter((column) => free.includes(column) || chosen[field] === column.index);
+    return unused.filter(({ index }) => missing.every((other) => other === field || choices[other] !== index));
   };
   const canChoose = missing.length > 0 && (unused.length > 0 || missing.includes('name'));
-  const recognised = recognisedColumns(table);
+  const toFillIn = freeColumns(table, chosen).length > 0 && missing.some((field) => chosen[field] === undefined);
+  // Open selects show what was chosen; folded away, the whole list does.
+  const used = usedColumns(table, asked ? {} : chosen);
 
   const body = (
     <div className="import-columns">
@@ -58,9 +64,9 @@ export function CustomerColumnChoice({
           ))}
         </div>
       ) : null}
-      {recognised.length > 0 ? (
+      {used.length > 0 ? (
         <ul className="import-notes">
-          {recognised.map((text) => (
+          {used.map((text) => (
             <li key={text}>{text}</li>
           ))}
         </ul>
@@ -76,7 +82,7 @@ export function CustomerColumnChoice({
   if (asked) return body;
   return (
     <details>
-      <summary>{canChoose ? 'Doplnit sloupce' : 'Sloupce v souboru'}</summary>
+      <summary>{toFillIn ? 'Doplnit sloupce' : 'Sloupce v souboru'}</summary>
       {body}
     </details>
   );

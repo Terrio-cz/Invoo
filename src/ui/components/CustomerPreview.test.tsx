@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../../domain/csvReader';
-import { CUSTOMER_LIMITS, recogniseCustomerColumns, type ChosenColumns } from '../../domain/customerColumns';
+import { chosenColumns, type ColumnChoices } from '../../domain/customerChoice';
+import { CUSTOMER_LIMITS, recogniseCustomerColumns } from '../../domain/customerColumns';
 import { planCustomerImport } from '../../domain/customerImport';
 import { readCustomers } from '../../domain/customerRows';
 import { emptyParty, type Party } from '../../domain/invoice';
@@ -29,12 +30,14 @@ function preview(csv: string, saved: Party[] = [], guessed = false): string {
   );
 }
 
-function choice(csv: string, chosen: ChosenColumns = {}): string {
+function choice(csv: string, choices: ColumnChoices = {}, asked = true): string {
+  const table = recogniseCustomerColumns(parseCsv(csv, CUSTOMER_LIMITS));
   return renderToStaticMarkup(
     <CustomerColumnChoice
-      table={recogniseCustomerColumns(parseCsv(csv, CUSTOMER_LIMITS))}
-      chosen={chosen}
-      asked
+      table={table}
+      choices={choices}
+      chosen={chosenColumns(table, choices)}
+      asked={asked}
       headingError={null}
       onChoose={nothing}
       onHeading={nothing}
@@ -130,7 +133,14 @@ describe('CustomerColumnChoice', () => {
     ]);
   });
 
-  it('does not offer a column another field has', () => {
+  it('lists a suggested column with the recognised ones and lets another field take it', () => {
+    const html = choice('Název;Kód\nAlfa;90000005', {}, false);
+    expect(textOf(html)).toContain('Název odběratele: sloupec Název IČO: sloupec Kód');
+    expect(html).toContain('<option value="1" selected="">Kód (např. 90000005)</option>');
+    expect(options(html, 'city')).toEqual(['V souboru není', 'Kód (např. 90000005)']);
+  });
+
+  it('does not offer a column the user gave another field', () => {
     const html = choice('Jan Vzorný;Brno\nPetr Zkušební;Praha 1', { name: 0 });
     expect(options(html, 'name')).toEqual(['Sloupec 1 (např. Jan Vzorný)', 'Sloupec 2 (např. Brno)']);
     expect(options(html, 'city')).toEqual(['V souboru není', 'Sloupec 2 (např. Brno)']);
