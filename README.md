@@ -13,6 +13,8 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   a sleva jsou pod právě psaným místem, číslo, datum, poznámka, QR a vzhled pod **Číslo, datum, poznámka a další**
 - údaje dodavatele vyplníš jednou v nastavení (IČO, DIČ, adresa, účet); každá uložená faktura si je uloží k sobě, takže
   pozdější změna nastavení vystavené faktury nezmění
+- číslo účtu napíšeš nebo vložíš do jednoho pole jako `předčíslí-číslo/kód banky` nebo český IBAN, klidně s mezerami;
+  Invoo ukáže banku, a když něco nesedí, řekne co a údaje neuloží, dokud účet neopravíš nebo nesmažeš
 - název, adresu a DIČ odběratele i dodavatele doplní podle IČO z registru ARES (tlačítko **Doplnit údaje** nebo Enter
   v poli IČO); údaje jde potom upravit
 - neplátce i plátce DPH: sazby 21 %, 12 % a 0 % u položek, na faktuře „Daňový doklad“, DUZP, DIČ obou stran a rozpis
@@ -30,7 +32,8 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   z faktury se rozdělí mezi sazby a přenesenou daňovou povinnost poměrně podle základů, na haléř přesně. Na faktuře je
   sleva vidět: u položek ve sloupci, z celé faktury pod nimi. Slevu vyšší než částka, ze které se odečítá, Invoo neuloží
 - QR Platba (SPD 1.0): IBAN se dopočítá z čísla účtu a ověří (modulo 11 a 97); bez platného účtu QR nevznikne a
-  faktura řekne proč
+  faktura řekne proč. Kódy bank jsou z [číselníku ČNB](https://www.cnb.cz/cs/platebni-styk/ucty-kody-bank/) č. 257,
+  platného od 4. 1. 2027
 - číslování `RRRR-MM-NNN` navazuje na předchozí faktury, variabilní symbol se doplní z čísla
 - živý náhled, tisk a uložení do PDF přes tisk prohlížeče: běžná faktura (třeba 15 položek a kratší poznámka) se
   vejde na jednu stranu A4 v každém vzhledu; velmi dlouhá poznámka nebo hodně položek pokračuje na druhé straně, řádky
