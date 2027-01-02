@@ -45,16 +45,21 @@ test('the income summary prints alone on one page and downloads as CSV', async (
   ];
   // Seen on the screen first: an element that does not exist would pass as hidden on paper.
   for (const shown of beside) await expect(page.locator(shown)).toBeVisible();
+  const onPaper = page.getByText('Vytisknout jde přehled, který po otevření nabízí tlačítko');
+  await expect(onPaper).toBeHidden();
   await print.click();
   await page.emulateMedia({ media: 'print' });
   await expect(panel.getByRole('heading', { name: 'Příjmy přijaté v roce 2026' })).toBeVisible();
   for (const hidden of beside) await expect(page.locator(hidden)).toBeHidden();
+  await expect(onPaper).toBeHidden();
   await expect(page).toHaveTitle('Přehled příjmů 2026');
 
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await expect(page).toHaveTitle(title);
   await expect(reportsPage.heading(page)).toBeVisible();
   await expect(panel).toBeHidden();
+  // With no panel being printed the sheet says how to get one.
+  await expect(onPaper).toBeVisible();
 
   await page.emulateMedia({ media: null });
   await print.click();

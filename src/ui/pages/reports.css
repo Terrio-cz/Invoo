@@ -31,3 +31,13 @@
     display: none;
   }
 }
+
+.reports-page__paper {
+  display: none;
+}
+
+@media print {
+  .reports-page__paper {
+    display: block;
+  }
+}

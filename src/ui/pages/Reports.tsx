@@ -54,6 +54,10 @@ export function Reports() {
           <VatSummary invoices={invoices} profile={profile} profileSaved={saved} />
           <IncomeSummary invoices={invoices} profile={profile} profileSaved={saved} />
           <AccountantExport invoices={invoices} vatPayer={profile?.vatPayer ?? false} today={today} />
+          {/* The cards are not on paper: Ctrl+P must not give a sheet with the heading alone. */}
+          <p className="container reports-page__paper">
+            Vytisknout jde přehled, který po otevření nabízí tlačítko „Vytisknout nebo uložit PDF“.
+          </p>
         </>
       )}
     </div>
