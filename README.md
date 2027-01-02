@@ -43,9 +43,9 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   ukládáš: v připojeném souboru nebo na připojeném Google Disku) a patička
   „Vystaveno v Invoo“, kterou jde vypnout; každá uložená faktura si vzhled pamatuje, pozdější změna nastavení ji
   nezmění
-- přehled faktur se stavem platby (zaplaceno, čeká, po splatnosti), statistiky za rok, 12 měsíců (po stavu platby) a podle odběratelů,
-  a jak odběratelé platí (průměrná doba do úhrady, podíl po splatnosti; datem úhrady je den, kdy fakturu označíš jako
-  zaplacenou, v detailu faktury ho můžeš opravit)
+- přehled faktur se stavem platby (zaplaceno, čeká na platbu, po splatnosti, zrušeno dobropisem, k vrácení), statistiky
+  za rok, 12 měsíců (po stavu platby) a podle odběratelů, a jak odběratelé platí (průměrná doba do úhrady, podíl po
+  splatnosti; datem úhrady je den, kdy fakturu označíš jako zaplacenou, v detailu faktury ho můžeš opravit)
 - hledání v seznamu faktur podle čísla, odběratele, IČO, textu položky nebo částky (i bez diakritiky) a řazení podle
   čísla, data vystavení, splatnosti nebo částky; hledání a řazení vydrží do zavření nebo obnovení stránky, hledání
   a filtr zruší nová faktura nebo faktura s jiným odběratelem či datem vystavení
@@ -54,16 +54,18 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
 - k faktuře po splatnosti nabídne slušný text připomínky s číslem, částkou, splatností, účtem a variabilním symbolem:
   zkopíruješ ho, nebo ho otevřeš jako předvyplněný e-mail. Invoo samo nic neposílá; text předá tvému poštovnímu
   programu (může to být i webová pošta) až po kliknutí na odkaz, adresu doplníš a e-mail odešleš tam
-- **Pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo
-  DUZP (faktury neplátce se řadí vždy podle data vystavení); sloupce jsou číslo, data vystavení, DUZP a splatnosti,
-  odběratel s IČO a DIČ, základ a DPH podle sazeb, základ v přenesené daňové povinnosti, částka neplátce, zaokrouhlení,
-  celkem, datum úhrady, stav, druh dokladu a u dobropisu opravovaná faktura a důvod; ve sloupci
-  Zaokrouhlení je zaokrouhlení faktury plátce DPH přenesené z Fakturoidu, které nepatří do základu 0 % (u faktury se slevou na celou fakturu zůstává v základu 0 %); částky jsou v Kč s desetinnou
-  čárkou, stav platí ke dni exportu, u faktury zaplacené bez data zůstane datum úhrady prázdné; faktury bez data se do
-  exportu nedostanou a panel vyjmenuje nejvýš pět z nich. Text,
-  který by tabulkový program mohl převést na číslo, datum nebo pravdivostní hodnotu (třeba IČO s nulami, číslo faktury
-  nebo název začínající číslicí), nese neviditelný tabulátor, text začínající jako vzorec apostrof. V LibreOffice při
-  otevření zvol UTF-8, oddělovač středník a nezaškrtávej „Pole v uvozovkách jako text“. Export nenahrazuje zálohu
+- **Pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo DUZP
+  (faktury neplátce se řadí vždy podle data vystavení; u dobropisu plátce je DUZP, ve sloupci i při výběru období, den,
+  podle kterého patří do DPH, a ten může být pozdější než datum opravy na dokladu); sloupce jsou číslo, data vystavení,
+  DUZP a splatnosti, odběratel s IČO a DIČ, základ a DPH podle sazeb, základ v přenesené daňové povinnosti, částka
+  neplátce, zaokrouhlení, celkem, datum úhrady, stav, druh dokladu a u dobropisu opravovaná faktura a důvod; ve sloupci
+  Zaokrouhlení je zaokrouhlení faktury plátce DPH přenesené z Fakturoidu, které nepatří do základu 0 % (u faktury se
+  slevou na celou fakturu zůstává v základu 0 %); částky jsou v Kč s desetinnou čárkou, stav platí ke dni exportu, u
+  faktury zaplacené bez data zůstane datum úhrady prázdné; faktury bez data se do exportu nedostanou a panel vyjmenuje
+  nejvýš pět z nich. Text, který by tabulkový program mohl převést na číslo, datum nebo pravdivostní hodnotu (třeba IČO
+  s nulami, číslo faktury nebo název začínající číslicí), nese neviditelný tabulátor, text začínající jako vzorec
+  apostrof. V LibreOffice při otevření zvol UTF-8, oddělovač středník a nezaškrtávej „Pole v uvozovkách jako text“.
+  Export nenahrazuje zálohu
 - **Stáhnout ISDOC** v detailu faktury: soubor `.isdoc` (formát ISDOC 6.0.2), který si účetní načte do svého programu
   a nemusí fakturu přepisovat. Vznikne v prohlížeči, nikam se neposílá, a nese stejné částky jako vytištěná faktura,
   u plátce DPH s rozpisem podle sazeb, u neplátce bez DPH. Sleva z celé faktury je v něm jako samostatné řádky, pro
@@ -74,11 +76,13 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   nikdo nepotvrdil, Invoo při stažení upozorní. Když faktuře něco chybí, řekne místo souboru co a kde to doplnit
 - dobropis k uložené faktuře (**Vystavit dobropis** v jejím detailu) na celou částku nebo na část, u plátce DPH po
   sazbách. Je to samostatný doklad se zápornými částkami, důvodem, číslem a datem původní faktury a vlastní číselnou
-  řadou `DRRRR-NNN`; u plátce se tiskne jako opravný daňový doklad. U nezaplacené faktury sníží, kolik zbývá zaplatit,
-  u zaplacené si poznamenáš, kdy jsi peníze vrátil. Víc dobropisů dohromady nevrátí víc, než na faktuře je, a když ji
-  zruší celou, sedí i DPH na haléř. Vystavený dobropis nejde upravit, jen smazat a vystavit znovu, a dokud ho faktura má, nejde
-  upravit ani smazat ona. Statistiky, obrat, DPH i příjmy ho odečtou; do DPH patří podle nejpozdějšího ze dne opravy,
-  vystavení a odeslání. QR platbu ani ISDOC dobropis nemá
+  řadou `DRRRR-NNN`; u plátce se tiskne jako opravný daňový doklad. U nezaplacené faktury sníží, kolik zbývá zaplatit, u
+  zaplacené si poznamenáš, kdy jsi peníze vrátil. Víc dobropisů dohromady nevrátí víc, než na faktuře je, a když ji
+  zruší celou, sedí i DPH na haléř. Vystavený dobropis nejde upravit, jen smazat a vystavit znovu, a dokud ho faktura
+  má, nejde upravit ani smazat ona. Všechny přehledy ho odečtou, každý k jinému dni: statistiky k datu jeho vystavení,
+  DPH k nejpozdějšímu ze dne opravy, vystavení a odeslání, obrat v roce, kdy byla vystavená původní faktura. V příjmech
+  se vrácené peníze odečtou ke dni, který zapíšeš jako den vrácení, a dobropis, který jen sníží částku k zaplacení, ke
+  dni úhrady faktury. QR platbu ani ISDOC dobropis nemá
 - dobropis k faktuře, kterou jsi vystavil ještě jako plátce DPH, je s DPH, i když už plátcem nejsi: řídí se údaji na
   faktuře, ne nastavením. Opravu po zrušení registrace upravuje § 42a zákona č. 235/2004 Sb.; přiznání k ní Invoo
   nepřipraví, proto ji prober s účetní
@@ -88,10 +92,10 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   synchronizované s cloudem tak máš stejná data na víc počítačích (Chrome a Edge na počítači, viz
   [Připojený soubor](#připojený-soubor))
 - neplátci DPH ukáže obrat za kalendářní rok proti limitu 2 000 000 Kč, upozorní od 80 % (1 600 000 Kč), po překročení
-  limitu i nad 2 536 500 Kč, kdy se plátcem stává hned následující den (§ 4a, § 6 a lhůta pro přihlášku podle § 94
-  odst. 1 zákona č. 235/2004 Sb.); překročený limit z loňska zůstane zobrazený i v novém roce; počítá jen faktury,
-  které v Invoo máš (i ty přenesené z Fakturoidu), podle data vystavení, faktury s jiným IČO dodavatele vynechá, není to
-  daňová rada
+  limitu i nad 2 536 500 Kč, kdy se plátcem stává hned následující den (§ 4a, § 6 a lhůta pro přihlášku podle § 94 odst.
+  1 zákona č. 235/2004 Sb.); překročený limit z loňska zůstane zobrazený i v novém roce; počítá jen faktury, které v
+  Invoo máš (i ty přenesené z Fakturoidu), podle data vystavení (dobropis podle data vystavení jeho faktury), faktury s
+  jiným IČO dodavatele vynechá, není to daňová rada
 - **Příjmy pro daňové přiznání** v přehledu faktur: za vybraný rok sečte faktury označené jako zaplacené podle data
   úhrady (ne vystavení), u faktur plátce DPH bez DPH, u neplátce celé, a odhadne výdaje paušálem 80, 60, 40 nebo 30 % se
   stropem 1 600 000, 1 200 000, 800 000 nebo 600 000 Kč a dílčí základ daně před odpočty. Stropy jsou ověřené pro roky
@@ -154,8 +158,9 @@ vlastním klíčem `invoo.backupReminder.v1`, není součástí zálohy. Připom
 
 Záloha má verzi 7: dobropis je v ní faktura s údajem `creditOf` (id, číslo, datum vystavení a DUZP původní faktury,
 důvod, `refund`, jestli se peníze vracejí, a případně `vatCents`, DPH sazby tam, kde se liší od vypočtené). Položky
-dobropisu jsou v záloze kladné, záporné jsou až jeho součty. Zálohy a uložená data verzí 1 až 6 dobropisy nemají a načtou
-se dál se stejnými částkami; soubor, který dobropis nese ve starší verzi, nebo dobropis k dobropisu Invoo odmítne.
+dobropisu jsou v záloze kladné, záporné jsou až jeho součty. Zálohy a uložená data verzí 1 až 6 dobropisy nemají a
+načtou se dál se stejnými částkami; soubor, který dobropis nese ve starší verzi, nebo dobropis k dobropisu Invoo
+odmítne.
 
 Od verze 6 je `vatRate` položky faktury i uložené položky sazba `21`, `12` nebo `0`, nebo `"reverseCharge"`
 (přenesená daňová povinnost). Zálohy a uložená data verzí 1 až 5 ji nemají a načtou se dál se stejnými částkami;
