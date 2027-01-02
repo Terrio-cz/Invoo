@@ -36,7 +36,7 @@ describe('the text of the linked file', () => {
     expect(Object.keys(read)).not.toContain('sync');
   });
 
-  it.each([2, 3, 4, 5] as const)('is read without the vector also in the schema version %i', (version) => {
+  it.each([2, 3, 4, 5, 6, 7] as const)('is read without the vector also in the schema version %i', (version) => {
     const older = olderAppData(data, version);
     const linked = JSON.stringify({ sync: { [HERE]: 3 }, ...(JSON.parse(older) as object) });
     expect(parseAppData(linked)).toEqual(parseAppData(older));

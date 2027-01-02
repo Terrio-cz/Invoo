@@ -8,6 +8,7 @@ import { filledItems, invoiceTotals, itemTotalCents } from '../../domain/invoice
 import { formatCzk, formatQuantity } from '../../domain/money';
 import { vatLabel } from '../../domain/vatTreatment';
 import { paperAppearance } from '../paperAppearance';
+import { paperPrices } from '../paperPrices';
 import { CreditMeta, CreditSettlement } from './CreditPaperParts';
 import { Eyes } from './Eyes';
 import { QrCode } from './QrCode';
@@ -75,6 +76,7 @@ export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
   const customerDic = customer.dic.trim();
   const items = filledItems(invoice.items);
   const hasItemDiscount = items.some((item) => item.discount);
+  const prices = paperPrices(invoice);
   const hasSupplier = supplier.party.name.trim() !== '';
   const hasCustomer = customer.name.trim() !== '';
   const zipCity = (zip: string, city: string) => `${zip} ${city}`.trim();
@@ -144,10 +146,10 @@ export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
             <tr>
               <th>Položka</th>
               <th className="num">Množství</th>
-              <th className="num">{payer ? 'Cena bez DPH' : 'Cena za j.'}</th>
+              <th className="num">{prices.unitTitle}</th>
               {payer ? <th className="num">DPH</th> : null}
-              {hasItemDiscount ? <th className="num">Sleva</th> : null}
-              <th className="num">{payer ? 'Základ' : 'Celkem'}</th>
+              {hasItemDiscount ? <th className="num">{prices.discountTitle}</th> : null}
+              <th className="num">{prices.lineTitle}</th>
             </tr>
           </thead>
           <tbody>
@@ -171,7 +173,7 @@ export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
                       </>
                     ) : null}
                   </td>
-                  <td className="num">{formatCzk(item.unitPriceCents)}</td>
+                  <td className="num">{formatCzk(prices.unitPriceCents(item))}</td>
                   {payer ? <td className="num">{vatLabel(item.vatRate)}</td> : null}
                   {hasItemDiscount ? (
                     <td className="num">{item.discount ? formatDiscount(item.discount) : null}</td>
@@ -189,7 +191,7 @@ export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
             {invoice.discount && totals.discount ? (
               <div className="paper__discount">
                 <div>
-                  <span>{payer ? 'Součet položek bez DPH' : 'Součet položek'}</span>
+                  <span>{prices.sumLabel}</span>
                   <strong>{formatCzk(totals.discount.beforeCents)}</strong>
                 </div>
                 <div>

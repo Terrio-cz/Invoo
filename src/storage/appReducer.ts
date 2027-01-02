@@ -1,3 +1,4 @@
+import { asWritten } from '../domain/asWritten';
 import { settleCredits } from '../domain/creditBalance';
 import { deleteLock, editLock, paidDateLock, paidLock, reminderLock } from '../domain/creditLock';
 import { issueCreditNote, type CreditRequest } from '../domain/creditNote';
@@ -5,6 +6,7 @@ import { importInvoices, type ImportedInvoice } from '../domain/importedRecords'
 import type { Invoice, Party } from '../domain/invoice';
 import type { InvoiceMark } from '../domain/invoiceMark';
 import { pruneLogos, saveSupplierLogo } from '../domain/logos';
+import { storeMerged } from '../domain/partyMerge';
 import {
   correctMarkDate,
   deleteCatalogItem,
@@ -37,7 +39,9 @@ export type AppAction =
   | { type: 'catalog/delete'; description: string }
   | { type: 'backup/exported'; at: string }
   | { type: 'backup/restore'; data: AppData }
-  | { type: 'data/reload'; data: AppData };
+  | { type: 'data/reload'; data: AppData }
+  /** `completed` only fills in customers that are still saved: one another tab deleted meanwhile must not come back. */
+  | { type: 'customers/import'; added: Party[]; completed: Party[] };
 
 /** An invoice naming a logo that is no longer stored (removed in another tab) is saved without one. */
 function withKnownLogo<T extends Pick<Invoice, 'appearance'>>(data: AppData, invoice: T): T {
@@ -106,6 +110,12 @@ function change(data: AppData, action: AppAction): AppData {
     case 'backup/restore':
     case 'data/reload':
       return action.data;
+    case 'customers/import': {
+      // As written, not by the customer's key: older data may hold two customers that one key stands for.
+      const saved = new Set(data.customers.map(asWritten));
+      const completed = action.completed.filter((customer) => saved.has(asWritten(customer)));
+      return { ...data, customers: storeMerged(data.customers, [...action.added, ...completed]) };
+    }
   }
 }
 

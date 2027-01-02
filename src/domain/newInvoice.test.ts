@@ -7,6 +7,7 @@ import {
   fixtureItem,
   fixtureProfile,
   fixtureReverseCharge,
+  fixtureWithVat,
 } from '../test/invoiceFixture';
 import type { Invoice, InvoiceItem, VatTreatment } from './invoice';
 import { defaultAppearance, type InvoiceAppearance } from './invoiceAppearance';
@@ -32,6 +33,11 @@ describe('createBlankInvoice', () => {
     expect(createBlankInvoice({ invoices: [], supplier: null }, '2026-09-02', newId).appearance).toEqual(
       defaultAppearance(),
     );
+  });
+
+  it('starts with prices without VAT, whatever the last invoice had', () => {
+    const book = { invoices: [fixtureWithVat()], supplier: fixtureProfile({ vatPayer: true }) };
+    expect(createBlankInvoice(book, '2026-10-01', newId)).not.toHaveProperty('pricesWithVat');
   });
 });
 
@@ -114,6 +120,12 @@ describe('duplicateInvoice', () => {
     const loaded = parseAppData(JSON.stringify(saveInvoice(data, copy, 'a', true)));
     const saved = loaded.invoices.find((invoice) => invoice.number === copy.number);
     expect(saved?.items.map((item) => item.vatRate)).toEqual([21, 12, 0, 0]);
+  });
+
+  it('keeps prices with VAT, so the copy has the same total', () => {
+    const source = fixtureWithVat();
+    const copy = duplicateInvoice(source, { invoices: [source], supplier: null }, '2026-10-01', newId);
+    expect(invoiceTotals(copy)).toMatchObject({ baseCents: 8_264, vatCents: 1_736, totalCents: 10_000 });
   });
 
   it('gives a copy of an invoice without discounts no discount key', () => {
@@ -221,6 +233,13 @@ describe('adoptSupplier', () => {
     const adopted = adoptSupplier(draft(was, rate), supplier(is));
     expect(adopted.supplier.vatPayer).toBe(is);
     expect(adopted.items[0]?.vatRate).toBe(expected);
+  });
+
+  it('remembers prices with VAT while the supplier is a non-payer, whose total is what was typed', () => {
+    const nonPayer = adoptSupplier(fixtureWithVat(), supplier(false));
+    expect(invoiceTotals(nonPayer)).toMatchObject({ vatCents: 0, totalCents: 10_000 });
+    const back = adoptSupplier(nonPayer, supplier(true));
+    expect(invoiceTotals(back)).toMatchObject({ vatCents: 1_736, totalCents: 10_000 });
   });
 
   it("returns a payer's draft with a chosen 0 % as it is while the supplier stays a payer", () => {

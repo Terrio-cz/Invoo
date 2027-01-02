@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { emptyParty } from '../domain/invoice';
 import { createBlankInvoice } from '../domain/newInvoice';
 import { TOO_MANY_LOGOS } from '../domain/logos';
 import { fullLogoData, printedLogos } from '../test/fullLogoData';
@@ -57,7 +58,7 @@ const OLD = withInvoices(other(1));
 const OLD_SINCE = withInvoices(other(1), other(2));
 const V2 = olderAppData(OLD);
 const V2_SINCE = olderAppData(OLD_SINCE);
-const NEWER = JSON.stringify({ ...OLD, version: 8, somethingNew: [1] });
+const NEWER = JSON.stringify({ ...OLD, version: 9, somethingNew: [1] });
 
 /** Every key the storage holds, to prove that nothing was written or removed. */
 function snapshot(storage: Storage): Record<string, string | null> {
@@ -368,7 +369,7 @@ describe('version 3 data under the data key', () => {
   const V3 = olderAppData(OLD, 3);
   const markSent: AppStoreAction = { type: 'invoice/setSent', id: 'other-1', sentAt: '2026-10-05' };
 
-  it('is stored as version 7 by the first change, not by loading, and never touches the previous key', () => {
+  it('is stored as version 8 by the first change, not by loading, and never touches the previous key', () => {
     const storage = holding({ [DATA_KEY]: V3, [PREVIOUS_DATA_KEY]: V2 });
     const opened = open(storage);
     expect(opened.data).toEqual(OLD);
@@ -377,7 +378,7 @@ describe('version 3 data under the data key', () => {
 
     expect(changeAppStore(storage, opened, markSent).written).toBe('saved');
     expect(JSON.parse(storage.getItem(DATA_KEY)!)).toMatchObject({
-      version: 7,
+      version: 8,
       invoices: [{ id: 'other-1', sentAt: '2026-10-05', remindedAt: null }],
     });
     expect(storage.getItem(PREVIOUS_DATA_KEY)).toBe(V2);
@@ -1032,5 +1033,31 @@ describe('an import of invoices', () => {
     }));
     changeAppStore(storage, open(storage), { ...importBoth, invoices: withLogo });
     expect(loadAppData(storage).data.invoices.map((i) => i.appearance.logoId)).toEqual([null, null, null]);
+  });
+});
+
+describe('an import of customers', () => {
+  const importAll: AppStoreAction = {
+    type: 'customers/import',
+    added: Array.from({ length: 10 }, (_, i) => ({ ...emptyParty(), name: `Ukázka ${i}` })),
+    completed: [],
+  };
+  const STORED = text(withInvoices(other(1)));
+
+  it('leaves nothing behind when the browser refuses it, and says so about customers', () => {
+    const storage = new QuotaStorage(DATA_KEY.length + STORED.length + 400);
+    storage.setItem(DATA_KEY, STORED);
+    const store = open(storage);
+    const change = changeAppStore(storage, store, importAll);
+    expect(change.store).toEqual(store);
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: STORED });
+    expect(change.problem).toContain('Do prohlížeče se odběratelé nevešli, proto se nic nepřidalo.');
+  });
+
+  it('is not applied while saving is off', () => {
+    const storage = holding({ [DATA_KEY]: NEWER });
+    const change = changeAppStore(storage, open(storage), importAll);
+    expect(change.store.data.customers).toEqual([]);
+    expect(change.problem).toContain('Ukládání je teď vypnuté, proto se nic nepřidalo.');
   });
 });

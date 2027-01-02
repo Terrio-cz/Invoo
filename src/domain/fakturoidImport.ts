@@ -3,11 +3,12 @@ import { fakturoidFlag, fakturoidInvoice, SKIP_ROW, type FakturoidRemark } from 
 import { customerKey } from './customerKey';
 import { cutText } from './importedText';
 import { importLimitProblem, mergeCustomers, type ImportedInvoice } from './importedRecords';
-import type { Invoice, SupplierSnapshot } from './invoice';
+import type { Invoice, Party, SupplierSnapshot } from './invoice';
 import { nextNumber } from './invoiceNumber';
 import { compareInvoiceAge } from './invoiceSort';
 import { invoiceTotals } from './invoiceTotals';
 import { parseCents } from './money';
+import { standsFor } from './namesakes';
 import type { InvoiceRecords } from './records';
 import { savedProfile, type SupplierProfile } from './supplierProfile';
 
@@ -175,10 +176,15 @@ function otherIcoText(profileSaved: boolean): string {
     : `Na těchto fakturách je jiné tvoje IČO než na nejnovější faktuře. ${leftOut} Zkontroluj, které IČO platí, a ulož ho v Nastavení.`;
 }
 
+// An IČO missing or failing its check may have been filled in or corrected on the stored invoice since.
+function isSameCustomer(imported: Party, stored: Party): boolean {
+  return customerKey(imported) === customerKey(stored) || standsFor(stored, imported);
+}
+
 function isSameDocument(imported: ImportedInvoice, stored: Invoice): boolean {
   return (
     invoiceTotals(imported).totalCents === invoiceTotals(stored).totalCents &&
-    customerKey(imported.customer) === customerKey(stored.customer)
+    isSameCustomer(imported.customer, stored.customer)
   );
 }
 

@@ -75,6 +75,13 @@ export const editor = {
   quantity: (page: Page) => page.getByLabel('Kolikrát', { exact: true }),
   price: (page: Page) => page.getByLabel(/^Cena v korunách/),
   priceWithoutVat: (page: Page) => page.getByLabel(/^Cena bez DPH v korunách/),
+  priceWithVat: (page: Page) => page.getByLabel(/^Cena včetně DPH v korunách/),
+  withVatSwitch: (page: Page) => page.getByRole('switch', { name: /^Ceny jsou včetně DPH/ }),
+  /** The checkbox is drawn by the label around it, so the user's click lands on the label text. */
+  withVatLabel: (page: Page) => page.getByText('Ceny jsou včetně DPH', { exact: true }),
+  /** A saved item offered while the item has no name. */
+  savedItem: (page: Page, description: string) =>
+    page.getByRole('group', { name: 'Co už znáš z dřívějška' }).getByRole('button', { name: description }),
   rate: (page: Page) => page.getByLabel('DPH', { exact: true }),
   discountKind: (page: Page) => page.getByLabel('Typ slevy', { exact: true }),
   discount: (page: Page) => page.getByLabel('Sleva', { exact: true }),

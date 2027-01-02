@@ -1,8 +1,8 @@
-import { customerKey } from './customerKey';
 import type { Invoice, Party } from './invoice';
 import { invoiceSlug } from './invoiceNumber';
 import { compareInvoiceAge, compareInvoiceNumbers } from './invoiceSort';
 import { LIMITS } from './limits';
+import { mergeParties } from './partyMerge';
 import type { InvoiceRecords } from './records';
 
 /** An invoice of another program, before it is stored: storing gives it its id. Credit notes are not imported. */
@@ -15,42 +15,17 @@ export interface MergedCustomers {
   leftOut: number;
 }
 
-function withMissingDetails(saved: Party, imported: Party): Party {
-  const noAddress = [saved.street, saved.city, saved.zip].every((value) => value.trim() === '');
-  const { street, city, zip, dic } = imported;
-  const completed = {
-    ...saved,
-    ...(noAddress ? { street, city, zip } : {}),
-    ...(saved.dic.trim() === '' ? { dic } : {}),
-  };
-  const same = (Object.keys(completed) as (keyof Party)[]).every((field) => completed[field] === saved[field]);
-  return same ? saved : completed;
-}
-
 /**
- * The saved customers with those of the imported invoices, each as its newest invoice names it. A saved customer stays
- * as it is, only a wholly blank address and a blank DIČ are filled in; new ones go behind the saved ones.
+ * The saved customers with those of the imported invoices, each as its newest invoice names it, merged as
+ * `mergeParties` does.
  */
 export function mergeCustomers(saved: Party[], invoices: readonly ImportedInvoice[]): MergedCustomers {
   const newestFirst = [...invoices].sort((a, b) => compareInvoiceAge(b, a));
-  const imported = new Map<string, Party>();
-  for (const { customer } of newestFirst) {
-    const key = customerKey(customer);
-    if (!imported.has(key)) imported.set(key, customer);
-  }
-  const customers = saved.map((customer) => {
-    const key = customerKey(customer);
-    const match = imported.get(key);
-    if (!match) return customer;
-    imported.delete(key);
-    return withMissingDetails(customer, match);
-  });
-  const added = [...imported.values()].slice(0, Math.max(0, LIMITS.customers - customers.length));
-  return {
-    customers: [...customers, ...added.map((customer) => ({ ...customer }))],
-    added: added.length,
-    leftOut: imported.size - added.length,
-  };
+  const merged = mergeParties(
+    saved,
+    newestFirst.map(({ customer }) => customer),
+  );
+  return { customers: merged.customers, added: merged.added.length, leftOut: merged.leftOut.length };
 }
 
 /** The Czech reason these invoices do not fit next to the stored ones, else null. */

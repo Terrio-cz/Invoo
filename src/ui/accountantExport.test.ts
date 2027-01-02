@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../domain/invoice';
 import { creditBalances } from '../domain/creditBalance';
 import type { Period } from '../domain/period';
-import { fixtureCredit, fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
+import {
+  fixtureCredit,
+  fixtureInvoice,
+  fixtureItem,
+  fixtureReverseCharge,
+  fixtureWithVat,
+} from '../test/invoiceFixture';
 import { accountantCsv, accountantFileName, selectForExport, type ExportDate } from './accountantExport';
 
 const PAYER = { ...fixtureInvoice().supplier, vatPayer: true };
@@ -72,6 +78,10 @@ describe('accountantCsv', () => {
       '',
       '"9367,20"',
     ]);
+  });
+
+  it('writes the base and VAT taken out of prices with VAT', () => {
+    expect(amounts(fixtureWithVat())).toEqual(['"82,64"', '"17,36"', '', '', '', '', '', '', '100']);
   });
 
   it("keeps a payer's 0 % supply in the 0 % base", () => {

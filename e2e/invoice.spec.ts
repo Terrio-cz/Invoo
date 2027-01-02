@@ -11,7 +11,7 @@ import { largestBackup } from './largestBackup';
 import { detailPage } from './detailPage';
 import { listPage } from './listPage';
 import { settingsPage } from './settingsPage';
-import { expect, test } from './test';
+import { expect, holdClock, test } from './test';
 
 test('an invoice created and saved survives a reload', async ({ page }) => {
   await page.goto('./');
@@ -165,6 +165,55 @@ test('150 typed as a percentage is refused and becomes 150 Kč when the kind is 
   await expect(sum).toContainText('500,00 Kč');
 });
 
+test('a saved discount is cleared and written again without leaving its field', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [
+    { description: 'Vývoj', quantity: '1', price: '500', discount: { number: '10', kind: '%' } },
+    { description: 'Kniha', quantity: '1', price: '100' },
+  ]);
+  await saveInvoice(page);
+  await detailPage.edit(page).click();
+  await editor.openItem(page, 1);
+  const discount = editor.itemTray(page, 1).getByLabel('Sleva', { exact: true });
+  await expect(discount).toHaveValue('10');
+  await discount.focus();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Backspace');
+  await expect(editor.total(page)).toContainText('600,00 Kč');
+  await page.keyboard.type('20');
+  await expect(discount).toHaveValue('20');
+  await expect(editor.total(page)).toContainText('500,00 Kč');
+
+  await editor.openItem(page, 2);
+  await expect(page.getByRole('button', { name: 'Přidat slevu na položku 2' })).toBeVisible();
+});
+
+test('a message stays to be read after the page stood still for longer than it is shown', async ({ page }) => {
+  await page.goto('./');
+  await saveSupplier(page);
+  await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '500' }]);
+  await saveInvoice(page);
+  await expect(detailPage.sentLabel(page)).toBeVisible();
+  const drawnAgain = page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        // The clock of the page is fixed; the time stamp of an event is not.
+        const now = () => new Event('now').timeStamp;
+        const standStill = () => {
+          const end = now() + 7000;
+          while (now() < end);
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        };
+        document.addEventListener('click', () => window.setTimeout(standStill), { capture: true, once: true });
+      }),
+  );
+  await detailPage.sentLabel(page).click();
+  // Only what is there once the page draws again could be read.
+  await drawnAgain;
+  await expect(page.locator('.toast').filter({ hasText: 'je označená jako odeslaná' })).toBeVisible();
+});
+
 test('long names without spaces and the largest total do not widen the pages or leave their boxes', async ({
   page,
 }) => {
@@ -209,8 +258,8 @@ test('long names without spaces and the largest total do not widen the pages or 
     await expect.poll(() => overflow('html'), `detail at ${width}`).toBe(0);
     await expect.poll(() => overflow(detailPage.summarySelector), `summary card at ${width}`).toBe(0);
 
-    // A toast leaves on a timer, which a loaded machine can outrun while it draws 200 lines: the timers stand.
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
+    // The message goes away by itself, on a loaded machine before the test gets to measure it.
+    await holdClock(page);
     await detailPage.sentLabel(page).click();
     const toast = page
       .locator('.toast')

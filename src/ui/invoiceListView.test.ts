@@ -38,6 +38,21 @@ describe('returnToListView', () => {
     });
   });
 
+  it.each([
+    ['one IČO that fails its check for another', { ico: '12345678' }, { ico: '87654321' }],
+    ['another name next to a valid IČO', { ico: '90000005' }, { ico: '90000005', name: 'Omega' }],
+  ])('clears the search and the filter when the customer of a known number got %s', (_change, before, after) => {
+    const known = fixtureInvoice({ id: 'b', customer: { ...second.customer, ...before } });
+    keepListView(view, [first, known]);
+    const edited = fixtureInvoice({ id: 'b', customer: { ...second.customer, ...after } });
+    expect(returnToListView([first, edited])).toEqual({
+      filter: 'all',
+      query: '',
+      sort: { key: 'total', direction: 'asc' },
+      shown: 400,
+    });
+  });
+
   it('keeps the view when the items of a known invoice were edited', () => {
     const edited = fixtureInvoice({ id: 'b', items: [fixtureItem('Tisk', '2', 100)], note: 'Doplněno' });
     expect(returnToListView([first, edited])).toEqual(view);

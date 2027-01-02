@@ -6,6 +6,7 @@ import {
   fixtureInvoice,
   fixtureItem as item,
   fixtureReverseCharge,
+  fixtureWithVat,
 } from '../test/invoiceFixture';
 import { invoiceTotals } from './invoiceTotals';
 import { paymentFor, paymentResult } from './invoicePayment';
@@ -30,6 +31,11 @@ describe('paymentFor', () => {
   it('asks for the reverse charge base without VAT', () => {
     const request = paymentFor(fixtureReverseCharge());
     expect(request && buildSpayd(request)).toContain('*AM:9367.20*');
+  });
+
+  it('asks for exactly the agreed price when it includes VAT', () => {
+    const request = paymentFor(fixtureWithVat());
+    expect(request && buildSpayd(request)).toContain('*AM:100.00*');
   });
 
   it('gives no QR for an invalid account, with the reason', () => {

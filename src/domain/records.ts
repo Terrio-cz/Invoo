@@ -1,12 +1,16 @@
+import { compactIco } from '../czech/ico';
+import { asWritten } from './asWritten';
 import { customerKey } from './customerKey';
 import { isImportedRounding } from './importedItems';
 import { isCreditNote, type CatalogItem, type Invoice, type InvoiceItem, type Party } from './invoice';
 import { compareInvoiceNumbers } from './invoiceSort';
 import { markDateProblem, type InvoiceMark } from './invoiceMark';
-import { filledItems } from './invoiceTotals';
+import { filledItems, hasPricesWithVat } from './invoiceTotals';
 import { LIMITS } from './limits';
 import { nameKey } from './nameKey';
+import { standsFor, whoAmong } from './namesakes';
 import { isUncheckedZero } from './uncheckedZero';
+import { priceWithoutVatCents, priceWithVatCents } from './vatPrice';
 import { withoutReverseCharge } from './vatTreatment';
 
 /** The lists a save touches; the stored data has more fields, which every function here keeps as they are. */
@@ -18,7 +22,10 @@ export interface InvoiceRecords {
   items: CatalogItem[];
 }
 
-/** Customers are the same when their IČO matches, or their name when neither has an IČO. */
+/**
+ * Customers are the same when their IČO matches and passes its check, or their name when neither has such an IČO: one
+ * that fails the check says nothing about who the customer is.
+ */
 export function sameParty(a: Party, b: Party): boolean {
   return customerKey(a) === customerKey(b);
 }
@@ -44,23 +51,43 @@ export function saveProblem(data: InvoiceRecords, invoice: Invoice, create = fal
   return null;
 }
 
+/**
+ * The saved customer an invoice holds with a mistyped IČO, as it is remembered now: under its own name and IČO, with
+ * what the invoice says newer. A wholly blank address tells nothing, and a DIČ made of the mistyped IČO is as wrong as
+ * that one.
+ */
+function withNewerDetails(saved: Party, { street, city, zip, ico, dic }: Party): Party {
+  const noAddress = [street, city, zip].every((text) => text.trim() === '');
+  const noDic = dic.trim() === '' || dic.replace(/\D/g, '') === compactIco(ico);
+  return { ...saved, ...(noAddress ? {} : { street, city, zip }), ...(noDic ? {} : { dic }) };
+}
+
 // Saved lists keep the most recently used entries: the oldest drop out at the limit, so stored data always loads.
 function upsertCustomer(customers: Party[], customer: Party): Party[] {
   if (!customer.name.trim()) return customers;
-  const rest = customers.filter((c) => !sameParty(c, customer));
-  return [{ ...customer }, ...rest].slice(0, LIMITS.customers);
+  const key = whoAmong(customers)(customer);
+  const owner = key === customerKey(customer) ? undefined : customers.find((saved) => customerKey(saved) === key);
+  const used = owner ? withNewerDetails(owner, customer) : { ...customer };
+  // An IČO mistyped, corrected or filled in on the invoice must not leave the customer behind under the wrong or
+  // missing one.
+  const rest = customers.filter((saved) => customerKey(saved) !== key && !standsFor(used, saved));
+  return [used, ...rest].slice(0, LIMITS.customers);
 }
 
 // The rounding of an imported invoice belongs to that one total: it is no item to offer again.
-function upsertCatalog(catalog: CatalogItem[], items: InvoiceItem[]): CatalogItem[] {
-  const used = items
+function upsertCatalog(catalog: CatalogItem[], invoice: Invoice): CatalogItem[] {
+  const withVat = hasPricesWithVat(invoice);
+  const used = invoice.items
     .filter((item) => item.description.trim() && !isImportedRounding(item))
-    .map((item) => ({
-      description: item.description,
-      unit: item.unit,
-      unitPriceCents: item.unitPriceCents,
-      vatRate: item.vatRate,
-    }))
+    .map(({ description, unit, unitPriceCents, vatRate }): CatalogItem => {
+      const saved = catalog.find((entry) => nameKey(entry.description) === nameKey(description));
+      // A price only converted for this invoice stays as it was agreed: converting it back can miss it by a haléř.
+      if (saved?.unit === unit && saved.vatRate === vatRate && catalogPriceCents(saved, invoice) === unitPriceCents) {
+        return { ...saved, description };
+      }
+      const flag = withVat && vatRate !== 'reverseCharge' ? { pricesWithVat: true as const } : {};
+      return { description, unit, unitPriceCents, vatRate, ...flag };
+    })
     .filter(
       (entry, i, all) => all.findIndex((other) => nameKey(other.description) === nameKey(entry.description)) === i,
     );
@@ -69,8 +96,19 @@ function upsertCatalog(catalog: CatalogItem[], items: InvoiceItem[]): CatalogIte
 }
 
 /**
+ * The price of a saved item as the invoice states its prices: with VAT added or taken out when the item remembers the
+ * other kind. A non-payer's invoice takes the price as it is.
+ */
+export function catalogPriceCents(entry: CatalogItem, invoice: Pick<Invoice, 'pricesWithVat' | 'supplier'>): number {
+  const withVat = hasPricesWithVat(invoice);
+  if (!invoice.supplier.vatPayer || withVat === (entry.pricesWithVat === true)) return entry.unitPriceCents;
+  const convert = withVat ? priceWithVatCents : priceWithoutVatCents;
+  return convert(entry.unitPriceCents, entry.vatRate);
+}
+
+/**
  * Saves the invoice by id (newest number first), without empty rows and, for a non-payer, with the reverse charge
- * turned into 0 % (the total is the same), and remembers its customer and items: with
+ * turned into 0 % and no prices with VAT (the total is the same), and remembers its customer and items: with
  * `create` as a new invoice, unpaid, not sent and not reminded; otherwise in place of the one with its id, whose
  * paid, sent and reminded state stays as it was. An edit of an invoice that is no longer among the saved ones
  * (another tab deleted it meanwhile) puts it back with the state the edit holds. Throws the Czech saveProblem when
@@ -93,6 +131,7 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
     sentAt: state.sentAt,
     remindedAt: state.remindedAt,
   };
+  if (!saved.supplier.vatPayer) delete saved.pricesWithVat;
   const invoices = [...data.invoices.filter((i) => i.id !== invoice.id), saved].sort((a, b) =>
     compareInvoiceNumbers(b.number, a.number),
   );
@@ -100,7 +139,7 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
     ...data,
     invoices,
     customers: upsertCustomer(data.customers, saved.customer),
-    items: upsertCatalog(data.items, saved.items),
+    items: upsertCatalog(data.items, saved),
   };
 }
 
@@ -168,8 +207,15 @@ export function correctMarkDate<T extends InvoiceRecords>(
   return { ...data, invoices: data.invoices.map((i) => (i === invoice ? { ...i, [field]: date } : i)) };
 }
 
+/**
+ * Removes the customer as it is written. Data saved by an older version may hold several customers that are one now
+ * (one name, IČO that fail the check), and the bin is for the clicked one. A customer not found as written is removed
+ * as the customer it is.
+ */
 export function deleteCustomer<T extends InvoiceRecords>(data: T, customer: Party): T {
-  return { ...data, customers: data.customers.filter((c) => !sameParty(c, customer)) };
+  const written = (c: Party) => asWritten(c) === asWritten(customer);
+  const gone = data.customers.some(written) ? written : (c: Party) => sameParty(c, customer);
+  return { ...data, customers: data.customers.filter((c) => !gone(c)) };
 }
 
 export function deleteCatalogItem<T extends InvoiceRecords>(data: T, description: string): T {

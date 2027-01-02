@@ -209,7 +209,8 @@ export function fakturoidInvoice(row: FakturoidRow, context: FakturoidContext): 
     unitPriceCents,
     vatRate,
   });
-  const items = [line(IMPORTED_ITEM_ID.summary, description, amounts.baseCents, amounts.vatRate)];
+  const { baseCents, withVatCents, vatRate } = amounts;
+  const items = [line(IMPORTED_ITEM_ID.summary, description, withVatCents ?? baseCents, vatRate)];
   if (amounts.roundingCents !== 0)
     items.push(line(IMPORTED_ITEM_ID.rounding, IMPORTED_ROUNDING_TEXT, amounts.roundingCents, 0));
 
@@ -248,6 +249,7 @@ export function fakturoidInvoice(row: FakturoidRow, context: FakturoidContext): 
     appearance: { ...(ownLook ? profile.appearance : defaultAppearance()), brandFooter: false },
     customer,
     items,
+    ...(withVatCents === undefined ? {} : { pricesWithVat: true }),
     note: '',
     paymentMethod,
     showQr: bankAccount !== '' && doubt === null && byBank && !(advance && !paid),

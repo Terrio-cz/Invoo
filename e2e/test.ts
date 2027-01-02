@@ -1,10 +1,20 @@
-import { test as base, type BrowserContext } from '@playwright/test';
+import { test as base, type BrowserContext, type Page } from '@playwright/test';
 
 export { expect } from '@playwright/test';
 
 /** Dates, invoice numbers and due states must not depend on the day the suite runs. */
 export function fixClock(context: BrowserContext): Promise<void> {
   return context.clock.setFixedTime(new Date('2026-09-02T10:00:00+02:00'));
+}
+
+/**
+ * Stops the page's timers, so that a flight stays in the air and a message on the page however slow the machine is;
+ * `runFor` or `resume` lets them go on.
+ */
+export async function holdClock(page: Page): Promise<void> {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
 }
 
 /**

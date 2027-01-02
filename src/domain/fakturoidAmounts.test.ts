@@ -15,7 +15,7 @@ const amounts = (overrides: Partial<FakturoidAmounts>) =>
   });
 
 const MIXED = { skip: 'Faktury s více sazbami DPH nebo s DPH, které nejde přesně převzít' };
-const WITH_VAT = { skip: 'Faktury s cenami zadanými včetně DPH, u kterých by se DPH lišilo o haléře' };
+
 const ROUNDING = { skip: 'Faktury se zaokrouhlením, které nejde přesně převzít' };
 const REVERSE = { skip: 'Faktury s přenesenou daňovou povinností bez českého DIČ odběratele nebo s chybnou daní' };
 const NOT_POSITIVE = { skip: 'Dobropisy a faktury s nulovou částkou' };
@@ -73,6 +73,30 @@ describe('fakturoidAmounts', () => {
       { subtotal: '57,14', total: '69,14', vat: '12.00' },
       { baseCents: 5_714, vatRate: 21, roundingCents: 0, unconfirmedRate: false },
     ],
+    // 82,64 × 21 % = 17,3544, but 100,00 × 21 / 121 = 17,355, which is the 17,36 of the document.
+    [
+      'a price set with VAT',
+      { subtotal: '82,64', total: '100,00' },
+      { baseCents: 8_264, withVatCents: 10_000, vatRate: 21, roundingCents: 0, unconfirmedRate: false },
+    ],
+    // 100,40 × 21 / 121 = 17,4247.
+    [
+      'a price set with VAT whose total was rounded',
+      { subtotal: '82,98', total: '100,00', rounding: '-0,40' },
+      { baseCents: 8_298, withVatCents: 10_040, vatRate: 21, roundingCents: -40, unconfirmedRate: false },
+    ],
+    // 89,37 × 12 % = 10,7244, but 100,10 × 12 / 112 = 10,725, rounded up to 10,73.
+    [
+      'a price set with VAT at 12 %',
+      { subtotal: '89,37', total: '100,10' },
+      { baseCents: 8_937, withVatCents: 10_010, vatRate: 12, roundingCents: 0, unconfirmedRate: true },
+    ],
+    // 5,02 + 12 % (0,60) + 0,38 = 6,00. VAT taken out would fit the other base too: 4,64 + 0,98 of 5,62 at 21 %.
+    [
+      'a small rounded total that only VAT added to the base gives',
+      { subtotal: '5,02', total: '6,00', rounding: '0,38' },
+      { baseCents: 502, vatRate: 12, roundingCents: 38, unconfirmedRate: true },
+    ],
   ])('takes over %s', (_, row, expected) => {
     expect(amounts(row)).toEqual(expected);
   });
@@ -84,8 +108,8 @@ describe('fakturoidAmounts', () => {
       { subtotal: '1001,50', total: '1000,00', rounding: '-1,50', vatPayer: false },
       ROUNDING,
     ],
-    // 82,64 × 21 % = 17,3544, the document says 17,36.
-    ['a price set with VAT', { subtotal: '82,64', total: '100,00' }, WITH_VAT],
+    // Neither 82,64 × 21 % nor 99,98 × 21 / 121 is 17,34.
+    ['a VAT one haléř off both ways of computing it', { subtotal: '82,64', total: '99,98' }, MIXED],
     // 1 000,00 at 21 % and 1 000,00 at 12 %.
     ['two VAT rates', { subtotal: '2000,00', total: '2330,00' }, MIXED],
     // 840,00 at 15 % and 1 260,00 at 10 % give the same VAT; 12 % did not exist in 2023.

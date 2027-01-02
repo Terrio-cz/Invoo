@@ -4,7 +4,7 @@ import { logoUrl, TOO_MANY_LOGOS } from '../domain/logos';
 import { ID_TAKEN, MARK_GONE } from '../domain/records';
 import { creditRequest, type CreditRequest } from '../domain/creditNote';
 import { incomeSummary } from '../domain/incomeSummary';
-import type { Invoice } from '../domain/invoice';
+import { emptyParty, type Invoice, type Party } from '../domain/invoice';
 import { createBlankInvoice } from '../domain/newInvoice';
 import { fullLogoData, printedLogos } from '../test/fullLogoData';
 import {
@@ -186,6 +186,56 @@ describe('appReducer', () => {
     expect(data.items).toEqual([]);
   });
 
+  it('imports customers next to the saved ones, which keep their details', () => {
+    const data = saved();
+    const known = data.customers[0]!;
+    const fresh: Party = { ...emptyParty(), name: 'Ukázka s.r.o.', ico: '90000013' };
+    const after = appReducer(data, {
+      type: 'customers/import',
+      added: [fresh, { ...known, city: 'Jinde' }],
+      completed: [],
+    });
+    expect(after).toEqual({ ...data, customers: [known, fresh] });
+  });
+
+  it('fills in a saved customer but does not bring back one deleted since the preview', () => {
+    const party = (name: string, city = ''): Party => ({ ...emptyParty(), name, city });
+    const data = { ...emptyAppData(), customers: [party('Uložený')] };
+    const completed = [party('Uložený', 'Brno'), party('Smazaný', 'Lhota')];
+    const after = appReducer(data, { type: 'customers/import', added: [party('Nový')], completed });
+    expect(after.customers).toEqual([party('Uložený', 'Brno'), party('Nový')]);
+  });
+
+  describe('with two customers older data holds under one name, each with an IČO that fails its check', () => {
+    const party = (ico: string, city = ''): Party => ({ ...emptyParty(), name: 'Alfa', ico, city });
+    const data = { ...emptyAppData(), customers: [party('12345678'), party('87654321')] };
+
+    it('loads both', () => {
+      expect(parseAppData(JSON.stringify(data)).customers).toEqual(data.customers);
+    });
+
+    it('deletes only the clicked one', () => {
+      const after = appReducer(data, { type: 'customer/delete', customer: party('12345678') });
+      expect(after.customers).toEqual([party('87654321')]);
+    });
+
+    it('does not fill in the other one with what a preview completed for the one deleted since', () => {
+      const left = { ...data, customers: [party('87654321')] };
+      const after = appReducer(left, { type: 'customers/import', added: [], completed: [party('12345678', 'Brno')] });
+      expect(after.customers).toEqual([party('87654321')]);
+    });
+  });
+
+  it('adds every customer a preview counted, without taking one for its namesake again', () => {
+    const party = (ico: string): Party => ({ ...emptyParty(), name: 'Beta', ico });
+    const after = appReducer(emptyAppData(), {
+      type: 'customers/import',
+      added: [party('12345678'), party('90000013')],
+      completed: [],
+    });
+    expect(after.customers).toEqual([party('12345678'), party('90000013')]);
+  });
+
   it('records the backup date and replaces everything on restore or reload', () => {
     const data = appReducer(saved(), { type: 'backup/exported', at: '2026-09-30' });
     expect(data.lastBackupAt).toBe('2026-09-30');
@@ -285,7 +335,7 @@ describe('credit notes', () => {
     ...emptyAppData(),
     invoices: [{ ...original, ...invoice }],
   });
-  const PART: CreditRequest['amounts'] = [{ treatment: 0, baseCents: 40_000 }];
+  const PART: CreditRequest['amounts'] = [{ treatment: 0, cents: 40_000 }];
   const issue = (data: AppData, amounts: CreditRequest['amounts'], expectedTotalCents: number): AppAction => ({
     type: 'creditNote/issue',
     request: {

@@ -166,6 +166,34 @@ for (const template of ['invoo', 'klasik', 'minimal'] as const) {
     await expectOneA4Page(page);
   });
 
+  test(`the largest promised invoice with prices including VAT prints as one A4 page: ${template}`, async ({
+    page,
+  }) => {
+    await page.goto('./');
+    await restoreBackup(
+      page,
+      largestBackup(template, {
+        paidAt: '2026-09-10',
+        customer: longCustomer,
+        discounts: true,
+        pricesWithVat: true,
+      }),
+    );
+    await listPage.open(page);
+    await listPage.openInvoice(page, '2026-09-001').click();
+
+    const paper = detailPage.paper(page, '2026-09-001');
+    await expect(paper).toHaveAttribute('data-template', template);
+    await expect(paper.getByRole('columnheader', { name: 'Celkem s DPH' })).toBeVisible();
+    await expect(paper.getByRole('columnheader', { name: 'Sleva s DPH' })).toBeVisible();
+    // 5 lines of 1 800,00 less 5 % are 8 550,00 in each rate; 21 / 121 of it is 1 483,88 and 12 / 112 is 916,07.
+    await expect(paper.getByRole('row', { name: /^21 %/ })).toContainText(/7\s066,12\sKč\s*1\s483,88\sKč/);
+    await expect(paper.getByRole('row', { name: /^12 %/ })).toContainText(/7\s633,93\sKč\s*916,07\sKč/);
+    await expect(paper).toContainText('25 650,00 Kč');
+    await expect(paper.getByRole('img', { name: 'QR Platba' })).toBeVisible();
+    await expectOneA4Page(page);
+  });
+
   test(`the largest promised invoice with all four VAT groups prints as one A4 page: ${template}`, async ({ page }) => {
     await page.goto('./');
     await restoreBackup(
