@@ -10,6 +10,7 @@ import { LoadFailed } from '../components/LoadFailed';
 import { DriveOffer } from '../components/DriveOffer';
 import { DriveReturning } from '../components/DriveReturning';
 import { InvoiceBrowser } from '../components/InvoiceBrowser';
+import { SalesRecordNote } from '../components/SalesRecordNote';
 import { SkyBoard } from '../components/SkyBoard';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
@@ -63,6 +64,7 @@ export function InvoiceList() {
   return (
     <div className="page list-page" ref={page}>
       <SkyBoard rows={rows} today={today} onPaid={markPaid} />
+      <SalesRecordNote onClose={() => page.current?.querySelector('h1')?.focus({ preventScroll: true })} />
       <DriveOffer onClose={() => page.current?.querySelector('h1')?.focus({ preventScroll: true })} />
       {rows.length === 0 ? (
         <section className="container starter" aria-label="Jak začít">
