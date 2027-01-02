@@ -36,7 +36,7 @@ export function SalesRecordAdvice({ heading: Heading, headingId, headingRef }: S
       </Heading>
       <p>
         Každou hotovost a při osobním setkání i kartu nebo QR platbu zaeviduj nejpozději, když ti zákazník platí. Jde to
-        zdarma ve státní aplikaci MOJE eet, Invoo nikam nic neposílá.
+        zdarma ve státní aplikaci MOJE eet, Invoo úřadu nic neposílá.
       </p>
       <p className="sales-record__links">
         <OutsideLink href={MOJE_EET_URL} label="Jak začít s MOJE eet" />
