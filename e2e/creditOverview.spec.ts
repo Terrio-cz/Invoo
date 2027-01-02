@@ -53,6 +53,8 @@ test('money given back is marked and unmarked by keyboard, and the filter for it
   // The row leaves the chosen filter, which stays while it is chosen.
   await expect(filter).toBeFocused();
   await expect(page.getByRole('heading', { name: 'Tomuhle výběru nic neodpovídá' })).toBeVisible();
+  // The same sentences as on the page of the credit note.
+  await expect(page.getByText('Vrácení peněz podle dobropisu D2026-003 je zapsané.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Zobrazit všechny' }).press('Enter');
   await expect(filter).toHaveCount(0);
@@ -60,6 +62,7 @@ test('money given back is marked and unmarked by keyboard, and the filter for it
   await expect(row).toContainText('vráceno 02. 09. 2026');
   await page.getByRole('button', { name: 'Zrušit vrácení peněz, dobropis D2026-003' }).press('Enter');
   await expect(row).toContainText('k vrácení');
+  await expect(page.getByText('Peníze podle dobropisu D2026-003 ještě nejsou vrácené.')).toBeVisible();
   await expect(filter).toBeVisible();
 });
 

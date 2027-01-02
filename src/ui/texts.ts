@@ -86,6 +86,16 @@ export function statusText(invoice: Invoice, status: InvoiceStatus): string {
   return status === 'paid' ? 'Vráceno' : STATUS_LABEL.refund;
 }
 
+/** Said after a document was marked paid or unmarked; for a credit note that is money given back. */
+export function paymentMessage({ number, creditOf }: Pick<Invoice, 'number' | 'creditOf'>, paid: boolean): string {
+  if (creditOf) {
+    return paid
+      ? `Vrácení peněz podle dobropisu ${number} je zapsané.`
+      : `Peníze podle dobropisu ${number} ještě nejsou vrácené.`;
+  }
+  return paid ? `Faktura ${number} je zaplacená. Dobrá práce.` : `Faktura ${number} je zpátky mezi nezaplacenými.`;
+}
+
 /** What the chip of a document says: `dueLabel`, or what credit notes made of it. */
 export function stateLabel(invoice: Invoice, status: InvoiceStatus, today: string): string {
   if (invoice.creditOf) {

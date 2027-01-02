@@ -19,7 +19,7 @@ import { printInvoice } from '../printInvoice';
 import { navigate, toHash } from '../router';
 import { sentenceAmount } from '../sentenceAmount';
 import { useStore } from '../StoreProvider';
-import { stateLabel, withStoredNote } from '../texts';
+import { stateLabel, paymentMessage, withStoredNote } from '../texts';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useMarkForms } from '../useMarkForms';
 import { useTone } from '../useTone';
@@ -70,10 +70,10 @@ export function CreditDetail({ id }: { id: string }) {
       closeForm('paid');
       return dispatch({ type: 'invoice/setPaid', id, paidAt: returned ? todayIso() : null });
     });
-    const message = returned
-      ? `Vrácení peněz podle dobropisu ${credit.number} je zapsané.`
-      : `Peníze podle dobropisu ${credit.number} ještě nejsou vrácené.`;
-    toast(withStoredNote(message, done), returned && done.result === 'stored' ? 'happy' : 'watch');
+    toast(
+      withStoredNote(paymentMessage(credit, returned), done),
+      returned && done.result === 'stored' ? 'happy' : 'watch',
+    );
   };
 
   const correctDate = (mark: InvoiceMark) => (date: string) => {
@@ -169,6 +169,13 @@ export function CreditDetail({ id }: { id: string }) {
               <IconTrash size={18} />
               Smazat
             </button>
+            {/* Money may go back before the note is sent, as an unsent invoice may be paid. */}
+            {next === 'send' && origin.refund && !credit.paid ? (
+              <button key="returned-early" type="button" className="btn btn--light" onClick={() => markReturned(true)}>
+                <IconCheck size={18} />
+                Peníze vráceny
+              </button>
+            ) : null}
             {origin.refund && credit.paid ? (
               <button
                 key="unreturn"

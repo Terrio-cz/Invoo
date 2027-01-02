@@ -10,7 +10,7 @@ import { documentCount } from '../czechPlural';
 import { FIRST_SHOWN, keepListView, paymentButton, returnToListView, type ListView } from '../invoiceListView';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
-import { dueDateLabel, issuedLabel, sentLabel, stateLabel, withStoredNote } from '../texts';
+import { dueDateLabel, issuedLabel, sentLabel, stateLabel, paymentMessage, withStoredNote } from '../texts';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
 import { useMarkPaid } from '../useMarkPaid';
 import { Eyes } from './Eyes';
@@ -175,10 +175,7 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
       return;
     }
     const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: null });
-    const message = invoice.creditOf
-      ? `Dobropis ${invoice.number} je zpátky mezi penězi k vrácení.`
-      : `Faktura ${invoice.number} je zpátky mezi nezaplacenými.`;
-    toast(withStoredNote(message, done));
+    toast(withStoredNote(paymentMessage(invoice, false), done));
   };
 
   return (
@@ -329,7 +326,7 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
 
       {visible.length > shown ? (
         <div className="list-more">
-          {/* Shown only past FIRST_SHOWN rows, where both counts take "faktur". */}
+          {/* FIRST_SHOWN takes "prvních"; what is counted may include credit notes. */}
           <p>
             Zobrazeno prvních {shown}, celkem {documentCount(visible.map((row) => row.invoice))}
           </p>
