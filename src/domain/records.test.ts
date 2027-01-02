@@ -56,6 +56,31 @@ describe('a saved item', () => {
   ])('%s', (_, source, target, expected) => {
     expect(catalogPriceCents(savedFrom(source), target)).toBe(expected);
   });
+
+  /** `source` saved with its one item priced as the saved item offers it. */
+  const saveOffered = (data: AppData, number: string, source: Invoice) => {
+    const entry = data.items[0]!;
+    const row = { ...source.items[0]!, unitPriceCents: catalogPriceCents(entry, source) };
+    return saveInvoice(data, { ...source, id: number, number, items: [row] }, number);
+  };
+
+  it('keeps the agreed price through an invoice of the other kind', () => {
+    const first = saveInvoice(emptyAppData(), fixtureWithVat(), 'a');
+    const second = saveOffered(first, '2026-09-002', normal);
+    expect(second.invoices.find(({ number }) => number === '2026-09-002')?.items[0]?.unitPriceCents).toBe(8_264);
+    // 82,64 + 21 % would come back as 99,99.
+    expect(catalogPriceCents(second.items[0]!, fixtureWithVat())).toBe(10_000);
+    const third = saveOffered(second, '2026-09-003', fixtureWithVat());
+    expect(invoiceTotals(third.invoices.find(({ number }) => number === '2026-09-003')!).totalCents).toBe(10_000);
+  });
+
+  it('takes a new price over together with its kind', () => {
+    const first = saveInvoice(emptyAppData(), fixtureWithVat(), 'a');
+    const dearer = { ...normal, id: 'b', number: 'b', items: [item('Kniha', '1', 9_000, 21)] };
+    expect(saveInvoice(first, dearer, 'b').items).toEqual([
+      { description: 'Kniha', unit: 'ks', unitPriceCents: 9_000, vatRate: 21 },
+    ]);
+  });
 });
 
 describe('saveInvoice', () => {

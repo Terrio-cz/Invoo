@@ -57,13 +57,15 @@ function upsertCatalog(catalog: CatalogItem[], invoice: Invoice): CatalogItem[] 
   const withVat = hasPricesWithVat(invoice);
   const used = invoice.items
     .filter((item) => item.description.trim() && !isImportedRounding(item))
-    .map((item): CatalogItem => ({
-      description: item.description,
-      unit: item.unit,
-      unitPriceCents: item.unitPriceCents,
-      vatRate: item.vatRate,
-      ...(withVat && item.vatRate !== 'reverseCharge' ? { pricesWithVat: true } : {}),
-    }))
+    .map(({ description, unit, unitPriceCents, vatRate }): CatalogItem => {
+      const saved = catalog.find((entry) => nameKey(entry.description) === nameKey(description));
+      // A price only converted for this invoice stays as it was agreed: converting it back can miss it by a haléř.
+      if (saved?.unit === unit && saved.vatRate === vatRate && catalogPriceCents(saved, invoice) === unitPriceCents) {
+        return { ...saved, description };
+      }
+      const flag = withVat && vatRate !== 'reverseCharge' ? { pricesWithVat: true as const } : {};
+      return { description, unit, unitPriceCents, vatRate, ...flag };
+    })
     .filter(
       (entry, i, all) => all.findIndex((other) => nameKey(other.description) === nameKey(entry.description)) === i,
     );
