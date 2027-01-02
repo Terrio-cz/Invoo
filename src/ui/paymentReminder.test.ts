@@ -101,3 +101,16 @@ Děkuji a přeji hezký den`);
     expect(reminder?.body.endsWith('\nUkázka s.r.o.')).toBe(true);
   });
 });
+
+describe('paymentReminder after a partial credit note', () => {
+  it('asks for what is still owed and names the credit note', () => {
+    const invoice = fixtureInvoice({ items: [fixtureItem('Vývoj', '1', 100_000)] });
+    const credit = fixtureCredit(invoice, {
+      number: 'D2026-001',
+      items: [fixtureItem('Snížení ceny', '1', 40_000)],
+    });
+    expect(paymentReminder(invoice, TODAY, [credit])?.body).toContain(
+      '\nČástka: 600,00 Kč po odečtení dobropisu D2026-001\n',
+    );
+  });
+});

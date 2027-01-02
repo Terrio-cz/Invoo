@@ -13,9 +13,15 @@ function oneLine(value: string): string {
 
 /** The polite Czech reminder for an overdue invoice; null when nothing is overdue or owed. */
 export function paymentReminder(invoice: Invoice, today: string, credits: readonly Invoice[]): MailText | null {
-  const { totalCents } = invoiceTotals(invoice);
   const balance = creditBalances([invoice, ...credits]).get(invoice.id);
-  if (getStatus(invoice, today, balance) !== 'overdue' || totalCents <= 0) return null;
+  const owedCents = balance?.owedCents ?? invoiceTotals(invoice).totalCents;
+  if (getStatus(invoice, today, balance) !== 'overdue' || owedCents <= 0) return null;
+  // The credit notes that lower the payment explain why the amount differs from the one on the invoice.
+  const lowering = credits.filter(({ creditOf }) => creditOf?.id === invoice.id && !creditOf.refund);
+  const deducted =
+    lowering.length === 0
+      ? ''
+      : ` po odečtení ${lowering.length === 1 ? 'dobropisu' : 'dobropisů'} ${lowering.map((c) => oneLine(c.number)).join(', ')}`;
   const number = oneLine(invoice.number);
   const account = oneLine(invoice.supplier.bankAccount);
   const variableSymbol = oneLine(invoice.variableSymbol);
@@ -25,7 +31,7 @@ export function paymentReminder(invoice: Invoice, today: string, credits: readon
     '',
     `dovoluji si Vám připomenout fakturu ${number}, u které podle mé evidence zatím chybí úhrada.`,
     '',
-    `Částka: ${oneLine(formatCzk(totalCents))}`,
+    `Částka: ${oneLine(formatCzk(owedCents))}${deducted}`,
     `Datum splatnosti: ${formatCzechDate(invoice.dueDate)}`,
     ...(account ? [`Účet: ${account}`] : []),
     ...(variableSymbol ? [`Variabilní symbol: ${variableSymbol}`] : []),
