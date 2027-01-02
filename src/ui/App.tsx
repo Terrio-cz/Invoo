@@ -6,7 +6,6 @@ import { UpdatesContext } from '../pwa/updates';
 import type { UpdateStore } from '../pwa/updateStore';
 import type { SignInReturn } from '../storage/driveSignIn';
 import { LinkedFileProvider } from './LinkedFileProvider';
-import { InvoiceEditor } from './pages/InvoiceEditor';
 import { InvoiceList } from './pages/InvoiceList';
 import { LazyPage } from './lazyPage';
 import { Landing } from './pages/Landing';
@@ -16,10 +15,14 @@ import { useFetchAhead } from './useFetchAhead';
 
 // Opened by a click, so not in the first load. The way back from Google, the notices and the stored data stay in it.
 const settings = new LazyPage(() => import('./pages/Settings'));
-const detail = new LazyPage(() => import('./pages/InvoiceDetail'));
+const detail = new LazyPage(() => import('./pages/DocumentDetail'));
+const editor = new LazyPage(() => import('./pages/InvoiceEditor'));
+const creditNote = new LazyPage(() => import('./pages/CreditNote'));
 preparePages((route) => {
   if (route?.name === 'nastaveni') return settings.fetch();
-  return route?.name === 'faktura' ? detail.fetch() : null;
+  if (route?.name === 'faktura') return detail.fetch();
+  if (route?.name === 'nova' || route?.name === 'upravit') return editor.fetch();
+  return route?.name === 'dobropis' ? creditNote.fetch() : null;
 });
 
 function Page({ route }: { route: Route }) {
@@ -29,13 +32,27 @@ function Page({ route }: { route: Route }) {
     case 'faktury':
       return <InvoiceList />;
     case 'nova':
-      return <InvoiceEditor key="nova" />;
+      return (
+        <DeferredPage page={editor} title="Nová faktura">
+          {({ InvoiceEditor }) => <InvoiceEditor key="nova" />}
+        </DeferredPage>
+      );
     case 'upravit':
-      return <InvoiceEditor key={route.id} editId={route.id} />;
+      return (
+        <DeferredPage page={editor} title="Úprava faktury">
+          {({ InvoiceEditor }) => <InvoiceEditor key={route.id} editId={route.id} />}
+        </DeferredPage>
+      );
+    case 'dobropis':
+      return (
+        <DeferredPage page={creditNote} title="Dobropis">
+          {({ CreditNote }) => <CreditNote key={route.id} id={route.id} />}
+        </DeferredPage>
+      );
     case 'faktura':
       return (
         <DeferredPage page={detail} title="Faktura">
-          {({ InvoiceDetail }) => <InvoiceDetail key={route.id} id={route.id} />}
+          {({ DocumentDetail }) => <DocumentDetail key={route.id} id={route.id} />}
         </DeferredPage>
       );
     case 'nastaveni':
@@ -53,6 +70,8 @@ function Routed() {
   const routeKey = 'id' in route ? `${route.name}-${route.id}` : route.name;
   useFetchAhead(settings, `a[href="${toHash({ name: 'nastaveni' })}"]`);
   useFetchAhead(detail, 'a[href^="#faktura-"]');
+  useFetchAhead(editor, 'a[href="#nova-faktura"], a[href^="#upravit-"]');
+  useFetchAhead(creditNote, 'a[href^="#dobropis-"]');
 
   useEffect(() => {
     window.scrollTo(0, 0);

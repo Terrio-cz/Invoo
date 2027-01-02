@@ -37,3 +37,7 @@ export const VAT_NOTE =
   'nefakturuješ. U sazby 0 % Invoo neví, proč na faktuře daň není, správný řádek přiznání si ověř. Faktury bez IČO ' +
   'dodavatele počítáme jako tvoje. Faktury z Fakturoidu s odečtenou zálohou počítáme celé, DPH ze zálohy si ' +
   'ověř, ať ji nepřiznáš dvakrát.';
+
+/** Said only where the report holds a credit note. */
+export const VAT_CREDIT_NOTE =
+  'Dobropis se počítá podle dne opravy. Když ho vystavíš nebo pošleš později, počítá se až podle toho pozdějšího dne.';

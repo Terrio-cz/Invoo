@@ -105,6 +105,8 @@ for (const width of [360, 768, 1280]) {
   test(`the words of the sentence and the text of its fields stand on one line at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('./#nova-faktura');
+    // The editor loads on demand, and its fonts are asked for only once it is there.
+    await expect(editor.customerName(page)).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const expectOneLine = async () => {
       const offsets = await baselineOffsets(page);
@@ -496,6 +498,8 @@ for (const width of [360, 375, 390, 405, 415, 430]) {
   test(`no stop, comma or "a" of the sentence starts a line at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
     await page.goto('./#nova-faktura');
+    // The editor loads on demand, and its fonts are asked for only once it is there.
+    await expect(editor.customerName(page)).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await editor.customerName(page).fill('Zrnko a Pára s.r.o.');
     await editor.price(page).fill('28500');

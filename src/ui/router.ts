@@ -8,6 +8,7 @@ export type Route =
   | { name: 'nova' }
   | { name: 'upravit'; id: string }
   | { name: 'faktura'; id: string }
+  | { name: 'dobropis'; id: string }
   | { name: 'nastaveni' };
 
 const MAX_HASH = 100;
@@ -21,10 +22,9 @@ export function parseHash(hash: string): Route | null {
   if (value === 'faktury') return { name: 'faktury' };
   if (value === 'nova-faktura') return { name: 'nova' };
   if (value === 'nastaveni') return { name: 'nastaveni' };
-  const match = /^(upravit|faktura)-(.+)$/.exec(value);
-  if (match && ID.test(match[2] ?? '')) {
-    return match[1] === 'upravit' ? { name: 'upravit', id: match[2] ?? '' } : { name: 'faktura', id: match[2] ?? '' };
-  }
+  const match = /^(upravit|faktura|dobropis)-(.+)$/.exec(value);
+  if (match && ID.test(match[2] ?? ''))
+    return { name: match[1] as 'upravit' | 'faktura' | 'dobropis', id: match[2] ?? '' };
   return { name: 'uvod' };
 }
 
@@ -47,6 +47,8 @@ export function toHash(route: Route): string {
       return `#upravit-${route.id}`;
     case 'faktura':
       return `#faktura-${route.id}`;
+    case 'dobropis':
+      return `#dobropis-${route.id}`;
   }
 }
 

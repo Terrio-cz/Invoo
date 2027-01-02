@@ -1,5 +1,5 @@
 import { formatCzechAccount, parseCzechAccount } from '../czech/czechIban';
-import { emptyParty, type Invoice, type Party, type SupplierSnapshot } from './invoice';
+import { emptyParty, isCreditNote, type Invoice, type Party, type SupplierSnapshot } from './invoice';
 import { defaultAppearance, type InvoiceAppearance } from './invoiceAppearance';
 import { compareInvoiceAge } from './invoiceSort';
 import { isCompleteSupplier } from './invoiceValidation';
@@ -93,12 +93,14 @@ export function profileFromSnapshot(snapshot: SupplierSnapshot): SupplierProfile
   };
 }
 
-/** The remembered profile, or the one of the newest invoice when none was saved yet. */
+/**
+ * The remembered profile, or the one of the newest invoice when none was saved yet. A credit note is no source: it
+ * repeats the supplier of an older invoice.
+ */
 export function savedProfile(data: { supplier: SupplierProfile | null; invoices: Invoice[] }): SupplierProfile | null {
   if (data.supplier) return data.supplier;
-  const newest = data.invoices.reduce<Invoice | null>(
-    (best, i) => (!best || compareInvoiceAge(i, best) > 0 ? i : best),
-    null,
-  );
+  const newest = data.invoices
+    .filter((i) => !isCreditNote(i))
+    .reduce<Invoice | null>((best, i) => (!best || compareInvoiceAge(i, best) > 0 ? i : best), null);
   return newest ? profileFromSnapshot(newest.supplier) : null;
 }

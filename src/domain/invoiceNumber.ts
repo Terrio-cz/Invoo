@@ -27,6 +27,23 @@ export function nextNumber(invoices: readonly { number: string }[], today: strin
   return nextInvoiceNumber(highest, today);
 }
 
+// Longer digit runs are no sequence of ours and would not stay exact as a number.
+const CREDIT_SERIES = /^D(\d{4})-(\d{1,9})$/;
+
+/**
+ * "D2027-001": credit notes count on their own by year. The highest one of all documents is taken, so a number an
+ * invoice of another program already uses is never offered.
+ */
+export function nextCreditNumber(invoices: readonly { number: string }[], today: string): string {
+  const year = today.slice(0, 4);
+  const sequences = invoices.map(({ number }) => {
+    const match = CREDIT_SERIES.exec(number.trim());
+    return match?.[1] === year ? Number(match[2]) : 0;
+  });
+  const highest = sequences.reduce((best, sequence) => Math.max(best, sequence), 0);
+  return `D${year}-${String(highest + 1).padStart(3, '0')}`;
+}
+
 /** "2026-09-001" → "202609001". */
 export function variableSymbolFor(invoiceNumber: string): string {
   return invoiceNumber.replace(/\D/g, '').slice(-10);

@@ -76,6 +76,12 @@ export function VatTurnover({
         </p>
       )}
       {(!previousOver || current.state !== 'below') && <CurrentStatus {...current} />}
+      {invoices.some((invoice) => invoice.creditOf) && (
+        <p>
+          Dobropis snižuje obrat roku, do kterého patří jeho faktura. Jestli obrat limit překročil dřív, ověř si to s
+          účetní.
+        </p>
+      )}
       <p className="vat-turnover__note">
         Orientační přehled, ne daňová rada. Počítají se faktury z Invoo podle data vystavení a bez DPH, kromě těch s
         jiným IČO dodavatele, než máš v nastavení. Zákon o DPH (§ 4a a § 6) počítá uskutečněná plnění, i ta mimo Invoo,

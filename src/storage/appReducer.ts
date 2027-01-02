@@ -1,3 +1,6 @@
+import { settleCredits } from '../domain/creditBalance';
+import { deleteLock, editLock, paidDateLock, paidLock, reminderLock } from '../domain/creditLock';
+import { issueCreditNote, type CreditRequest } from '../domain/creditNote';
 import { customerKey } from '../domain/customerKey';
 import { importInvoices, type ImportedInvoice } from '../domain/importedRecords';
 import type { Invoice, Party } from '../domain/invoice';
@@ -22,6 +25,8 @@ export type AppAction =
   | { type: 'invoice/save'; invoice: Invoice; now: string; create: boolean }
   /** All of them or none: refused when a number is taken or there is no room (see changeAppStore for the storage). */
   | { type: 'invoices/import'; invoices: ImportedInvoice[]; now: string }
+  /** `expectedTotalCents`: the negative total the user confirmed; refused when the invoice gives another one now. */
+  | { type: 'creditNote/issue'; request: CreditRequest; expectedTotalCents: number; now: string }
   | { type: 'invoice/delete'; id: string }
   | { type: 'invoice/setPaid'; id: string; paidAt: string | null }
   | { type: 'invoice/setSent'; id: string; sentAt: string | null }
@@ -53,6 +58,10 @@ function known(data: AppData, id: string): AppData {
   return data;
 }
 
+function allow(lock: string | null): void {
+  if (lock !== null) throw new Error(lock);
+}
+
 /** What an action did: the new data, or the same data and the Czech reason it could not be applied. */
 export interface AppliedAction {
   data: AppData;
@@ -61,22 +70,35 @@ export interface AppliedAction {
 
 function change(data: AppData, action: AppAction): AppData {
   switch (action.type) {
-    case 'invoice/save':
-      return pruneLogos(saveInvoice(data, withKnownLogo(data, action.invoice), action.now, action.create));
+    case 'invoice/save': {
+      // First, so that a new invoice offered the id of a saved one hears about that and not about its credit note.
+      const saved = saveInvoice(data, withKnownLogo(data, action.invoice), action.now, action.create);
+      allow(editLock(data.invoices, action.invoice));
+      return pruneLogos(saved);
+    }
+    case 'creditNote/issue':
+      return issueCreditNote(data, action.request, action.expectedTotalCents, action.now);
     case 'invoices/import': {
       const invoices = action.invoices.map((invoice) => withKnownLogo(data, invoice));
       return importInvoices(data, invoices, action.now);
     }
     case 'invoice/delete':
-      return pruneLogos(deleteInvoice(known(data, action.id), action.id));
+      allow(deleteLock(known(data, action.id).invoices, action.id));
+      return pruneLogos(deleteInvoice(data, action.id));
     case 'invoice/setPaid':
-      return setPaid(known(data, action.id), action.id, action.paidAt);
+      allow(paidLock(known(data, action.id).invoices, action.id, action.paidAt));
+      return settleCredits(setPaid(data, action.id, action.paidAt), action.id);
     case 'invoice/setSent':
       return setSent(known(data, action.id), action.id, action.sentAt);
     case 'invoice/setReminded':
-      return setReminded(known(data, action.id), action.id, action.remindedAt);
+      allow(reminderLock(known(data, action.id).invoices, action.id));
+      return setReminded(data, action.id, action.remindedAt);
     case 'invoice/correctMarkDate':
-      return correctMarkDate(known(data, action.id), action.id, action.mark, action.date, action.today);
+      if (action.mark === 'paid') allow(paidDateLock(known(data, action.id).invoices, action.id));
+      return settleCredits(
+        correctMarkDate(known(data, action.id), action.id, action.mark, action.date, action.today),
+        action.id,
+      );
     case 'supplier/save':
       return saveSupplierLogo(data, action.supplier, action.logo);
     case 'customer/delete':

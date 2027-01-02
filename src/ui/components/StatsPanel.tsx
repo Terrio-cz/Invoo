@@ -18,6 +18,8 @@ const TOP_CUSTOMERS = 5;
 const ON_INVOICES: PluralForms = ['faktuře', 'fakturách', 'fakturách'];
 /** From the top of a bar down: what is late sits above what has been paid. */
 const STATES: InvoiceStatus[] = ['overdue', 'pending', 'paid'];
+/** With the states of credit notes, which only some data has; a refund to come is negative and draws no bar. */
+const ALL_STATES: InvoiceStatus[] = ['credited', ...STATES, 'refund'];
 
 function monthLabel(month: string): string {
   const [y = 0, m = 1] = month.split('-').map(Number);
@@ -33,6 +35,9 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
   const top = stats.months.map((m) => m.cents).lastIndexOf(highest);
   const best = Math.max(1, stats.customers[0]?.cents ?? 1);
   const profile = savedProfile(data);
+  const credited = stats.months.some((m) => m.byStatus.credited > 0);
+  const legend: InvoiceStatus[] = [...STATES].reverse();
+  if (credited) legend.push('credited');
 
   return (
     <>
@@ -49,7 +54,7 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
               </p>
             </div>
             <ul className="legend" aria-label="Barvy grafu">
-              {[...STATES].reverse().map((state) => (
+              {legend.map((state) => (
                 <li key={state}>
                   <i className={`s-${state}`} aria-hidden="true" />
                   {STATUS_LABEL[state]}
@@ -67,7 +72,7 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
                 <span className="months__label">{monthLabel(m.month)}</span>
                 <span className="months__plot" aria-hidden="true">
                   <span className="months__bar" style={{ '--share': Math.max(0, m.cents / highest) } as CSSProperties}>
-                    {STATES.map((state) =>
+                    {ALL_STATES.map((state) =>
                       m.byStatus[state] > 0 ? (
                         <i key={state} className={`s-${state}`} style={{ flexGrow: m.byStatus[state] }} />
                       ) : null,
@@ -75,7 +80,7 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
                   </span>
                 </span>
                 <span className="months__sum">{formatCzkRound(m.cents)}</span>
-                {STATES.map((state) =>
+                {ALL_STATES.map((state) =>
                   m.byStatus[state] === 0 ? null : (
                     <span key={state} className="visually-hidden">
                       {STATUS_LABEL[state]}: {formatCzkRound(m.byStatus[state])}

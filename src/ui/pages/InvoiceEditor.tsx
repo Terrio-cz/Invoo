@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
+import { editLock } from '../../domain/creditLock';
 import { addDays, diffDays, formatCzechDate } from '../../domain/dates';
 import type { Discount } from '../../domain/discount';
 import { defaultAppearance } from '../../domain/invoiceAppearance';
-import type { CatalogItem, Invoice, InvoiceItem, Party } from '../../domain/invoice';
+import { isCreditNote, type CatalogItem, type Invoice, type InvoiceItem, type Party } from '../../domain/invoice';
 import { uniqueInvoiceId } from '../../domain/invoiceNumber';
 import { invoiceTotals } from '../../domain/invoiceTotals';
 import { findInvoiceProblem, isCompleteSupplier, type InvoiceProblem } from '../../domain/invoiceValidation';
@@ -23,7 +24,7 @@ import { CustomerTray } from '../components/CustomerTray';
 import { Eyes } from '../components/Eyes';
 import { Field } from '../components/Field';
 import { Grow } from '../components/Grow';
-import { IconPlus } from '../components/Icons';
+import { IconArrowLeft, IconPlus } from '../components/Icons';
 import { InvoiceBar } from '../components/InvoiceBar';
 import { InvoiceOptions } from '../components/InvoiceOptions';
 import { InvoicePaper } from '../components/InvoicePaper';
@@ -124,7 +125,36 @@ function changedItem(item: InvoiceItem, changes: Partial<InvoiceItem>): InvoiceI
   return next;
 }
 
+/** The editor, or why the invoice cannot be edited. */
 export function InvoiceEditor({ editId }: { editId?: string }) {
+  const { data } = useStore();
+  // Read once: a credit note issued in another tab later must not close an open form, saving refuses with the reason.
+  const [locked] = useState(() => {
+    const invoice = editId === undefined ? undefined : data.invoices.find(({ id }) => id === editId);
+    const reason = invoice ? editLock(data.invoices, invoice) : null;
+    return invoice && reason !== null ? { invoice, reason } : null;
+  });
+  return locked ? <LockedInvoice {...locked} /> : <EditorForm editId={editId} />;
+}
+
+function LockedInvoice({ invoice, reason }: { invoice: Invoice; reason: string }) {
+  const what = isCreditNote(invoice) ? 'dobropis' : 'faktura';
+  const title = what === 'dobropis' ? 'Tenhle dobropis nejde upravit' : 'Tuhle fakturu teď nejde upravit';
+  useTone('calm');
+  useDocumentTitle(title);
+  return (
+    <div className="page container">
+      <h1>{title}</h1>
+      <p>{reason}</p>
+      <a className="back" href={toHash({ name: 'faktura', id: invoice.id })}>
+        <IconArrowLeft size={20} />
+        {what === 'dobropis' ? 'Zpátky na dobropis' : 'Zpátky na fakturu'}
+      </a>
+    </div>
+  );
+}
+
+function EditorForm({ editId }: { editId?: string }) {
   const { data, dispatch, loadDraft, saveDraft } = useStore();
   const toast = useToast();
   const isNew = editId === undefined;

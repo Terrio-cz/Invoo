@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 export const detailPage = {
   paper: (page: Page, number: string) => page.getByRole('article', { name: `Faktura ${number}` }),
+  creditPaper: (page: Page, number: string) => page.getByRole('article', { name: `Dobropis ${number}` }),
   title: (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name }),
   allInvoices: (page: Page) => page.getByRole('link', { name: 'Všechny faktury' }),
   edit: (page: Page) => page.getByRole('link', { name: 'Upravit', exact: true }),

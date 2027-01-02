@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
 import { listPage } from './listPage';
 import { navLink } from './navigation';
 import { expect, test } from './test';
@@ -11,15 +11,17 @@ const SETTINGS_CODE = '**/assets/Settings-*.js';
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 
 test('Settings whose code cannot be had say what to do, and open after the page is loaded again', async ({ page }) => {
-  await page.route(SETTINGS_CODE, (route) => route.abort());
+  // Let through only by the reload: a fetch ahead that comes late would otherwise bring the page in by itself.
+  let reloaded = false;
+  await page.route(SETTINGS_CODE, (route) => (reloaded ? route.continue() : route.abort()));
   await page.goto('./#faktury');
   await navLink(page, 'Nastavení').click();
   await expect(heading(page)).toHaveText('Nastavení');
   await expect(page.getByRole('alert')).toContainText('Načti stránku znovu');
 
-  // No fetch still on its way, which would bring the page in by itself once the file is let through.
-  await page.waitForLoadState('networkidle');
-  await page.unroute(SETTINGS_CODE);
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) reloaded = true;
+  });
   await page.getByRole('button', { name: 'Načíst znovu' }).click();
   await expect(page.getByLabel('IČO', { exact: true })).toBeVisible();
 });
@@ -119,4 +121,36 @@ test('in a visit that stores nothing, no part that failed sends the user to relo
     .getByLabel('Vybrat soubor z Fakturoidu')
     .setInputFiles({ name: 'export.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n') });
   await expect(said('Import se nepodařilo načíst.')).toHaveText(noReload);
+});
+
+const EDITOR_CODE = '**/assets/InvoiceEditor-*.js';
+
+test('an editor whose code cannot be had says what to do, and opens after the page is loaded again', async ({
+  page,
+}) => {
+  await page.route(EDITOR_CODE, (route) => route.abort());
+  await page.goto('./#faktury');
+  await navLink(page, 'Nová faktura').click();
+  await expect(heading(page)).toHaveText('Nová faktura');
+  await expect(page.getByRole('alert')).toContainText('Načti stránku znovu');
+
+  await page.waitForLoadState('networkidle');
+  await page.unroute(EDITOR_CODE);
+  await page.getByRole('button', { name: 'Načíst znovu' }).click();
+  await expect(editor.price(page).first()).toBeVisible();
+});
+
+test('a late editor says it is opening and then takes over', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(EDITOR_CODE, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('./#nova-faktura');
+  await expect(page.getByRole('status').filter({ hasText: 'Otevírám…' })).toBeVisible();
+  await expect(heading(page)).toHaveText('Nová faktura');
+
+  release();
+  await expect(editor.price(page).first()).toBeVisible();
 });

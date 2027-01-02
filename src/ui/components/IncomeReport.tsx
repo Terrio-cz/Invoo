@@ -4,7 +4,7 @@ import { lumpSum, type LumpSumRate } from '../../domain/lumpSum';
 import { formatCzk } from '../../domain/money';
 import { hasOwnIco } from '../../domain/ownSupplier';
 import type { SupplierProfile } from '../../domain/supplierProfile';
-import { czechPlural, INVOICES } from '../czechPlural';
+import { documentCount } from '../czechPlural';
 import { toHash } from '../router';
 import { INCOME_ALL_SUPPLIERS, INCOME_NOTE, INCOME_REFUNDS, INCOME_UNSAVED_PROFILE, LUMP_SUM_ACTIVITY } from '../texts';
 
@@ -55,6 +55,7 @@ function Table({ titleId, title, entries, amountLabel, showPaid = true }: TableP
                 </td>
               )}
               <td role="cell" className="yearly__number">
+                {invoice.creditOf ? 'Dobropis ' : null}
                 <a href={toHash({ name: 'faktura', id: invoice.id })}>{invoice.number}</a>
               </td>
               <td role="cell" className="yearly__date yearly__issued">
@@ -101,7 +102,7 @@ export function IncomeReport({ summary, rate, profile, profileSaved, today }: In
       {!summary.allSuppliers && !profileSaved && <p>{INCOME_UNSAVED_PROFILE}</p>}
       <dl className="income-report__figures">
         <div>
-          <dt>Příjmy ({czechPlural(counted.entries.length, INVOICES)})</dt>
+          <dt>Příjmy ({documentCount(counted.entries.map(({ invoice }) => invoice))})</dt>
           <dd>{formatCzk(counted.cents)}</dd>
         </div>
         {result && (

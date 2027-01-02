@@ -8,6 +8,7 @@ import { filledItems, invoiceTotals, itemTotalCents } from '../../domain/invoice
 import { formatCzk, formatQuantity } from '../../domain/money';
 import { vatLabel } from '../../domain/vatTreatment';
 import { paperAppearance } from '../paperAppearance';
+import { CreditMeta, CreditSettlement } from './CreditPaperParts';
 import { Eyes } from './Eyes';
 import { QrCode } from './QrCode';
 import './discount.css';
@@ -39,7 +40,8 @@ interface InvoicePaperProps {
 /**
  * The A4 invoice: live preview in the editor, Settings, the detail page and print (see @media print in app.css).
  * It reads only the invoice with its own supplier snapshot and look, never the current profile. Every template
- * prints the same data; only the CSS of `data-template` differs.
+ * prints the same data; only the CSS of `data-template` differs. A credit note is the same paper with its quantities
+ * and line amounts taken back, and with no payment asked of anybody.
  */
 export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
   const { supplier, customer } = invoice;
@@ -47,11 +49,19 @@ export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
   // The Invoo eyes belong to the Invoo template only.
   const eyes = look.template === 'invoo';
   const payer = supplier.vatPayer;
+  const credit = invoice.creditOf;
+  const title = credit ? 'Dobropis' : 'Faktura';
+  // A credit note stores the quantities and lines of what it takes back as positive; the paper shows them negative.
+  const signed = (cents: number) => (credit ? 0 - cents : cents);
+  const quantityOf = (quantity: string) => {
+    const text = formatQuantity(quantity);
+    return credit && /[1-9]/.test(text) ? `-${text}` : text;
+  };
   const totals = invoiceTotals(invoice);
   const { reverseChargeCents } = totals;
   // Under the reverse charge alone no VAT amount is stated (§ 29(3)(e)), not even a zero one.
   const statesVat = reverseChargeCents === undefined || totals.rates.length > 0;
-  const payment = paymentResult(invoice);
+  const payment = credit ? null : paymentResult(invoice);
   const iban = czechAccountToIban(supplier.bankAccount);
   // A missing value takes its label off the printed invoice with it; the screen keeps both.
   const account = supplier.bankAccount.trim();
@@ -75,14 +85,16 @@ export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
         className="paper"
         data-template={look.template}
         style={look.style}
-        aria-label={`Faktura ${invoice.number}`}
+        aria-label={`${title} ${invoice.number}`}
       >
         <header className="paper__head">
           <div className="paper__heading">
             {logo ? <img className="paper__logo" src={logo} alt="" /> : null}
             <div>
-              <h2 className="paper__title">Faktura</h2>
-              <p className="paper__kind">{payer ? 'Daňový doklad' : 'Neplátce DPH'}</p>
+              <h2 className="paper__title">{title}</h2>
+              <p className="paper__kind">
+                {payer ? (credit ? 'Opravný daňový doklad' : 'Daňový doklad') : 'Neplátce DPH'}
+              </p>
             </div>
           </div>
           <div className={number ? 'paper__number' : 'paper__number screen-only'}>
@@ -115,13 +127,17 @@ export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
           </div>
         </section>
 
-        <section className={`paper__meta${payer ? ' paper__meta--payer' : ''}`}>
-          <MetaCell label="Vystaveno" value={formatCzechDate(invoice.issueDate)} />
-          {payer ? <MetaCell label="DUZP" value={formatCzechDate(invoice.taxableSupplyDate)} /> : null}
-          <MetaCell label="Splatnost" value={formatCzechDate(invoice.dueDate)} />
-          <MetaCell label="Variabilní symbol" value={symbol} />
-          <MetaCell label="Účet" value={account} missing="doplň v nastavení" />
-        </section>
+        {credit ? (
+          <CreditMeta invoice={invoice} credit={credit} />
+        ) : (
+          <section className={`paper__meta${payer ? ' paper__meta--payer' : ''}`}>
+            <MetaCell label="Vystaveno" value={formatCzechDate(invoice.issueDate)} />
+            {payer ? <MetaCell label="DUZP" value={formatCzechDate(invoice.taxableSupplyDate)} /> : null}
+            <MetaCell label="Splatnost" value={formatCzechDate(invoice.dueDate)} />
+            <MetaCell label="Variabilní symbol" value={symbol} />
+            <MetaCell label="Účet" value={account} missing="doplň v nastavení" />
+          </section>
+        )}
 
         <table className="paper__items">
           <thead>
@@ -137,14 +153,16 @@ export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
           <tbody>
             {items.length === 0 ? (
               <tr className="is-empty screen-only">
-                <td colSpan={payer ? 5 : 4}>Tady se objeví položky faktury.</td>
+                <td colSpan={payer ? 5 : 4}>
+                  {credit ? 'Tady se objeví, co vracíš.' : 'Tady se objeví položky faktury.'}
+                </td>
               </tr>
             ) : (
               items.map((item) => (
                 <tr key={item.id}>
                   <td>{item.description.trim() || <Placeholder text="Položka bez názvu" />}</td>
                   <td className="num">
-                    {formatQuantity(item.quantity)}
+                    {quantityOf(item.quantity)}
                     {/* No unit, no space: before an empty box it would keep the quantity off the column edge. */}
                     {item.unit.trim() ? (
                       <>
@@ -158,7 +176,7 @@ export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
                   {hasItemDiscount ? (
                     <td className="num">{item.discount ? formatDiscount(item.discount) : null}</td>
                   ) : null}
-                  <td className="num">{formatCzk(itemTotalCents(item))}</td>
+                  <td className="num">{formatCzk(signed(itemTotalCents(item)))}</td>
                 </tr>
               ))
             )}
@@ -218,13 +236,15 @@ export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
               </table>
             ) : null}
             <div className="paper__sum">
-              <span>Celkem k úhradě</span>
+              <span>{credit ? 'Celkem' : 'Celkem k úhradě'}</span>
               <strong>{formatCzk(totals.totalCents)}</strong>
             </div>
           </section>
 
           <section className="paper__pay">
-            {payment.request ? (
+            {credit ? (
+              <CreditSettlement credit={credit} totalCents={totals.totalCents} />
+            ) : payment?.request ? (
               <div className="paper__qr">
                 <QrCode text={qrText ?? buildSpayd(payment.request)} />
                 <div>
@@ -244,7 +264,7 @@ export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
                     <span className={symbol ? undefined : 'screen-only'}>variabilní symbol {symbol || '…'}</span>
                   </span>
                   {iban ? <span className="paper__iban">IBAN {formatIban(iban)}</span> : null}
-                  {payment.problem ? <span className="paper__qr-why">{payment.problem}</span> : null}
+                  {payment?.problem ? <span className="paper__qr-why">{payment.problem}</span> : null}
                 </div>
               </div>
             )}
@@ -262,10 +282,12 @@ export function InvoicePaper({ invoice, logo, qrText }: InvoicePaperProps) {
           </footer>
         </div>
 
-        {invoice.paid ? (
+        {/* A credit note that only lowers the payment is "paid" with its invoice; no money of its own went anywhere. */}
+        {invoice.paid && (!credit || credit.refund) ? (
           <div className="paper__stamp">
             {eyes ? <Eyes size={14} mood="happy" variant="outline" /> : null}
-            {invoice.paidAt ? `Zaplaceno ${formatCzechDate(invoice.paidAt)}` : 'Zaplaceno'}
+            {credit ? 'Vráceno' : 'Zaplaceno'}
+            {invoice.paidAt ? ` ${formatCzechDate(invoice.paidAt)}` : ''}
           </div>
         ) : null}
       </article>

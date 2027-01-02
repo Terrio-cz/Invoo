@@ -3,9 +3,10 @@ import type { Invoice } from '../../domain/invoice';
 import { periodRange, type Period } from '../../domain/period';
 import { downloadText } from '../../storage/backupFile';
 import type { AccountantChoice } from '../accountantChoice';
+import { creditBalances } from '../../domain/creditBalance';
 import { accountantCsv, accountantFileName, exportDateOf, selectForExport, type ExportDate } from '../accountantExport';
 import { todayIso } from '../clock';
-import { czechPlural, INVOICES } from '../czechPlural';
+import { documentCount } from '../czechPlural';
 import { Field } from './Field';
 import { IconDownload } from './Icons';
 import { useToast } from './Toast';
@@ -84,16 +85,14 @@ export function AccountantExportBody({ invoices, vatPayer, today, choice, choose
 
   const download = () => {
     const name = accountantFileName(period, by);
-    downloadText(accountantCsv(selected, todayIso()), name, 'text/csv;charset=utf-8');
+    downloadText(accountantCsv(selected, creditBalances(invoices), todayIso()), name, 'text/csv;charset=utf-8');
     toast(`Export se stahuje jako ${name}.`);
   };
 
   let status = '';
   if (range) {
     status =
-      selected.length === 0
-        ? 'V tomhle období není žádná faktura.'
-        : `V souboru bude: ${czechPlural(selected.length, INVOICES)}`;
+      selected.length === 0 ? 'V tomhle období není žádná faktura.' : `V souboru bude: ${documentCount(selected)}`;
   } else if (!reversed) {
     status = 'Vyplň začátek i konec období.';
   }
@@ -206,7 +205,7 @@ export function AccountantExportBody({ invoices, vatPayer, today, choice, choose
       {undated.length > 0 && (
         <p className="accountant-export__note">
           {by === 'issueDate' ? 'Bez data vystavení' : 'Bez data pro zařazení do období'}, a tedy mimo export:{' '}
-          {czechPlural(undated.length, INVOICES)} ({undatedNumbers(undated)}).
+          {documentCount(undated)} ({undatedNumbers(undated)}).
         </p>
       )}
       <button type="button" className="btn btn--primary" disabled={!range || selected.length === 0} onClick={download}>

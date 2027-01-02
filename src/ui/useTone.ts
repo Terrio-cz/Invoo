@@ -8,6 +8,8 @@ const THEME: Record<Tone, string> = {
   pending: '#83c2f2',
   overdue: '#9dbfea',
   paid: '#7fc9ec',
+  credited: '#cfe3f2',
+  refund: '#aacbee',
   draft: '#c4e0f5',
   calm: '#cfe3f2',
   plain: '#cfe3f2',

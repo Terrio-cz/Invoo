@@ -1,3 +1,4 @@
+import type { CreditBalance } from '../domain/creditBalance';
 import { customerKey } from '../domain/customerKey';
 import type { Invoice } from '../domain/invoice';
 import { DEFAULT_SORT, type InvoiceSort } from '../domain/invoiceSort';
@@ -12,6 +13,19 @@ export interface ListView {
 }
 
 export const FIRST_SHOWN = 100;
+
+/**
+ * The payment button of a row, shown only where `paidLock` allows the press: none for a credit note that only lowers
+ * the payment, none to pay a fully credited invoice, and none to unpay one whose money goes back.
+ */
+export function paymentButton(invoice: Invoice, balance: CreditBalance | undefined): 'pay' | 'undo' | null {
+  if (invoice.creditOf) {
+    if (!invoice.creditOf.refund) return null;
+  } else if (invoice.paid) {
+    if (balance && balance.refundCents > 0) return null;
+  } else if (balance?.owedCents === 0) return null;
+  return invoice.paid ? 'undo' : 'pay';
+}
 
 // Kept in memory only: a customer name or IČO typed into the search must not reach the URL, history or storage.
 let kept: { view: ListView; invoices: readonly Invoice[] } | null = null;

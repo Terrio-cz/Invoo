@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice } from '../test/invoiceFixture';
+import { fixtureCredit, fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
 import type { Invoice } from './invoice';
 import { paymentStats } from './paymentStats';
 
@@ -35,6 +35,24 @@ describe('paymentStats', () => {
     ['with an empty due date as on time', '', '2026-12-01', 0],
   ])('treats a payment %s', (_, dueDate, paidAt, late) => {
     expect(paymentStats([paid('Acme', '2026-09-01', dueDate, paidAt)]).lateCount).toBe(late);
+  });
+
+  it('counts neither a credit note nor an unpaid invoice it cancelled, but one it only lowered', () => {
+    const cancelled = fixtureInvoice({ id: 'a', number: 'a' });
+    const lowered = fixtureInvoice({ id: 'b', number: 'b' });
+    const stats = paymentStats([
+      cancelled,
+      fixtureCredit(cancelled),
+      lowered,
+      fixtureCredit(lowered, { id: 'd2', number: 'D2027-002', items: [fixtureItem('Sleva', '1', 100)] }),
+    ]);
+    expect(stats.unpaidCount).toBe(1);
+  });
+
+  it('does not take a returned payment for a paid invoice', () => {
+    const invoice = paid('Acme', '2026-09-01', '2026-09-15', '2026-09-11');
+    const refund = fixtureCredit(invoice, { paid: true, paidAt: '2027-01-10' });
+    expect(paymentStats([invoice, refund])).toMatchObject({ paidCount: 1, averageDays: 10 });
   });
 
   it('counts a payment dated before the issue date as 0 days', () => {

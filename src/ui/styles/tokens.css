@@ -66,6 +66,10 @@
   --paid: #5cc68c;
   --paid-soft: #d8f3e3;
   --paid-deep: #0b5631;
+  --credited-soft: #e4eaf0;
+  --credited-deep: #34475a;
+  --refund-soft: #fcefc7;
+  --refund-deep: #6b4a00;
   --danger-ink: #a11616;
 
   --font: 'Onest Invoo', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -111,6 +115,12 @@
   --sky-2: #dcebf6;
   --sky-3: #ebf3f8;
 }
+:root[data-tone='refund'] {
+  --sky-1: #aacbee;
+  --sky-2: #dbe3ea;
+  --sky-3: #f8ecd0;
+}
+:root[data-tone='credited'],
 :root[data-tone='calm'],
 :root[data-tone='plain'] {
   --sky-1: #cfe3f2;

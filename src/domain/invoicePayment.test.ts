@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildSpayd } from '../czech/spayd';
-import { fixtureDiscounted, fixtureInvoice, fixtureItem as item, fixtureReverseCharge } from '../test/invoiceFixture';
+import {
+  fixtureCredit,
+  fixtureDiscounted,
+  fixtureInvoice,
+  fixtureItem as item,
+  fixtureReverseCharge,
+} from '../test/invoiceFixture';
 import { invoiceTotals } from './invoiceTotals';
 import { paymentFor, paymentResult } from './invoicePayment';
 
@@ -34,6 +40,10 @@ describe('paymentFor', () => {
 
   it('gives no QR when it is switched off, without a reason', () => {
     expect(paymentResult(fixtureInvoice({ showQr: false }))).toEqual({ request: null, problem: null });
+  });
+
+  it('gives no QR for a credit note, without a reason', () => {
+    expect(paymentResult(fixtureCredit(payer(), { showQr: true }))).toEqual({ request: null, problem: null });
   });
 
   it('gives no QR for a zero total or one over 9 999 999,99 Kč', () => {

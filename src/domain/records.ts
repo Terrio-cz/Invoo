@@ -1,6 +1,6 @@
 import { customerKey } from './customerKey';
 import { isImportedRounding } from './importedItems';
-import type { CatalogItem, Invoice, InvoiceItem, Party } from './invoice';
+import { isCreditNote, type CatalogItem, type Invoice, type InvoiceItem, type Party } from './invoice';
 import { compareInvoiceNumbers } from './invoiceSort';
 import { markDateProblem, type InvoiceMark } from './invoiceMark';
 import { filledItems } from './invoiceTotals';
@@ -112,7 +112,8 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
 export function zeroRateOrigin(entry: CatalogItem, invoices: Invoice[]): 'payer' | 'nonPayer' | 'unknown' {
   const sameDescription = (item: InvoiceItem) => nameKey(item.description) === nameKey(entry.description);
   const latest = invoices
-    .filter((invoice) => invoice.items.some(sameDescription))
+    // A credit note repeats the rows of its invoice, so it says nothing about who set the rate.
+    .filter((invoice) => !isCreditNote(invoice) && invoice.items.some(sameDescription))
     .reduce<Invoice | undefined>((best, next) => (best && best.savedAt >= next.savedAt ? best : next), undefined);
   const item = latest?.items.find(sameDescription);
   const written =

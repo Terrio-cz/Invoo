@@ -18,13 +18,15 @@ function fold(text: string): string {
   );
 }
 
-/** Everything an invoice is found by. Fields are folded apart, so digit groups never join across two of them. */
+/** Everything a document is found by. Fields are folded apart, so digit groups never join across two of them. */
 export function invoiceSearchText(invoice: Invoice, totalCents: number): string {
   const amount = formatCzk(totalCents);
+  const numbers = [invoice.number, ...(invoice.creditOf ? [invoice.creditOf.number] : [])];
   return [
-    invoice.number,
+    ...numbers,
     // Spaced too: "10 001" is folded into one word in the query, so it has to be one here as well.
-    invoice.number.replace(/\D+/g, ' '),
+    ...numbers.map((number) => number.replace(/\D+/g, ' ')),
+    ...(invoice.creditOf ? ['dobropis'] : []),
     invoice.customer.name,
     invoice.customer.ico,
     ...invoice.items.map((item) => item.description),

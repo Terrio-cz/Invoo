@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
+import { fixtureCredit, fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
 import type { Invoice } from './invoice';
 import type { VatPeriod } from './vatPeriod';
 import { vatPeriods, vatSummary } from './vatSummary';
@@ -192,5 +192,49 @@ describe('vatPeriods', () => {
     expect(vatPeriods(invoices, 'month', '2026-12-31')).toContainEqual(march);
     expect(vatPeriods(invoices, 'quarter', '2026-12-31')).toContainEqual({ kind: 'quarter', year: 2026, quarter: 1 });
     expect(numbers(vatSummary(invoices, ICO, march).otherSupplier.entries)).toEqual(['other']);
+  });
+});
+
+describe('vatSummary with a credit note', () => {
+  const invoice = payer('2026-12-001', '2026-12-10');
+  const month = (year: number, m: number): VatPeriod => ({ kind: 'month', year, month: m });
+  const late = { taxableSupplyDate: '2026-12-30', issueDate: '2027-01-04' };
+
+  it.each<[string, Partial<Invoice>, VatPeriod]>([
+    ['issued after the correction in the month of issue', late, month(2027, 1)],
+    ['sent later still in the month it was sent', { ...late, sentAt: '2027-02-02' }, month(2027, 2)],
+    ['marked sent before its issue date in the month of issue', { ...late, sentAt: '2026-12-30' }, month(2027, 1)],
+    [
+      'sent before the correction in the month of the correction',
+      { taxableSupplyDate: '2027-03-01', issueDate: '2027-01-04', sentAt: '2027-01-05' },
+      month(2027, 3),
+    ],
+  ])('counts one %s', (_, dates, period) => {
+    const summary = vatSummary([invoice, fixtureCredit(invoice, dates)], ICO, period);
+    expect(numbers(summary.counted.entries)).toEqual(['D2027-001']);
+    expect([summary.counted.baseCents, summary.counted.vatCents]).toEqual([-10_000, -2_100]);
+  });
+
+  it('offers the period a credit note falls in', () => {
+    const credit = fixtureCredit(invoice, { ...late, sentAt: '2027-02-02' });
+    expect(vatPeriods([credit], 'month', '2026-12-31')).toEqual([month(2027, 2), month(2026, 12), month(2026, 11)]);
+  });
+
+  it('takes the rounding of an import back as a rounding, not as a supply at 0 %', () => {
+    const imported = payer('2026-12-002', '2026-12-10', {
+      items: [
+        fixtureItem('Souhrn', '1', 99_960, 21, 'souhrn'),
+        fixtureItem('Zaokrouhlení', '1', 48, 0, 'zaokrouhleni'),
+      ],
+    });
+    const { counted } = vatSummary([fixtureCredit(imported)], ICO, month(2027, 1));
+    expect(counted.rows).toEqual([{ treatment: 21, baseCents: -99_960, vatCents: -20_992 }]);
+    expect([counted.baseCents, counted.roundingCents]).toEqual([-99_960, -48]);
+    expect(counted.entries[0]?.totals.totalCents).toBe(-121_000);
+  });
+
+  it("leaves a non-payer's credit note out of the count of invoices", () => {
+    const own = fixtureInvoice({ issueDate: '2027-01-02', taxableSupplyDate: '2027-01-02' });
+    expect(vatSummary([own, fixtureCredit(own)], ICO, month(2027, 1)).nonPayerCount).toBe(1);
   });
 });
