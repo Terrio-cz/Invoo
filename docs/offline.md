@@ -53,7 +53,7 @@ stažení všech souborů a otevřená stránka se sama nepřepne.
 Na `https://terrio-cz.github.io/Invoo/`, kde Invoo běželo dřív, je stránka s přenosem faktur
 ([Stará adresa a přenos faktur](stara-adresa.md)). Její `sw.js` leží na stejném místě jako ten od aplikace, takže ho
 nahradí jako každá nová verze: otevřená karta se sama nepřepne, mezipaměť staré aplikace se po převzetí smaže a stránka
-se pak otevře i bez připojení. Uložených faktur se nedotkne.
+se pak otevře i bez připojení, se svým písmem. Uložených faktur se nedotkne.
 
 `prenos.html` na invoo.cz je samostatná stránka. Service worker, který ji ještě nezná, ji nechá načíst ze sítě, takže
 přenos funguje i v prohlížeči se starší uloženou verzí Invoo.

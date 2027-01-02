@@ -65,6 +65,10 @@ starou adresu s jiným číslem na konci (`?prenos=…`), takže nevadí, když 
 
 ## Pro vývojáře
 
+- Odkaz na `prenos.html` (`src/ui/components/OldAddressLink.tsx`) je v aplikaci na úvodní stránce (jen dokud nejsou
+  faktury ani uložené údaje dodavatele), v prázdném přehledu faktur a v Nastavení u dat.
+- Obě stránky berou barvy, písma a zaoblení z `src/ui/styles/tokens.css`. Složka pro starou adresu si písma nese s
+  sebou i s licencemi (`licenses/OFL-*.txt`), proto ji nahrávej celou.
 - Stránka: `old-address/index.html` a `src/move/oldAddressPage.ts`, příjem: `prenos.html` a `src/move/receivePage.ts`.
   `pnpm build:old-address` staví první z nich zvlášť, na invoo.cz se nedostane. Její service worker je stejný
   `src/pwa/sw.ts` jako u aplikace, takže nahradí ten starý.
