@@ -128,8 +128,7 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
 - **Platby na místě a EET**: od 1. ledna 2027 se Invoo po první zaplacené faktuře jednou zeptá, jestli ti zákazníci
   platí na místě. Když ne, víc se neptá. Když ano, řekne, co a kdy zaevidovat podle zákona č. 180/2026 Sb., a odkáže na
   eet.gov.cz a státní aplikaci MOJE eet; do 11. ledna 2027 připomene i příplatek EET OFF. Tržby Invoo neeviduje a
-  úřadu nic neposílá. Odpověď zůstává v prohlížeči, není v záloze a změníš ji v Nastavení. Texty jsou ověřené
-  2. ledna 2027.
+  úřadu nic neposílá. Odpověď zůstává v prohlížeči, není v záloze a změníš ji v Nastavení. Texty jsou ověřené 2. ledna 2027.
 
 ## Soukromí
 
