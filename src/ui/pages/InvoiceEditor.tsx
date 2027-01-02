@@ -109,6 +109,14 @@ const focusOn = (id: string) => document.getElementById(id)?.focus();
 const hasGap = (item: InvoiceItem, emptyPrices: ReadonlySet<string>) =>
   emptyPrices.has(item.id) || item.description.trim() === '';
 
+/** The content as text with its keys in one order: a key taken out and put back goes to the end, which is no change. */
+const contentOf = (form: unknown) =>
+  JSON.stringify(form, (_key, value: unknown) =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
+  );
+
 /** Prices without VAT are a missing key, so that the switch turned on and off again leaves no change. */
 function withPricesWithVat(invoice: Invoice, pricesWithVat: boolean): Invoice {
   const next = { ...invoice };
@@ -270,7 +278,7 @@ function EditorForm({ editId }: { editId?: string }) {
   }, [problem]);
 
   // A new invoice keeps its draft; the changes of a saved one live only in this form.
-  const changed = !isNew && !missing && JSON.stringify(form) !== JSON.stringify(initial);
+  const changed = !isNew && !missing && contentOf(form) !== contentOf(initial);
   useLoadHold(changed);
   useEffect(() => {
     if (isNew || missing) return;
@@ -723,6 +731,7 @@ function EditorForm({ editId }: { editId?: string }) {
                 removable={draft.items.length > 1}
                 catalog={catalog}
                 priceOf={(entry) => catalogPriceCents(entry, invoice)}
+                priceEmpty={emptyPrices.has(item.id)}
                 onChange={(changes) => {
                   if ('vatRate' in changes) setQuestion(item.id, 'answered');
                   patchItem(item.id, changes);

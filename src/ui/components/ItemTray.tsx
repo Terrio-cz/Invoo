@@ -22,8 +22,9 @@ interface ItemTrayProps {
   vatNote: string | null;
   removable: boolean;
   catalog: CatalogItem[];
-  /** The price picking a saved item fills in. */
+  /** The price picking a saved item fills in, which it does only while the row has none. */
   priceOf: (entry: CatalogItem) => number;
+  priceEmpty: boolean;
   onChange: (changes: Partial<InvoiceItem>) => void;
   onPick: (entry: CatalogItem) => void;
   onRemove: () => void;
@@ -37,6 +38,7 @@ export function ItemTray({
   removable,
   catalog,
   priceOf,
+  priceEmpty,
   onChange,
   onPick,
   onRemove,
@@ -57,9 +59,11 @@ export function ItemTray({
             <button key={entry.description} type="button" className="pick" onClick={() => onPick(entry)}>
               <span className="pick__text">
                 <strong>{entry.description}</strong>
-                <span>
-                  {formatCzk(priceOf(entry))} za {entry.unit || 'kus'}
-                </span>
+                {priceEmpty ? (
+                  <span>
+                    {formatCzk(priceOf(entry))} za {entry.unit || 'kus'}
+                  </span>
+                ) : null}
               </span>
             </button>
           ))}

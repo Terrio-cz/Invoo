@@ -94,6 +94,54 @@ test('a saved invoice keeps the choice in an edit, and turning it off and on is 
   await expect(listPage.openInvoice(page, '2026-09-001')).toBeVisible();
 });
 
+/** Saves the invoice of fillWithVat with a discount of 10 %, set after the switch. */
+async function saveDiscounted(page: Page): Promise<void> {
+  await fillWithVat(page);
+  await editor.openMore(page);
+  await editor.invoiceDiscount(page).fill('10');
+  await expect(editor.total(page)).toContainText('90,00 Kč');
+  await saveInvoice(page);
+  await expect(detailPage.edit(page)).toBeVisible();
+}
+
+test('turning the choice off and on right after a discount was saved is no change to ask about', async ({ page }) => {
+  await saveDiscounted(page);
+  await detailPage.edit(page).click();
+  await editor.openItem(page);
+  await editor.withVatLabel(page).click();
+  await editor.withVatLabel(page).click();
+  await expect(editor.total(page)).toContainText('90,00 Kč');
+  await listPage.open(page);
+  await expect(listPage.openInvoice(page, '2026-09-001')).toBeVisible();
+});
+
+test('the same discount typed again is no change to ask about', async ({ page }) => {
+  await saveDiscounted(page);
+  // Read from the browser the invoice has its keys in the order of the reader, not in the one they were set.
+  await page.reload();
+  await detailPage.edit(page).click();
+  await editor.openMore(page);
+  await editor.invoiceDiscount(page).fill('');
+  await expect(editor.total(page)).toContainText('100,00 Kč');
+  await editor.invoiceDiscount(page).fill('10');
+  await expect(editor.total(page)).toContainText('90,00 Kč');
+  await listPage.open(page);
+  await expect(listPage.openInvoice(page, '2026-09-001')).toBeVisible();
+});
+
+test('a saved item is offered without its price once the row has one, which it keeps', async ({ page }) => {
+  await fillWithVat(page);
+  await saveInvoice(page);
+  await editor.open(page);
+  await editor.openItem(page);
+  await expect(editor.savedItem(page, 'Kniha')).toContainText('Kč');
+  await editor.priceWithoutVat(page).fill('250');
+  await expect(editor.savedItem(page, 'Kniha')).toHaveText('Kniha');
+  await editor.savedItem(page, 'Kniha').click();
+  await expect(editor.description(page)).toHaveValue('Kniha');
+  await expect(editor.priceWithoutVat(page)).toHaveValue('250');
+});
+
 test('a saved item is offered at the price it fills in, with VAT or without it', async ({ page }) => {
   await fillWithVat(page);
   await saveInvoice(page);
