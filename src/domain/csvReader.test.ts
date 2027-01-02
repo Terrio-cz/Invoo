@@ -107,6 +107,8 @@ describe('parseCsv', () => {
     ['="..." over a separator', 'a,="b,c"', 'Soubor je na řádku 1 poškozený.'],
     ['="..." over a line end', 'a,="b\nc"', 'Soubor je na řádku 1 poškozený.'],
     ['text after ="..."', 'a,="b"c', 'Soubor je na řádku 1 poškozený.'],
+    ['a damaged row below blank ones', 'Firma;Obec\n\n\nAlfa;Brno\n"x"y;1', 'Soubor je na řádku 5 poškozený.'],
+    ['a damaged row below a line break in quotes', 'a\n"b\nc"\n"x"y', 'Soubor je na řádku 3 poškozený.'],
     ['text after a closing quote', '"a"b,c', 'Soubor je na řádku 1 poškozený.'],
     ['a NUL character', 'a,b\u0000', 'Tenhle soubor neobsahuje tabulku.'],
     ['nothing but blank lines', '\ufeff\r\n\r\n', 'Soubor je prázdný. Vyber jiný soubor.'],

@@ -46,7 +46,9 @@ export function parseCsv(source: string, options: CsvOptions): string[][] {
   const result: string[][] = [];
   let row: string[] = [];
   let at = 0;
-  const line = () => result.length + 1;
+  let blankRows = 0;
+  /** As the user sees it in the spreadsheet, blank rows included. */
+  const line = () => result.length + blankRows + 1;
 
   const checkCell = (length: number) => {
     if (length > options.maxCell) {
@@ -90,7 +92,9 @@ export function parseCsv(source: string, options: CsvOptions): string[][] {
 
   const endRow = () => {
     const blank = row.length === 1 && row[0]?.trim() === '';
-    if (!blank) {
+    if (blank) {
+      blankRows += 1;
+    } else {
       if (result.length > options.maxRows) {
         throw new Error(`Soubor má víc než ${rows.format(options.maxRows)} řádků. Vyber menší soubor.`);
       }
