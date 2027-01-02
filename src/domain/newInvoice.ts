@@ -87,6 +87,7 @@ export function duplicateInvoice(source: Invoice, book: InvoiceBook, today: stri
     customer: { ...source.customer },
     items: raiseZeroRates(items, source.supplier.vatPayer, supplier.vatPayer),
     ...(source.discount ? { discount: { ...source.discount } } : {}),
+    ...(source.pricesWithVat ? { pricesWithVat: true } : {}),
     note: source.note,
     paymentMethod: source.paymentMethod,
     showQr: isImportedInvoice(source) && byTransfer ? blank.showQr : source.showQr,
@@ -95,8 +96,8 @@ export function duplicateInvoice(source: Invoice, book: InvoiceBook, today: stri
 
 /**
  * The new invoice under the supplier as it is now: the same object while the VAT status holds, else with that supplier
- * and the rates raiseZeroRates gives. The reverse charge stays in a non-payer's one: saving turns it into 0 %, and
- * switching back keeps the choice.
+ * and the rates raiseZeroRates gives. The reverse charge and prices with VAT stay in a non-payer's one: saving drops
+ * them, and switching back keeps the choice.
  */
 export function adoptSupplier(draft: Invoice, supplier: Invoice['supplier']): Invoice {
   if (draft.supplier.vatPayer === supplier.vatPayer) return draft;

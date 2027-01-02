@@ -150,7 +150,7 @@ export function Landing() {
 
   /** Writes the sentence into the draft and opens it; nothing the user has written in either place is dropped. */
   const openWith = (draft: Invoice) => {
-    const written = withSentence(draft, sentence, data.customers);
+    const written = withSentence(draft, sentence, data.customers, vatPayer);
     saveDraft(written);
     // The sentence gives a price or none: no 0 of it is a written one.
     writeWrittenZeros([]);

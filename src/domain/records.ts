@@ -3,10 +3,11 @@ import { isImportedRounding } from './importedItems';
 import { isCreditNote, type CatalogItem, type Invoice, type InvoiceItem, type Party } from './invoice';
 import { compareInvoiceNumbers } from './invoiceSort';
 import { markDateProblem, type InvoiceMark } from './invoiceMark';
-import { filledItems } from './invoiceTotals';
+import { filledItems, hasPricesWithVat } from './invoiceTotals';
 import { LIMITS } from './limits';
 import { nameKey } from './nameKey';
 import { isUncheckedZero } from './uncheckedZero';
+import { priceWithoutVatCents, priceWithVatCents } from './vatPrice';
 import { withoutReverseCharge } from './vatTreatment';
 
 /** The lists a save touches; the stored data has more fields, which every function here keeps as they are. */
@@ -52,14 +53,16 @@ function upsertCustomer(customers: Party[], customer: Party): Party[] {
 }
 
 // The rounding of an imported invoice belongs to that one total: it is no item to offer again.
-function upsertCatalog(catalog: CatalogItem[], items: InvoiceItem[]): CatalogItem[] {
-  const used = items
+function upsertCatalog(catalog: CatalogItem[], invoice: Invoice): CatalogItem[] {
+  const withVat = hasPricesWithVat(invoice);
+  const used = invoice.items
     .filter((item) => item.description.trim() && !isImportedRounding(item))
-    .map((item) => ({
+    .map((item): CatalogItem => ({
       description: item.description,
       unit: item.unit,
       unitPriceCents: item.unitPriceCents,
       vatRate: item.vatRate,
+      ...(withVat && item.vatRate !== 'reverseCharge' ? { pricesWithVat: true } : {}),
     }))
     .filter(
       (entry, i, all) => all.findIndex((other) => nameKey(other.description) === nameKey(entry.description)) === i,
@@ -69,8 +72,19 @@ function upsertCatalog(catalog: CatalogItem[], items: InvoiceItem[]): CatalogIte
 }
 
 /**
+ * The price of a saved item as the invoice states its prices: with VAT added or taken out when the item remembers the
+ * other kind. A non-payer's invoice takes the price as it is.
+ */
+export function catalogPriceCents(entry: CatalogItem, invoice: Pick<Invoice, 'pricesWithVat' | 'supplier'>): number {
+  const withVat = hasPricesWithVat(invoice);
+  if (!invoice.supplier.vatPayer || withVat === (entry.pricesWithVat === true)) return entry.unitPriceCents;
+  const convert = withVat ? priceWithVatCents : priceWithoutVatCents;
+  return convert(entry.unitPriceCents, entry.vatRate);
+}
+
+/**
  * Saves the invoice by id (newest number first), without empty rows and, for a non-payer, with the reverse charge
- * turned into 0 % (the total is the same), and remembers its customer and items: with
+ * turned into 0 % and no prices with VAT (the total is the same), and remembers its customer and items: with
  * `create` as a new invoice, unpaid, not sent and not reminded; otherwise in place of the one with its id, whose
  * paid, sent and reminded state stays as it was. An edit of an invoice that is no longer among the saved ones
  * (another tab deleted it meanwhile) puts it back with the state the edit holds. Throws the Czech saveProblem when
@@ -93,6 +107,7 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
     sentAt: state.sentAt,
     remindedAt: state.remindedAt,
   };
+  if (!saved.supplier.vatPayer) delete saved.pricesWithVat;
   const invoices = [...data.invoices.filter((i) => i.id !== invoice.id), saved].sort((a, b) =>
     compareInvoiceNumbers(b.number, a.number),
   );
@@ -100,7 +115,7 @@ export function saveInvoice<T extends InvoiceRecords>(data: T, invoice: Invoice,
     ...data,
     invoices,
     customers: upsertCustomer(data.customers, saved.customer),
-    items: upsertCatalog(data.items, saved.items),
+    items: upsertCatalog(data.items, saved),
   };
 }
 

@@ -6,13 +6,16 @@ import {
   fixtureProfile,
   fixtureReverseCharge,
   fixtureCredit,
+  fixtureWithVat,
 } from '../test/invoiceFixture';
 import { mergeCustomers } from './importedRecords';
+import type { Invoice } from './invoice';
 import { invoiceTotals } from './invoiceTotals';
 import { createBlankInvoice } from './newInvoice';
 import { parseAppData } from '../storage/appDataSchema';
 import { LIMITS } from './limits';
 import {
+  catalogPriceCents,
   correctMarkDate,
   deleteCatalogItem,
   deleteCustomer,
@@ -33,7 +36,37 @@ const invoice = (number: string, customer = 'Odběratel Test a.s.', ico = '00001
     items: [item('Vývoj', '10', 80_000), item('', '1', 0)],
   });
 
+describe('a saved item', () => {
+  const normal = fixtureWithVat();
+  delete normal.pricesWithVat;
+  const nonPayer = fixtureInvoice();
+  const savedFrom = (source: Invoice) => saveInvoice(emptyAppData(), source, 'a').items[0]!;
+
+  it.each<[string, Invoice, Invoice, number]>([
+    ['loses its VAT in an invoice with prices without it', fixtureWithVat(), normal, 8_264],
+    ['gets VAT in an invoice with prices including it', normal, fixtureWithVat(), 12_100],
+    ['stays as it was in an invoice of the same kind', fixtureWithVat(), fixtureWithVat(), 10_000],
+    ["keeps its price in a non-payer's invoice", fixtureWithVat(), nonPayer, 10_000],
+    [
+      'keeps its price under the reverse charge',
+      fixtureWithVat({ items: [item('Montáž', '1', 10_000, 'reverseCharge')] }),
+      normal,
+      10_000,
+    ],
+  ])('%s', (_, source, target, expected) => {
+    expect(catalogPriceCents(savedFrom(source), target)).toBe(expected);
+  });
+});
+
 describe('saveInvoice', () => {
+  it("drops the choice of prices with VAT from a non-payer's invoice and its items", () => {
+    const { supplier } = fixtureInvoice();
+    const data = saveInvoice(emptyAppData(), fixtureWithVat({ supplier }), 'a');
+    expect(data.invoices[0]).not.toHaveProperty('pricesWithVat');
+    expect(data.items).toEqual([{ description: 'Kniha', unit: 'ks', unitPriceCents: 10_000, vatRate: 21 }]);
+    expect(invoiceTotals(data.invoices[0]!).totalCents).toBe(10_000);
+  });
+
   it('stores the invoice without empty rows and remembers its customer and items', () => {
     const data = saveInvoice(emptyAppData(), invoice('2026-09-001'), '2026-09-02T10:00:00Z');
     expect(data.invoices).toHaveLength(1);

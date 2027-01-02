@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureCredit, fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
+import {
+  fixtureCredit,
+  fixtureInvoice,
+  fixtureItem,
+  fixtureReverseCharge,
+  fixtureWithVat,
+} from '../test/invoiceFixture';
 import type { Invoice } from './invoice';
 import type { VatPeriod } from './vatPeriod';
 import { vatPeriods, vatSummary } from './vatSummary';
@@ -43,6 +49,11 @@ describe('vatSummary', () => {
     ]);
     expect(summary.counted.baseCents).toBe(805_600);
     expect(summary.counted.vatCents).toBe(131_242);
+  });
+
+  it('counts the base and VAT taken out of prices with VAT', () => {
+    const summary = vatSummary([fixtureWithVat({ taxableSupplyDate: '2026-10-01' })], ICO, OCTOBER);
+    expect(summary.counted.rows).toEqual([{ treatment: 21, baseCents: 8_264, vatCents: 1_736 }]);
   });
 
   const DUZP = ['2026-09-30', '2026-10-01', '2026-10-31', '2026-11-01', '2026-12-31', '2027-01-01'];

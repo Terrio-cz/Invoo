@@ -13,7 +13,7 @@ import { formatCzechDate, isIsoDate } from '../../domain/dates';
 import type { Invoice, VatTreatment } from '../../domain/invoice';
 import { markDateProblem } from '../../domain/invoiceMark';
 import { nextCreditNumber } from '../../domain/invoiceNumber';
-import { invoiceTotals } from '../../domain/invoiceTotals';
+import { hasPricesWithVat, invoiceTotals } from '../../domain/invoiceTotals';
 import { LIMITS } from '../../domain/limits';
 import { logoUrl } from '../../domain/logos';
 import { formatCzk } from '../../domain/money';
@@ -149,14 +149,14 @@ function CreditForm({ id }: { id: string }) {
     typedNumber ?? nextCreditNumber(previewData.invoices, isIsoDate(issueDate) ? issueDate : base.issueDate);
   const reason = typedReason ?? CREDIT_REASON[part ? 'part' : 'rest'];
   const remaining = remainingToCredit(original, previewData.invoices);
-  const groups = remaining.groups.filter(({ baseCents }) => baseCents > 0);
+  const groups = remaining.groups.filter(({ enteredCents }) => enteredCents > 0);
   const request: CreditRequest = {
     originalId: id,
     number,
     issueDate,
     correctionDate,
     reason,
-    amounts: part ? groups.map(({ treatment }) => ({ treatment, baseCents: entered[treatment] ?? 0 })) : 'rest',
+    amounts: part ? groups.map(({ treatment }) => ({ treatment, cents: entered[treatment] ?? 0 })) : 'rest',
   };
   const preview: Invoice = buildCreditNote(previewData, request);
   const totals = invoiceTotals(preview);
@@ -204,7 +204,7 @@ function CreditForm({ id }: { id: string }) {
     if (field === 'original') return { message, field, target: null };
     if (field === 'correctionDate') return { message, field, target: vatPayer ? 'credit-correction' : null };
     if (field !== 'amount') return { message, field, target: TARGETS[field] };
-    const over = groups.find(({ treatment, baseCents }) => (entered[treatment] ?? 0) > baseCents) ?? groups[0];
+    const over = groups.find(({ treatment, enteredCents }) => (entered[treatment] ?? 0) > enteredCents) ?? groups[0];
     return { message, field, target: part && over ? amountId(over.treatment) : null };
   };
 
@@ -359,6 +359,7 @@ function CreditForm({ id }: { id: string }) {
                   groups={groups}
                   entered={entered}
                   vatPayer={vatPayer}
+                  withVat={hasPricesWithVat(original)}
                   refund={refund}
                   invalid={invalidAmount}
                   error={errorOf('amount') || null}

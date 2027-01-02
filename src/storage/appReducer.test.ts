@@ -285,7 +285,7 @@ describe('credit notes', () => {
     ...emptyAppData(),
     invoices: [{ ...original, ...invoice }],
   });
-  const PART: CreditRequest['amounts'] = [{ treatment: 0, baseCents: 40_000 }];
+  const PART: CreditRequest['amounts'] = [{ treatment: 0, cents: 40_000 }];
   const issue = (data: AppData, amounts: CreditRequest['amounts'], expectedTotalCents: number): AppAction => ({
     type: 'creditNote/issue',
     request: {

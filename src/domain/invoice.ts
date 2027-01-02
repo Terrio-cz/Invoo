@@ -37,12 +37,12 @@ export interface InvoiceItem {
   /** Canonical decimal ("1.5"), at most 6 decimals. */
   quantity: string;
   unit: string;
-  /** Without VAT for a VAT payer. */
+  /** Without VAT for a VAT payer, unless the invoice has `pricesWithVat`. */
   unitPriceCents: number;
   vatRate: VatTreatment;
   /** Set by the v1 migration only, where the old float arithmetic gave a different line total. */
   legacyLineCents?: number;
-  /** Off the whole line, not the unit price; an amount is without VAT for a VAT payer. */
+  /** Off the whole line, not the unit price; an amount is with or without VAT as the unit price is. */
   discount?: Discount;
 }
 
@@ -78,8 +78,13 @@ export interface Invoice {
   appearance: InvoiceAppearance;
   customer: Party;
   items: InvoiceItem[];
-  /** Off the sum of the lines after their own discounts; an amount is without VAT for a VAT payer. */
+  /** Off the sum of the lines after their own discounts; an amount is with or without VAT as the prices are. */
   discount?: Discount;
+  /**
+   * Prices and discounts in Kč include VAT, which is taken out of them; those under the reverse charge have none.
+   * A missing key means without VAT, `false` is never stored. Only hasPricesWithVat says whether it counts.
+   */
+  pricesWithVat?: true;
   note: string;
   paymentMethod: string;
   showQr: boolean;
@@ -104,6 +109,8 @@ export interface CatalogItem {
   unit: string;
   unitPriceCents: number;
   vatRate: VatTreatment;
+  /** The price includes VAT, as on the invoice it was remembered from. */
+  pricesWithVat?: true;
 }
 
 export function emptyParty(): Party {

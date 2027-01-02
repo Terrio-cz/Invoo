@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fixtureInvoice, fixtureItem, fixtureReverseCharge } from '../test/invoiceFixture';
+import { fixtureInvoice, fixtureItem, fixtureReverseCharge, fixtureWithVat } from '../test/invoiceFixture';
 import { ruleProblems, schemaErrors } from '../test/isdocCheck';
 import type { Invoice, SupplierSnapshot } from './invoice';
 import { isdocFileName, isdocUuid, isdocXml } from './isdoc';
@@ -43,6 +43,23 @@ describe('isdocXml', () => {
     const xml = await validXml(fixtureReverseCharge({ items: [fixtureItem('Montáž', '4', 50_000, 'reverseCharge')] }));
     expect(xml.match(/<LocalReverseChargeFlag>.*/g)).toEqual(['<LocalReverseChargeFlag>true</LocalReverseChargeFlag>']);
     expect(xml).toContain('<PayableAmount>1800.00</PayableAmount>');
+  });
+
+  it('writes a price with VAT beside the one without it, and that VAT was taken out of it', async () => {
+    const xml = await validXml(fixtureWithVat());
+    // 100 / 1,21 = 82,64462…
+    expect(xml).toContain('<UnitPrice>82.6446</UnitPrice>');
+    expect(xml).toContain('<UnitPriceTaxInclusive>100.0000</UnitPriceTaxInclusive>');
+    expect(xml).toContain('<VATCalculationMethod>1</VATCalculationMethod>');
+    expect(xml).toContain('<PayableAmount>100.00</PayableAmount>');
+  });
+
+  it('keeps the sums of prices with VAT in every rate, the reverse charge and with both discounts', async () => {
+    const xml = await validXml(fixtureReverseCharge({ pricesWithVat: true }));
+    // What was agreed after the discounts: 6 120,00 + 225,00 + 90,00 + 1 620,00.
+    expect(xml).toContain('<PayableAmount>8055.00</PayableAmount>');
+    // 300,50 less 32,20 (32,196) of VAT at 12 %.
+    expect(xml).toContain('<LineExtensionAmountBeforeDiscount>268.30</LineExtensionAmountBeforeDiscount>');
   });
 
   it('writes the highest line total in full digits', async () => {

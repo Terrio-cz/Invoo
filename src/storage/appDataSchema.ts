@@ -41,7 +41,7 @@ const ID = /^[A-Za-z0-9-]{1,64}$/;
 const NOT_INVOO = 'Soubor není záloha Invoo.';
 const NEWER_INVOO = 'Záloha je z novější verze Invoo. Načti novou verzi aplikace a zkus to znovu.';
 
-const DATA_VERSIONS = [2, 3, 4, 5, 6, 7] as const;
+const DATA_VERSIONS = [2, 3, 4, 5, 6, 7, 8] as const;
 type DataVersion = (typeof DATA_VERSIONS)[number];
 
 /** The version of the data an invoice is read from (1 is migrated first), or the stored draft, which names none. */
@@ -174,6 +174,13 @@ function readDiscount(record: JsonRecord, path: string): Discount | undefined {
 // Before version 5 a `discount` key meant nothing; reading it there would change the total of an issued invoice.
 const hasDiscounts = (source: InvoiceSource) => since(source, 5);
 
+/** Whether prices include VAT; the key is `true` or missing. Before version 8 it meant nothing, like `discount` above. */
+function readPricesWithVat(record: JsonRecord, path: string, source: InvoiceSource): boolean {
+  const value = since(source, 8) ? own(record, 'pricesWithVat') : undefined;
+  if (value === undefined) return false;
+  return value === true ? value : invalidData(`${path}, pricesWithVat`);
+}
+
 function readItem(value: unknown, path: string, source: InvoiceSource): InvoiceItem {
   const r = asRecord(value, path);
   const item: InvoiceItem = {
@@ -181,7 +188,12 @@ function readItem(value: unknown, path: string, source: InvoiceSource): InvoiceI
     description: readString(r, 'description', path, LIMITS.text),
     quantity: readQuantity(r, path),
     unit: readString(r, 'unit', path, LIMITS.text),
-    unitPriceCents: readInteger(r, 'unitPriceCents', path, LIMITS.unitPriceCents),
+    unitPriceCents: readInteger(
+      r,
+      'unitPriceCents',
+      path,
+      source === 'draft' ? LIMITS.lineCents : LIMITS.unitPriceCents,
+    ),
     vatRate: readVatRate(r, path, source),
   };
   if (own(r, 'legacyLineCents') !== undefined) {
@@ -235,9 +247,10 @@ function readCreditOrigin(value: unknown, path: string, invoice: Invoice): Credi
   };
 }
 
-// A draft may hold a line over the limit or a discount above its base while it is typed; the editor refuses to save
-// it, the draft still loads. Likewise a reverse charge item after the supplier became a non-payer: saving turns it
-// into 0 %. A draft is always an invoice: a credit note is issued at once and never edited.
+// A draft may hold a line over the limit, a price VAT was added to over its own one or a discount above its base while
+// it is typed; the editor refuses to save it, the draft still loads. Likewise a reverse charge item after the supplier became a non-payer: saving turns it
+// into 0 %, and the prices with VAT of such a draft, which count again when the supplier becomes a payer. A draft is
+// always an invoice: a credit note is issued at once and never edited.
 function readInvoice(value: unknown, path: string, source: InvoiceSource): Invoice {
   const r = asRecord(value, path);
   const items = readArray(r, 'items', path, LIMITS.itemsPerInvoice, `${path} má příliš mnoho položek.`);
@@ -263,6 +276,8 @@ function readInvoice(value: unknown, path: string, source: InvoiceSource): Invoi
   };
   const discount = hasDiscounts(source) ? readDiscount(r, path) : undefined;
   if (discount) invoice.discount = discount;
+  const pricesWithVat = readPricesWithVat(r, path, source);
+  if (pricesWithVat && (source === 'draft' || invoice.supplier.vatPayer)) invoice.pricesWithVat = true;
   if (source === 'draft') return invoice;
   if (isInvoiceDiscountTooHigh(invoice)) return invalidData(`${path}, sleva`);
   rejectNonPayerReverseCharge(invoice, path);
@@ -282,6 +297,7 @@ function readCatalogItem(value: unknown, path: string, version: DataVersion): Ca
     unit: readString(r, 'unit', path, LIMITS.text),
     unitPriceCents: readInteger(r, 'unitPriceCents', path, LIMITS.unitPriceCents),
     vatRate: readVatRate(r, path, version),
+    ...(readPricesWithVat(r, path, version) ? { pricesWithVat: true } : {}),
   };
 }
 
@@ -323,8 +339,8 @@ function rejectUnknownLogos(data: AppData): void {
 }
 
 /**
- * A version 3 to 7 object (or a version 2 one, which gets the default look and no logos) rebuilt field by field as
- * version 7: unknown keys are dropped, nothing of the input is kept by reference, and logos nothing uses are left out.
+ * A version 3 to 8 object (or a version 2 one, which gets the default look and no logos) rebuilt field by field as
+ * version 8: unknown keys are dropped, nothing of the input is kept by reference, and logos nothing uses are left out.
  */
 function readAppData(value: unknown, version: DataVersion): AppData {
   const r = asRecord(value, 'záloha');
@@ -359,11 +375,11 @@ function parseJson(text: string): unknown {
 }
 
 /**
- * Reads stored data or a backup file as version 7: version 7 as is, version 6 without credit notes, version 5 also
- * without the reverse charge, version 4 also without discounts, version 3 also with no invoice sent or reminded,
- * version 2 also with the default look (Invoo, no accent, no logo, footer on), version 1 migrated (and then checked as
- * version 7). Throws a Czech message for anything else, its own one for a newer version; the caller keeps its current
- * data.
+ * Reads stored data or a backup file as version 8: version 8 as is, version 7 without prices with VAT, version 6 also
+ * without credit notes, version 5 also without the reverse charge, version 4 also without discounts, version 3 also
+ * with no invoice sent or reminded, version 2 also with the default look (Invoo, no accent, no logo, footer on),
+ * version 1 migrated (and then checked as version 8). Throws a Czech message for anything else, its own one for a
+ * newer version; the caller keeps its current data.
  */
 export function parseAppData(text: string): AppData {
   const value = parseJson(text);

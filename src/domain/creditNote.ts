@@ -5,21 +5,21 @@ import { cutText } from './importedText';
 import { VAT_TREATMENTS, type CreditOrigin, type Invoice, type InvoiceItem, type VatTreatment } from './invoice';
 import { nextCreditNumber, uniqueInvoiceId } from './invoiceNumber';
 import { compareInvoiceNumbers } from './invoiceSort';
-import { filledItems, invoiceTotals, rateVatCents } from './invoiceTotals';
+import { filledItems, hasPricesWithVat, invoiceTotals, rateVatCents } from './invoiceTotals';
 import { findInvoiceProblem } from './invoiceValidation';
 import { LIMITS } from './limits';
 import { formatCzk } from './money';
 import type { InvoiceBook } from './newInvoice';
 import { saveProblem, type InvoiceRecords } from './records';
 import { completeSupplierSnapshot } from './supplierProfile';
-import { taxGroups, type TaxGroup } from './taxGroups';
+import { enteredCents, taxGroups, type TaxGroup } from './taxGroups';
 import { asksToCheckZero } from './uncheckedZero';
 import { vatLabel } from './vatTreatment';
 
-/** A positive part of the price to take back, without VAT for a VAT payer; a non-payer's has the treatment 0. */
+/** A positive part of the price to take back, as the invoice states its prices; a non-payer's has the treatment 0. */
 export interface CreditAmount {
   treatment: VatTreatment;
-  baseCents: number;
+  cents: number;
 }
 
 export interface CreditRequest {
@@ -43,10 +43,15 @@ export interface CreditProblem {
   field: CreditField;
 }
 
+/** What is left of one group; `enteredCents` is its sum as the invoice states its prices, so as a credit is asked for. */
+export interface RemainingGroup extends TaxGroup {
+  enteredCents: number;
+}
+
 /** What is left to take back. The rounding of an import is no supply, so it is not in the groups. */
 export interface RemainingCredit {
   /** Only the ones with something left. */
-  groups: TaxGroup[];
+  groups: RemainingGroup[];
   roundingCents: number;
   totalCents: number;
 }
@@ -87,11 +92,14 @@ export function remainingToCredit(original: Invoice, invoices: readonly Invoice[
   // The figures of a credit note are negative, so adding every document up gives what is left.
   const documents = [original, ...creditsOf(invoices, original.id)];
   const supplies = documents.flatMap(supplyGroups);
-  const groups = VAT_TREATMENTS.flatMap((treatment): TaxGroup[] => {
+  const withVat = hasPricesWithVat(original);
+  const groups = VAT_TREATMENTS.flatMap((treatment): RemainingGroup[] => {
     const same = supplies.filter((group) => group.treatment === treatment);
     const baseCents = sum(same.map((group) => group.baseCents));
     const vatCents = sum(same.map((group) => group.vatCents));
-    return baseCents === 0 && vatCents === 0 ? [] : [{ treatment, baseCents, vatCents }];
+    if (baseCents === 0 && vatCents === 0) return [];
+    const group = { treatment, baseCents, vatCents };
+    return [{ ...group, enteredCents: enteredCents(group, withVat) }];
   });
   return {
     groups,
@@ -101,21 +109,24 @@ export function remainingToCredit(original: Invoice, invoices: readonly Invoice[
 }
 
 const askedCents = (amounts: readonly CreditAmount[], treatment: VatTreatment) =>
-  sum(amounts.filter((amount) => amount.treatment === treatment).map(({ baseCents }) => baseCents));
+  sum(amounts.filter((amount) => amount.treatment === treatment).map(({ cents }) => cents));
 
 /** Asking for all of every positive group means the rest: what would be left is negative or a rounding, never owed. */
 function takesRest(amounts: CreditRequest['amounts'], { groups }: RemainingCredit): boolean {
   if (amounts === 'rest') return true;
-  return groups.every(({ treatment, baseCents }) => askedCents(amounts, treatment) === Math.max(0, baseCents));
+  return groups.every((group) => askedCents(amounts, group.treatment) === Math.max(0, group.enteredCents));
 }
 
-const computedVatCents = (treatment: VatTreatment, baseCents: number) =>
-  treatment === 'reverseCharge' ? 0 : rateVatCents(baseCents, treatment);
+const computedVatCents = (treatment: VatTreatment, cents: number, withVat: boolean) =>
+  treatment === 'reverseCharge' ? 0 : rateVatCents(cents, treatment, withVat);
 
 /** The group that uses a rate up takes all the VAT left, so the credits add up to the VAT of the invoice. */
-function takenVatCents(left: TaxGroup, baseCents: number): number {
-  if (baseCents === left.baseCents) return left.vatCents;
-  return Math.min(computedVatCents(left.treatment, baseCents), left.vatCents);
+function takenVatCents(left: RemainingGroup, cents: number, withVat: boolean): number {
+  if (cents === left.enteredCents) return left.vatCents;
+  const computed = computedVatCents(left.treatment, cents, withVat);
+  // Taken out of the amount, a VAT too low would leave more for the base than there is.
+  const least = withVat ? cents - left.baseCents : computed;
+  return Math.min(Math.max(computed, least), left.vatCents);
 }
 
 const ROW_ID = { 21: 'dobropis-21', 12: 'dobropis-12', 0: 'dobropis-0', reverseCharge: 'dobropis-pdp' } as const;
@@ -135,10 +146,11 @@ function creditContent(original: Invoice, invoices: readonly Invoice[], amounts:
     };
     return whole;
   }
-  const taken = left.groups.flatMap((group): TaxGroup[] => {
+  const withVat = hasPricesWithVat(original);
+  const taken = left.groups.flatMap((group): (CreditAmount & { vatCents: number })[] => {
     const { treatment } = group;
-    const baseCents = amounts === 'rest' || rest ? group.baseCents : askedCents(amounts, treatment);
-    return baseCents === 0 ? [] : [{ treatment, baseCents, vatCents: takenVatCents(group, baseCents) }];
+    const cents = amounts === 'rest' || rest ? group.enteredCents : askedCents(amounts, treatment);
+    return cents === 0 ? [] : [{ treatment, cents, vatCents: takenVatCents(group, cents, withVat) }];
   });
   const row = (id: string, description: string, unitPriceCents: number, vatRate: VatTreatment): InvoiceItem => ({
     id,
@@ -149,17 +161,17 @@ function creditContent(original: Invoice, invoices: readonly Invoice[], amounts:
     vatRate,
   });
   const text = cutText(`Snížení ceny podle faktury ${original.number}`, LIMITS.text);
-  const items = taken.map(({ treatment, baseCents }) => row(ROW_ID[treatment], text, baseCents, treatment));
+  const items = taken.map(({ treatment, cents }) => row(ROW_ID[treatment], text, cents, treatment));
   if (rest && left.roundingCents !== 0) {
     items.push(row(IMPORTED_ITEM_ID.rounding, IMPORTED_ROUNDING_TEXT, left.roundingCents, 0));
   }
-  const vatCents: NonNullable<CreditOrigin['vatCents']> = {};
-  for (const { treatment, baseCents, vatCents: cents } of taken) {
+  const corrected: NonNullable<CreditOrigin['vatCents']> = {};
+  for (const { treatment, cents, vatCents } of taken) {
     if (treatment === 21 || treatment === 12) {
-      if (cents !== computedVatCents(treatment, baseCents)) vatCents[treatment] = cents;
+      if (vatCents !== computedVatCents(treatment, cents, withVat)) corrected[treatment] = vatCents;
     }
   }
-  const part: CreditContent = { items, ...(Object.keys(vatCents).length > 0 ? { vatCents } : {}) };
+  const part: CreditContent = { items, ...(Object.keys(corrected).length > 0 ? { vatCents: corrected } : {}) };
   return part;
 }
 
@@ -192,6 +204,7 @@ export function buildCreditNote(data: InvoiceBook, request: CreditRequest): Invo
     customer: original.customer,
     items,
     ...(discount ? { discount } : {}),
+    ...(hasPricesWithVat(original) ? { pricesWithVat: true as const } : {}),
     note: '',
     paymentMethod: '',
     showQr: false,
@@ -237,26 +250,27 @@ function originalProblem(original: Invoice, data: InvoiceBook): string | null {
 }
 
 // Until the invoice is paid nothing goes back, so its messages speak of lowering the price.
-function tooMuch(treatment: VatTreatment, maxCents: number, { paid, supplier }: Invoice): string {
+function tooMuch(treatment: VatTreatment, maxCents: number, original: Invoice): string {
+  const { paid, supplier } = original;
   const max = `${paid ? '' : 'o '}${formatCzk(maxCents)}`;
   const can = paid ? 'vrátit' : 'snížit';
   if (!supplier.vatPayer) return `${paid ? 'Vrátit' : 'Snížit'} jde nejvýš ${max}.`;
   if (treatment === 'reverseCharge') {
     return `${paid ? 'Z' : 'U'} položek, u kterých daň odvádí zákazník, jde ${can} nejvýš ${max}.`;
   }
-  return `V sazbě ${vatLabel(treatment)} jde ${can} nejvýš ${max} bez DPH.`;
+  return `V sazbě ${vatLabel(treatment)} jde ${can} nejvýš ${max} ${hasPricesWithVat(original) ? 'včetně' : 'bez'} DPH.`;
 }
 
 function amountProblem(original: Invoice, data: InvoiceBook, request: CreditRequest): string | null {
   const { amounts } = request;
   const left = remainingToCredit(original, data.invoices);
   if (amounts !== 'rest') {
-    if (!amounts.every(({ baseCents }) => Number.isSafeInteger(baseCents) && baseCents >= 0)) {
+    if (!amounts.every(({ cents }) => Number.isSafeInteger(cents) && cents >= 0)) {
       return 'Zadej částku jako kladné číslo, třeba 500.';
     }
     for (const treatment of VAT_TREATMENTS) {
       const group = left.groups.find((g) => g.treatment === treatment);
-      const maxCents = Math.max(0, group?.baseCents ?? 0);
+      const maxCents = Math.max(0, group?.enteredCents ?? 0);
       if (askedCents(amounts, treatment) > maxCents) return tooMuch(treatment, maxCents, original);
     }
   }

@@ -1,5 +1,6 @@
 import type { VatRate, VatTreatment } from './invoice';
 import { parseCents, roundHalfAway } from './money';
+import { includedVatCents } from './vatPrice';
 
 export interface FakturoidAmounts {
   /** The cells as the file has them. */
@@ -18,6 +19,8 @@ export interface FakturoidAmounts {
 /** What the invoice gets: its base with one VAT treatment and, only when not zero, the rounding of the total. */
 export interface FakturoidBase {
   baseCents: number;
+  /** Only when VAT comes out of the sum including it and not by adding it to the base: that sum, the price to keep. */
+  withVatCents?: number;
   vatRate: VatTreatment;
   roundingCents: number;
   /** 12 % follows from the amounts alone, which 21 % and 0 % mixed at 4 : 3 give too. */
@@ -32,7 +35,6 @@ export const SKIP_AMOUNT = {
   rounding: 'Faktury se zaokrouhlením, které nejde přesně převzít',
   noDic: 'Faktury s DPH, na kterých chybí tvoje DIČ',
   reverseCharge: 'Faktury s přenesenou daňovou povinností bez českého DIČ odběratele nebo s chybnou daní',
-  withVat: 'Faktury s cenami zadanými včetně DPH, u kterých by se DPH lišilo o haléře',
   mixed: 'Faktury s více sazbami DPH nebo s DPH, které nejde přesně převzít',
   oldRate: (rate: number) => `Faktury se starší sazbou DPH ${rate} %, kterou Invoo nemá`,
 } as const;
@@ -49,7 +51,7 @@ const PAST = [
 ];
 const NAMED_RATES = [0, 10, 12, 15, 21];
 /** How far VAT taken out of a price with VAT can be from VAT added to its rounded base. */
-const WITH_VAT_CENTS = 2;
+const PAST_RATE_CENTS = 2;
 
 function vatOf(baseCents: number, rate: number): number {
   return Number(roundHalfAway(BigInt(baseCents) * BigInt(rate), 100n));
@@ -58,7 +60,8 @@ function vatOf(baseCents: number, rate: number): number {
 /**
  * The amounts of one row as Invoo can state them to the haléř, or why it cannot. The file has no VAT breakdown and what
  * its Subtotal does with the rounding is not documented, so both readings are tried and a rate is accepted only when it
- * gives exactly the VAT of the document. A mix of rates is never guessed, nor is one of two bases or rates that both fit.
+ * gives exactly the VAT of the document, added to the base or else taken out of the sum with VAT. A mix of rates is
+ * never guessed, nor is one of two bases or rates that both fit.
  */
 export function fakturoidAmounts(row: FakturoidAmounts): AmountsResult {
   const subtotal = parseCents(row.subtotal);
@@ -95,24 +98,27 @@ export function fakturoidAmounts(row: FakturoidAmounts): AmountsResult {
 
   const rates = CURRENT.filter(({ from }) => row.taxDate >= from);
   const fits = readings.flatMap(({ baseCents, vatCents }) =>
-    rates
-      .filter(({ rate }) => vatOf(baseCents, rate) === vatCents && !contradicts(rate, vatCents))
+    rates.flatMap(({ rate }) => {
+      const withVatCents = baseCents + vatCents;
+      const added = vatOf(baseCents, rate) === vatCents;
+      if (contradicts(rate, vatCents) || !(added || includedVatCents(withVatCents, rate) === vatCents)) return [];
       // The column equal to both the rate and the amount proves neither.
-      .map(({ rate }) => ({ baseCents, rate, confirmed: stated === rate * 100 && stated !== vatCents })),
+      const confirmed = stated === rate * 100 && stated !== vatCents;
+      return [{ baseCents, rate, confirmed, ...(added ? {} : { withVatCents }) }];
+    }),
   );
   const confirmed = fits.filter((fit) => fit.confirmed);
   const [fit, another] = confirmed.length > 0 ? confirmed : fits;
   if (fit && another) return { skip: SKIP_AMOUNT.mixed };
   if (fit) {
-    const unconfirmedRate = fit.rate === 12 && !fit.confirmed;
-    return { baseCents: fit.baseCents, vatRate: fit.rate, roundingCents: rounding, unconfirmedRate };
+    const { rate, confirmed: isConfirmed, ...amounts } = fit;
+    return { ...amounts, vatRate: rate, roundingCents: rounding, unconfirmedRate: rate === 12 && !isConfirmed };
   }
   const near = ({ rate }: { rate: number }) =>
     readings.some(
       ({ baseCents, vatCents }) =>
-        Math.abs(vatOf(baseCents, rate) - vatCents) <= WITH_VAT_CENTS && !contradicts(rate, vatCents),
+        Math.abs(vatOf(baseCents, rate) - vatCents) <= PAST_RATE_CENTS && !contradicts(rate, vatCents),
     );
-  if (rates.some(near)) return { skip: SKIP_AMOUNT.withVat };
   const past = PAST.filter(({ from, until }) => row.taxDate >= from && row.taxDate < until).find(near);
   return { skip: past ? SKIP_AMOUNT.oldRate(past.rate) : SKIP_AMOUNT.mixed };
 }
