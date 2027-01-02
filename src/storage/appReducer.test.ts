@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultAppearance } from '../domain/invoiceAppearance';
 import { logoUrl, TOO_MANY_LOGOS } from '../domain/logos';
 import { ID_TAKEN, MARK_GONE } from '../domain/records';
+import { emptyParty, type Party } from '../domain/invoice';
 import { createBlankInvoice } from '../domain/newInvoice';
 import { fullLogoData, printedLogos } from '../test/fullLogoData';
 import { FIXTURE_LOGO, fixtureInvoice, fixtureLogo, fixtureProfile } from '../test/invoiceFixture';
@@ -174,6 +175,14 @@ describe('appReducer', () => {
     data = appReducer(data, { type: 'catalog/delete', description: 'Vývoj' });
     expect(data.customers).toEqual([]);
     expect(data.items).toEqual([]);
+  });
+
+  it('imports customers next to the saved ones, which keep their details', () => {
+    const data = saved();
+    const known = data.customers[0]!;
+    const fresh: Party = { ...emptyParty(), name: 'Ukázka s.r.o.', ico: '90000013' };
+    const after = appReducer(data, { type: 'customers/import', customers: [fresh, { ...known, city: 'Jinde' }] });
+    expect(after).toEqual({ ...data, customers: [known, fresh] });
   });
 
   it('records the backup date and replaces everything on restore or reload', () => {

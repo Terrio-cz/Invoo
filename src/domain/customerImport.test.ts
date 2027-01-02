@@ -4,11 +4,16 @@ import { CUSTOMER_LIMITS, recogniseCustomerColumns } from './customerColumns';
 import { planCustomerImport } from './customerImport';
 import { readCustomers } from './customerRows';
 import { emptyParty, type Party } from './invoice';
+import { mergeParties } from './partyMerge';
 
 const party = (overrides: Partial<Party>): Party => ({ ...emptyParty(), ...overrides });
 
-const plan = (csv: string, saved: Party[] = []) =>
-  planCustomerImport(readCustomers(recogniseCustomerColumns(parseCsv(csv, CUSTOMER_LIMITS)), {}), saved);
+/** The plan, and the customers once what it adds and completes is stored. */
+const plan = (csv: string, saved: Party[] = []) => {
+  const table = recogniseCustomerColumns(parseCsv(csv, CUSTOMER_LIMITS));
+  const result = planCustomerImport(readCustomers(table, {}), saved);
+  return { ...result, customers: mergeParties(saved, [...result.added, ...result.completed]).customers };
+};
 
 const SHARED_ICO = 'Stejné neplatné IČO má víc odběratelů. Zůstane prázdné, doplň ho.';
 const INVALID_ICO = 'IČO neprošlo kontrolou. Necháme ho, jak je, zkontroluj ho.';
@@ -27,6 +32,7 @@ describe('planCustomerImport', () => {
       added: [{ name: 'Ukázka s.r.o.', street: '', city: 'Praha', zip: '', ico: '90000005', dic: '' }],
       completed: [],
       unchanged: 0,
+      allSaved: false,
       skipped: [],
       warnings: [],
       notes: [],

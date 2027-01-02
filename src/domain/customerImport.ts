@@ -13,11 +13,11 @@ export interface CustomerNote {
 
 /** What the import would do to the customers as they are now. */
 export interface CustomerImportPlan {
-  /** All customers after the import. */
-  customers: Party[];
   added: Party[];
   completed: Party[];
   unchanged: number;
+  /** Every customer of the file is a saved one. */
+  allSaved: boolean;
   skipped: CustomerNote[];
   /** What the user can act on. */
   warnings: CustomerNote[];
@@ -139,11 +139,13 @@ export function planCustomerImport(read: ReadCustomers, saved: readonly Party[])
   const skipNote = (reason: RowSkip) =>
     [SKIPPED[reason], read.skipped.filter((row) => row.reason === reason).map(({ label }) => label)] as const;
 
+  const matched = merged.completed.length + merged.unchanged.length;
+  const lost = merged.leftOut.length > 0 || read.skipped.some(({ reason }) => reason !== 'aboveHeading');
   return {
-    customers: merged.customers,
     added: merged.added,
     completed: merged.completed,
     unchanged: merged.unchanged.length,
+    allSaved: matched > 0 && merged.added.length === 0 && !lost,
     skipped: filled([skipNote('aboveHeading'), skipNote('noName'), skipNote('broken'), skipNote('tooLong')]),
     warnings: filled([
       remarkNote('icoInvalid'),
