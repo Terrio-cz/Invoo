@@ -100,10 +100,16 @@ describe('readBankAccount', () => {
     ['ibanShort', 'CZ650800000019200014539'],
     ['ibanLong', 'CZ65080000001920001453990'],
     ['foreign', 'SK31 1200 0000 1987 4263 7541'],
+    ['foreign', 'SK3112000000198742637541'],
+    ['foreign', 'sk31 1200 0000 1987 4263 7541'],
     ['foreign', 'DE89370400440532013000'],
+    // Shaped like an IBAN, but mod 97 fails.
+    ['unreadable', 'DE88370400440532013000'],
     // A bank's short name, not a country.
     ['unreadable', 'KB 1234567899/0100'],
     ['unreadable', 'KB 19-2000145399'],
+    ['unreadable', 'KB 1234567899 0100'],
+    ['unreadable', 'KB 19 2000145399 0800'],
     ['unreadable', '\u00b2000145399/0800'],
     ['unreadable', '19-2000145399/0800, 2000145399/0800'],
     ['unreadable', '19-2000145399/0800 2000145399/0800'],

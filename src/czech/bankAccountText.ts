@@ -38,8 +38,6 @@ const DASHES = /[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g;
 const SLASHES = /[\u2044\u2215\uff0f\\]/g;
 const LABEL = /^(?:číslo\s+účtu|č\.?\s*ú(?:čtu|\.)?|účet|bankovní\s+spojení|iban)\s*[:.]?\s*/i;
 const ONLY_ZEROS = /^0+$/;
-/** ISO 13616: a country, two check digits and 11 to 30 letters or digits. */
-const ANY_IBAN = /^[a-z]{2}\d{2}[a-z\d]{11,30}$/i;
 
 const problem = (reason: AccountProblem): AccountReading => ({ state: 'problem', problem: reason });
 
@@ -117,7 +115,7 @@ export function readBankAccount(text: string): AccountReading {
   if (written === '') return problem('unreadable');
   const compact = written.replace(/\s/g, '');
   if (/^cz/i.test(compact)) return readIban(compact.toUpperCase());
-  if (ANY_IBAN.test(compact)) return problem('foreign');
+  if (isValidIban(compact)) return problem('foreign');
   return readNational(written);
 }
 
