@@ -24,9 +24,3 @@
   font-size: 14px;
   overflow-wrap: anywhere;
 }
-
-@media print {
-  .card.accountant-export {
-    display: none;
-  }
-}
