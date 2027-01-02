@@ -403,7 +403,8 @@
     white-space: nowrap;
   }
   /* The longest label closes the group on a row of its own, so the others stay in pairs. */
-  .case__more .case__unpay {
+  .case__more .case__unpay,
+  .case__more .case__credit {
     flex-basis: 100%;
   }
   .trail {
@@ -412,4 +413,67 @@
   .reminder-card {
     padding: 20px 18px;
   }
+}
+
+/* ---------- Issuing a credit note: one question, one reason, one button ---------- */
+
+.case__side.credit {
+  gap: 16px;
+}
+
+.credit h1 {
+  font-size: clamp(30px, 3.6vw, 46px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.credit__say {
+  max-width: 44ch;
+  font-size: 18px;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
+.credit__reason {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.credit__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.credit__chips .btn {
+  min-height: 44px;
+}
+
+.credit .segmented {
+  max-width: 100%;
+}
+
+.credit .segmented button {
+  padding-inline: 16px;
+}
+
+/* The button keeps its words and amount on a narrow phone. */
+.credit > .btn--lg {
+  height: auto;
+  padding-block: 12px;
+  white-space: normal;
+}
+
+.credit__gives {
+  font-weight: 600;
+}
+
+/* The state of a document without the drawing of its flight stands under what is said about it. */
+.case__say p.case__chip {
+  display: inline-flex;
+  flex-direction: row;
+  align-self: flex-start;
+  font-size: 15px;
 }
