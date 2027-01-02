@@ -7,6 +7,7 @@ import { incomeSummaryCsv, incomeSummaryFileName } from '../incomeSummaryCsv';
 import { printElement } from '../printElement';
 import { IconDownload } from './Icons';
 import { IncomeReport } from './IncomeReport';
+import { TaxReturnDownload } from './TaxReturnDownload';
 import { useToast } from './Toast';
 
 interface IncomeSummaryBodyProps {
@@ -44,6 +45,7 @@ export function IncomeSummaryBody({ summary, rate, profile, profileSaved, today,
           Stáhnout přehled CSV
         </button>
       </div>
+      <TaxReturnDownload summary={summary} rate={rate} profileSaved={profileSaved} />
     </>
   );
 }

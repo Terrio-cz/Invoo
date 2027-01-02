@@ -1,0 +1,63 @@
+/* The prefilled tax return below the income summary. Screen only: on paper the summary stands alone. */
+
+.tax-return {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.tax-return__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding-left: 1.4em;
+  list-style: disc;
+}
+
+ol.tax-return__list {
+  list-style: decimal;
+}
+
+.tax-return__region {
+  max-width: 420px;
+}
+
+.tax-return__button {
+  align-self: flex-start;
+}
+
+.tax-return__portal {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+/* A small disclosure inside the panel: it must not take the look of the panel's own heading. */
+.yearly .tax-return__more summary {
+  display: list-item;
+  list-style: disclosure-closed inside;
+  min-height: 44px;
+  padding: 11px 0;
+  font-weight: 600;
+}
+
+.yearly .tax-return__more[open] summary {
+  list-style-type: disclosure-open;
+}
+
+.yearly .tax-return__more summary::after {
+  content: none;
+}
+
+@media print {
+  .tax-return {
+    display: none;
+  }
+}
