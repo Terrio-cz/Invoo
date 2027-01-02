@@ -7,8 +7,9 @@ import type { SupplierProfile } from '../domain/supplierProfile';
 // replaced by its next save. An added field raises it too: an older version would read the data without that field
 // and drop it with its next save (the reason for versions 4 and 5). Version 6 added the reverse charge as a value of
 // an item's `vatRate`. Version 7 added credit notes, invoices with `creditOf`: an older version would count them as
-// income.
-export const CURRENT_VERSION = 7;
+// income. Version 8 added prices with VAT (`pricesWithVat` of an invoice and of a saved item): an older version would
+// add VAT to them once more.
+export const CURRENT_VERSION = 8;
 
 /** Everything Invoo keeps, as stored under `invoo.data.v3` (the key kept its name) and written to a backup file. */
 export interface AppData {

@@ -7,6 +7,7 @@ import {
   fixtureItem,
   fixtureProfile,
   fixtureReverseCharge,
+  fixtureWithVat,
 } from '../test/invoiceFixture';
 import {
   buildCreditNote,
@@ -38,8 +39,8 @@ const request = (data: AppData, overrides: Partial<CreditRequest> = {}): CreditR
   ...overrides,
 });
 
-const at21 = (baseCents: number): CreditAmount[] => [{ treatment: 21, baseCents }];
-const at12 = (baseCents: number): CreditAmount[] => [{ treatment: 12, baseCents }];
+const at21 = (cents: number): CreditAmount[] => [{ treatment: 21, cents }];
+const at12 = (cents: number): CreditAmount[] => [{ treatment: 12, cents }];
 
 /** Issues the credit notes one after another, each with the total expected of it. */
 const issued = (original: Invoice, steps: [CreditRequest['amounts'], number][]): AppData =>
@@ -245,6 +246,52 @@ describe('credit notes of parts of an invoice', () => {
   });
 });
 
+describe('credit notes of an invoice with prices including VAT', () => {
+  const figures = (data: AppData) =>
+    creditsIn(data).map((credit) => {
+      const { baseCents, vatCents, totalCents } = invoiceTotals(credit);
+      return [baseCents, vatCents, totalCents];
+    });
+
+  it('take the whole invoice back to the haléř', () => {
+    expect(figures(issued(fixtureWithVat(), [['rest', -10_000]]))).toEqual([[-8_264, -1_736, -10_000]]);
+  });
+
+  it('add up to its base and VAT when it is taken back in parts', () => {
+    const original = fixtureWithVat();
+    // 5,784… of VAT in each 33,33; 33,34 alone would hold 5,79, but 5,80 is left.
+    const data = issued(original, [
+      [at21(3_333), -3_333],
+      [at21(3_333), -3_333],
+      ['rest', -3_334],
+    ]);
+    expect(figures(data)).toEqual([
+      [-2_755, -578, -3_333],
+      [-2_755, -578, -3_333],
+      [-2_754, -580, -3_334],
+    ]);
+    expect(creditsIn(data)[2]?.creditOf?.vatCents).toEqual({ 21: 580 });
+    expect(remainingToCredit(original, data.invoices)).toEqual({ groups: [], roundingCents: 0, totalCents: 0 });
+  });
+
+  it('never leave a negative base behind', () => {
+    // 0,10 holds 0,02 of VAT (0,0174) and 0,08 of base. Each 0,02 holds none (0,0035), so four of them use the base up
+    // and the 0,01 after them can only be VAT.
+    const original = fixtureWithVat({ items: [fixtureItem('a', '1', 10, 21)] });
+    const two: [CreditRequest['amounts'], number] = [at21(2), -2];
+    const data = issued(original, [two, two, two, two, [at21(1), -1]]);
+    expect(remainingToCredit(original, data.invoices).groups).toEqual([
+      { treatment: 21, baseCents: 0, vatCents: 1, enteredCents: 1 },
+    ]);
+  });
+
+  it('are refused above the price with VAT, which the message names', () => {
+    const data = dataWith(fixtureWithVat());
+    const problem = findCreditProblem(data, request(data, { amounts: at21(10_001) }));
+    expect(problem?.message.replace(/\s/g, ' ')).toBe('V sazbě 21 % jde snížit nejvýš o 100,00 Kč včetně DPH.');
+  });
+});
+
 describe('findCreditProblem for an amount', () => {
   const partly = issued(payer([fixtureItem('a', '1', 1_007, 21)]), [[at21(503), -609]]);
 
@@ -257,13 +304,13 @@ describe('findCreditProblem for an amount', () => {
     [
       'of a non-payer above the price',
       dataWith(fixtureInvoice()),
-      [{ treatment: 0, baseCents: 800_001 }],
+      [{ treatment: 0, cents: 800_001 }],
       'Snížit jde nejvýš o 8 000,00 Kč.',
     ],
     [
       'of the reverse charge above its base, without naming a rate',
       dataWith(fixtureReverseCharge()),
-      [{ treatment: 'reverseCharge', baseCents: 162_001 }],
+      [{ treatment: 'reverseCharge', cents: 162_001 }],
       'U položek, u kterých daň odvádí zákazník, jde snížit nejvýš o 1 620,00 Kč.',
     ],
     [
@@ -276,7 +323,7 @@ describe('findCreditProblem for an amount', () => {
     [
       'of one row above the highest price the data can hold',
       dataWith(fixtureInvoice({ items: [fixtureItem('Most', '2', 100_000_000_000)] })),
-      [{ treatment: 0, baseCents: 100_000_000_001 }],
+      [{ treatment: 0, cents: 100_000_000_001 }],
       'V jedné sazbě jde najednou snížit nejvýš o 1 000 000 000,00 Kč. Zbytek sniž dalším dobropisem.',
     ],
   ])('refuses one %s', (_, data, amounts, message) => {
@@ -287,8 +334,8 @@ describe('findCreditProblem for an amount', () => {
 
   it('speaks of money going back once the invoice is paid', () => {
     const data = dataWith(fixtureInvoice({ paid: true, paidAt: '2026-09-03' }));
-    const message = (baseCents: number) =>
-      findCreditProblem(data, request(data, { amounts: [{ treatment: 0, baseCents }] }))?.message.replace(/\s/g, ' ');
+    const message = (cents: number) =>
+      findCreditProblem(data, request(data, { amounts: [{ treatment: 0, cents }] }))?.message.replace(/\s/g, ' ');
     expect(message(800_001)).toBe('Vrátit jde nejvýš 8 000,00 Kč.');
     expect(message(0)).toBe('Zadej, kolik chceš vrátit.');
   });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fakturoidRows, nonPayerCells, type FakturoidCells } from '../test/fakturoidFixture';
 import { fixtureProfile } from '../test/invoiceFixture';
 import { fakturoidInvoice, type FakturoidResult } from './fakturoidInvoice';
+import { invoiceTotals } from './invoiceTotals';
 
 const TODAY = '2026-12-15';
 
@@ -70,6 +71,11 @@ describe('fakturoidInvoice', () => {
       ['Vývoj webu', 100_040, 21],
       ['Zaokrouhlení', -48, 0],
     ]);
+  });
+
+  it('keeps the total and VAT of a document whose price was set with VAT', () => {
+    const { invoice } = imported({ Subtotal: '82,64', Total: '100,00', 'Remaining amount': '100,00' });
+    expect(invoiceTotals(invoice)).toMatchObject({ baseCents: 8_264, vatCents: 1_736, totalCents: 10_000 });
   });
 
   it.each<[string, FakturoidCells, string]>([

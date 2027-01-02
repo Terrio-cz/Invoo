@@ -8,6 +8,11 @@ export interface TaxGroup {
   vatCents: number;
 }
 
+/** The sum of the group as the invoice states its prices: with VAT when they include it. */
+export function enteredCents({ baseCents, vatCents }: TaxGroup, withVat: boolean): number {
+  return withVat ? baseCents + vatCents : baseCents;
+}
+
 /** The groups of invoiceTotals in the order the invoice prints them. */
 export function taxGroups(invoice: Invoice): TaxGroup[] {
   const { baseCents, rates, reverseChargeCents } = invoiceTotals(invoice);

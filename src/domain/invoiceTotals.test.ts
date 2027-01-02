@@ -5,6 +5,7 @@ import {
   fixtureInvoice,
   fixtureItem as item,
   fixtureReverseCharge,
+  fixtureWithVat,
 } from '../test/invoiceFixture';
 import type { Discount } from './discount';
 import { LIMITS } from './limits';
@@ -74,6 +75,69 @@ describe('invoiceTotals', () => {
 
 const percent = (basisPoints: number): Discount => ({ kind: 'percent', basisPoints });
 const amount = (cents: number): Discount => ({ kind: 'amount', cents });
+
+describe('invoiceTotals with prices including VAT', () => {
+  // VAT of a rate is its sum × rate / (100 + rate), worked by hand.
+  it.each<[string, InvoiceItem[], Discount | undefined, [base: number, vat: number, total: number]]>([
+    ['takes VAT out of the price', [item('a', '1', 10_000, 21)], undefined, [8_264, 1_736, 10_000]],
+    // Exactly 10,725.
+    ['rounds half a haléř of VAT up', [item('a', '1', 10_010, 12)], undefined, [8_937, 1_073, 10_010]],
+    // Exactly -0,015 beside 8,68.
+    [
+      'rounds half a haléř of a negative VAT away from zero',
+      [item('a', '1', 5_000, 21), item('b', '1', -14, 12)],
+      undefined,
+      [4_120, 866, 4_986],
+    ],
+    [
+      'adds up the rates',
+      [item('a', '1', 10_000, 21), item('b', '1', 10_010, 12), item('c', '1', 5_000, 0)],
+      undefined,
+      [22_201, 2_809, 25_010],
+    ],
+    // Line by line it would be 5,78 + 5,78 + 5,79.
+    [
+      'takes VAT out of the sum of a rate, not of each line',
+      [item('a', '1', 3_333, 21), item('b', '1', 3_333, 21), item('c', '1', 3_334, 21)],
+      undefined,
+      [8_264, 1_736, 10_000],
+    ],
+    // 1,5 × 66,67 is 100,005.
+    ['rounds the line first', [item('a', '1.5', 6_667, 21)], undefined, [8_265, 1_736, 10_001]],
+    [
+      'takes an item discount off the price with VAT',
+      [{ ...item('a', '1', 10_000, 21), discount: amount(2_000) }],
+      undefined,
+      [6_612, 1_388, 8_000],
+    ],
+    // 20,01 off in all: 90,00 and 90,09 are left.
+    [
+      'splits an invoice discount between the sums with VAT',
+      [item('a', '1', 10_000, 21), item('b', '1', 10_010, 12)],
+      percent(1_000),
+      [15_482, 2_527, 18_009],
+    ],
+    [
+      'leaves the reverse charge without VAT',
+      [item('a', '1', 10_000, 21), item('b', '1', 100_000, 'reverseCharge')],
+      undefined,
+      [108_264, 1_736, 110_000],
+    ],
+  ])('%s', (_, items, discount, [baseCents, vatCents, totalCents]) => {
+    const source = fixtureWithVat({ items, ...(discount ? { discount } : {}) });
+    expect(invoiceTotals(source)).toMatchObject({ baseCents, vatCents, totalCents });
+  });
+
+  it('counts no VAT for a non-payer whose draft remembers the choice', () => {
+    const { supplier } = fixtureInvoice();
+    expect(invoiceTotals(fixtureWithVat({ supplier }))).toEqual({
+      baseCents: 10_000,
+      vatCents: 0,
+      totalCents: 10_000,
+      rates: [],
+    });
+  });
+});
 
 describe('invoiceTotals with an invoice discount', () => {
   it.each<{

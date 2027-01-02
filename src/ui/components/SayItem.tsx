@@ -15,7 +15,8 @@ interface SayItemProps {
   /** What the sentence writes right after the item's name: a comma, " a" or the full stop. */
   after: ',' | ' a' | '.';
   active: boolean;
-  vatPayer: boolean;
+  /** Whether the price includes VAT, for a VAT payer; null for the others. */
+  vatNote: string | null;
   catalog: CatalogItem[];
   catalogList: string;
   onFocus: () => void;
@@ -37,8 +38,7 @@ interface SayItemProps {
 
 /** One item inside the sentence: "28 500 Kč za vizuální identitu". Count, unit and the rest are in its tray. */
 export function SayItem(props: SayItemProps) {
-  const { item, index, after, active, vatPayer, catalog, catalogList, onFocus, onNext, onChange, onPick, error } =
-    props;
+  const { item, index, after, active, vatNote, catalog, catalogList, onFocus, onNext, onChange, onPick, error } = props;
   const { priceEmpty, priceInvalid, onPrice } = props;
   /** The name the field was entered with, or the one chosen since; null outside a visit of the field. */
   const enteredName = useRef<string | null>(null);
@@ -76,7 +76,7 @@ export function SayItem(props: SayItemProps) {
         <Grow text={priceEmpty ? 'kolik' : priceText(item.unitPriceCents)}>
           <DecimalInput<number | ''>
             id={`i-price-${item.id}`}
-            aria-label={`${vatPayer ? 'Cena bez DPH' : 'Cena'} v korunách${which}`}
+            aria-label={`${vatNote ? `Cena ${vatNote}` : 'Cena'} v korunách${which}`}
             aria-invalid={priceInvalid}
             aria-describedby={priceInvalid ? 'say-problem' : undefined}
             placeholder="kolik"
@@ -88,7 +88,7 @@ export function SayItem(props: SayItemProps) {
             invalidHint="Napiš částku číslem do 1 000 000 000 Kč, nejvýš se 2 desetinnými místy."
           />
         </Grow>
-        <span className="say__word"> Kč{vatPayer ? ' bez DPH' : ''}</span>
+        <span className="say__word"> Kč{vatNote ? ` ${vatNote}` : ''}</span>
       </span>
       <span className="say__word"> za </span>
       <span className="say__end">

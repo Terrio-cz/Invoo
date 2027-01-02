@@ -85,13 +85,16 @@ describe('decideSync', () => {
     expect(decideSync(input)).toEqual({ action: 'settle', advance: true, seen: SEEN });
   });
 
-  it.each([2, 3, 4, 5] as const)('sees no change in a base and a file of the older schema version %i', (version) => {
-    const older = olderAppData(A, version);
-    const migrated = parseAppData(older);
-    const remote: RemoteContent = { kind: 'data', data: parseAppData(older), text: older };
-    const input = { base: older, seen: SEEN, ...OWN, local: migrated, remote, created: false, pending: false };
-    expect(decideSync(input)).toEqual({ action: 'settle', advance: false, seen: SEEN });
-  });
+  it.each([2, 3, 4, 5, 6, 7] as const)(
+    'sees no change in a base and a file of the older schema version %i',
+    (version) => {
+      const older = olderAppData(A, version);
+      const migrated = parseAppData(older);
+      const remote: RemoteContent = { kind: 'data', data: parseAppData(older), text: older };
+      const input = { base: older, seen: SEEN, ...OWN, local: migrated, remote, created: false, pending: false };
+      expect(decideSync(input)).toEqual({ action: 'settle', advance: false, seen: SEEN });
+    },
+  );
 
   it('sees no change when only the backup date differs', () => {
     const exported = { ...A, lastBackupAt: '2026-09-02' };

@@ -121,6 +121,17 @@ export function fixtureDiscounted(overrides: Partial<Invoice> = {}): Invoice {
   });
 }
 
+/** A VAT payer's invoice for 100,00 including 21 % VAT, which is 17,36 (17,355) and leaves a base of 82,64. */
+export function fixtureWithVat(overrides: Partial<Invoice> = {}): Invoice {
+  const { supplier } = fixtureDiscounted();
+  return fixtureInvoice({
+    supplier,
+    items: [fixtureItem('Kniha', '1', 10_000, 21)],
+    pricesWithVat: true,
+    ...overrides,
+  });
+}
+
 /**
  * fixtureDiscounted with two more lines, worked by hand: 100,00 at 0 %, and 2 000,00 under the reverse charge less
  * 10 %, which is 1 800,00. 10 % off the invoice leaves bases of 6 120,00 / 225,00 / 90,00 and 1 620,00 under the

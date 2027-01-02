@@ -1,6 +1,7 @@
 import { discountCents, isDiscountTooHigh, splitDiscount } from './discount';
 import { VAT_TREATMENTS, type Invoice, type InvoiceItem, type SupplierSnapshot, type VatRate } from './invoice';
-import { lineTotalCents, roundHalfAway } from './money';
+import { lineTotalCents } from './money';
+import { addedVatCents, includedVatCents } from './vatPrice';
 
 export interface RateTotal {
   rate: VatRate;
@@ -21,7 +22,10 @@ export interface Totals {
   rates: RateTotal[];
   /** Only when a VAT payer's item is under the reverse charge: its base after every discount, part of baseCents. */
   reverseChargeCents?: number;
-  /** Only with an invoice discount: the sum of the lines and what the discount takes off it. */
+  /**
+   * Only with an invoice discount: the sum of the lines and what the discount takes off it, both as the invoice states
+   * its prices, so including VAT where those do.
+   */
   discount?: { beforeCents: number; cents: number };
 }
 
@@ -48,13 +52,21 @@ export function itemTotalCents(item: InvoiceItem): number {
 const sumLines = (items: InvoiceItem[]) => items.reduce((sum, item) => sum + itemTotalCents(item), 0);
 
 /** What the totals of an invoice depend on. */
-export type TotalsSource = Pick<Invoice, 'items' | 'discount' | 'creditOf'> & {
+export type TotalsSource = Pick<Invoice, 'items' | 'discount' | 'creditOf' | 'pricesWithVat'> & {
   supplier: Pick<SupplierSnapshot, 'vatPayer'>;
 };
 
-/** VAT of a rate's whole base, rounded half away from zero. */
-export function rateVatCents(baseCents: number, rate: VatRate): number {
-  return Number(roundHalfAway(BigInt(baseCents) * BigInt(rate), 100n));
+/** Whether the prices of the invoice include VAT; a non-payer's have none, whatever the draft remembers. */
+export function hasPricesWithVat({
+  pricesWithVat,
+  supplier,
+}: Pick<TotalsSource, 'pricesWithVat' | 'supplier'>): boolean {
+  return supplier.vatPayer && pricesWithVat === true;
+}
+
+/** VAT of a rate's whole group, given as the invoice states its prices. */
+export function rateVatCents(cents: number, rate: VatRate, withVat: boolean): number {
+  return withVat ? includedVatCents(cents, rate) : addedVatCents(cents, rate);
 }
 
 // Not -x: that turns 0 into -0, which prints as "-0".
@@ -73,37 +85,43 @@ function negated({ baseCents, vatCents, totalCents, rates, reverseChargeCents, d
 
 /**
  * The invoice discount is split between the VAT rates and the reverse charge base; VAT is computed once per rate from
- * the rate's discounted base (not per line) and rounded half away from zero. A credit note is computed as the invoice
- * it takes back and negated whole, so a full one cancels it to the haléř.
+ * the rate's discounted base (not per line) and rounded half away from zero. Prices with VAT are split the same way,
+ * then VAT is taken out of each rate's sum and the base is what remains, so the total is what was agreed. A credit note
+ * is computed as the invoice it takes back and negated whole, so a full one cancels it to the haléř.
  */
 export function invoiceTotals(source: TotalsSource): Totals {
   const totals = positiveTotals(source);
   return source.creditOf ? negated(totals) : totals;
 }
 
-function positiveTotals({ items, discount, supplier, creditOf }: TotalsSource): Totals {
+function positiveTotals(source: TotalsSource): Totals {
+  const { items, discount, supplier, creditOf } = source;
+  const withVat = hasPricesWithVat(source);
   const lines = filledItems(items);
   const beforeCents = sumLines(lines);
   const cents = discount ? discountCents(beforeCents, discount) : 0;
-  const baseCents = beforeCents - cents;
+  const afterCents = beforeCents - cents;
   const discounted = discount ? { discount: { beforeCents, cents } } : {};
-  if (!supplier.vatPayer) return { baseCents, vatCents: 0, totalCents: baseCents, rates: [], ...discounted };
+  if (!supplier.vatPayer) {
+    return { baseCents: afterCents, vatCents: 0, totalCents: afterCents, rates: [], ...discounted };
+  }
   const used = VAT_TREATMENTS.filter((treatment) => lines.some((item) => item.vatRate === treatment));
-  const bases = used.map((treatment) => sumLines(lines.filter((item) => item.vatRate === treatment)));
-  const shares = discount ? splitDiscount(bases, discount) : [];
+  const sums = used.map((treatment) => sumLines(lines.filter((item) => item.vatRate === treatment)));
+  const shares = discount ? splitDiscount(sums, discount) : [];
   const rates: RateTotal[] = [];
   const reverseCharge: Pick<Totals, 'reverseChargeCents'> = {};
   used.forEach((treatment, i) => {
-    const groupBase = (bases[i] ?? 0) - (shares[i] ?? 0);
+    const groupCents = (sums[i] ?? 0) - (shares[i] ?? 0);
     if (treatment === 'reverseCharge') {
-      reverseCharge.reverseChargeCents = groupBase;
+      reverseCharge.reverseChargeCents = groupCents;
       return;
     }
     const corrected = treatment === 0 ? undefined : creditOf?.vatCents?.[treatment];
-    const vatCents = corrected ?? rateVatCents(groupBase, treatment);
-    rates.push({ rate: treatment, baseCents: groupBase, vatCents });
+    const vatCents = corrected ?? rateVatCents(groupCents, treatment, withVat);
+    rates.push({ rate: treatment, baseCents: withVat ? groupCents - vatCents : groupCents, vatCents });
   });
   const vatCents = rates.reduce((sum, r) => sum + r.vatCents, 0);
+  const baseCents = withVat ? afterCents - vatCents : afterCents;
   return { baseCents, vatCents, totalCents: baseCents + vatCents, rates, ...reverseCharge, ...discounted };
 }
 
