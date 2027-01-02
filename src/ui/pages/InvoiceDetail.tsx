@@ -230,7 +230,7 @@ export function InvoiceDetail({ id }: { id: string }) {
               <strong>{invoice.customer.name}</strong>
               <span>
                 Faktura {invoice.number}
-                {amountInSentence ? null : <>, {amount}</>}
+                {amountInSentence || cancelled ? null : <>, {amount}</>}
               </span>
               {!invoice.paid && !cancelled && owedCents !== totalCents ? (
                 <span>
@@ -325,8 +325,8 @@ export function InvoiceDetail({ id }: { id: string }) {
             ) : null}
           </div>
           {creditable ? (
-            <div className="case__more">
-              <a className="btn btn--light case__credit" href={toHash({ name: 'dobropis', id: invoice.id })}>
+            <div className="case__credit">
+              <a className="btn btn--light" href={toHash({ name: 'dobropis', id: invoice.id })}>
                 Vystavit dobropis
               </a>
             </div>

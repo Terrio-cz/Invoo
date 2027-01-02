@@ -239,6 +239,17 @@
   gap: 7px;
 }
 
+.case__credit {
+  display: flex;
+  margin-top: 8px;
+}
+
+.case__credit .btn {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 15px;
+}
+
 .case__tip {
   margin-top: 12px;
   font-size: 14px;
@@ -403,9 +414,11 @@
     white-space: nowrap;
   }
   /* The longest label closes the group on a row of its own, so the others stay in pairs. */
-  .case__more .case__unpay,
-  .case__more .case__credit {
+  .case__more .case__unpay {
     flex-basis: 100%;
+  }
+  .case__credit .btn {
+    flex: 1;
   }
   .trail {
     padding: 20px 18px;

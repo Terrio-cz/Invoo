@@ -336,7 +336,7 @@ function CreditForm({ id }: { id: string }) {
               refusal && ['amount', 'number', 'issueDate', 'correctionDate'].includes(refusal.field) ? refusal : null
             }
           >
-            <div className="segmented" role="group" aria-label="Kolik vrátit">
+            <div className="segmented" role="group" aria-label="Celá faktura, nebo jen část">
               <button type="button" aria-pressed={!part} onClick={() => switchPart(false)}>
                 Celou fakturu
               </button>
