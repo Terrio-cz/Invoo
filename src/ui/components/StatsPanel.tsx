@@ -113,7 +113,7 @@ export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: st
         </div>
       </section>
       <VatSummary invoices={invoices} profile={profile} profileSaved={data.supplier !== null} />
-      <IncomeSummary invoices={invoices} profile={profile} profileSaved={data.supplier !== null} today={today} />
+      <IncomeSummary invoices={invoices} profile={profile} profileSaved={data.supplier !== null} />
     </>
   );
 }

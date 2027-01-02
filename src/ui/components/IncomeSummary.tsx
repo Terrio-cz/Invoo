@@ -4,6 +4,7 @@ import type { Invoice } from '../../domain/invoice';
 import { LUMP_SUM_RATES, type LumpSumRate } from '../../domain/lumpSum';
 import { formatCzk } from '../../domain/money';
 import type { SupplierProfile } from '../../domain/supplierProfile';
+import { todayIso } from '../clock';
 import { documentCount } from '../czechPlural';
 import { isFlag, isOneOf, isWholeWithin, usePanelChoice, type ChoiceChecks } from '../panelChoice';
 import { LUMP_SUM_ACTIVITY } from '../incomeText';
@@ -16,7 +17,6 @@ interface IncomeSummaryProps {
   invoices: Invoice[];
   profile: SupplierProfile | null;
   profileSaved: boolean;
-  today: string;
 }
 
 /** Only what the user picked: an untouched year moves on with the day. */
@@ -29,10 +29,13 @@ interface Choice {
 const CHECKS: ChoiceChecks<Choice> = { open: isFlag, year: isWholeWithin(1, 9999), rate: isOneOf(LUMP_SUM_RATES) };
 
 /** The yearly income for the tax return with the lump-sum estimate, collapsed until asked for. */
-export function IncomeSummary({ invoices, profile, profileSaved, today }: IncomeSummaryProps) {
+export function IncomeSummary({ invoices, profile, profileSaved }: IncomeSummaryProps) {
   const panel = useRef<HTMLDetailsElement>(null);
   // Kept over a page that opens anew, as after the access to Google Drive was renewed.
   const [choice, choose] = usePanelChoice('incomeSummary', CHECKS);
+  // Read here, not handed down: opening the panel renders only this component, and the list page's day is as old as
+  // its last own render.
+  const today = todayIso();
   const year = choice.year ?? defaultIncomeYear(today);
   const rate = choice.rate ?? 60;
   const ico = profile?.party.ico ?? '';

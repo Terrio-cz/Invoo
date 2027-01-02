@@ -27,13 +27,6 @@ export function VatSummaryBody({ invoices, profile, profileSaved, today, panel, 
   const toast = useToast();
   const ico = profile?.party.ico ?? '';
   const summary = useMemo(() => vatSummary(invoices, ico, period), [invoices, ico, period]);
-  // A browser that skips `afterprint` leaves the other panel's mark behind, and two marked panels print nothing.
-  const print = () => {
-    if (!panel.current) return;
-    for (const marked of document.querySelectorAll<HTMLElement>('[data-printing]')) delete marked.dataset.printing;
-    printElement(panel.current, `DPH ${vatPeriodLabel(period)}`);
-  };
-
   const download = () => {
     const name = vatSummaryFileName(period);
     downloadText(vatSummaryCsv(summary, profile, profileSaved, today), name, 'text/csv;charset=utf-8');
@@ -47,7 +40,11 @@ export function VatSummaryBody({ invoices, profile, profileSaved, today, panel, 
         {formatCzk(summary.counted.vatCents)}
       </p>
       <VatReport summary={summary} profile={profile} profileSaved={profileSaved} today={today} />
-      <YearlyActions className="vat-summary__actions" onPrint={print} onDownload={download} />
+      <YearlyActions
+        className="vat-summary__actions"
+        onPrint={() => panel.current && printElement(panel.current, `DPH ${vatPeriodLabel(period)}`)}
+        onDownload={download}
+      />
     </>
   );
 }

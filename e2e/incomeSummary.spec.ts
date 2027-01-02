@@ -102,6 +102,17 @@ test('the closed panel renders no report and keeps the chosen year and rate', as
   await expect(panel.getByLabel('Sazba paušálu')).toHaveValue('40');
 });
 
+test('the panel of a page open over 30 June takes the new day when it is opened', async ({ page, context }) => {
+  await context.clock.setFixedTime(new Date('2026-06-30T10:00:00+02:00'));
+  const panel = await openList(page, 1);
+  await expect(panel.getByLabel('Rok')).toBeHidden();
+  // Nothing renders the list page in between: the panel takes the day itself.
+  await context.clock.setFixedTime(new Date('2026-07-01T10:00:00+02:00'));
+  await panel.locator('> summary').click();
+  await expect(panel.getByLabel('Rok')).toHaveValue('2026');
+  await expect(panel.locator('.income-report')).toContainText('Stav k 01. 07. 2026');
+});
+
 test('a phone shows every amount without sideways scrolling', async ({ page }) => {
   const name = 'Smyšlené sdružení pro zkoušení velmi dlouhých názvů odběratelů a jejich poboček v krajích, spolek';
   const panel = await openList(page, 2, name);

@@ -98,27 +98,38 @@ describe('the VAT summary on a page opened anew', () => {
 });
 
 describe('the income summary on a page opened anew', () => {
-  const render = (today: string) =>
+  const render = () =>
     renderToStaticMarkup(
       <ToastProvider>
-        <IncomeSummary invoices={invoices} profile={fixtureProfile()} profileSaved today={today} />
+        <IncomeSummary invoices={invoices} profile={fixtureProfile()} profileSaved />
       </ToastProvider>,
     );
+  const year = (html: string) => html.match(/<option value="(\d+)" selected="">\d{4}</)?.[1];
 
   it('is open with the year and the rate the user picked', () => {
+    vi.useFakeTimers({ now: new Date('2026-09-02T08:00:00.000Z') });
     tabWith('incomeSummary', { open: true, year: 2024, rate: 40 });
-    const html = render('2026-09-02');
+    const html = render();
     expect(html).toContain('<details class="card yearly income-summary" open="">');
     expect(html).toContain(selected(2024, '2024'));
     expect(html).toMatch(/<option value="40" selected="">40 %/);
   });
 
   it('moves an untouched year on with the day, and takes no rate the law does not know', () => {
+    vi.useFakeTimers({ now: new Date('2026-06-30T08:00:00.000Z') });
     tabWith('incomeSummary', { rate: 50 });
-    expect(render('2026-09-02')).toMatch(/<option value="60" selected="">60 %/);
-    const [first, second] = [render('2026-09-02'), render('2028-09-02')];
-    expect(first.match(/<option value="(\d+)" selected="">\d{4}</)?.[1]).not.toBe(
-      second.match(/<option value="(\d+)" selected="">\d{4}</)?.[1],
-    );
+    const html = render();
+    expect(html).toMatch(/<option value="60" selected="">60 %/);
+    expect(year(html)).toBe('2025');
+    vi.setSystemTime(new Date('2026-07-01T08:00:00.000Z'));
+    expect(year(render())).toBe('2026');
+  });
+
+  it('keeps a picked year when the day moves on', () => {
+    vi.useFakeTimers({ now: new Date('2026-06-30T08:00:00.000Z') });
+    tabWith('incomeSummary', { year: 2024 });
+    expect(year(render())).toBe('2024');
+    vi.setSystemTime(new Date('2026-07-01T08:00:00.000Z'));
+    expect(year(render())).toBe('2024');
   });
 });
