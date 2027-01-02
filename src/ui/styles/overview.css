@@ -409,7 +409,8 @@
 
 .tally .filter {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* Not minmax(0, 1fr): a button is never narrower than its label. */
+  grid-template-columns: auto 1fr auto;
   gap: 4px 10px;
   align-items: center;
   padding: 16px 20px;
@@ -448,6 +449,21 @@
   background: var(--paid);
 }
 
+.tally [data-state='refund'] .tally__swatch {
+  background: var(--refund-deep);
+}
+
+.tally .filter > span:nth-of-type(1) {
+  white-space: nowrap;
+}
+
+/* A fifth sum, there only while money waits to go back. The columns follow their labels, which differ in length. */
+@media (min-width: 1081px) {
+  .tally:has([data-state='refund']) {
+    grid-template-columns: repeat(5, auto);
+  }
+}
+
 .tally .filter__count {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
@@ -457,6 +473,9 @@
 @media (max-width: 1080px) {
   .tally {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tally [data-state='refund'] {
+    grid-column: 1 / -1;
   }
 }
 
@@ -710,7 +729,8 @@
   text-align: right;
 }
 
-.invoice-row--paid .invoice-row__total {
+.invoice-row--paid .invoice-row__total,
+.invoice-row--credited .invoice-row__total {
   font-weight: 500;
   color: var(--text-2);
 }
@@ -1013,7 +1033,6 @@
     gap: 8px;
   }
   .tally .filter {
-    grid-template-columns: auto minmax(0, 1fr) auto;
     padding: 13px 14px;
     gap: 5px 8px;
     font-size: 14px;
@@ -1056,7 +1075,7 @@
     align-self: center;
     font-size: 13px;
   }
-  .invoice-row__due > span:not(.chip) {
+  .invoice-row__due > span:not(.chip, .invoice-row__owed) {
     display: none;
   }
   .invoice-row__actions .btn {

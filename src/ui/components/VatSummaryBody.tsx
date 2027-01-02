@@ -5,7 +5,7 @@ import type { SupplierProfile } from '../../domain/supplierProfile';
 import type { VatPeriod } from '../../domain/vatPeriod';
 import { vatSummary } from '../../domain/vatSummary';
 import { downloadText } from '../../storage/backupFile';
-import { czechPlural, INVOICES } from '../czechPlural';
+import { documentCount } from '../czechPlural';
 import { printElement } from '../printElement';
 import { vatSummaryCsv, vatSummaryFileName } from '../vatSummaryCsv';
 import { vatPeriodLabel } from '../vatSummaryText';
@@ -43,7 +43,7 @@ export function VatSummaryBody({ invoices, profile, profileSaved, today, panel, 
   return (
     <>
       <p className="visually-hidden" role="status">
-        {vatPeriodLabel(period)}: {czechPlural(summary.counted.entries.length, INVOICES)}, DPH{' '}
+        {vatPeriodLabel(period)}: {documentCount(summary.counted.entries.map(({ invoice }) => invoice))}, DPH{' '}
         {formatCzk(summary.counted.vatCents)}
       </p>
       <VatReport summary={summary} profile={profile} profileSaved={profileSaved} today={today} />

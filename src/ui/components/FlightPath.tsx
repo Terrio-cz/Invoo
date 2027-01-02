@@ -1,6 +1,6 @@
 import { diffDays } from '../../domain/dates';
 import type { Invoice } from '../../domain/invoice';
-import { getStatus } from '../../domain/invoiceStatus';
+import type { InvoiceStatus } from '../../domain/invoiceStatus';
 import { dayText } from '../sayText';
 
 type Point = readonly [number, number];
@@ -13,8 +13,7 @@ const at = ([x, y]: Point) => `${x.toFixed(1)} ${y.toFixed(1)}`;
 const NOSE = 26;
 
 /** How far the invoice has come between being issued and its due date. A picture: the words beside it say the same. */
-export function FlightPath({ invoice, today }: { invoice: Invoice; today: string }) {
-  const status = getStatus(invoice, today);
+export function FlightPath({ invoice, status, today }: { invoice: Invoice; status: InvoiceStatus; today: string }) {
   const whole = Math.max(1, diffDays(invoice.issueDate, invoice.dueDate) || 1);
   const flown = Math.max(0, diffDays(invoice.issueDate, today) || 0);
   const waiting = !invoice.paid && invoice.sentAt === null && status !== 'overdue';

@@ -5,8 +5,8 @@ import { compareInvoiceAge, compareInvoiceNumbers } from './invoiceSort';
 import { LIMITS } from './limits';
 import type { InvoiceRecords } from './records';
 
-/** An invoice of another program, before it is stored: storing gives it its id. */
-export type ImportedInvoice = Omit<Invoice, 'id' | 'savedAt'>;
+/** An invoice of another program, before it is stored: storing gives it its id. Credit notes are not imported. */
+export type ImportedInvoice = Omit<Invoice, 'id' | 'savedAt' | 'creditOf'>;
 
 export interface MergedCustomers {
   customers: Party[];

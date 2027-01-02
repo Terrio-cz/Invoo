@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { formatCzechDate } from '../../../domain/dates';
 import { DriveCard } from '../../components/DriveCard';
 import { LinkedFileOption } from '../../components/LinkedFileOption';
-import { CUSTOMERS, czechPlural, INVOICES } from '../../czechPlural';
+import { CUSTOMERS, czechPlural, documentCount } from '../../czechPlural';
 import { IconDownload, IconShield, IconUpload } from '../../components/Icons';
 import { useLinkedFile } from '../../linkedFileContext';
 import { afterClearing, storedWhere } from '../../linkedFileText';
@@ -25,8 +25,8 @@ export function DataSection({ settings }: { settings: SettingsState }) {
         Kde máš faktury uložené
       </h2>
       <p>
-        {storedWhere(file.link, storing, file.place)}: {czechPlural(data.invoices.length, INVOICES)}, tvoje údaje,
-        uložení odběratelé a položky. {afterClearing(file.link, storing, file.place)}
+        {storedWhere(file.link, storing, file.place)}: {documentCount(data.invoices)}, tvoje údaje, uložení odběratelé a
+        položky. {afterClearing(file.link, storing, file.place)}
       </p>
       {/* One highlighted step at a time: the bar has it while it is shown. */}
       <DriveCard quiet={settings.barShown} />
@@ -60,7 +60,7 @@ export function DataSection({ settings }: { settings: SettingsState }) {
         {pending ? (
           <div className="restore" role="alert">
             <p>
-              Soubor <strong>{pending.fileName}</strong>: {czechPlural(pending.data.invoices.length, INVOICES)},{' '}
+              Soubor <strong>{pending.fileName}</strong>: {documentCount(pending.data.invoices)},{' '}
               {czechPlural(pending.data.customers.length, CUSTOMERS)}. Obnovit data? Přepíše to všechno, co je teď
               uložené.
               {file.place === 'drive' ? ' Změní se i faktury na Google Disku.' : null}

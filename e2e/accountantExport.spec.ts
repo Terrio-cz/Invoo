@@ -43,9 +43,9 @@ test('the accountant export downloads the chosen month, whatever the list is sea
   const expected =
     '\ufeffČíslo faktury;Datum vystavení;DUZP;Datum splatnosti;Odběratel;IČO;DIČ;Základ 21 %;DPH 21 %;' +
     'Základ 12 %;DPH 12 %;Základ 0 %;Základ v přenesené daňové povinnosti;Částka neplátce DPH;' +
-    'Zaokrouhlení;Celkem;Zaplaceno dne;Stav\r\n' +
+    'Zaokrouhlení;Celkem;Zaplaceno dne;Stav;Doklad;Opravuje fakturu;Důvod opravy\r\n' +
     '"\t2026-09-001";2026-09-02;2026-09-02;2026-09-16;"Novák; syn ""A""";"\t00001121";;"3703,50";"777,74";' +
-    '100;12;200;;;;"4793,24";;Čeká na platbu\r\n';
+    '100;12;200;;;;"4793,24";;Čeká na platbu;Faktura;;\r\n';
   expect(await readFile(await file.path())).toEqual(Buffer.from(expected, 'utf8'));
   expect(await blobTypes(page)).toEqual(['text/csv;charset=utf-8']);
 

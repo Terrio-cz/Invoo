@@ -8,7 +8,10 @@ export interface RateTotal {
   vatCents: number;
 }
 
-/** The only source of invoice totals: the form, the list, statistics, the paper and the QR amount all read it. */
+/**
+ * The only source of invoice totals: the form, the list, statistics, the paper and the QR amount all read it. Every
+ * figure of a credit note is negative.
+ */
 export interface Totals {
   /** After every discount, without VAT. */
   baseCents: number;
@@ -45,13 +48,40 @@ export function itemTotalCents(item: InvoiceItem): number {
 const sumLines = (items: InvoiceItem[]) => items.reduce((sum, item) => sum + itemTotalCents(item), 0);
 
 /** What the totals of an invoice depend on. */
-export type TotalsSource = Pick<Invoice, 'items' | 'discount'> & { supplier: Pick<SupplierSnapshot, 'vatPayer'> };
+export type TotalsSource = Pick<Invoice, 'items' | 'discount' | 'creditOf'> & {
+  supplier: Pick<SupplierSnapshot, 'vatPayer'>;
+};
+
+/** VAT of a rate's whole base, rounded half away from zero. */
+export function rateVatCents(baseCents: number, rate: VatRate): number {
+  return Number(roundHalfAway(BigInt(baseCents) * BigInt(rate), 100n));
+}
+
+// Not -x: that turns 0 into -0, which prints as "-0".
+const negative = (cents: number) => 0 - cents;
+
+function negated({ baseCents, vatCents, totalCents, rates, reverseChargeCents, discount }: Totals): Totals {
+  return {
+    baseCents: negative(baseCents),
+    vatCents: negative(vatCents),
+    totalCents: negative(totalCents),
+    rates: rates.map((r) => ({ rate: r.rate, baseCents: negative(r.baseCents), vatCents: negative(r.vatCents) })),
+    ...(reverseChargeCents === undefined ? {} : { reverseChargeCents: negative(reverseChargeCents) }),
+    ...(discount ? { discount: { beforeCents: negative(discount.beforeCents), cents: negative(discount.cents) } } : {}),
+  };
+}
 
 /**
  * The invoice discount is split between the VAT rates and the reverse charge base; VAT is computed once per rate from
- * the rate's discounted base (not per line) and rounded half away from zero.
+ * the rate's discounted base (not per line) and rounded half away from zero. A credit note is computed as the invoice
+ * it takes back and negated whole, so a full one cancels it to the haléř.
  */
-export function invoiceTotals({ items, discount, supplier }: TotalsSource): Totals {
+export function invoiceTotals(source: TotalsSource): Totals {
+  const totals = positiveTotals(source);
+  return source.creditOf ? negated(totals) : totals;
+}
+
+function positiveTotals({ items, discount, supplier, creditOf }: TotalsSource): Totals {
   const lines = filledItems(items);
   const beforeCents = sumLines(lines);
   const cents = discount ? discountCents(beforeCents, discount) : 0;
@@ -69,7 +99,8 @@ export function invoiceTotals({ items, discount, supplier }: TotalsSource): Tota
       reverseCharge.reverseChargeCents = groupBase;
       return;
     }
-    const vatCents = Number(roundHalfAway(BigInt(groupBase) * BigInt(treatment), 100n));
+    const corrected = treatment === 0 ? undefined : creditOf?.vatCents?.[treatment];
+    const vatCents = corrected ?? rateVatCents(groupBase, treatment);
     rates.push({ rate: treatment, baseCents: groupBase, vatCents });
   });
   const vatCents = rates.reduce((sum, r) => sum + r.vatCents, 0);

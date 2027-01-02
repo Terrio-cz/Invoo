@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAppData, type AppData } from '../storage/appData';
-import { fixtureInvoice, fixtureItem as item, fixtureProfile, fixtureReverseCharge } from '../test/invoiceFixture';
+import {
+  fixtureInvoice,
+  fixtureItem as item,
+  fixtureProfile,
+  fixtureReverseCharge,
+  fixtureCredit,
+} from '../test/invoiceFixture';
 import { mergeCustomers } from './importedRecords';
 import { invoiceTotals } from './invoiceTotals';
 import { createBlankInvoice } from './newInvoice';
@@ -325,5 +331,11 @@ describe('zeroRateOrigin', () => {
     ],
   ])('answers when %s', (_case, invoices, expected) => {
     expect(zeroRateOrigin(entry, invoices)).toBe(expected);
+  });
+
+  it('does not take a credit note for the invoice that wrote the rate', () => {
+    const invoice = saved('2026-01', true);
+    const credit = { ...fixtureCredit(invoice), savedAt: '2026-03', supplier: saved('', false).supplier };
+    expect(zeroRateOrigin(entry, [invoice, credit])).toBe('payer');
   });
 });

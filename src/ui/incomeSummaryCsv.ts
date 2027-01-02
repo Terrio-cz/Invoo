@@ -3,7 +3,14 @@ import type { IncomeEntry, IncomeSummary } from '../domain/incomeSummary';
 import { lumpSum, type LumpSumRate } from '../domain/lumpSum';
 import { hasOwnIco } from '../domain/ownSupplier';
 import type { SupplierProfile } from '../domain/supplierProfile';
-import { INCOME_ALL_SUPPLIERS, INCOME_NOTE, INCOME_REFUNDS, INCOME_UNSAVED_PROFILE, LUMP_SUM_ACTIVITY } from './texts';
+import {
+  documentKind,
+  INCOME_ALL_SUPPLIERS,
+  INCOME_NOTE,
+  INCOME_REFUNDS,
+  INCOME_UNSAVED_PROFILE,
+  LUMP_SUM_ACTIVITY,
+} from './texts';
 
 const HEADER: CsvCell[] = [
   'Zaplaceno dne',
@@ -16,6 +23,8 @@ const HEADER: CsvCell[] = [
   'Započtený příjem',
   'Nezapočtená částka',
   'Důvod nezapočtení',
+  'Doklad',
+  'Opravuje fakturu',
 ];
 
 /** `excluded` is why the invoice does not count; '' for one that does. */
@@ -31,6 +40,8 @@ function row({ invoice, total, cents }: IncomeEntry, excluded: string): CsvCell[
     excluded ? '' : { cents },
     excluded ? { cents } : '',
     excluded,
+    documentKind(invoice),
+    invoice.creditOf?.number ?? '',
   ];
 }
 

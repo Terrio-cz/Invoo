@@ -1,10 +1,15 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { getStatus } from '../../domain/invoiceStatus';
 import { fixtureInvoice } from '../../test/invoiceFixture';
 import { FlightPath } from './FlightPath';
 
-const render = (change: Parameters<typeof fixtureInvoice>[0], today: string) =>
-  renderToStaticMarkup(<FlightPath invoice={fixtureInvoice(change)} today={today} />);
+const render = (change: Parameters<typeof fixtureInvoice>[0], today: string) => {
+  const invoice = fixtureInvoice(change);
+  return renderToStaticMarkup(
+    <FlightPath invoice={invoice} status={getStatus(invoice, today, undefined)} today={today} />,
+  );
+};
 
 // The fixture is issued on 2. 9. 2026 and due on 16. 9. 2026.
 describe('FlightPath', () => {

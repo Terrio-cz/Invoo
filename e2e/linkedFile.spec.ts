@@ -196,6 +196,7 @@ test('the version of the file is refused while an invoice is open for editing', 
   });
   await createInvoice(page);
   await page.goto('./#upravit-2026-09-001');
+  await expect(editor.customerName(page)).toBeVisible();
   const notice = page.getByRole('region', { name: 'Připojený soubor' });
   await notice.getByRole('button', { name: 'Načíst data ze souboru' }).click();
   await expect(
