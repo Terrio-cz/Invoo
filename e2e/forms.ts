@@ -112,9 +112,7 @@ export async function saveSupplier(page: Page, { dic }: { dic?: string } = {}): 
     await settingsPage.vatPayer(page).click();
     await settingsPage.dic(page).fill(dic);
   }
-  await settingsPage.accountPrefix(page).fill('19');
-  await settingsPage.accountNumber(page).fill('2000145399');
-  await settingsPage.bank(page).selectOption('0800');
+  await settingsPage.accountNumber(page).fill('19-2000145399/0800');
   await settingsPage.save(page).click();
 }
 

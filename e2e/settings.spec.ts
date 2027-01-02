@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
+import { emptyAppData } from '../src/storage/appData';
+import { fixtureProfile } from '../src/test/invoiceFixture';
 import { editor, fillNewInvoice, restoreBackup, saveInvoice, saveSupplier } from './forms';
 import { listPage } from './listPage';
 import { fullOfLogosBackup, logoFile } from './logoFiles';
@@ -220,10 +222,137 @@ test('a draft that holds only a note is taken over for the chosen customer with 
 
 test('an account number that fails its check marks the field', async ({ page }) => {
   await page.goto('./#nastaveni');
-  await settingsPage.accountNumber(page).fill('2000145398');
-  await settingsPage.bank(page).selectOption('0800');
+  await settingsPage.accountNumber(page).fill('2000145398/0800');
+  await settingsPage.accountNumber(page).blur();
 
   await expect(settingsPage.accountNumber(page)).toHaveAttribute('aria-invalid', 'true');
+});
+
+const SIZES = [
+  { width: 360, height: 740 },
+  { width: 1280, height: 800 },
+];
+
+/** A backup of the supplier "Ukázka s.r.o." with this account. */
+function accountBackup(accountPrefix: string, accountNumber: string, bankCode: string) {
+  const data = { ...emptyAppData(), supplier: fixtureProfile({ accountPrefix, accountNumber, bankCode }) };
+  return { name: 'zaloha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) };
+}
+
+for (const size of SIZES) {
+  test(`an account typed key by key at ${size.width} px is stored as written`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('./#nastaveni');
+    const account = settingsPage.accountNumber(page);
+    // A phone would offer a keypad without the dash, the slash and letters.
+    await expect(account).not.toHaveAttribute('inputmode', /.+/);
+
+    await account.pressSequentially('19-2000');
+    await expect(account).not.toHaveAttribute('aria-invalid', 'true');
+    await account.pressSequentially('145399/0800');
+    await expect(settingsPage.accountState(page)).toContainText('Česká spořitelna');
+    await settingsPage.save(page).click();
+    await expect(page.getByText(/Údaje jsou uložené/)).toBeVisible();
+    await page.reload();
+
+    await expect(account).toHaveValue('19-2000145399/0800');
+  });
+
+  test(`an IBAN pasted at ${size.width} px gets onto the invoice with its QR code`, async ({ page }) => {
+    await page.goto('./');
+    await restoreBackup(page, accountBackup('19', '2000145399', '0800'));
+    await page.setViewportSize(size);
+    // Copied by the browser itself, so that Control+V brings a real paste.
+    const name = settingsPage.supplierName(page);
+    await name.fill('CZ95 0100 0000 0012 3456 7899');
+    await name.press('Control+A');
+    await name.press('Control+C');
+    await name.fill('Ukázka s.r.o.');
+
+    const account = settingsPage.accountNumber(page);
+    await account.press('Control+A');
+    await account.press('Control+V');
+    await expect(account).toHaveValue('CZ95 0100 0000 0012 3456 7899');
+    await expect(settingsPage.accountState(page)).toContainText('Komerční banka');
+    await settingsPage.save(page).click();
+    await page.goto('./#nova-faktura');
+    await fillNewInvoice(page, [{ description: 'Vývoj', quantity: '1', price: '100' }]);
+    await saveInvoice(page);
+
+    const paper = page.getByRole('article', { name: /^Faktura / });
+    await expect(paper).toContainText('CZ95 0100 0000 0012 3456 7899');
+    await expect(paper.getByRole('img', { name: 'QR Platba' })).toBeVisible();
+  });
+
+  test(`a wrong account at ${size.width} px is not saved and the earlier one stays stored`, async ({ page }) => {
+    await page.goto('./');
+    await restoreBackup(page, accountBackup('19', '2000145399', '0800'));
+    await page.setViewportSize(size);
+    const account = settingsPage.accountNumber(page);
+    await account.fill('19-2000145398/0800');
+
+    // Straight from the field: the error shown by leaving it must not move the button away from the click.
+    await settingsPage.save(page).click();
+
+    await expect(page.getByText('Údaje se neuložily. Nejdřív oprav číslo účtu, nebo ho smaž.')).toBeVisible();
+    await expect(account).toBeFocused();
+    await expect(account).toHaveValue('19-2000145398/0800');
+    await expect(page.getByText(/Údaje jsou uložené/)).toHaveCount(0);
+    await page.reload();
+    await expect(account).toHaveValue('19-2000145399/0800');
+  });
+}
+
+test('saving a wrong account from the leave question stays at the field', async ({ page }) => {
+  await page.goto('./');
+  await restoreBackup(page, accountBackup('19', '2000145399', '0800'));
+  await settingsPage.accountNumber(page).fill('19-2000145398/0800');
+  await listPage.open(page);
+
+  await leaveQuestion(page).getByRole('button', { name: 'Uložit údaje' }).click();
+
+  await expect(settingsPage.accountNumber(page)).toBeFocused();
+  await expect(settingsPage.accountNumber(page)).toHaveValue('19-2000145398/0800');
+  await expect(page).toHaveURL(/#nastaveni$/);
+  await page.reload();
+  await expect(settingsPage.accountNumber(page)).toHaveValue('19-2000145399/0800');
+});
+
+test('discarding a wrong account brings the stored one back', async ({ page }) => {
+  await page.goto('./');
+  await restoreBackup(page, accountBackup('19', '2000145399', '0800'));
+  await settingsPage.accountNumber(page).fill('19-2000145398/0800');
+  await listPage.open(page);
+  await leaveQuestion(page).getByRole('button', { name: 'Zahodit změny' }).click();
+
+  await settingsPage.open(page);
+
+  await expect(settingsPage.accountNumber(page)).toHaveValue('19-2000145399/0800');
+});
+
+test('a restored backup replaces a half-typed account', async ({ page }) => {
+  await page.goto('./#nastaveni');
+  await settingsPage.accountNumber(page).fill('19-2000');
+  await settingsPage.restoreFile(page).setInputFiles(accountBackup('', '1234567899', '0100'));
+  await settingsPage.confirmRestore(page).click();
+
+  await expect(settingsPage.accountNumber(page)).toHaveValue('1234567899/0100');
+});
+
+test('other details are saved beside an old account whose bank left the list', async ({ page }) => {
+  await page.goto('./');
+  await restoreBackup(page, accountBackup('', '2000145399', '9999'));
+  await page.reload();
+  await expect(settingsPage.accountNumber(page)).toHaveValue('2000145399/9999');
+  await expect(page.getByText('Máš neuložené změny.')).toHaveCount(0);
+
+  await settingsPage.supplierName(page).fill('Nový název s.r.o.');
+  await settingsPage.save(page).click();
+  await expect(page.getByText(/Údaje jsou uložené/)).toBeVisible();
+  await page.reload();
+
+  await expect(settingsPage.supplierName(page)).toHaveValue('Nový název s.r.o.');
+  await expect(settingsPage.accountNumber(page)).toHaveValue('2000145399/9999');
 });
 
 test('in forced colours a section of Settings keeps an edge', async ({ page }) => {
