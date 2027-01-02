@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { memo, useRef, type ReactNode } from 'react';
 import type { CatalogItem, Party, VatTreatment } from '../../domain/invoice';
 import { centsToInput } from '../../domain/money';
 import { vatLabel } from '../../domain/vatTreatment';
@@ -39,8 +39,11 @@ function useFocusAfterBin() {
   return [heading, onClick, mark] as const;
 }
 
-/** The customers and items remembered from saved invoices, with a way to remove them. */
-export function SavedRecords({
+/**
+ * The customers and items remembered from saved invoices, with a way to remove them. There may be thousands: typing in
+ * the form around them must not redraw them, so it takes props that stay the same meanwhile.
+ */
+export const SavedRecords = memo(function SavedRecords({
   customers,
   items,
   asked = null,
@@ -130,4 +133,4 @@ export function SavedRecords({
       </section>
     </>
   );
-}
+});
