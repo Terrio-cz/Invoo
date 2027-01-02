@@ -47,12 +47,16 @@ export interface AppStoreChange {
  */
 export type AppStoreOutcome = { result: 'stored' | 'kept' } | { result: 'rejected'; reason: string };
 
-/** Why an import that reached no storage was taken back whole. */
-export const IMPORT_NOT_SAVED = {
+const notSaved = (whatDidNotFit: string) => ({
   off: 'Ukládání je teď vypnuté, proto se nic nepřidalo. Postupuj podle upozornění nahoře na stránce a zkus to znovu.',
-  failed:
-    'Do prohlížeče se faktury nevešly, proto se nic nepřidalo. Stáhni si zálohu, smaž faktury, které tu nepotřebuješ, a zkus to znovu.',
-} as const;
+  failed: `Do prohlížeče se ${whatDidNotFit}, proto se nic nepřidalo. Stáhni si zálohu, smaž faktury, které tu nepotřebuješ, a zkus to znovu.`,
+});
+
+/** Why an import that reached no storage was taken back whole. */
+const IMPORT_NOT_SAVED = {
+  'invoices/import': notSaved('faktury nevešly'),
+  'customers/import': notSaved('odběratelé nevešli'),
+};
 
 export function openAppStore(loaded: LoadedAppData): AppStore {
   return {
@@ -164,15 +168,16 @@ function write(storage: Storage, store: AppStore): AppStoreChange {
  * nothing in that data, and `problem` says why it could not. Resuming writes the data as it is now, so what was
  * done while saving was off is kept too; the unreadable text is replaced, a copy kept aside earlier stays.
  *
- * An import that cannot be stored is not applied either: hundreds of invoices that vanish with the page help nobody.
+ * An import that cannot be stored is not applied either: hundreds of records that vanish with the page help nobody.
  */
 export function changeAppStore(storage: Storage, store: AppStore, action: AppStoreAction): AppStoreChange {
   const current = syncAppStore(storage, store);
   const { store: next, problem } = reduce(current, action);
   if (next === current) return { store: current, written: 'unchanged', problem };
   const change = write(storage, next);
-  if (action.type === 'invoices/import' && (change.written === 'off' || change.written === 'failed')) {
-    return { store: current, written: 'unchanged', problem: IMPORT_NOT_SAVED[change.written] };
+  const imports = action.type === 'invoices/import' || action.type === 'customers/import';
+  if (imports && (change.written === 'off' || change.written === 'failed')) {
+    return { store: current, written: 'unchanged', problem: IMPORT_NOT_SAVED[action.type][change.written] };
   }
   return change;
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { emptyParty } from '../domain/invoice';
 import { createBlankInvoice } from '../domain/newInvoice';
 import { TOO_MANY_LOGOS } from '../domain/logos';
 import { fullLogoData, printedLogos } from '../test/fullLogoData';
@@ -1032,5 +1033,31 @@ describe('an import of invoices', () => {
     }));
     changeAppStore(storage, open(storage), { ...importBoth, invoices: withLogo });
     expect(loadAppData(storage).data.invoices.map((i) => i.appearance.logoId)).toEqual([null, null, null]);
+  });
+});
+
+describe('an import of customers', () => {
+  const importAll: AppStoreAction = {
+    type: 'customers/import',
+    added: Array.from({ length: 10 }, (_, i) => ({ ...emptyParty(), name: `Ukázka ${i}` })),
+    completed: [],
+  };
+  const STORED = text(withInvoices(other(1)));
+
+  it('leaves nothing behind when the browser refuses it, and says so about customers', () => {
+    const storage = new QuotaStorage(DATA_KEY.length + STORED.length + 400);
+    storage.setItem(DATA_KEY, STORED);
+    const store = open(storage);
+    const change = changeAppStore(storage, store, importAll);
+    expect(change.store).toEqual(store);
+    expect(snapshot(storage)).toEqual({ [DATA_KEY]: STORED });
+    expect(change.problem).toContain('Do prohlížeče se odběratelé nevešli, proto se nic nepřidalo.');
+  });
+
+  it('is not applied while saving is off', () => {
+    const storage = holding({ [DATA_KEY]: NEWER });
+    const change = changeAppStore(storage, open(storage), importAll);
+    expect(change.store.data.customers).toEqual([]);
+    expect(change.problem).toContain('Ukládání je teď vypnuté, proto se nic nepřidalo.');
   });
 });

@@ -1,4 +1,5 @@
-import { useRef, type ReactNode } from 'react';
+import { memo, useRef, type ReactNode } from 'react';
+import { asWritten } from '../../domain/asWritten';
 import type { CatalogItem, Party } from '../../domain/invoice';
 import { centsToInput } from '../../domain/money';
 import { vatLabel } from '../../domain/vatTreatment';
@@ -10,6 +11,8 @@ interface SavedRecordsProps {
   items: CatalogItem[];
   /** What is asked about a new invoice for one of the customers; shown in that customer's row. */
   asked?: { customer: Party; question: ReactNode } | null;
+  /** The way to bring customers from a file, above their list. */
+  importCustomers?: ReactNode;
   onNewInvoice: (customer: Party) => void;
   onDeleteCustomer: (customer: Party) => void;
   onDeleteItem: (item: CatalogItem) => void;
@@ -38,11 +41,15 @@ function useFocusAfterBin() {
   return [heading, onClick, mark] as const;
 }
 
-/** The customers and items remembered from saved invoices, with a way to remove them. */
-export function SavedRecords({
+/**
+ * The customers and items remembered from saved invoices, with a way to remove them. There may be thousands: typing in
+ * the form around them must not redraw them, so it takes props that stay the same meanwhile.
+ */
+export const SavedRecords = memo(function SavedRecords({
   customers,
   items,
   asked = null,
+  importCustomers,
   onNewInvoice,
   onDeleteCustomer,
   onDeleteItem,
@@ -51,22 +58,18 @@ export function SavedRecords({
   const [itemHeading, onItemClick, markItem] = useFocusAfterBin();
   return (
     <>
-      <section
-        className="card saved"
-        id="sekce-ulozene"
-        tabIndex={-1}
-        aria-labelledby="saved-customers"
-        onClick={onCustomerClick}
-      >
+      <section className="card saved" id="sekce-ulozene" tabIndex={-1} aria-labelledby="saved-customers">
         <h2 className="card__title" id="saved-customers" ref={customerHeading} tabIndex={-1}>
           Uložení odběratelé
         </h2>
+        {importCustomers}
         {customers.length === 0 ? (
           <p className="field__hint">Odběratel se uloží sám, když uložíš fakturu.</p>
         ) : (
-          <ul className="saved__list">
+          // Not on the card: the import above the list looks after its own focus.
+          <ul className="saved__list" onClick={onCustomerClick}>
             {customers.map((customer, index) => (
-              <li key={`${customer.ico}-${customer.name}`} className="saved__row">
+              <li key={asWritten(customer)} className="saved__row">
                 <div className="saved__text">
                   <strong>{customer.name}</strong>
                   <span>{[customer.ico && `IČO ${customer.ico}`, customer.city].filter(Boolean).join(' · ')}</span>
@@ -87,9 +90,7 @@ export function SavedRecords({
                 >
                   <IconTrash />
                 </button>
-                {asked && asked.customer.ico === customer.ico && asked.customer.name === customer.name
-                  ? asked.question
-                  : null}
+                {asked && asWritten(asked.customer) === asWritten(customer) ? asked.question : null}
               </li>
             ))}
           </ul>
@@ -132,4 +133,4 @@ export function SavedRecords({
       </section>
     </>
   );
-}
+});

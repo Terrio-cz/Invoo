@@ -1,3 +1,5 @@
+import { compactIco } from '../czech/ico';
+import { asWritten } from './asWritten';
 import { customerKey } from './customerKey';
 import { isImportedRounding } from './importedItems';
 import { isCreditNote, type CatalogItem, type Invoice, type InvoiceItem, type Party } from './invoice';
@@ -6,6 +8,7 @@ import { markDateProblem, type InvoiceMark } from './invoiceMark';
 import { filledItems, hasPricesWithVat } from './invoiceTotals';
 import { LIMITS } from './limits';
 import { nameKey } from './nameKey';
+import { standsFor, whoAmong } from './namesakes';
 import { isUncheckedZero } from './uncheckedZero';
 import { priceWithoutVatCents, priceWithVatCents } from './vatPrice';
 import { withoutReverseCharge } from './vatTreatment';
@@ -19,7 +22,10 @@ export interface InvoiceRecords {
   items: CatalogItem[];
 }
 
-/** Customers are the same when their IČO matches, or their name when neither has an IČO. */
+/**
+ * Customers are the same when their IČO matches and passes its check, or their name when neither has such an IČO: one
+ * that fails the check says nothing about who the customer is.
+ */
 export function sameParty(a: Party, b: Party): boolean {
   return customerKey(a) === customerKey(b);
 }
@@ -45,11 +51,27 @@ export function saveProblem(data: InvoiceRecords, invoice: Invoice, create = fal
   return null;
 }
 
+/**
+ * The saved customer an invoice holds with a mistyped IČO, as it is remembered now: under its own name and IČO, with
+ * what the invoice says newer. A wholly blank address tells nothing, and a DIČ made of the mistyped IČO is as wrong as
+ * that one.
+ */
+function withNewerDetails(saved: Party, { street, city, zip, ico, dic }: Party): Party {
+  const noAddress = [street, city, zip].every((text) => text.trim() === '');
+  const noDic = dic.trim() === '' || dic.replace(/\D/g, '') === compactIco(ico);
+  return { ...saved, ...(noAddress ? {} : { street, city, zip }), ...(noDic ? {} : { dic }) };
+}
+
 // Saved lists keep the most recently used entries: the oldest drop out at the limit, so stored data always loads.
 function upsertCustomer(customers: Party[], customer: Party): Party[] {
   if (!customer.name.trim()) return customers;
-  const rest = customers.filter((c) => !sameParty(c, customer));
-  return [{ ...customer }, ...rest].slice(0, LIMITS.customers);
+  const key = whoAmong(customers)(customer);
+  const owner = key === customerKey(customer) ? undefined : customers.find((saved) => customerKey(saved) === key);
+  const used = owner ? withNewerDetails(owner, customer) : { ...customer };
+  // An IČO mistyped, corrected or filled in on the invoice must not leave the customer behind under the wrong or
+  // missing one.
+  const rest = customers.filter((saved) => customerKey(saved) !== key && !standsFor(used, saved));
+  return [used, ...rest].slice(0, LIMITS.customers);
 }
 
 // The rounding of an imported invoice belongs to that one total: it is no item to offer again.
@@ -185,8 +207,15 @@ export function correctMarkDate<T extends InvoiceRecords>(
   return { ...data, invoices: data.invoices.map((i) => (i === invoice ? { ...i, [field]: date } : i)) };
 }
 
+/**
+ * Removes the customer as it is written. Data saved by an older version may hold several customers that are one now
+ * (one name, IČO that fail the check), and the bin is for the clicked one. A customer not found as written is removed
+ * as the customer it is.
+ */
 export function deleteCustomer<T extends InvoiceRecords>(data: T, customer: Party): T {
-  return { ...data, customers: data.customers.filter((c) => !sameParty(c, customer)) };
+  const written = (c: Party) => asWritten(c) === asWritten(customer);
+  const gone = data.customers.some(written) ? written : (c: Party) => sameParty(c, customer);
+  return { ...data, customers: data.customers.filter((c) => !gone(c)) };
 }
 
 export function deleteCatalogItem<T extends InvoiceRecords>(data: T, description: string): T {
