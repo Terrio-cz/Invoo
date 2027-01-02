@@ -10,7 +10,10 @@ import { DRIVE_ACCESS_KEY } from '../src/storage/driveAccess';
 import { SYNC_MARKER_KEY } from '../src/storage/syncMarker';
 import { TRANSFER_MEMORY_KEY } from '../src/storage/transferMemory';
 import { fixtureImported, fixtureInvoice, fixtureItem, fixtureProfile } from '../src/test/invoiceFixture';
-import { saveInvoice } from './forms';
+import { expectDesignFonts } from './fontsLoaded';
+import { detailPage } from './detailPage';
+import { editor, saveInvoice } from './forms';
+import { listPage } from './listPage';
 import { APP_BUILD, buildOldAddress } from './oldAddressBuild';
 import { expect, test } from './test';
 
@@ -70,10 +73,6 @@ const TWO = book(
 
 const moveButton = (page: Page) => page.getByRole('button', { name: 'Přenést faktury na invoo.cz' });
 const showInvoices = (page: Page) => page.getByRole('link', { name: 'Zobrazit faktury' });
-const row = (page: Page, number: string) =>
-  page
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('link', { name: `Otevřít fakturu ${number}`, exact: true }) });
 
 /** Clicks the one button of the old address and returns the page it opens. */
 async function moveInvoices(page: Page): Promise<Page> {
@@ -87,13 +86,19 @@ test('one click takes both invoices along', async ({ context, page }) => {
   await store(context, OLD, { [DATA_KEY]: JSON.stringify(TWO) });
   await page.goto(OLD);
   await expect(page.getByText('Máš tu 2 faktury.')).toBeVisible();
+  await expectDesignFonts(page);
+  // A font never travels without its licence.
+  for (const name of ['Gabarito', 'Onest']) {
+    expect(await readFile(`${movedBuild}/licenses/OFL-${name}.txt`, 'utf8')).toContain('SIL Open Font License');
+  }
   const receiver = await moveInvoices(page);
+  await expectDesignFonts(receiver);
   await expect(receiver.getByRole('status')).toHaveText('Hotovo, 2 faktury ze staré adresy jsou na invoo.cz.');
   await expect(page.getByRole('status')).toHaveText('Hotovo, všechno je na invoo.cz. Tady to zůstalo taky.');
   await showInvoices(receiver).click();
   await expect(receiver).toHaveURL(`${NEW}#faktury`);
-  await expect(row(receiver, '2026-09-001')).toContainText('8 000,00 Kč');
-  await expect(row(receiver, '2026-09-002')).toContainText('1 500,00 Kč');
+  await expect(listPage.rowOf(receiver, '2026-09-001')).toContainText('8 000,00 Kč');
+  await expect(listPage.rowOf(receiver, '2026-09-002')).toContainText('1 500,00 Kč');
 });
 
 test('the access to Google Drive stays at the old address, where nothing changes', async ({ context, page }) => {
@@ -112,7 +117,7 @@ test('the access to Google Drive stays at the old address, where nothing changes
   expect(JSON.stringify(await storedAt(receiver))).not.toContain('secret');
   expect(await storedAt(page)).toEqual(before);
   await showInvoices(receiver).click();
-  await expect(row(receiver, '2026-09-001')).toBeVisible();
+  await expect(listPage.rowOf(receiver, '2026-09-001')).toBeVisible();
   expect(elsewhere).toEqual([]);
 });
 
@@ -134,7 +139,7 @@ test('an invoice already at the new address under the same number stays next to 
     'Odběratel Test a.s.',
   );
   await receiver.goto(`${NEW}#faktury`);
-  await expect(row(receiver, '2026-09-001')).toContainText('Zdejší s.r.o.');
+  await expect(listPage.rowOf(receiver, '2026-09-001')).toContainText('Zdejší s.r.o.');
 });
 
 test('imported invoices renumbered in the editor are known when they come again', async ({ context, page }) => {
@@ -155,9 +160,10 @@ test('imported invoices renumbered in the editor are known when they come again'
     ['2026-07-001', '2026-09-052'],
   ] as const) {
     await first.goto(`${NEW}#upravit-${id}`);
-    await first.getByLabel('Číslo faktury').fill(number);
+    await editor.openMore(first);
+    await editor.number(first).fill(number);
     await saveInvoice(first);
-    await expect(first.getByRole('article', { name: `Faktura ${number}` })).toBeVisible();
+    await expect(detailPage.paper(first, number)).toBeVisible();
   }
   const renumbered = await storedAt(first);
   await first.close();
@@ -183,9 +189,10 @@ test('an import whose date was corrected in the editor comes again as a version 
   const first = await moveInvoices(page);
   await expect(first.getByRole('status')).toHaveText('Hotovo, 1 faktura ze staré adresy je na invoo.cz.');
   await first.goto(`${NEW}#upravit-2026-07-001`);
+  await editor.openMore(first);
   await first.getByLabel('Datum vystavení').fill('2026-08-15');
   await saveInvoice(first);
-  await expect(first.getByRole('article', { name: 'Faktura 2026-07-001' })).toBeVisible();
+  await expect(detailPage.paper(first, '2026-07-001')).toBeVisible();
   const corrected = await storedAt(first);
   await first.close();
 
@@ -324,7 +331,7 @@ test('with the new window blocked the invoices go by a file, next to those alrea
     .setInputFiles({ name: backup.suggestedFilename(), mimeType: 'application/json', buffer });
   await expect(page.getByRole('status')).toHaveText('Hotovo, 2 faktury ze souboru jsou na invoo.cz.');
   await showInvoices(page).click();
-  await expect(page.getByRole('link', { name: /^Otevřít fakturu/ })).toHaveCount(3);
+  await expect(listPage.openAnyInvoice(page)).toHaveCount(3);
 });
 
 test('a file that is no backup changes nothing and another one can be chosen', async ({ context, page }) => {

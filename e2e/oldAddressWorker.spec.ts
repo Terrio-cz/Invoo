@@ -6,6 +6,9 @@ import type { Page } from '@playwright/test';
 import { emptyAppData } from '../src/storage/appData';
 import { DATA_KEY, DRAFT_KEY } from '../src/storage/appDataStorage';
 import { fixtureInvoice, fixtureProfile } from '../src/test/invoiceFixture';
+import { expectDesignFonts } from './fontsLoaded';
+import { editor } from './forms';
+import { listPage } from './listPage';
 import { APP_BUILD, buildOldAddress } from './oldAddressBuild';
 import { expect, test } from './test';
 
@@ -62,8 +65,9 @@ async function openOldApp(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await page.evaluate(([key, data]) => localStorage.setItem(key, data), [DATA_KEY, DATA] as const);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.goto(`${url}#faktury`);
   await page.reload();
-  await expect(page.getByRole('link', { name: 'Otevřít fakturu 2026-09-001' })).toBeVisible();
+  await expect(listPage.numberLink(page, '2026-09-001')).toBeVisible();
 }
 
 const lookForNewVersion = (page: Page) =>
@@ -114,4 +118,5 @@ test('once the old app is closed, its address opens the moved page, without a co
   await page.reload();
   await expect(moved(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Přenést faktury na invoo.cz' })).toBeVisible();
+  await expectDesignFonts(page);
 });
