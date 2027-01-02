@@ -20,8 +20,8 @@ interface YearlyPanelProps<T> {
 }
 
 /**
- * A once-a-year summary, closed until asked for. A closed one renders no body: the list page re-renders on its view
- * changes. Whether it is open and what the user chose in it are the caller's, so closing keeps them.
+ * A once-a-year summary, closed until asked for. A closed one renders no body, as the page it is on may render often.
+ * Whether it is open and what the user chose in it are the caller's, so closing keeps them.
  */
 export function YearlyPanel<T>(props: YearlyPanelProps<T>) {
   const { className, title, purpose, open, onToggle, panel, load, body, children } = props;
