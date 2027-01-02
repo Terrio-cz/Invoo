@@ -10,7 +10,7 @@ export const ACCOUNT_PROBLEMS: Record<AccountProblem, string> = {
   numberShort: 'Číslo účtu je moc krátké. Zkontroluj, jestli je tu celé.',
   missingBank: 'Chybí kód banky. Za číslo účtu dopiš lomítko a čtyři číslice, najdeš je ve svém bankovnictví.',
   bankLength: 'Kód banky za lomítkem má čtyři číslice.',
-  unknownBank: 'Kód banky za lomítkem není v seznamu českých bank. Zkontroluj ho.',
+  unknownBank: 'Tenhle kód banky není v seznamu českých bank. Zkontroluj číslo účtu.',
   zero: 'Číslo účtu nemůžou být samé nuly.',
   prefixCheck: 'V části před pomlčkou je nejspíš překlep. Zkontroluj ji podle výpisu z banky.',
   numberCheck: 'V čísle účtu je nejspíš překlep. Zkontroluj ho podle výpisu z banky.',

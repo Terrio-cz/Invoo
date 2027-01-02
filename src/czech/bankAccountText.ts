@@ -36,8 +36,10 @@ export type AccountReading =
 const INVISIBLE = /[\u00ad\u200b-\u200e\u202a\u202c\u202d\u2060\u2066\u2068\u2069\ufeff]/g;
 const DASHES = /[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g;
 const SLASHES = /[\u2044\u2215\uff0f\\]/g;
-const LABEL = /^(?:číslo\s+účtu|č\.?\s*ú\.?|účet|bankovní\s+spojení|iban)\s*[:.]?\s*/i;
+const LABEL = /^(?:číslo\s+účtu|č\.?\s*ú(?:čtu|\.)?|účet|bankovní\s+spojení|iban)\s*[:.]?\s*/i;
 const ONLY_ZEROS = /^0+$/;
+/** ISO 13616: a country, two check digits and 11 to 30 letters or digits. */
+const ANY_IBAN = /^[a-z]{2}\d{2}[a-z\d]{11,30}$/i;
 
 const problem = (reason: AccountProblem): AccountReading => ({ state: 'problem', problem: reason });
 
@@ -45,9 +47,16 @@ const problem = (reason: AccountProblem): AccountReading => ({ state: 'problem',
 function lacksDash(text: string): boolean {
   if (text.includes('-')) return false;
   const [beforeBank = ''] = text.split('/');
-  const [first = '', ...others] = beforeBank.trim().split(/\s+/);
-  const rest = others.join('');
-  return /^\d{1,6}$/.test(first) && /^\d{2,10}$/.test(rest) && passesPrefixCheck(first) && passesNumberCheck(rest);
+  const groups = beforeBank.trim().split(/\s+/);
+  // More than a prefix and a number hold; also keeps a long pasted text from being tried at every gap.
+  if (groups.join('').length > 16) return false;
+  return groups.some((_, gap) => {
+    const prefix = groups.slice(0, gap).join('');
+    const number = groups.slice(gap).join('');
+    return (
+      /^\d{1,6}$/.test(prefix) && /^\d{2,10}$/.test(number) && passesPrefixCheck(prefix) && passesNumberCheck(number)
+    );
+  });
 }
 
 /** The reading of parts that passed every check but the one for the bank. */
@@ -101,13 +110,14 @@ function readNational(text: string): AccountReading {
  * label such as "č. ú.". Anything else is a problem with its reason; nothing is left out or guessed.
  */
 export function readBankAccount(text: string): AccountReading {
-  const clean = text.replace(INVISIBLE, '').replace(DASHES, '-').replace(SLASHES, '/').trim();
+  // A space, not nothing: a soft hyphen can stand for the dash of "19-27", and the joined 1927 is another account.
+  const clean = text.replace(INVISIBLE, ' ').replace(DASHES, '-').replace(SLASHES, '/').trim();
   if (clean === '') return { state: 'empty' };
   const written = clean.replace(LABEL, '');
   if (written === '') return problem('unreadable');
   const compact = written.replace(/\s/g, '');
   if (/^cz/i.test(compact)) return readIban(compact.toUpperCase());
-  if (/^[a-z]{2}\d/i.test(compact)) return problem('foreign');
+  if (ANY_IBAN.test(compact)) return problem('foreign');
   return readNational(written);
 }
 
