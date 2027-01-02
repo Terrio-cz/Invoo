@@ -18,6 +18,7 @@ export interface ColumnSelect {
 export interface ChosenTable {
   /** The table with the columns as they are read: a column serves one field. */
   table: CustomerTable;
+  /** None when there is nothing to pick and the user picked nothing. */
   selects: ColumnSelect[];
 }
 
@@ -65,13 +66,14 @@ function fits({ body }: CustomerTable, index: number, { passes, proves }: ValueR
  * select but those the heading decided.
  */
 export function applyChoices(recognised: CustomerTable, choices: ColumnChoices): ChosenTable {
-  const { columns } = recognised;
+  const filled = recognised.columns.filter(({ heading, sample }) => heading !== '' || sample !== '');
+  const indexes = new Set(filled.map(({ index }) => index));
   const own = new Map<CustomerField, number | null>();
   const picked = new Set<number>();
   for (const field of CUSTOMER_FIELDS) {
     const index = choices[field];
     // A column only the other reading of the first row has: the choice waits for it.
-    if (index === undefined || (index !== null && (index >= columns.length || picked.has(index)))) continue;
+    if (index === undefined || (index !== null && (!indexes.has(index) || picked.has(index)))) continue;
     own.set(field, index);
     if (index !== null) picked.add(index);
   }
@@ -95,7 +97,6 @@ export function applyChoices(recognised: CustomerTable, choices: ColumnChoices):
   const isRead = (field: CustomerField) => (reads.get(field) ?? []).length > 0;
   const houseNumber =
     recognised.houseNumber === null || picked.has(recognised.houseNumber) ? null : recognised.houseNumber;
-  const filled = columns.filter(({ heading, sample }) => heading !== '' || sample !== '');
   const freeColumns = () => {
     const taken = new Set([...[...reads.values()].flat(2), houseNumber]);
     return filled.filter(({ index }) => !taken.has(index));
@@ -126,6 +127,7 @@ export function applyChoices(recognised: CustomerTable, choices: ColumnChoices):
     return filled.filter((one) => pickable.has(one) || one.index === column);
   };
 
+  const selects = open.map((field) => ({ field, column: found.get(field) ?? null, options: optionsOf(field) }));
   return {
     table: {
       ...recognised,
@@ -136,6 +138,7 @@ export function applyChoices(recognised: CustomerTable, choices: ColumnChoices):
       missing: CUSTOMER_FIELDS.filter((field) => !found.has(field)),
       unused: freeColumns(),
     },
-    selects: open.map((field) => ({ field, column: found.get(field) ?? null, options: optionsOf(field) })),
+    // Also without an option left: a select must not vanish under the hand that just chose in it.
+    selects: own.size > 0 || selects.some(({ options }) => options.length > 0) ? selects : [],
   };
 }

@@ -91,6 +91,24 @@ describe('applyChoices', () => {
     });
   });
 
+  it('keeps the selects when the user gives up the only column there was to pick', () => {
+    const csv = 'Firma;PSČ\nAlfa;60200';
+    expect(apply(csv, { street: null }, true).selects.map(({ field }) => field)).toEqual([
+      'street',
+      'city',
+      'ico',
+      'dic',
+    ]);
+    expect(apply(csv, {}, true).selects).toEqual([]);
+  });
+
+  it('asks for the name again when the chosen column is blank without the heading', () => {
+    const csv = 'Seznam,,,\nObec,PSČ,,IČ DPH\nLhota,x,,y\nBrno,x,s.r.o.,z';
+    const { table, selects } = apply(csv, { name: 2 }, false);
+    expect(table.missing).toContain('name');
+    expect(selects[0]).toMatchObject({ field: 'name', column: null });
+  });
+
   it('lets the name take a recognised column when no other is left', () => {
     const csv = 'Město;IČO\nAlfa;90000005';
     const name = (choices: ColumnChoices) => apply(csv, choices).selects.find(({ field }) => field === 'name');

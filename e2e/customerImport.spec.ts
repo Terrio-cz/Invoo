@@ -121,6 +121,20 @@ test('a heading that is none can be taken back, and the name is asked for', asyn
   await expect(lead(page)).toBeFocused();
 });
 
+test('a column taken back by keyboard leaves the focus on its select', async ({ page }) => {
+  await openSettings(page);
+  await input(page).setInputFiles(csv(Buffer.from('Firma;PSČ\nAlfa;60200\n')));
+  await card(page).getByText('Sloupce v souboru').click();
+  const heading = card(page).getByRole('switch', { name: 'První řádek jsou nadpisy sloupců' });
+  await heading.press('Space');
+  const street = card(page).getByLabel('Ulice a číslo');
+  await street.selectOption('Sloupec 2 (např. PSČ)');
+  await heading.press('Space');
+  await street.press('ArrowUp');
+  await expect(street).toHaveValue('');
+  await expect(street).toBeFocused();
+});
+
 test('a first row that is the only one cannot be a heading', async ({ page }) => {
   await openSettings(page);
   await input(page).setInputFiles(csv(Buffer.from('Jan Vzorný;Brno\n')));

@@ -17,13 +17,12 @@ interface CustomerColumnChoiceProps {
 /** Which column holds what: asked only for what the heading did not say. */
 export function CustomerColumnChoice({ chosen, asked, headingError, onChoose, onHeading }: CustomerColumnChoiceProps) {
   const { table, selects } = chosen;
-  const canChoose = selects.some(({ options }) => options.length > 0);
   // Open selects show what was chosen; folded away, the whole list does.
-  const used = usedColumns(table, asked && canChoose ? selects.map(({ field }) => field) : []);
+  const used = usedColumns(table, asked ? selects.map(({ field }) => field) : []);
 
   const body = (
     <div className="import-columns">
-      {canChoose ? (
+      {selects.length > 0 ? (
         <div className="import-fields">
           {selects.map(({ field, column, options }) => (
             <Field key={field} label={FIELD_LABEL[field]} htmlFor={`customer-column-${field}`}>
