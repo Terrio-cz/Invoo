@@ -11,15 +11,17 @@ const SETTINGS_CODE = '**/assets/Settings-*.js';
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 
 test('Settings whose code cannot be had say what to do, and open after the page is loaded again', async ({ page }) => {
-  await page.route(SETTINGS_CODE, (route) => route.abort());
+  // Let through only by the reload: a fetch ahead that comes late would otherwise bring the page in by itself.
+  let reloaded = false;
+  await page.route(SETTINGS_CODE, (route) => (reloaded ? route.continue() : route.abort()));
   await page.goto('./#faktury');
   await navLink(page, 'Nastavení').click();
   await expect(heading(page)).toHaveText('Nastavení');
   await expect(page.getByRole('alert')).toContainText('Načti stránku znovu');
 
-  // No fetch still on its way, which would bring the page in by itself once the file is let through.
-  await page.waitForLoadState('networkidle');
-  await page.unroute(SETTINGS_CODE);
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) reloaded = true;
+  });
   await page.getByRole('button', { name: 'Načíst znovu' }).click();
   await expect(page.getByLabel('IČO', { exact: true })).toBeVisible();
 });

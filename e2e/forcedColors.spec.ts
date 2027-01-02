@@ -100,3 +100,14 @@ for (const [state, cents] of [
     await expect(gauge.locator('i')).toHaveCSS('background-color', text);
   });
 }
+
+test('in forced colours the receiving page keeps the edges of its card and buttons and the focus', async ({ page }) => {
+  await page.goto('./prenos.html');
+  const button = page.getByRole('link', { name: 'Přenést ze staré adresy' });
+  await expect(button).toBeVisible();
+  await expect(page.locator('main > section')).toHaveCSS('border-top-style', 'solid');
+  await expect(button).toHaveCSS('border-top-style', 'solid');
+  await page.keyboard.press('Tab');
+  await expect(button).toBeFocused();
+  await expect(button).toHaveCSS('outline-style', 'solid');
+});

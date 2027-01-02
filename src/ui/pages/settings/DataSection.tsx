@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { formatCzechDate } from '../../../domain/dates';
 import { DriveCard } from '../../components/DriveCard';
 import { LinkedFileOption } from '../../components/LinkedFileOption';
+import { OldAddressLink } from '../../components/OldAddressLink';
 import { CUSTOMERS, czechPlural, INVOICES } from '../../czechPlural';
 import { IconDownload, IconShield, IconUpload } from '../../components/Icons';
 import { useLinkedFile } from '../../linkedFileContext';
@@ -88,6 +89,7 @@ export function DataSection({ settings }: { settings: SettingsState }) {
         ) : null}
       </div>
       <LinkedFileOption />
+      <OldAddressLink />
     </section>
   );
 }

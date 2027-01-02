@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Invoo se přestěhovalo na invoo.cz. Faktury si tam přeneseš jedním tlačítkem." />
+    <link rel="canonical" href="https://invoo.cz/" />
+    <link rel="icon" type="image/svg+xml" href="../public/favicon.svg" />
+    <title>Invoo se přestěhovalo na invoo.cz</title>
+    <link rel="stylesheet" href="../src/move/move.css" />
+  </head>
+  <body>
+    <main>
+      <p class="brand">Invoo</p>
+      <h1>Invoo se přestěhovalo na invoo.cz</h1>
+
+      <div id="content" class="card" hidden>
+        <p id="stored"></p>
+        <section id="move-section">
+          <p id="move-intro" hidden>Nebo to zkus v novém okně:</p>
+          <button id="move" class="button button--primary" type="button">Přenést faktury na invoo.cz</button>
+          <div id="status" class="status" role="status" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <section id="after" class="card" aria-labelledby="after-title" hidden>
+        <h2 id="after-title">Co ještě udělat</h2>
+        <ul>
+          <li>Změň si záložku v prohlížeči na invoo.cz.</li>
+          <li>
+            Máš-li Invoo jako ikonu na ploše, otevři invoo.cz a nainstaluj si ho odtud znovu. Starou ikonu odeber až
+            potom<span id="after-backup"
+              >, a než to uděláš, klikni tady na Stáhnout zálohu a soubor si nech: na iPhonu s ikonou zmizí i to, co tu
+              zůstalo</span
+            >.
+          </li>
+          <li id="after-linked" hidden>
+            Ke starému Invoo byl připojený Google Disk nebo soubor. Na invoo.cz ho připoj znovu v Nastavení.
+          </li>
+        </ul>
+      </section>
+
+      <section id="file-section" class="card" aria-labelledby="file-title" hidden>
+        <h2 id="file-title">Přenos souborem</h2>
+        <p id="file-intro">Když tlačítko nahoře nefunguje, přenes faktury takhle:</p>
+        <ol>
+          <li>
+            Stáhni si soubor s fakturami.<br />
+            <button id="download" class="button" type="button">Stáhnout zálohu</button>
+          </li>
+          <li>
+            Otevři <a id="receiver" href="https://invoo.cz/prenos.html">invoo.cz/prenos.html</a> a stažený soubor tam
+            vyber. Přidá se k fakturám, které už tam máš.
+          </li>
+        </ol>
+        <p id="draft-note" class="note" hidden>
+          Rozepsaná faktura v souboru není, přenese ji jen tlačítko Přenést faktury na invoo.cz.
+        </p>
+      </section>
+
+      <section id="aside-section" class="card" aria-labelledby="aside-title" hidden>
+        <h2 id="aside-title">Další uložená data</h2>
+        <p>Tohle se na invoo.cz samo nepřenáší. Stáhnout si to můžeš tady.</p>
+        <ul id="aside" class="buttons"></ul>
+      </section>
+
+      <p>
+        <a id="open" href="https://invoo.cz/">Jen otevřít invoo.cz</a>
+        <noscript>Přenos faktur potřebuje zapnutý JavaScript.</noscript>
+      </p>
+    </main>
+    <script type="module" src="../src/move/oldAddressPage.ts"></script>
+  </body>
+</html>

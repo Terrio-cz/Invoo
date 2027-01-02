@@ -32,6 +32,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm build:old-address
 
   browser:
     runs-on: ubuntu-latest
