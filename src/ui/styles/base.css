@@ -805,9 +805,10 @@ select.input {
 
 .clouds__layer {
   position: absolute;
-  left: -4%;
+  /* The layers drift up to 90 px to a side. */
+  left: -120px;
   bottom: -1px;
-  width: 108%;
+  width: calc(100% + 240px);
   height: 100%;
 }
 
@@ -1291,6 +1292,8 @@ select.input {
   height: 100%;
 }
 
+/* Before its first picture the flight is there with the same box, but does not hide the paper yet. */
+.flight-wait,
 .flight-overlay {
   position: fixed;
   inset: 0;
