@@ -448,6 +448,17 @@
   background: var(--paid);
 }
 
+.tally [data-state='refund'] .tally__swatch {
+  background: var(--refund-deep);
+}
+
+/* A fifth sum, there only while money waits to go back. */
+@media (min-width: 1081px) {
+  .tally:has([data-state='refund']) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 .tally .filter__count {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
@@ -457,6 +468,9 @@
 @media (max-width: 1080px) {
   .tally {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tally [data-state='refund'] {
+    grid-column: 1 / -1;
   }
 }
 
@@ -710,7 +724,8 @@
   text-align: right;
 }
 
-.invoice-row--paid .invoice-row__total {
+.invoice-row--paid .invoice-row__total,
+.invoice-row--credited .invoice-row__total {
   font-weight: 500;
   color: var(--text-2);
 }
@@ -1056,7 +1071,7 @@
     align-self: center;
     font-size: 13px;
   }
-  .invoice-row__due > span:not(.chip) {
+  .invoice-row__due > span:not(.chip, .invoice-row__owed) {
     display: none;
   }
   .invoice-row__actions .btn {

@@ -1,15 +1,16 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import type { CreditBalance } from '../../domain/creditBalance';
 import type { Invoice } from '../../domain/invoice';
 import { matchesSearch } from '../../domain/invoiceSearch';
 import { sortInvoices, type InvoiceSort } from '../../domain/invoiceSort';
 import type { InvoiceStatus } from '../../domain/invoiceStatus';
 import { formatCzk, formatCzkRound } from '../../domain/money';
-import { czechPlural, INVOICES } from '../czechPlural';
-import { FIRST_SHOWN, keepListView, returnToListView, type ListView } from '../invoiceListView';
+import { documentCount } from '../czechPlural';
+import { FIRST_SHOWN, keepListView, paymentButton, returnToListView, type ListView } from '../invoiceListView';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
-import { dueDateLabel, dueLabel, issuedLabel, sentLabel, withStoredNote } from '../texts';
+import { dueDateLabel, issuedLabel, sentLabel, stateLabel, withStoredNote } from '../texts';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
 import { useMarkPaid } from '../useMarkPaid';
 import { Eyes } from './Eyes';
@@ -19,6 +20,9 @@ import { useToast } from './Toast';
 export interface InvoiceBrowserRow {
   invoice: Invoice;
   total: number;
+  /** What is still owed: the total less the credit notes that lower the payment. */
+  owed: number;
+  balance: CreditBalance | undefined;
   status: InvoiceStatus;
   searchText: string;
 }
@@ -48,6 +52,7 @@ const FILTERS: { id: ListView['filter']; label: string }[] = [
   { id: 'pending', label: 'Čekají na platbu' },
   { id: 'overdue', label: 'Po splatnosti' },
   { id: 'paid', label: 'Zaplacené' },
+  { id: 'refund', label: 'K vrácení' },
 ];
 
 const SORTS: (InvoiceSort & { label: string })[] = [
@@ -62,6 +67,45 @@ const SORTS: (InvoiceSort & { label: string })[] = [
 ];
 
 const sortValue = ({ key, direction }: InvoiceSort) => `${key}-${direction}`;
+
+/** "Zaplaceno" and its undo; for a credit note whose money goes back "Vráceno" and "Zrušit". */
+function PaymentButton({
+  invoice,
+  kind,
+  onPress,
+}: {
+  invoice: Invoice;
+  kind: 'pay' | 'undo' | null;
+  onPress: (button: HTMLButtonElement) => void;
+}) {
+  if (!kind) return null;
+  const { number, creditOf } = invoice;
+  const words = creditOf
+    ? {
+        pay: { text: 'Vráceno', name: `Vráceno, dobropis ${number}`, title: 'Peníze jsou vrácené' },
+        undo: {
+          text: 'Zrušit',
+          name: `Zrušit vrácení peněz, dobropis ${number}`,
+          title: 'Peníze ještě nejsou vrácené',
+        },
+      }[kind]
+    : {
+        pay: { text: 'Zaplaceno', name: `Označit fakturu ${number} jako zaplacenou`, title: 'Označit jako zaplacenou' },
+        undo: { text: 'Vrátit', name: `Vrátit fakturu ${number} mezi nezaplacené`, title: 'Vrátit mezi nezaplacené' },
+      }[kind];
+  return (
+    <button
+      type="button"
+      className="btn btn--outline btn--sm"
+      onClick={(event) => onPress(event.currentTarget)}
+      aria-label={words.name}
+      title={words.title}
+    >
+      {kind === 'undo' ? <IconUndo size={18} /> : <IconCheck size={18} />}
+      <span>{words.text}</span>
+    </button>
+  );
+}
 
 /**
  * The list with its search, filters and sorting. The view state lives here, so that typing re-renders only the list.
@@ -95,6 +139,8 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
   const monthSum = (month: string) =>
     visible.reduce((s, row) => (monthOf(row.invoice) === month ? s + row.total : s), 0);
   const narrowed = filter !== 'all' || query.trim() !== '';
+  // Offered only while money waits to go back, and kept while it is the chosen one.
+  const filters = FILTERS.filter(({ id }) => id !== 'refund' || stats.refund.count > 0 || filter === 'refund');
 
   const rowNumbers = () => list.current?.querySelectorAll<HTMLElement>('.invoice-row__number') ?? [];
 
@@ -129,13 +175,16 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
       return;
     }
     const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: null });
-    toast(withStoredNote(`Faktura ${invoice.number} je zpátky mezi nezaplacenými.`, done));
+    const message = invoice.creditOf
+      ? `Dobropis ${invoice.number} je zpátky mezi penězi k vrácení.`
+      : `Faktura ${invoice.number} je zpátky mezi nezaplacenými.`;
+    toast(withStoredNote(message, done));
   };
 
   return (
     <section className="list-main container" aria-label="Seznam faktur" ref={section}>
       <div className="tally" role="group" aria-label="Filtr podle stavu">
-        {FILTERS.map((item) => (
+        {filters.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -188,7 +237,7 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
 
       {/* Always in the page: a live region that appears together with its text is not announced. */}
       <p className="visually-hidden" role="status">
-        {narrowed ? `Nalezeno: ${czechPlural(visible.length, INVOICES)}` : ''}
+        {narrowed ? `Nalezeno: ${documentCount(visible.map((row) => row.invoice))}` : ''}
       </p>
 
       {visible.length === 0 ? (
@@ -202,7 +251,7 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
         </div>
       ) : (
         <ul className={`invoices${byMonth ? ' invoices--months' : ''}`} ref={list}>
-          {page.map(({ invoice, status, total }, index) => (
+          {page.map(({ invoice, status, total, owed, balance }, index) => (
             <Fragment key={invoice.id}>
               {byMonth && months[index] !== months[index - 1] ? (
                 <li
@@ -222,9 +271,11 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
                 <div className="invoice-row__who">
                   <strong className="invoice-row__customer">{invoice.customer.name}</strong>
                   <span className="invoice-row__meta">
+                    {invoice.creditOf ? 'Dobropis ' : null}
                     <a className="invoice-row__number" href={toHash({ name: 'faktura', id: invoice.id })}>
                       {invoice.number}
                     </a>
+                    {invoice.creditOf ? <span> k faktuře {invoice.creditOf.number}</span> : null}
                     <span className="invoice-row__sent">
                       , {issuedLabel(invoice)}
                       {invoice.sentAt === null
@@ -235,41 +286,40 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
                     </span>
                   </span>
                 </div>
-                <div className="invoice-row__quick">
-                  <a
-                    href={toHash({ name: 'upravit', id: invoice.id })}
-                    aria-label={`Upravit fakturu ${invoice.number}`}
-                  >
-                    Upravit
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => duplicate(invoice)}
-                    aria-label={`Kopírovat fakturu ${invoice.number}`}
-                  >
-                    Kopírovat
-                  </button>
-                </div>
+                {invoice.creditOf ? null : (
+                  <div className="invoice-row__quick">
+                    {/* A credited invoice stays as it was: its credit note repeats it. */}
+                    {balance ? null : (
+                      <a
+                        href={toHash({ name: 'upravit', id: invoice.id })}
+                        aria-label={`Upravit fakturu ${invoice.number}`}
+                      >
+                        Upravit
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => duplicate(invoice)}
+                      aria-label={`Kopírovat fakturu ${invoice.number}`}
+                    >
+                      Kopírovat
+                    </button>
+                  </div>
+                )}
                 <div className="invoice-row__due">
-                  <span className={`chip chip--${status}`}>{dueLabel(invoice, today)}</span>
-                  <span>splatnost {dueDateLabel(invoice)}</span>
+                  <span className={`chip chip--${status}`}>{stateLabel(invoice, status, today)}</span>
+                  {invoice.creditOf || status === 'credited' ? null : <span>splatnost {dueDateLabel(invoice)}</span>}
+                  {(status === 'pending' || status === 'overdue') && owed < total ? (
+                    <span className="invoice-row__owed">zbývá {formatCzk(owed)}</span>
+                  ) : null}
                 </div>
                 <strong className="invoice-row__total money">{formatCzk(total)}</strong>
                 <div className="invoice-row__actions">
-                  <button
-                    type="button"
-                    className="btn btn--outline btn--sm"
-                    onClick={(event) => togglePaid(invoice, event.currentTarget, index)}
-                    aria-label={
-                      invoice.paid
-                        ? `Vrátit fakturu ${invoice.number} mezi nezaplacené`
-                        : `Označit fakturu ${invoice.number} jako zaplacenou`
-                    }
-                    title={invoice.paid ? 'Vrátit mezi nezaplacené' : 'Označit jako zaplacenou'}
-                  >
-                    {invoice.paid ? <IconUndo size={18} /> : <IconCheck size={18} />}
-                    <span>{invoice.paid ? 'Vrátit' : 'Zaplaceno'}</span>
-                  </button>
+                  <PaymentButton
+                    invoice={invoice}
+                    kind={paymentButton(invoice, balance)}
+                    onPress={(button) => togglePaid(invoice, button, index)}
+                  />
                 </div>
               </li>
             </Fragment>
@@ -281,7 +331,7 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
         <div className="list-more">
           {/* Shown only past FIRST_SHOWN rows, where both counts take "faktur". */}
           <p>
-            Zobrazeno prvních {shown}, celkem {visible.length} faktur
+            Zobrazeno prvních {shown}, celkem {documentCount(visible.map((row) => row.invoice))}
           </p>
           <button type="button" className="btn btn--outline" onClick={showMore}>
             Zobrazit další

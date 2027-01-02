@@ -4,7 +4,7 @@ import { todayIso } from './clock';
 import { useStore } from './StoreProvider';
 import { withStoredNote } from './texts';
 
-/** Marks an invoice as paid today and says what became of the change. */
+/** Marks a document as paid today, for a credit note as money given back, and says what became of the change. */
 export function useMarkPaid(): (invoice: Invoice) => void {
   const { dispatch } = useStore();
   const toast = useToast();
@@ -12,6 +12,9 @@ export function useMarkPaid(): (invoice: Invoice) => void {
     // The day of the click, not of the last render: the page may have been open since yesterday.
     const done = dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt: todayIso() });
     const tone = done.result === 'stored' ? 'happy' : 'watch';
-    toast(withStoredNote(`Faktura ${invoice.number} je zaplacená. Dobrá práce.`, done), tone);
+    const message = invoice.creditOf
+      ? `Peníze za dobropis ${invoice.number} jsou vrácené.`
+      : `Faktura ${invoice.number} je zaplacená. Dobrá práce.`;
+    toast(withStoredNote(message, done), tone);
   };
 }

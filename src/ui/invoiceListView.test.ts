@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
-import { keepListView, returnToListView, type ListView } from './invoiceListView';
+import { creditBalances } from '../domain/creditBalance';
+import { paidLock } from '../domain/creditLock';
+import type { Invoice } from '../domain/invoice';
+import { fixtureCredit, fixtureInvoice, fixtureItem } from '../test/invoiceFixture';
+import { keepListView, paymentButton, returnToListView, type ListView } from './invoiceListView';
 
 const first = fixtureInvoice({ id: 'a' });
 const second = fixtureInvoice({ id: 'b' });
@@ -41,5 +44,27 @@ describe('returnToListView', () => {
 
   it('keeps the view when an invoice was deleted', () => {
     expect(returnToListView([first])).toEqual(view);
+  });
+});
+
+describe('paymentButton', () => {
+  const states = [false, true].flatMap((paid) =>
+    (['no', 'partial', 'full'] as const).map((credit) => ({ paid, credit })),
+  );
+  const documents = ({ paid, credit }: (typeof states)[number]): Invoice[] => {
+    const original = fixtureInvoice({ paid, paidAt: paid ? '2026-09-10' : null });
+    if (credit === 'no') return [original];
+    const items = credit === 'full' ? original.items : [fixtureItem('Sleva', '1', 100_000)];
+    return [original, fixtureCredit(original, { items })];
+  };
+
+  it.each(states)('shows exactly what the lock allows: paid $paid, $credit credit', (state) => {
+    const invoices = documents(state);
+    const balances = creditBalances(invoices);
+    for (const document of invoices) {
+      const refused = paidLock(invoices, document.id, document.paid ? null : '2027-02-01');
+      const expected = refused ? null : document.paid ? 'undo' : 'pay';
+      expect(paymentButton(document, balances.get(document.id)), document.number).toBe(expected);
+    }
   });
 });

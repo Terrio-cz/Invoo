@@ -35,23 +35,27 @@ export function InvoiceList() {
     return data.invoices.map((invoice) => {
       // Each invoice with its own supplier snapshot: a later VAT registration never changes an issued total.
       const total = invoiceTotals(invoice).totalCents;
-      const status = getStatus(invoice, today, balances.get(invoice.id));
-      return { invoice, total, status, searchText: invoiceSearchText(invoice, total) };
+      const balance = balances.get(invoice.id);
+      const status = getStatus(invoice, today, balance);
+      const owed = balance?.owedCents ?? total;
+      return { invoice, total, owed, balance, status, searchText: invoiceSearchText(invoice, total) };
     });
   }, [data.invoices, today]);
 
   const stats = useMemo(() => {
-    const sum = (status?: InvoiceStatus) => {
+    const sum = (status?: InvoiceStatus, amount: (row: (typeof rows)[number]) => number = (row) => row.total) => {
       const selected = status ? rows.filter((row) => row.status === status) : rows;
-      return { count: selected.length, total: selected.reduce((s, row) => s + row.total, 0) };
+      return { count: selected.length, total: selected.reduce((s, row) => s + amount(row), 0) };
     };
     return {
       all: sum(),
-      pending: sum('pending'),
-      overdue: sum('overdue'),
+      // What is still on its way, not what the invoices said before their credit notes.
+      pending: sum('pending', (row) => row.owed),
+      overdue: sum('overdue', (row) => row.owed),
       paid: sum('paid'),
       credited: sum('credited'),
-      refund: sum('refund'),
+      // Money to give back, said as a positive sum under its own name.
+      refund: sum('refund', (row) => -row.total),
     };
   }, [rows]);
 
