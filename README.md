@@ -126,6 +126,10 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   vytisknout nebo uložit do PDF a stáhnout jako CSV. Chybí v něm přijaté faktury a odpočet, přijaté zálohy a co v Invoo
   nefakturuješ; není to přiznání k DPH ani daňová rada. Faktury z Fakturoidu s odečtenou zálohou počítáme celé, DPH ze zálohy si ověř, ať ji nepřiznáš dvakrát. Po přepnutí na neplátce panel zmizí a poslední období jde dostat
   přes **Pro účetní** podle DUZP.
+- **Platby na místě a EET**: od 1. ledna 2027 se Invoo po první zaplacené faktuře jednou zeptá, jestli ti zákazníci
+  platí na místě. Když ne, víc se neptá. Když ano, řekne, co a kdy zaevidovat podle zákona č. 180/2026 Sb., a odkáže na
+  eet.gov.cz a státní aplikaci MOJE eet; do 11. ledna 2027 připomene i příplatek EET OFF. Tržby Invoo neeviduje a
+  úřadu nic neposílá. Odpověď zůstává v prohlížeči, není v záloze a změníš ji v Nastavení. Texty jsou ověřené 2. ledna 2027.
 
 ## Soukromí
 
