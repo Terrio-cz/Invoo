@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { formatCzechDate } from '../../../domain/dates';
 import { DriveCard } from '../../components/DriveCard';
+import { KeepStorageNote } from '../../components/KeepStorageNote';
 import { LinkedFileOption } from '../../components/LinkedFileOption';
 import { CUSTOMERS, czechPlural, documentCount } from '../../czechPlural';
 import { IconDownload, IconShield, IconUpload } from '../../components/Icons';
@@ -86,6 +87,7 @@ export function DataSection({ settings }: { settings: SettingsState }) {
             </div>
           </div>
         ) : null}
+        {storing && file.link.kind !== 'paused' ? <KeepStorageNote invoices={data.invoices} /> : null}
       </div>
       <LinkedFileOption />
     </section>

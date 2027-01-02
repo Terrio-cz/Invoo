@@ -5,7 +5,9 @@ import { fixtureCredit, fixtureInvoice } from '../../../test/invoiceFixture';
 import { DataSection } from './DataSection';
 import type { SettingsState } from './useSettings';
 
-vi.mock('../../linkedFileContext', () => ({ useLinkedFile: () => ({ link: { kind: 'none' }, place: 'browser' }) }));
+const linked = vi.hoisted(() => ({ link: { kind: 'none' } }));
+vi.mock('../../linkedFileContext', () => ({ useLinkedFile: () => ({ link: linked.link, place: 'browser' }) }));
+vi.mock('../../components/KeepStorageNote', () => ({ KeepStorageNote: () => 'keep-note' }));
 vi.mock('../../components/DriveCard', () => ({ DriveCard: () => null }));
 vi.mock('../../components/LinkedFileOption', () => ({ LinkedFileOption: () => null }));
 
@@ -23,5 +25,19 @@ describe('DataSection', () => {
     } as unknown as SettingsState;
     const text = renderToStaticMarkup(<DataSection settings={settings} />).replace(/<[^>]*>/g, '');
     expect(text.match(/1 faktura a 1 dobropis/g)).toHaveLength(2);
+  });
+
+  it('says nothing about the browser keeping data that a paused link holds elsewhere', () => {
+    const settings = {
+      data: emptyAppData(),
+      storing: true,
+      pending: null,
+      fileInput: { current: null },
+    } as unknown as SettingsState;
+    const draw = () => renderToStaticMarkup(<DataSection settings={settings} />);
+    expect(draw()).toContain('keep-note');
+    linked.link = { kind: 'paused' };
+    expect(draw()).not.toContain('keep-note');
+    linked.link = { kind: 'none' };
   });
 });

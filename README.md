@@ -169,6 +169,11 @@ Když máš uložené faktury a poslední záloha je starší než 30 dní (nebo
 v aplikaci připomene a nabídne stažení. **Připomenout později** připomínku ztiší na 7 dní; den kliknutí se ukládá pod
 vlastním klíčem `invoo.backupReminder.v1`, není součástí zálohy. Připomínka se netiskne.
 
+Prohlížeč smí data webu smazat i sám, hlavně když mu dochází místo. Po první uložené faktuře ho proto Invoo jednou požádá,
+ať je nechá (`navigator.storage.persist()`; že už se ptalo, je pod klíčem `invoo.keepStorage.v1`, mimo zálohu).
+Firefox by se při tom zeptal uživatele, takže tam žádost posílá jen tlačítko v nastavení. Jestli prohlížeč souhlasil,
+píše nastavení u zálohy. Ani souhlas nechrání před smazáním dat prohlížeče, zálohu nenahrazuje.
+
 Záloha má verzi 8: faktura a uložená položka v ní mají `pricesWithVat: true`, když jsou jejich ceny včetně DPH, jinak
 údaj chybí. Zálohy a uložená data verzí 1 až 7 ho nemají a načtou se dál se stejnými částkami.
 
