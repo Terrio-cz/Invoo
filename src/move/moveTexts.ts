@@ -1,8 +1,8 @@
-import type { InvoiceMark } from '../storage/invoiceMarks';
+import type { InvoiceMark } from '../domain/invoiceMark';
 import type { AsideText, OldData } from '../storage/oldAddressData';
 import type { TransferOutcome, TransferRefusal } from '../storage/receiveTransfer';
 import { czechPlural, type PluralForms } from '../ui/czechPlural';
-import type { SenderState } from './transferSender';
+import type { LeftState, SenderState } from './transferSender';
 
 const STORED: PluralForms = ['fakturu', 'faktury', 'faktur'];
 
@@ -32,23 +32,35 @@ export const STORAGE_BLOCKED_HERE =
 export const ONLY_ASIDE = 'Faktury k přenesení tu nejsou, zbyla tu jen další uložená data. Můžeš si je stáhnout.';
 
 const KEEP_ALL_HERE = 'Do té doby tu nic nemaž a starou ikonu Invoo neodebírej.';
-const IN_OTHER_WINDOW = `najdeš v druhém okně. ${KEEP_ALL_HERE}`;
+const OTHER_VERSIONS = 'tady jiné než tam a tahle jejich podoba zůstala';
+/** Names the section by its heading (old-address/index.html). */
+const ASIDE_ONLY_HERE =
+  'Jen tady jsou i další uložená data, která se nepřenáší. Stáhni si je níž v části Další uložená data.';
 
-const SENDER_TEXT: Record<SenderState, string> = {
+/**
+ * What stayed at the old address only, and where to read what to do about it. `draft`: how the sentence on the
+ * unsaved invoice starts.
+ */
+const LEFT_TEXT: Record<LeftState, (draft: string) => string> = {
+  draftLeft: (draft) => `${draft}. Jak ji přenést, najdeš v druhém okně.`,
+  versionsLeft: () =>
+    `Faktury jsou na invoo.cz. Některé z nich jsou ale ${OTHER_VERSIONS} jen tady. Které to jsou a co s nimi, ` +
+    'najdeš v druhém okně.',
+  bothLeft: (draft) =>
+    `${draft}. Některé faktury jsou navíc ${OTHER_VERSIONS} taky jen tady. Co s tím, najdeš v druhém okně.`,
+};
+
+const SENDER_TEXT: Record<Exclude<SenderState, LeftState>, string> = {
   idle: '',
   waiting: 'Otevírám invoo.cz v novém okně…',
   slow:
     'Invoo.cz se zatím neozvalo. Nech obě okna otevřená, pořád to zkouším. Když to nepůjde, přenes faktury souborem, ' +
     'postup máš na téhle stránce.',
   sent: 'Přenáším faktury…',
-  done: 'Hotovo, faktury jsou na invoo.cz. Tady zůstaly taky.',
-  draftLeft: `Ostatní je na invoo.cz, ale rozepsaná faktura zůstala jen tady. Jak ji přenést, ${IN_OTHER_WINDOW}`,
-  versionsLeft:
-    'Faktury jsou na invoo.cz. Některé z nich jsou ale tady jiné než tam a tahle jejich podoba zůstala jen tady. ' +
-    `Které to jsou a co s nimi, ${IN_OTHER_WINDOW}`,
-  bothLeft:
-    'Ostatní je na invoo.cz, ale rozepsaná faktura zůstala jen tady. Některé faktury jsou navíc tady jiné než tam a ' +
-    `tahle jejich podoba zůstala taky jen tady. Co s tím, ${IN_OTHER_WINDOW}`,
+  unanswered:
+    'Přenos trvá déle, než má. Jak dopadl, najdeš v druhém okně. Dokud to nevíš, nic tu nemaž a starou ikonu Invoo ' +
+    'neodebírej.',
+  done: 'Hotovo, všechno je na invoo.cz. Tady to zůstalo taky.',
   refused: 'Na invoo.cz se nic neuložilo. Proč a co s tím, najdeš v druhém okně. Tady zůstalo všechno, jak bylo.',
   unclear: 'Invoo.cz odpovědělo. Jak přenos dopadl a co dál, najdeš v druhém okně. Tady nic nemaž.',
   blocked:
@@ -85,12 +97,21 @@ export const ASIDE_NOTE: Record<AsideKind, string> = {
  * browser can remove all that is stored here. Not while `aside` is offered: that is here only, whatever was moved.
  */
 export function senderReport(state: SenderState, aside: readonly AsideKind[]): { text: string; advice: boolean } {
-  if (state !== 'done' || aside.length === 0) return { text: SENDER_TEXT[state], advice: state === 'done' };
-  const buttons = [...new Set(aside.map((kind) => ASIDE_BUTTON[kind]))].join(', ');
+  const offered = aside.length > 0;
+  if (state === 'done') {
+    if (!offered) return { text: SENDER_TEXT.done, advice: true };
+    const moved = 'Co se přenáší, je na invoo.cz a tady to zůstalo taky.';
+    return { text: `${moved} ${ASIDE_ONLY_HERE} ${KEEP_ALL_HERE}`, advice: false };
+  }
+  if (state !== 'draftLeft' && state !== 'versionsLeft' && state !== 'bothLeft') {
+    return { text: SENDER_TEXT[state], advice: false };
+  }
+  // "Ostatní" would take in the other stored data, which is not at invoo.cz.
+  const draft = offered
+    ? 'Rozepsaná faktura zůstala jen tady'
+    : 'Ostatní je na invoo.cz, ale rozepsaná faktura zůstala jen tady';
   return {
-    text:
-      'Faktury jsou na invoo.cz a tady zůstaly taky. Jen tady jsou ale pořád další uložená data, která se ' +
-      `nepřenáší. Stáhni si je níž na téhle stránce (${buttons}). ${KEEP_ALL_HERE}`,
+    text: [LEFT_TEXT[state](draft), ...(offered ? [ASIDE_ONLY_HERE] : []), KEEP_ALL_HERE].join(' '),
     advice: false,
   };
 }
@@ -137,6 +158,11 @@ export function refusalText(outcome: Extract<TransferOutcome, { result: 'refused
   if (outcome.reason === 'notMergeable') return outcome.message ?? NOTHING_CHANGED;
   return `${REFUSAL[outcome.reason]} ${NOTHING_CHANGED}`;
 }
+
+/** Said when this page itself failed at taking the data over; what it stored by then is not known. */
+export const RECEIVING_FAILED =
+  'Přenos se nepovedl, na téhle stránce nastala chyba. Na staré adrese ani v souboru se nic nesmazalo. Zkus to ' +
+  'znovu: co už tu je, se nepřidá podruhé.';
 
 /** Said when a chosen file could not even be read; the reason comes from the reader. */
 export function unreadableFileText(reason: string): string {
@@ -195,7 +221,7 @@ export function resultParts(
   );
   say(
     marked.length > 0,
-    `Tyhle faktury jsou ${stays} označené, ale na invoo.cz ne. Tady zůstaly, jak byly. Pokud to označení platí, ` +
+    `Tyhle faktury mají ${stays} označení, které tu chybí. Tady zůstaly, jak byly. Pokud to označení platí, ` +
       'nastav ho u nich na invoo.cz taky:',
     marked.map(({ number, marks }) => `${number} (${marks.map((mark) => MARK[mark]).join(', ')})`),
   );

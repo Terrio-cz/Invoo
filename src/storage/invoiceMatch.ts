@@ -38,19 +38,27 @@ type Keys = (invoice: Invoice, asks: boolean) => string[];
 const unlessBoth = (answer: boolean, asks: boolean) => (asks ? (answer ? [false] : [false, true]) : [answer]);
 
 /**
- * One origin: a row made in Invoo in common and the same customer, or the same day unless each customer has an IČO, as
- * those are then two. A row alone is not enough: an unsaved invoice taken along can be finished at both addresses,
- * each time for somebody else.
+ * What two invoices that are one have in common: the customer, or the day. The day says nothing when each customer
+ * has an IČO: with the same one they are one customer anyway, with two they are two.
+ */
+const dayOrCustomerKeys = ({ customer, issueDate }: Invoice, asks: boolean) => [
+  key('customer', customerKey(customer)),
+  ...unlessBoth(compactIco(customer.ico) !== '', asks).map((ico) => key('day', issueDate, ico)),
+];
+
+/**
+ * One origin: a row made in Invoo in common, and the customer or the day. A row alone is not enough: an unsaved
+ * invoice taken along can be finished at both addresses, each time for somebody else.
  */
 const originKeys = (invoice: Invoice, asks: boolean, rows = randomRows(invoice)): string[] => {
-  const { customer, issueDate } = invoice;
-  const days = unlessBoth(compactIco(customer.ico) !== '', asks);
-  return rows.flatMap((row) => [key(row, customerKey(customer)), ...days.map((ico) => key(row, issueDate, ico))]);
+  const shared = dayOrCustomerKeys(invoice, asks);
+  return rows.flatMap((row) => shared.map((one) => key(row, one)));
 };
 
-export function haveOneOrigin(a: Invoice, b: Invoice): boolean {
-  const keys = new Set(originKeys(a, false));
-  return originKeys(b, true).some((name) => keys.has(name));
+/** Tells which invoices have one origin with `invoice`. Its keys are made once, however many are asked about. */
+export function originOf(invoice: Invoice): (other: Invoice) => boolean {
+  const asked = new Set(originKeys(invoice, true));
+  return (other) => originKeys(other, false).some((name) => asked.has(name));
 }
 
 /** The same day and customer. Two invoices with rows made in Invoo need one in common, which is asked of originKeys. */
@@ -60,17 +68,16 @@ const dayAndCustomerKeys: Keys = (invoice, asks) =>
   );
 
 /**
- * What still makes the invoice under `id` the one that was brought there: the day, the customer or a row made in
- * Invoo. An invoice deleted here and written again under its number has the same id.
+ * What still makes the invoice under `id` the one that was brought there: the customer, the day or a row made in
+ * Invoo. An invoice deleted here and written again under its number has the same id, and so has another one in data
+ * that replaced what was here.
  */
-const broughtKeys = (invoice: Invoice, id: string | undefined): string[] =>
+const broughtKeys = (invoice: Invoice, id: string | undefined, asks: boolean): string[] =>
   id === undefined
     ? []
-    : [
-        key(id, 'day', invoice.issueDate),
-        key(id, 'customer', customerKey(invoice.customer)),
-        ...randomRows(invoice).map((row) => key(id, row)),
-      ];
+    : [...dayOrCustomerKeys(invoice, asks), ...randomRows(invoice).map((row) => key('row', row))].map((one) =>
+        key(id, one),
+      );
 
 /** All an invoice says, with its variable symbol and without; null when that is not the one Invoo makes of the number. */
 type Said = [exact: string, automatic: string | null];
@@ -171,7 +178,7 @@ export function findMatches(
       return name === null ? [] : keysOf(invoice, asks).map((one) => key(name, one));
     };
 
-  matchBy((invoice, asks) => broughtKeys(invoice, asks ? remembered(invoice) : invoice.id));
+  matchBy((invoice, asks) => broughtKeys(invoice, asks ? remembered(invoice) : invoice.id, asks));
 
   const marked = (invoice: Invoice, asks: boolean) => {
     const number = numberOf(invoice);

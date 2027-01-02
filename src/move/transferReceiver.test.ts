@@ -9,7 +9,7 @@ const data = (text: string) => message('data', { texts: { 'invoo.data.v3': text 
 const READY = { message: message('ready'), origin: OLD };
 
 /** The receiving page opened from `opener`. */
-function receivingPage(opener: FakeWindow | null) {
+function receivingPage(opener: FakeWindow | null, failure?: Error) {
   const inbox = new FakeInbox();
   const received: OldAddressContent[] = [];
   const asked = startReceiver({
@@ -17,7 +17,7 @@ function receivingPage(opener: FakeWindow | null) {
     listen: inbox.listen,
     receive: (content) => {
       received.push(content);
-      return Promise.resolve({ outcome: 'stored', left: ['draft'] });
+      return failure ? Promise.reject(failure) : Promise.resolve({ outcome: 'stored', left: ['draft'] });
     },
   });
   return { inbox, received, asked };
@@ -35,6 +35,17 @@ describe('startReceiver', () => {
     expect(opener.posted).toEqual([
       READY,
       { message: message('result', { outcome: 'stored', left: ['draft'] }), origin: OLD },
+    ]);
+  });
+
+  it('answers with an outcome the old address does not take for stored or refused when storing fails', async () => {
+    const opener = new FakeWindow();
+    const { inbox } = receivingPage(opener, new TypeError('A later Invoo broke here.'));
+    inbox.deliver({ origin: OLD, source: opener, data: data('first') });
+    await Promise.resolve();
+    expect(opener.posted).toEqual([
+      READY,
+      { message: message('result', { outcome: 'unknown', left: 'unknown' }), origin: OLD },
     ]);
   });
 

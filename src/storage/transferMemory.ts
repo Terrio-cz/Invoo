@@ -32,16 +32,16 @@ export function readTransferMemory(storage: Storage): TransferMemory {
 }
 
 /**
- * Remembers where the invoices that `came` are, and forgets those that are no longer `present`. False when the browser
- * refused; what was remembered before then stays.
+ * Remembers where the invoices that `came` are, and forgets those that are no longer `present`. When the browser
+ * refuses, what was remembered before stays.
  */
 export function writeTransferMemory(
   storage: Storage,
   memory: TransferMemory,
   came: Iterable<readonly [print: string, id: string]>,
   present: ReadonlySet<string>,
-): boolean {
+): void {
   const next = new Map([...memory].filter(([, id]) => present.has(id)));
   for (const [print, id] of came) next.set(print, id);
-  return writeStoredRecord(storage, TRANSFER_MEMORY_KEY, { version: VERSION, moved: [...next].slice(-MAX_ENTRIES) });
+  writeStoredRecord(storage, TRANSFER_MEMORY_KEY, { version: VERSION, moved: [...next].slice(-MAX_ENTRIES) });
 }

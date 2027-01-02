@@ -113,6 +113,20 @@ describe('TransferSender', () => {
     expect(receiver.posted).toEqual([sentData('first')]);
   });
 
+  it('says that it takes long when no answer comes for 30 seconds, and takes a late answer all the same', () => {
+    const receiver = new FakeWindow();
+    const { sender, inbox, states, pass } = oldPage(receiver);
+    sender.start();
+    pass(20);
+    inbox.deliver({ origin: NEW, source: receiver, data: message('ready') });
+    pass(29);
+    expect(states).toEqual(['waiting', 'slow', 'sent']);
+    pass(1);
+    expect(states).toEqual(['waiting', 'slow', 'sent', 'unanswered']);
+    inbox.deliver({ origin: NEW, source: receiver, data: message('result', { outcome: 'stored', left: [] }) });
+    expect(states.at(-1)).toBe('done');
+  });
+
   it('says when the window was closed before the answer', () => {
     const receiver = new FakeWindow();
     const { sender, inbox, states, pass } = oldPage(receiver);

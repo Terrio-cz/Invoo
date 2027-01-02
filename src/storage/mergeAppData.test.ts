@@ -249,6 +249,14 @@ describe('mergeAppData', () => {
       });
     });
 
+    it.each<[string, Partial<Invoice>, Partial<Invoice>, string[]]>([
+      ['is paid here', { paid: true }, { remindedAt: '2026-09-20' }, []],
+      ['comes as paid', {}, { remindedAt: '2026-09-20', paid: true }, ['paid']],
+    ])('is not named when it is a reminder and the invoice %s', (_, here, there, marks) => {
+      const { report } = mergeAppData(book([invoice('001', here)]), book([invoice('001', there)]));
+      expect(report.marked.flatMap((entry) => entry.marks)).toEqual(marks);
+    });
+
     it('is not named when the invoice has it here too, on whatever day', () => {
       const target = book([invoice('001', { paid: true, paidAt: '2026-09-12', sentAt: '2026-09-04' })]);
       const there = { paid: true, paidAt: '2026-09-10', sentAt: '2026-09-03' };

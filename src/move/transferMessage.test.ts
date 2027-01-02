@@ -49,6 +49,7 @@ describe('readTransferMessage', () => {
     ['an unsaved invoice that did not fit', {}, 'failed', ['draft']],
     ['another version of an invoice', { kept: [{ number: '001', from: '001' }] }, 'none', ['versions']],
     ['a mark of an invoice', { marked: [{ number: '001', marks: ['paid'] }] }, 'finished', ['versions']],
+    ['the logo of an invoice that came without it', { withoutLogo: 1 }, 'none', ['versions']],
     ['an unsaved invoice and a version', { kept: [{ number: '001', from: '001' }] }, 'kept', ['draft', 'versions']],
   ])('tells the old address that %s is left there only', (_, report, draft, left) => {
     const all: MergeReport = {
@@ -59,7 +60,7 @@ describe('readTransferMessage', () => {
       renumbered: [{ from: '002', to: '002 (stará adresa)' }],
       movedIds: new Map(),
       profile: 'kept',
-      withoutLogo: 1,
+      withoutLogo: 0,
       ...report,
     };
     expect(transferResult({ result: 'stored', report: all, draft, linked: false })).toEqual({

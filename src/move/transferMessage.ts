@@ -16,7 +16,7 @@ export interface OldAddressContent {
 
 /**
  * What is still at the old address only, though the rest was stored: the unsaved invoice, or other versions of invoices
- * (another content, or a mark the new address lacks).
+ * (another content, a mark the new address lacks, or the logo for which there was no room).
  */
 const LEFT = ['draft', 'versions'] as const;
 export type LeftBehind = (typeof LEFT)[number];
@@ -37,7 +37,7 @@ export function transferResult(outcome: TransferOutcome): TransferResult {
   const { draft, report } = outcome;
   const left: Record<LeftBehind, boolean> = {
     draft: draft === 'kept' || draft === 'failed',
-    versions: report.kept.length > 0 || report.marked.length > 0,
+    versions: report.kept.length > 0 || report.marked.length > 0 || report.withoutLogo > 0,
   };
   return { outcome: 'stored', left: LEFT.filter((what) => left[what]) };
 }

@@ -7,7 +7,7 @@ export interface ReceiverPorts {
   opener: Pick<PartnerWindow, 'postMessage'> | null;
   /** Returns how to stop listening. */
   listen(handler: (message: WindowMessage) => void): () => void;
-  /** Stores what came and says what became of it. */
+  /** Stores what came and says what became of it; rejects when that failed in a way nobody foresaw. */
   receive(content: OldAddressContent): Promise<TransferResult>;
 }
 
@@ -23,9 +23,13 @@ export function startReceiver(ports: ReceiverPorts): boolean {
     const message = readTransferMessage(data);
     if (message?.step !== 'data') return;
     stop();
-    void ports
-      .receive({ texts: message.texts, linked: message.linked })
-      .then((result) => opener.postMessage(transferMessage({ step: 'result', ...result }), OLD_ORIGIN));
+    const answer = (result: TransferResult) =>
+      opener.postMessage(transferMessage({ step: 'result', ...result }), OLD_ORIGIN);
+    void ports.receive({ texts: message.texts, linked: message.linked }).then(
+      answer,
+      // Whether anything was stored is not known then: the old address sends the user to look here.
+      () => answer({ outcome: 'unknown', left: 'unknown' }),
+    );
   });
   opener.postMessage(transferMessage({ step: 'ready' }), OLD_ORIGIN);
   return true;

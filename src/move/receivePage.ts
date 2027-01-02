@@ -5,7 +5,7 @@ import { openStorage } from '../storage/openStorage';
 import { receiveTransfer, type TransferOutcome, type TransferRefusal } from '../storage/receiveTransfer';
 import { appLink, oldAddress } from './addresses';
 import { element, list, paragraph } from './element';
-import { refusalText, resultParts, unreadableFileText, type TransferSource } from './moveTexts';
+import { RECEIVING_FAILED, refusalText, resultParts, unreadableFileText, type TransferSource } from './moveTexts';
 import { transferResult } from './transferMessage';
 import { startReceiver } from './transferReceiver';
 import type { PartnerWindow } from './transferSender';
@@ -62,6 +62,14 @@ function showOutcome(outcome: TransferOutcome, source: TransferSource, wasLinked
   manual.hidden = stored;
 }
 
+/** Instead of a result, when this page failed in a way nobody foresaw. */
+function showFailure(): void {
+  status.replaceChildren(paragraph(RECEIVING_FAILED));
+  show.hidden = true;
+  retry.hidden = false;
+  next.hidden = false;
+}
+
 const embedded = window.top !== window.self;
 const asked = startReceiver({
   opener: embedded ? null : (window.opener as PartnerWindow | null),
@@ -71,9 +79,15 @@ const asked = startReceiver({
   },
   receive: async ({ texts, linked }) => {
     clearTimeout(patience);
-    const outcome = await receive(readOldData(texts));
-    showOutcome(outcome, 'oldAddress', linked);
-    return transferResult(outcome);
+    try {
+      const outcome = await receive(readOldData(texts));
+      showOutcome(outcome, 'oldAddress', linked);
+      return transferResult(outcome);
+    } catch (error) {
+      showFailure();
+      // The old address is told that the outcome is not known (transferReceiver.ts).
+      throw error;
+    }
   },
 });
 const patience = setTimeout(
@@ -96,9 +110,9 @@ file.addEventListener('change', () => {
   const again = () => (file.value = '');
   if (!chosen) return;
   void readBackup(chosen)
-    .then((data) => receive({ state: 'ok', data, draft: null }))
     .then(
-      (outcome) => showOutcome(outcome, 'file', false),
+      (data) =>
+        receive({ state: 'ok', data, draft: null }).then((outcome) => showOutcome(outcome, 'file', false), showFailure),
       (error: unknown) => {
         next.hidden = true;
         const reason = error instanceof Error ? error.message : 'Soubor se nepodařilo přečíst.';

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyParty, type Invoice } from '../domain/invoice';
 import { fixtureInvoice, fixtureItem, fixtureProfile } from '../test/invoiceFixture';
 import { olderAppData } from '../test/olderAppData';
@@ -27,6 +27,8 @@ function storageWith(entries: Record<string, string>): MemoryStorage {
 }
 
 const storedNumbers = (storage: Storage) => loadAppData(storage).data.invoices.map(({ number }) => number);
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('receiveTransfer', () => {
   it('stores what came next to what was here', () => {
@@ -172,6 +174,27 @@ describe('receiveTransfer', () => {
         draft: 'stored',
       });
       expect(loadDraft(storage)?.customer.ico).toBe('90000005');
+    });
+
+    it('of twice as many rows is not compared with every invoice here at twice the cost', () => {
+      const hex = (n: number) => n.toString(16).padStart(8, '0');
+      const saved = Array.from({ length: 300 }, (_, i) =>
+        draftOf(`s-${i}`, {
+          id: `s-${i}`,
+          issueDate: '2026-08-01',
+          items: [fixtureItem('Kurz', '1', i + 1, 0, hex(i))],
+        }),
+      );
+      const texts = (rows: number) => {
+        const items = Array.from({ length: rows }, (_, i) => fixtureItem('Vývoj', '1', 100, 0, hex(1_000 + i)));
+        const storage = storageWith({ [DATA_KEY]: text({ ...book(), invoices: saved }) });
+        const stringify = vi.spyOn(JSON, 'stringify');
+        receiveTransfer(storage, true, came(emptyAppData(), draftOf('002', { items })));
+        const { length } = stringify.mock.calls;
+        stringify.mockRestore();
+        return length;
+      };
+      expect(texts(200) / texts(100)).toBeLessThan(1.5);
     });
 
     it.each<[string, (storage: MemoryStorage) => void, string]>([

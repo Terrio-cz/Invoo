@@ -151,6 +151,36 @@ it('a transferred invoice made in Invoo is known by its rows after both its day 
   expect(stored(storage)).toEqual(edited);
 });
 
+describe('an invoice that now has the id a transferred import was left under', () => {
+  const ico = (number: string) => ({ ...emptyParty(), name: 'Odběratel Test a.s.', ico: number });
+  const old = imported(fakturoid(NUMBER, { customer: ico('00001121') }));
+  /** Written again under the number after a deletion, or in data that a backup or Google Drive brought. */
+  const rewritten = (change: Partial<Invoice>) =>
+    fixtureInvoice({ id: NUMBER, number: NUMBER, note: 'Jiná', ...change });
+
+  it.each<[string, Partial<Invoice>]>([
+    ['the same customer on another day', { ...OTHER_DAY, customer: ico('00001121') }],
+    ['a customer without an IČO on the same day', OTHER_CUSTOMER],
+  ])('and is for %s is taken for it: named, and the import is not added', async (_, change) => {
+    const storage = new MemoryStorage();
+    await transfer(storage, old);
+    put(storage, { ...stored(storage), invoices: [rewritten(change)] });
+    const report = await transfer(storage, old);
+    expect(numbers(storage)).toEqual([NUMBER]);
+    expect(report).toMatchObject({ kept: [{ number: NUMBER, from: NUMBER }], renumbered: [] });
+  });
+
+  it('and is for a customer with another IČO on the same day is another one: the import is added, marked', async () => {
+    // So is an import whose IČO was corrected on invoo.cz: the two cannot be told apart, and doubt adds.
+    const storage = new MemoryStorage();
+    await transfer(storage, old);
+    put(storage, { ...stored(storage), invoices: [rewritten({ customer: ico('90000005') })] });
+    const report = await transfer(storage, old);
+    expect(numbers(storage).sort()).toEqual([NUMBER, `${NUMBER} (stará adresa)`]);
+    expect(report).toMatchObject({ kept: [], renumbered: [{ from: NUMBER, to: `${NUMBER} (stará adresa)` }] });
+  });
+});
+
 describe('a transferred import', () => {
   const old = imported(fakturoid(NUMBER));
   const MARKED = `${NUMBER} (stará adresa)`;

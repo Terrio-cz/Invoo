@@ -1,12 +1,13 @@
 import { customerKey } from '../domain/customerKey';
 import { freeInvoiceIds } from '../domain/freeInvoiceIds';
 import type { Invoice } from '../domain/invoice';
+import type { InvoiceMark } from '../domain/invoiceMark';
 import { compareInvoiceNumbers } from '../domain/invoiceSort';
 import { LIMITS } from '../domain/limits';
 import { logoUrl, storeLogo, type StoredLogo } from '../domain/logos';
 import type { AppData } from './appData';
 import { parseAppData } from './appDataSchema';
-import { missingMarks, type InvoiceMark } from './invoiceMarks';
+import { missingMarks } from './invoiceMarks';
 import { findMatches, numberOf, type RememberedId } from './invoiceMatch';
 import { isBlank } from './syncDecision';
 

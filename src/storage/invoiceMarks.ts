@@ -1,7 +1,5 @@
 import type { Invoice } from '../domain/invoice';
-
-/** What the user marks on an invoice after it is written. */
-export type InvoiceMark = 'paid' | 'sent' | 'reminded';
+import type { InvoiceMark } from '../domain/invoiceMark';
 
 const HAS: [InvoiceMark, (invoice: Invoice) => boolean][] = [
   ['paid', ({ paid }) => paid],
@@ -14,7 +12,13 @@ export function withoutMarks(invoice: Invoice): Invoice {
   return { ...invoice, savedAt: '', paid: false, paidAt: null, sentAt: null, remindedAt: null };
 }
 
-/** The marks the invoice has `there` and lacks `here`. */
+/**
+ * The marks the invoice has `there` and lacks `here`. A reminder of an invoice that is paid on either side is left
+ * out: it says nothing any more, and the app does not offer to set it on a paid invoice.
+ */
 export function missingMarks(here: Invoice, there: Invoice): InvoiceMark[] {
-  return HAS.filter(([, has]) => has(there) && !has(here)).map(([mark]) => mark);
+  const settled = here.paid || there.paid;
+  return HAS.filter(([mark, has]) => has(there) && !has(here) && !(mark === 'reminded' && settled)).map(
+    ([mark]) => mark,
+  );
 }

@@ -59,7 +59,7 @@ describe('resultParts', () => {
     ];
     expect(result({ invoices: 2, alreadyHere: 2, marked }).at(-1)).toEqual({
       text:
-        'Tyhle faktury jsou na staré adrese označené, ale na invoo.cz ne. Tady zůstaly, jak byly. Pokud to označení ' +
+        'Tyhle faktury mají na staré adrese označení, které tu chybí. Tady zůstaly, jak byly. Pokud to označení ' +
         'platí, nastav ho u nich na invoo.cz taky:',
       entries: ['002 (zaplacená)', '003 (odeslaná, připomenutá)'],
     });
@@ -78,38 +78,62 @@ describe('resultParts', () => {
 
 describe('senderReport', () => {
   const KEEP = 'Do té doby tu nic nemaž a starou ikonu Invoo neodebírej.';
+  const ASIDE = 'Jen tady jsou i další uložená data, která se nepřenáší. Stáhni si je níž v části Další uložená data.';
+  const DRAFT = 'rozepsaná faktura zůstala jen tady';
+  const VERSIONS = 'tady jiné než tam a tahle jejich podoba zůstala';
 
-  it('calls it done and gives the advice on the old icon when nothing is left at the old address', () => {
+  it('calls it done, whatever was stored there, and gives the advice on the old icon when nothing is left', () => {
     expect(senderReport('done', [])).toEqual({
-      text: 'Hotovo, faktury jsou na invoo.cz. Tady zůstaly taky.',
+      text: 'Hotovo, všechno je na invoo.cz. Tady to zůstalo taky.',
       advice: true,
     });
   });
 
   it.each<[SenderState, string]>([
-    ['draftLeft', 'rozepsaná faktura zůstala jen tady'],
-    ['versionsLeft', 'Některé z nich jsou ale tady jiné než tam a tahle jejich podoba zůstala jen tady.'],
-    ['bothLeft', 'rozepsaná faktura zůstala jen tady. Některé faktury jsou navíc tady jiné než tam'],
-  ])('after %s says what stayed, to keep everything, and neither Hotovo nor the advice', (state, stayed) => {
-    const { text, advice } = senderReport(state, []);
-    expect(text).toContain(stayed);
-    expect(text).toContain(`najdeš v druhém okně. ${KEEP}`);
-    expect(text).not.toContain('Hotovo');
-    expect(advice).toBe(false);
+    ['draftLeft', `Ostatní je na invoo.cz, ale ${DRAFT}. Jak ji přenést, najdeš v druhém okně. ${KEEP}`],
+    [
+      'versionsLeft',
+      `Faktury jsou na invoo.cz. Některé z nich jsou ale ${VERSIONS} jen tady. Které to jsou a co s nimi, najdeš v ` +
+        `druhém okně. ${KEEP}`,
+    ],
+    [
+      'bothLeft',
+      `Ostatní je na invoo.cz, ale ${DRAFT}. Některé faktury jsou navíc ${VERSIONS} taky jen tady. Co s tím, najdeš ` +
+        `v druhém okně. ${KEEP}`,
+    ],
+  ])('after %s says what stayed and to keep everything, without Hotovo and the advice', (state, text) => {
+    expect(senderReport(state, [])).toEqual({ text, advice: false });
   });
 
-  it.each<[SenderState]>([['refused'], ['unclear'], ['closed'], ['sent']])('gives no advice after %s', (state) => {
-    expect(senderReport(state, ['olderTab']).advice).toBe(false);
-    expect(senderReport(state, []).advice).toBe(false);
+  it.each<[SenderState, string]>([
+    ['done', `Co se přenáší, je na invoo.cz a tady to zůstalo taky. ${ASIDE} ${KEEP}`],
+    ['draftLeft', `Rozepsaná faktura zůstala jen tady. Jak ji přenést, najdeš v druhém okně. ${ASIDE} ${KEEP}`],
+    [
+      'versionsLeft',
+      `Faktury jsou na invoo.cz. Některé z nich jsou ale ${VERSIONS} jen tady. Které to jsou a co s nimi, najdeš v ` +
+        `druhém okně. ${ASIDE} ${KEEP}`,
+    ],
+    [
+      'bothLeft',
+      `Rozepsaná faktura zůstala jen tady. Některé faktury jsou navíc ${VERSIONS} taky jen tady. Co s tím, najdeš v ` +
+        `druhém okně. ${ASIDE} ${KEEP}`,
+    ],
+  ])('after %s with other stored data offered names its section and claims nothing else moved', (state, text) => {
+    expect(senderReport(state, ['olderTab', 'unreadable'])).toEqual({ text, advice: false });
   });
 
-  it('with other stored data offered names its buttons once each instead of Hotovo and the advice', () => {
-    expect(senderReport('done', ['olderTab', 'unreadable', 'unreadable', 'replaced'])).toEqual({
-      text:
-        'Faktury jsou na invoo.cz a tady zůstaly taky. Jen tady jsou ale pořád další uložená data, která se ' +
-        'nepřenáší. Stáhni si je níž na téhle stránce (Stáhnout data ze starší záložky, Stáhnout data, která nešla ' +
-        `přečíst, Stáhnout nahrazenou verzi faktur). ${KEEP}`,
-      advice: false,
-    });
+  it.each<[SenderState]>([['refused'], ['unclear'], ['closed'], ['sent'], ['unanswered']])(
+    'gives no advice after %s',
+    (state) => {
+      expect(senderReport(state, ['olderTab']).advice).toBe(false);
+      expect(senderReport(state, []).advice).toBe(false);
+    },
+  );
+
+  it('says of a transfer nobody answered to look into the other window and to delete nothing', () => {
+    expect(senderReport('unanswered', []).text).toBe(
+      'Přenos trvá déle, než má. Jak dopadl, najdeš v druhém okně. Dokud to nevíš, nic tu nemaž a starou ikonu Invoo ' +
+        'neodebírej.',
+    );
   });
 });

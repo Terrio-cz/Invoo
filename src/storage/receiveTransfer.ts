@@ -4,7 +4,7 @@ import { loadAppData, loadDraft, saveDraft } from './appDataStorage';
 import { changeAppStore, openAppStore, storedState, syncAppStore } from './appStore';
 import { isBlankDraft } from './blankDraft';
 import type { InvoiceFingerprints } from './invoiceFingerprint';
-import { haveOneOrigin } from './invoiceMatch';
+import { originOf } from './invoiceMatch';
 import { mergeAppData, type MergedAppData, type MergeReport } from './mergeAppData';
 import { readOldData, readStoredTexts, type OldData } from './oldAddressData';
 import { isBlank } from './syncDecision';
@@ -67,8 +67,8 @@ function draftText({ number, customer, items, discount, note, ...rest }: Invoice
 function receiveDraft(storage: Storage, incoming: Invoice | null, invoices: readonly Invoice[]): DraftOutcome {
   if (incoming === null) return 'none';
   // Only what is certain: brought again by mistake it can be thrown away, left out by mistake it is missing.
-  const text = draftText(incoming);
-  if (invoices.some((invoice) => haveOneOrigin(invoice, incoming) || draftText(invoice) === text)) return 'finished';
+  const [text, isOfItsOrigin] = [draftText(incoming), originOf(incoming)];
+  if (invoices.some((invoice) => isOfItsOrigin(invoice) || draftText(invoice) === text)) return 'finished';
   // The logo id means another logo here; the editor takes the one of the profile anyway.
   const draft = { ...incoming, appearance: { ...incoming.appearance, logoId: null } };
   const present = loadDraft(storage);
