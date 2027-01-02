@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:browser": "playwright test",
-    "icons": "node tools/generateIcons.ts"
+    "icons": "node tools/generateIcons.ts",
+    "link-preview": "node tools/generateLinkPreview.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
