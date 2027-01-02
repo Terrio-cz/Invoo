@@ -165,10 +165,6 @@ export function CreditDetail({ id }: { id: string }) {
 
           <div className="case__more">
             {next === 'send' ? null : pdf}
-            <button type="button" className="btn btn--light btn--danger" onClick={remove}>
-              <IconTrash size={18} />
-              Smazat
-            </button>
             {/* Money may go back before the note is sent, as an unsent invoice may be paid. */}
             {next === 'send' && origin.refund && !credit.paid ? (
               <button key="returned-early" type="button" className="btn btn--light" onClick={() => markReturned(true)}>
@@ -176,6 +172,10 @@ export function CreditDetail({ id }: { id: string }) {
                 Peníze vráceny
               </button>
             ) : null}
+            <button type="button" className="btn btn--light btn--danger" onClick={remove}>
+              <IconTrash size={18} />
+              Smazat
+            </button>
             {origin.refund && credit.paid ? (
               <button
                 key="unreturn"
