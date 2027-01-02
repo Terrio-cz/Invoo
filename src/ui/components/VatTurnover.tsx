@@ -48,17 +48,20 @@ export function VatTurnover({
   invoices,
   profile,
   today,
+  heading: Heading = 'h3',
 }: {
   invoices: Invoice[];
   profile: SupplierProfile | null;
   today: string;
+  /** The level under what it stands in. */
+  heading?: 'h2' | 'h3';
 }) {
   if (!profile || profile.vatPayer) return null;
   const { current, previousOver, undatedCount } = vatTurnover(invoices, profile.party.ico, today);
 
   return (
     <div className="vat-turnover">
-      <h3>Obrat a limit pro DPH</h3>
+      <Heading>Obrat a limit pro DPH</Heading>
       <p>
         Rok {current.year}: <strong>{formatCzk(current.cents)}</strong> z limitu {LIMIT}.
       </p>

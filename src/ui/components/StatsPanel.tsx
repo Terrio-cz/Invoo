@@ -3,13 +3,10 @@ import type { Invoice } from '../../domain/invoice';
 import type { InvoiceStatus } from '../../domain/invoiceStatus';
 import { invoiceStats } from '../../domain/invoiceStats';
 import { formatCzkRound } from '../../domain/money';
-import { savedProfile } from '../../domain/supplierProfile';
+import type { SupplierProfile } from '../../domain/supplierProfile';
 import { czechPlural, INVOICES, type PluralForms } from '../czechPlural';
-import { useStore } from '../StoreProvider';
 import { STATUS_LABEL } from '../texts';
-import { IncomeSummary } from './IncomeSummary';
 import { PaymentStats } from './PaymentStats';
-import { VatSummary } from './VatSummary';
 import { VatTurnover } from './VatTurnover';
 import './statsPanel.css';
 
@@ -27,93 +24,98 @@ function monthLabel(month: string): string {
 }
 
 /** The year in money: the last 12 months by state, the VAT limit, the best customers and how they pay. */
-export function StatsPanel({ invoices, today }: { invoices: Invoice[]; today: string }) {
-  const { data } = useStore();
+export function StatsPanel({
+  invoices,
+  profile,
+  today,
+  showTurnover,
+}: {
+  invoices: Invoice[];
+  profile: SupplierProfile | null;
+  today: string;
+  /** False when the page already shows the turnover on a card of its own. */
+  showTurnover: boolean;
+}) {
   if (invoices.length === 0) return null;
   const stats = invoiceStats(invoices, today);
   const highest = Math.max(1, ...stats.months.map((m) => m.cents));
   const top = stats.months.map((m) => m.cents).lastIndexOf(highest);
   const best = Math.max(1, stats.customers[0]?.cents ?? 1);
-  const profile = savedProfile(data);
   const credited = stats.months.some((m) => m.byStatus.credited > 0);
   const legend: InvoiceStatus[] = [...STATES].reverse();
   if (credited) legend.push('credited');
 
   return (
-    <>
-      <section className="overview stats-panel" aria-labelledby="stats-title">
-        <div className="overview__in">
-          <div className="overview__head">
-            <div>
-              <h2 id="stats-title">Rok {today.slice(0, 4)}</h2>
-              <p className="overview__sum">{formatCzkRound(stats.yearCents)}</p>
-              <p className="overview__year">
-                {stats.yearCount === 0
-                  ? 'letos zatím žádná faktura'
-                  : `vystaveno na ${czechPlural(stats.yearCount, ON_INVOICES)}`}
-              </p>
-            </div>
-            <ul className="legend" aria-label="Barvy grafu">
-              {legend.map((state) => (
-                <li key={state}>
-                  <i className={`s-${state}`} aria-hidden="true" />
-                  {STATUS_LABEL[state]}
+    <section className="overview stats-panel" aria-labelledby="stats-title">
+      <div className="overview__in">
+        <div className="overview__head">
+          <div>
+            <h2 id="stats-title">Rok {today.slice(0, 4)}</h2>
+            <p className="overview__sum">{formatCzkRound(stats.yearCents)}</p>
+            <p className="overview__year">
+              {stats.yearCount === 0
+                ? 'letos zatím žádná faktura'
+                : `vystaveno na ${czechPlural(stats.yearCount, ON_INVOICES)}`}
+            </p>
+          </div>
+          <ul className="legend" aria-label="Barvy grafu">
+            {legend.map((state) => (
+              <li key={state}>
+                <i className={`s-${state}`} aria-hidden="true" />
+                {STATUS_LABEL[state]}
+              </li>
+            ))}
+          </ul>
+        </div>
+        {/* The list has this as its name, with more words; a screen reader would hear it twice. */}
+        <p className="months__caption" aria-hidden="true">
+          Posledních 12 měsíců
+        </p>
+        <ol className="months" aria-label="Fakturováno za posledních 12 měsíců">
+          {stats.months.map((m, index) => (
+            <li key={m.month} className={index === top ? 'is-top' : undefined}>
+              <span className="months__label">{monthLabel(m.month)}</span>
+              <span className="months__plot" aria-hidden="true">
+                <span className="months__bar" style={{ '--share': Math.max(0, m.cents / highest) } as CSSProperties}>
+                  {ALL_STATES.map((state) =>
+                    m.byStatus[state] > 0 ? (
+                      <i key={state} className={`s-${state}`} style={{ flexGrow: m.byStatus[state] }} />
+                    ) : null,
+                  )}
+                </span>
+              </span>
+              <span className="months__sum">{formatCzkRound(m.cents)}</span>
+              {ALL_STATES.map((state) =>
+                m.byStatus[state] === 0 ? null : (
+                  <span key={state} className="visually-hidden">
+                    {STATUS_LABEL[state]}: {formatCzkRound(m.byStatus[state])}
+                  </span>
+                ),
+              )}
+            </li>
+          ))}
+        </ol>
+        <div className="overview__grid">
+          {showTurnover ? <VatTurnover invoices={invoices} profile={profile} today={today} /> : null}
+          <div className="overview__customers">
+            <h3>Největší odběratelé</h3>
+            <ul className="ranks">
+              {stats.customers.slice(0, TOP_CUSTOMERS).map((c) => (
+                <li key={c.key}>
+                  <span className="ranks__name">{c.name || 'Bez názvu'}</span>
+                  <span className="num">
+                    {formatCzkRound(c.cents)}, {czechPlural(c.count, INVOICES)}
+                  </span>
+                  <span className="ranks__bar" aria-hidden="true">
+                    <i style={{ width: `${Math.max(0, (c.cents / best) * 100)}%` }} />
+                  </span>
                 </li>
               ))}
             </ul>
           </div>
-          {/* The list has this as its name, with more words; a screen reader would hear it twice. */}
-          <p className="months__caption" aria-hidden="true">
-            Posledních 12 měsíců
-          </p>
-          <ol className="months" aria-label="Fakturováno za posledních 12 měsíců">
-            {stats.months.map((m, index) => (
-              <li key={m.month} className={index === top ? 'is-top' : undefined}>
-                <span className="months__label">{monthLabel(m.month)}</span>
-                <span className="months__plot" aria-hidden="true">
-                  <span className="months__bar" style={{ '--share': Math.max(0, m.cents / highest) } as CSSProperties}>
-                    {ALL_STATES.map((state) =>
-                      m.byStatus[state] > 0 ? (
-                        <i key={state} className={`s-${state}`} style={{ flexGrow: m.byStatus[state] }} />
-                      ) : null,
-                    )}
-                  </span>
-                </span>
-                <span className="months__sum">{formatCzkRound(m.cents)}</span>
-                {ALL_STATES.map((state) =>
-                  m.byStatus[state] === 0 ? null : (
-                    <span key={state} className="visually-hidden">
-                      {STATUS_LABEL[state]}: {formatCzkRound(m.byStatus[state])}
-                    </span>
-                  ),
-                )}
-              </li>
-            ))}
-          </ol>
-          <div className="overview__grid">
-            <VatTurnover invoices={invoices} profile={profile} today={today} />
-            <div className="overview__customers">
-              <h3>Největší odběratelé</h3>
-              <ul className="ranks">
-                {stats.customers.slice(0, TOP_CUSTOMERS).map((c) => (
-                  <li key={c.key}>
-                    <span className="ranks__name">{c.name || 'Bez názvu'}</span>
-                    <span className="num">
-                      {formatCzkRound(c.cents)}, {czechPlural(c.count, INVOICES)}
-                    </span>
-                    <span className="ranks__bar" aria-hidden="true">
-                      <i style={{ width: `${Math.max(0, (c.cents / best) * 100)}%` }} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <PaymentStats invoices={invoices} />
-          </div>
+          <PaymentStats invoices={invoices} />
         </div>
-      </section>
-      <VatSummary invoices={invoices} profile={profile} profileSaved={data.supplier !== null} />
-      <IncomeSummary invoices={invoices} profile={profile} profileSaved={data.supplier !== null} />
-    </>
+      </div>
+    </section>
   );
 }

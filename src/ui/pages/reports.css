@@ -1,0 +1,43 @@
+/* The page of summaries: its cards are as wide as those of the list. */
+
+@media screen {
+  .reports-page > .card,
+  .reports-page > .overview {
+    margin: 0 auto;
+  }
+
+  .reports-page > .card {
+    width: min(1240px, 100% - 2 * var(--gutter));
+  }
+
+  .reports-page > .card > .btn {
+    align-self: flex-start;
+  }
+
+  .reports-page__head {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+
+.reports-page > .vat-turnover-card h2 {
+  font-size: 24px;
+}
+
+/* Like the year's sheet it came from, not on paper. */
+@media print {
+  .reports-page > .vat-turnover-card {
+    display: none;
+  }
+}
+
+.reports-page__paper {
+  display: none;
+}
+
+@media print {
+  .reports-page__paper {
+    display: block;
+  }
+}

@@ -18,9 +18,11 @@ const settings = new LazyPage(() => import('./pages/Settings'));
 const detail = new LazyPage(() => import('./pages/DocumentDetail'));
 const editor = new LazyPage(() => import('./pages/InvoiceEditor'));
 const creditNote = new LazyPage(() => import('./pages/CreditNote'));
+const reports = new LazyPage(() => import('./pages/Reports'));
 preparePages((route) => {
   if (route?.name === 'nastaveni') return settings.fetch();
   if (route?.name === 'faktura') return detail.fetch();
+  if (route?.name === 'prehledy') return reports.fetch();
   if (route?.name === 'nova' || route?.name === 'upravit') return editor.fetch();
   return route?.name === 'dobropis' ? creditNote.fetch() : null;
 });
@@ -31,6 +33,12 @@ function Page({ route }: { route: Route }) {
       return <Landing />;
     case 'faktury':
       return <InvoiceList />;
+    case 'prehledy':
+      return (
+        <DeferredPage page={reports} title="Přehledy a daně">
+          {({ Reports }) => <Reports />}
+        </DeferredPage>
+      );
     case 'nova':
       return (
         <DeferredPage page={editor} title="Nová faktura">
@@ -72,6 +80,7 @@ function Routed() {
   useFetchAhead(detail, 'a[href^="#faktura-"]');
   useFetchAhead(editor, 'a[href="#nova-faktura"], a[href^="#upravit-"]');
   useFetchAhead(creditNote, 'a[href^="#dobropis-"]');
+  useFetchAhead(reports, `a[href="${toHash({ name: 'prehledy' })}"]`);
 
   useEffect(() => {
     window.scrollTo(0, 0);

@@ -11,6 +11,7 @@ import { fixtureInvoice, fixtureProfile } from '../src/test/invoiceFixture';
 import { editor } from './forms';
 import { expectSheetUnderText, HELD_UPRIGHT } from './sheet';
 import { listPage } from './listPage';
+import { reportsPage } from './reportsPage';
 import { expect, prepareContext, test } from './test';
 
 // The usual build must not offer Google Drive away from the address Google knows, so this file makes a build of its
@@ -271,7 +272,8 @@ for (const width of [360, 768, 1280]) {
   }) => {
     appUrl = baseURL ?? '';
     await page.setViewportSize({ width, height: 800 });
-    const list = await openWith(page.context(), ['001', '002', '003']);
+    // From 5 invoices the reminder stands above the list.
+    const list = await openWith(page.context(), ['001', '002', '003', '004', '005']);
     await list.setViewportSize({ width, height: 800 });
     await expect(backupReminder(list)).toBeVisible();
     const notices = list.locator('.notices');
@@ -305,6 +307,22 @@ test.describe('with Google Drive', () => {
         await expectSheetUnderText(page);
       });
     }
+  });
+
+  test('the only invoice is on the first phone screen, and the offer of Google Drive stands under it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const list = await openWith(page.context(), ['001']);
+    await list.setViewportSize({ width: 375, height: 812 });
+    await expect(offer(list)).toBeVisible();
+    const row = (await list.locator('.invoice-row').boundingBox())!;
+    const raised = (await list.locator('.tabbar__new span').boundingBox())!;
+    expect(row.y + row.height).toBeLessThanOrEqual(raised.y);
+    expect((await offer(list).boundingBox())!.y).toBeGreaterThan(row.y);
+    await list.emulateMedia({ media: 'print' });
+    await expect(list.locator('.invoice-row')).toBeVisible();
+    await expect(offer(list)).toBeHidden();
   });
 
   test('one click saves the invoices there, and after an hour it goes on without another', async ({ context }) => {
@@ -669,6 +687,7 @@ test.describe('with Google Drive', () => {
     const exportPanel = page.locator('details.accountant-export');
     const vatPanel = page.locator('details.vat-summary');
     const incomePanel = page.locator('details.income-summary');
+    await reportsPage.link(page).click();
 
     // Before the Drive is connected: a picked period does not keep the page from leaving for Google.
     await exportPanel.locator('summary').click();
@@ -699,14 +718,16 @@ test.describe('with Google Drive', () => {
     await expect.poll(() => google.drive.files[0]?.content ?? '').toContain('"paid":true');
     await second.close();
     await comeBack(page);
+    await listPage.open(page);
     await expect(page.getByRole('button', { name: 'Vrátit fakturu 002 mezi nezaplacené' })).toBeVisible();
     await expect(notice(page)).toHaveCount(0);
+    await reportsPage.link(page).click();
 
     // An hour later the page leaves for Google by itself and opens anew: every pick is there again.
     await accessRunsOut(context, google);
     await comeBack(page);
     await renewed(page, google, ['select_account', 'select_account', 'none']);
-    await expect(invoiceLink(page, '001')).toBeVisible();
+    await expect(reportsPage.heading(page)).toBeVisible();
     await expect(exportPanel).toHaveAttribute('open', '');
     await expect(exportPanel.getByLabel('Období')).toHaveValue('year');
     await expect(vatPanel).toHaveAttribute('open', '');
@@ -721,7 +742,7 @@ test.describe('with Google Drive', () => {
     const kept = () => page.evaluate(() => sessionStorage.getItem('invoo.panel.accountantExport'));
     await expect.poll(kept).toContain('"open":false');
     await page.reload();
-    await expect(invoiceLink(page, '001')).toBeVisible();
+    await expect(reportsPage.heading(page)).toBeVisible();
     await expect(exportPanel).not.toHaveAttribute('open');
     await expect(vatPanel).toHaveAttribute('open', '');
   });

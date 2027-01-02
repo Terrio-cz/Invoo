@@ -1,4 +1,8 @@
-import { useCallback, useRef, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { readBackupSnooze } from '../backupSnooze';
+import { browserStorage } from '../browserStorage';
+import { LIST_TOOLS_FROM } from '../invoiceListView';
+import { useStore } from '../StoreProvider';
 import { useFocusOnNewPage } from '../useFocusOnNewPage';
 import { useLinkedFile } from '../linkedFileContext';
 import { toHash, type Route } from '../router';
@@ -20,11 +24,19 @@ export function Shell({ route, children }: ShellProps) {
   const editing = route.name === 'nova' || route.name === 'upravit';
   const { place, drive, link } = useLinkedFile();
   const onDrive = place === 'drive';
+  const documents = useStore().data.invoices.length;
+  // Held here: a snooze the browser refused to store lasts for the visit, wherever the banner stands.
+  const [snoozedOn, setSnoozedOn] = useState(() => readBackupSnooze(browserStorage().storage));
   const main = useRef<HTMLElement>(null);
   const focusMain = useCallback(() => main.current?.focus({ preventScroll: true }), []);
   useFocusOnNewPage(main, 'id' in route ? `${route.name}-${route.id}` : route.name);
   const current = (...names: Route['name'][]) => (names.includes(route.name) ? 'page' : undefined);
+  const invoicePages: Route['name'][] = ['faktury', 'prehledy', 'faktura', 'dobropis'];
   const kind = `${inApp ? ' shell--app' : ''}${editing ? ' shell--editor' : ''}${route.name === 'nastaveni' ? ' shell--settings' : ''}${route.name === 'faktury' ? ' shell--list' : ''}${link.kind === 'conflict' ? ' shell--asking' : ''}`;
+
+  // Under a short list, so that the banner does not push its only invoice off a phone screen.
+  const below = route.name === 'faktury' && documents > 0 && documents < LIST_TOOLS_FROM;
+  const reminder = inApp ? <BackupReminder snoozedOn={snoozedOn} onSnooze={setSnoozedOn} onClose={focusMain} /> : null;
 
   return (
     <div className={`shell${kind}`}>
@@ -47,11 +59,7 @@ export function Shell({ route, children }: ShellProps) {
               <IconShield size={18} />
               {onDrive ? 'Data u tebe a na Disku' : 'Data jen u tebe'}
             </a>
-            <a
-              className="nav__link"
-              href={toHash({ name: 'faktury' })}
-              aria-current={current('faktury', 'faktura', 'dobropis')}
-            >
+            <a className="nav__link" href={toHash({ name: 'faktury' })} aria-current={current(...invoicePages)}>
               Faktury
             </a>
             <a className="nav__link" href={toHash({ name: 'nastaveni' })} aria-current={current('nastaveni')}>
@@ -70,12 +78,14 @@ export function Shell({ route, children }: ShellProps) {
       <div className="notices">
         <StorageNotice />
         <LinkedFileNotice onClose={focusMain} />
-        <BackupReminder hidden={!inApp} onClose={focusMain} />
+        {below ? null : reminder}
       </div>
 
       <main className="main" ref={main} tabIndex={-1}>
         {children}
       </main>
+
+      {below ? reminder : null}
 
       {editing ? null : (
         <footer className="footer">
@@ -91,7 +101,7 @@ export function Shell({ route, children }: ShellProps) {
 
       {inApp && !editing ? (
         <nav className="tabbar" aria-label="Aplikace">
-          <a href={toHash({ name: 'faktury' })} aria-current={current('faktury', 'faktura', 'dobropis')}>
+          <a href={toHash({ name: 'faktury' })} aria-current={current(...invoicePages)}>
             <IconList size={22} />
             Faktury
           </a>

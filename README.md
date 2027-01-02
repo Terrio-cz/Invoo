@@ -50,18 +50,21 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   ukládáš: v připojeném souboru nebo na připojeném Google Disku) a patička
   „Vystaveno v Invoo“, kterou jde vypnout; každá uložená faktura si vzhled pamatuje, pozdější změna nastavení ji
   nezmění
-- přehled faktur se stavem platby (zaplaceno, čeká na platbu, po splatnosti, zrušeno dobropisem, k vrácení), statistiky
-  za rok, 12 měsíců (po stavu platby) a podle odběratelů, a jak odběratelé platí (průměrná doba do úhrady, podíl po
-  splatnosti; datem úhrady je den, kdy fakturu označíš jako zaplacenou, v detailu faktury ho můžeš opravit)
-- hledání v seznamu faktur podle čísla, odběratele, IČO, textu položky nebo částky (i bez diakritiky) a řazení podle
-  čísla, data vystavení, splatnosti nebo částky; hledání a řazení vydrží do zavření nebo obnovení stránky, hledání
-  a filtr zruší nová faktura nebo faktura s jiným odběratelem či datem vystavení
+- přehled faktur se stavem platby (zaplaceno, čeká na platbu, po splatnosti, zrušeno dobropisem, k vrácení)
+- stránka **Přehledy a daně** (odkaz v seznamu faktur): statistiky za rok, 12 měsíců (po stavu platby) a podle
+  odběratelů, jak odběratelé platí (průměrná doba do úhrady, podíl po splatnosti; datem úhrady je den, kdy fakturu
+  označíš jako zaplacenou, v detailu faktury ho můžeš opravit), limit a přehledy DPH, příjmy pro daňové přiznání
+  a export pro účetní
+- od 5 uložených dokladů (dobropisy se počítají) má seznam součty s filtry podle stavu, hledání v seznamu faktur podle
+  čísla, odběratele, IČO, textu položky nebo částky (i bez diakritiky), řazení podle čísla, data vystavení, splatnosti
+  nebo částky a nadpisy měsíců; hledání a řazení vydrží do zavření nebo obnovení stránky, hledání a filtr zruší nová
+  faktura nebo faktura s jiným odběratelem či datem vystavení
 - u faktury si přepínačem poznamenáš, kdy odešla (datum je v detailu i v seznamu) a kdy byla připomenutá; obojí jde
   vrátit a datum odeslání, připomenutí i úhrady v detailu opravit
 - k faktuře po splatnosti nabídne slušný text připomínky s číslem, částkou, splatností, účtem a variabilním symbolem:
   zkopíruješ ho, nebo ho otevřeš jako předvyplněný e-mail. Invoo samo nic neposílá; text předá tvému poštovnímu
   programu (může to být i webová pošta) až po kliknutí na odkaz, adresu doplníš a e-mail odešleš tam
-- **Pro účetní** v přehledu faktur: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo DUZP
+- **Pro účetní** na stránce **Přehledy a daně**: CSV za měsíc, čtvrtletí, rok nebo vlastní období, podle data vystavení nebo DUZP
   (faktury neplátce se řadí vždy podle data vystavení; u dobropisu plátce je DUZP, ve sloupci i při výběru období, den,
   podle kterého patří do DPH, a ten může být pozdější než datum opravy na dokladu); sloupce jsou číslo, data vystavení,
   DUZP a splatnosti, odběratel s IČO a DIČ, základ a DPH podle sazeb, základ v přenesené daňové povinnosti, částka
@@ -101,12 +104,13 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
 - data se můžou sama ukládat do souboru, který si připojíš, a při dalším otevření se z něj načíst; ve složce
   synchronizované s cloudem tak máš stejná data na víc počítačích (Chrome a Edge na počítači, viz
   [Připojený soubor](#připojený-soubor))
-- neplátci DPH ukáže obrat za kalendářní rok proti limitu 2 000 000 Kč, upozorní od 80 % (1 600 000 Kč), po překročení
+- neplátci DPH ukáže na stránce **Přehledy a daně** obrat za kalendářní rok proti limitu 2 000 000 Kč, upozorní od 80 % (1 600 000 Kč), po překročení
   limitu i nad 2 536 500 Kč, kdy se plátcem stává hned následující den (§ 4a, § 6 a lhůta pro přihlášku podle § 94 odst.
   1 zákona č. 235/2004 Sb.); překročený limit z loňska zůstane zobrazený i v novém roce; počítá jen faktury, které v
   Invoo máš (i ty přenesené z Fakturoidu), podle data vystavení (dobropis podle data vystavení jeho faktury), faktury s
-  jiným IČO dodavatele vynechá, není to daňová rada
-- **Příjmy pro daňové přiznání** v přehledu faktur: za vybraný rok sečte faktury označené jako zaplacené podle data
+  jiným IČO dodavatele vynechá, není to daňová rada. Když se obrat limitu blíží, je překročený nebo byl překročený loni,
+  upozorní na to i v seznamu faktur a odkazem dovede k tomuto obratu, který je pak na stránce úplně nahoře
+- **Příjmy pro daňové přiznání** na stránce **Přehledy a daně**: za vybraný rok sečte faktury označené jako zaplacené podle data
   úhrady (ne vystavení), u faktur plátce DPH bez DPH, u neplátce celé, a odhadne výdaje paušálem 80, 60, 40 nebo 30 % se
   stropem 1 600 000, 1 200 000, 800 000 nebo 600 000 Kč a dílčí základ daně před odpočty. Stropy jsou ověřené pro roky
   2023 až 2027, pro jiný rok se výdaje ani základ nepočítají. Zaplacené bez data úhrady a s jiným IČO dodavatele vypíše
@@ -125,7 +129,7 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   05a. Jde za roky 2024 a 2025, rok 2026 Invoo odmítne, dokud Finanční správa nezveřejní podobu souboru. Ostatní, třeba jméno, adresu, DIČ
   nebo rodné číslo, hlavní činnost, další příjmy, slevy a zálohy, doplníš na portálu. Je to jen předvyplnění: Invoo nic
   nepodává, přiznání zkontroluješ a podáš ty
-- **DPH za měsíc nebo čtvrtletí** v přehledu faktur, jen pro plátce DPH: podle DUZP sečte základ a daň po sazbách z
+- **DPH za měsíc nebo čtvrtletí** na stránce **Přehledy a daně**, jen pro plátce DPH: podle DUZP sečte základ a daň po sazbách z
   faktur vystavených jako plátce, vypíše je a ukáže poslední skončený měsíc, po přepnutí poslední skončené čtvrtletí.
   Přenesená daňová povinnost má vlastní řádek bez daně, oddělený od sazby 0 %. Zaokrouhlení faktury přenesené
   z Fakturoidu do základu nepočítá a uvede ho zvlášť, stejně jako **Pro účetní**. Faktury plátce bez DUZP nebo
@@ -136,7 +140,7 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
   nefakturuješ; není to přiznání k DPH ani daňová rada. Faktury z Fakturoidu s odečtenou zálohou počítáme celé, DPH ze zálohy si ověř, ať ji nepřiznáš dvakrát. Po přepnutí na neplátce panel zmizí a poslední období jde dostat
   přes **Pro účetní** podle DUZP.
 - **Platby na místě a EET**: od 1. ledna 2027 se Invoo po první zaplacené faktuře jednou zeptá, jestli ti zákazníci
-  platí na místě. Když ne, víc se neptá. Když ano, řekne, co a kdy zaevidovat podle zákona č. 180/2026 Sb., a odkáže na
+  platí na místě (kartou v seznamu, dokud je dokladů méně než 5, pod fakturami). Když ne, víc se neptá. Když ano, řekne, co a kdy zaevidovat podle zákona č. 180/2026 Sb., a odkáže na
   eet.gov.cz a státní aplikaci MOJE eet; do 11. ledna 2027 připomene i příplatek EET OFF. Tržby Invoo neeviduje a
   úřadu nic neposílá. Odpověď zůstává v prohlížeči, není v záloze a změníš ji v Nastavení. Texty jsou ověřené 2. ledna 2027.
 
@@ -332,7 +336,7 @@ Co je dobré vědět:
 
 Kde je to zapnuté (na adrese, kterou zná Google, viz [docs/google-disk.md](docs/google-disk.md)), nabízí Invoo jako
 první možnost **Zálohovat na Google Disk**: v nastavení, v připomínce zálohy, po první faktuře jednou kartou v seznamu
-(**Teď ne** ji zavře natrvalo) a na úvodní stránce a v prázdném seznamu odkazem **Už máš faktury na Google Disku?
+(dokud je dokladů méně než 5, stojí karta i připomínka zálohy pod fakturami; **Teď ne** kartu zavře natrvalo) a na úvodní stránce a v prázdném seznamu odkazem **Už máš faktury na Google Disku?
 Přihlásit se** pro toho, kdo přišel na nový počítač nebo telefon. Jinde se o Disku nic neukazuje a nikam se neposílá.
 
 - Jedno tlačítko a přihlášení na stránce Googlu. Invoo vidí jen soubor „Invoo – data faktur.json“, který si na Disku

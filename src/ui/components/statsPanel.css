@@ -1,4 +1,4 @@
-/* The year in money, under the list. */
+/* The year in money, on the page of summaries. */
 
 .overview {
   width: min(1240px, 100% - 2 * var(--gutter));

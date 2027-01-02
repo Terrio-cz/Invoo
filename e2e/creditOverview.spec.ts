@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { backupOf, creditedDocuments } from './creditData';
 import { restoreBackup } from './forms';
 import { listPage } from './listPage';
+import { reportsPage } from './reportsPage';
 import { expect, test } from './test';
 
 const NBSP = '\\s';
@@ -73,7 +74,8 @@ test('the accountant export of a period says cancelled also when the credit note
       document.creditOf ? { ...document, issueDate: '2026-10-01', taxableSupplyDate: '2026-10-01' } : document,
     );
   await openList(page, backupOf(documents));
-  await listPage.accountantExport(page).click();
+  await reportsPage.link(page).click();
+  await reportsPage.accountantExport(page).click();
   await page.getByLabel('Měsíc', { exact: true }).selectOption({ label: 'Září' });
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Stáhnout CSV' }).click();
@@ -90,26 +92,33 @@ test('when only a refund waits the sky says so', async ({ page }) => {
   await expect(board).toContainText(czk('Zákazníkům ještě vrať 605 Kč.'));
 });
 
+/** Five invoices without a credit note: fewer would have no filters at all. */
+function fivePlain() {
+  const plain = creditedDocuments().filter((document) => !document.creditOf);
+  return [...plain, { ...plain[0]!, id: '2026-09-005', number: '2026-09-005' }];
+}
+
 test('without a credit note the list offers four filters', async ({ page }) => {
-  const documents = creditedDocuments().filter((document) => !document.creditOf);
-  await openList(page, backupOf(documents));
+  await openList(page, backupOf(fivePlain()));
   await expect(page.getByRole('group', { name: 'Filtr podle stavu' }).getByRole('button')).toHaveCount(4);
 });
 
 test('nothing scrolls sideways on a narrow screen, the year and its reports included', async ({ page }) => {
   await openList(page, backupOf(creditedDocuments(), false));
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.getByText('Příjmy pro daňové přiznání').click();
-  await expect(page.getByText(/Dobropis snižuje obrat roku/)).toBeVisible();
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   // The sum still owed is what a phone user needs; the due date may go.
   await expect(listPage.rowOf(page, '2026-09-001').getByText(czk('zbývá 11 495,00 Kč'))).toBeVisible();
-  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await reportsPage.link(page).click();
+  await page.locator('.income-summary').getByText('Příjmy pro daňové přiznání').click();
+  await expect(page.getByText(/Dobropis snižuje obrat roku/)).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(0);
 });
 
 for (const [name, documents, count] of [
   ['with the fifth filter', creditedDocuments(), 5],
-  ['without it', creditedDocuments().filter((document) => !document.creditOf), 4],
+  ['without it', fivePlain(), 4],
 ] as const) {
   test(`every filter label stays on one line at every width, ${name}`, async ({ page }) => {
     await openList(page, backupOf([...documents]));

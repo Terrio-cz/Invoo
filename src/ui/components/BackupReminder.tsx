@@ -1,9 +1,8 @@
-import { useState } from 'react';
 import { backupReminder } from '../../domain/backupReminder';
 import { formatCzechDate } from '../../domain/dates';
 import { backupFileName, downloadBackup } from '../../storage/backupFile';
 import { isFileSaved } from '../../storage/linkedFileState';
-import { readBackupSnooze, saveBackupSnooze } from '../backupSnooze';
+import { saveBackupSnooze } from '../backupSnooze';
 import { browserStorage } from '../browserStorage';
 import { todayIso } from '../clock';
 import { documentCount } from '../czechPlural';
@@ -15,20 +14,20 @@ import { IconDownload, IconShield } from './Icons';
 import { useToast } from './Toast';
 
 interface BackupReminderProps {
-  /** Set on the landing page: it stays mounted, so a snooze the browser refused to store lasts for the visit. */
-  hidden: boolean;
+  /** The day the banner was last put off, kept by the caller. */
+  snoozedOn: string | null;
+  onSnooze: (day: string) => void;
   /** Called after either button, which makes the banner (and the focused button) disappear. */
   onClose: () => void;
 }
 
 /** A gentle nudge to download a backup. */
-export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
+export function BackupReminder({ snoozedOn, onSnooze, onClose }: BackupReminderProps) {
   const { data, dispatch, persistent, canWrite, legacyBlocking } = useStore();
   const file = useLinkedFile();
   const drive = useDriveActions();
   const toast = useToast();
   const { storage } = browserStorage();
-  const [snoozedOn, setSnoozedOn] = useState(() => readBackupSnooze(storage));
   const today = todayIso();
 
   const reason = backupReminder({
@@ -41,7 +40,7 @@ export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
     legacyBlocking,
     fileSaved: isFileSaved(file, new Date()),
   });
-  if (hidden || reason === null) return null;
+  if (reason === null) return null;
 
   const takeBackup = () => {
     const day = todayIso();
@@ -54,7 +53,7 @@ export function BackupReminder({ hidden, onClose }: BackupReminderProps) {
   const snooze = () => {
     const day = todayIso();
     saveBackupSnooze(storage, day);
-    setSnoozedOn(day);
+    onSnooze(day);
     toast('Dobře, připomenu se za týden.');
     onClose();
   };

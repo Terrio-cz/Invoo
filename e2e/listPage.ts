@@ -25,5 +25,4 @@ export const listPage = {
   flights: (page: Page) => page.getByRole('list', { name: 'Na cestě' }).getByRole('listitem'),
   showMore: (page: Page) => page.getByRole('button', { name: 'Zobrazit další' }),
   showAll: (page: Page) => page.getByRole('button', { name: 'Zobrazit všechny' }),
-  accountantExport: (page: Page) => page.getByText('Pro účetní'),
 };

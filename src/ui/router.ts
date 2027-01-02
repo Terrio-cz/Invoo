@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 export type Route =
   | { name: 'uvod' }
   | { name: 'faktury' }
+  | { name: 'prehledy' }
   | { name: 'nova' }
   | { name: 'upravit'; id: string }
   | { name: 'faktura'; id: string }
@@ -20,6 +21,7 @@ export function parseHash(hash: string): Route | null {
   const value = hash.replace(/^#/, '');
   if (value === '') return null;
   if (value === 'faktury') return { name: 'faktury' };
+  if (value === 'prehledy') return { name: 'prehledy' };
   if (value === 'nova-faktura') return { name: 'nova' };
   if (value === 'nastaveni') return { name: 'nastaveni' };
   const match = /^(upravit|faktura|dobropis)-(.+)$/.exec(value);
@@ -39,6 +41,8 @@ export function toHash(route: Route): string {
       return '#uvod';
     case 'faktury':
       return '#faktury';
+    case 'prehledy':
+      return '#prehledy';
     case 'nova':
       return '#nova-faktura';
     case 'nastaveni':

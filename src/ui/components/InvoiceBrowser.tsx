@@ -7,7 +7,15 @@ import { sortInvoices, type InvoiceSort } from '../../domain/invoiceSort';
 import type { InvoiceStatus } from '../../domain/invoiceStatus';
 import { formatCzk, formatCzkRound } from '../../domain/money';
 import { documentCount } from '../czechPlural';
-import { FIRST_SHOWN, keepListView, paymentButton, returnToListView, type ListView } from '../invoiceListView';
+import {
+  FIRST_SHOWN,
+  keepListView,
+  LIST_TOOLS_FROM,
+  paymentButton,
+  returnToListView,
+  viewFor,
+  type ListView,
+} from '../invoiceListView';
 import { toHash } from '../router';
 import { useStore } from '../StoreProvider';
 import { dueDateLabel, issuedLabel, sentLabel, stateLabel, paymentMessage, withStoredNote } from '../texts';
@@ -34,8 +42,8 @@ interface InvoiceBrowserProps {
   today: string;
   /** Called on every change of the filter, the search or the order. */
   onViewChange: () => void;
-  /** Stands next to the search. */
-  tools?: ReactNode;
+  /** The way to the summaries: next to the search, under the rows of a list too short to have one. */
+  reports: ReactNode;
 }
 
 const MONTH = new Intl.DateTimeFormat('cs-CZ', { month: 'long', year: 'numeric' });
@@ -110,13 +118,15 @@ function PaymentButton({
 /**
  * The list with its search, filters and sorting. The view state lives here, so that typing re-renders only the list.
  */
-export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, tools }: InvoiceBrowserProps) {
+export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, reports }: InvoiceBrowserProps) {
   const { dispatch } = useStore();
   const toast = useToast();
   const duplicate = useDuplicateInvoice();
   const markPaid = useMarkPaid();
   const [view, setView] = useState(() => returnToListView(invoices));
-  const { filter, query, sort, shown } = view;
+  const tools = invoices.length >= LIST_TOOLS_FROM;
+  const applied = useMemo(() => viewFor(view, invoices.length), [view, invoices.length]);
+  const { filter, query, sort, shown } = applied;
   const section = useRef<HTMLElement>(null);
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => keepListView(view, invoices), [view, invoices]);
@@ -135,7 +145,7 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
   const page = visible.slice(0, shown);
   const months = page.map((row) => monthOf(row.invoice));
   const together = months.every((month, i) => i === 0 || month === months[i - 1] || months.indexOf(month) === i);
-  const byMonth = (sort.key === 'issueDate' || sort.key === 'number') && together;
+  const byMonth = tools && (sort.key === 'issueDate' || sort.key === 'number') && together;
   const monthSum = (month: string) =>
     visible.reduce((s, row) => (monthOf(row.invoice) === month ? s + row.total : s), 0);
   const narrowed = filter !== 'all' || query.trim() !== '';
@@ -180,57 +190,61 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
 
   return (
     <section className="list-main container" aria-label="Seznam faktur" ref={section}>
-      <div className="tally" role="group" aria-label="Filtr podle stavu">
-        {filters.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="filter"
-            data-state={item.id}
-            aria-pressed={filter === item.id}
-            onClick={() => {
-              if (item.id !== filter) change({ filter: item.id });
-            }}
-          >
-            <i className="tally__swatch" aria-hidden="true" />
-            <span>{item.label}</span>
-            <span className="filter__count">{stats[item.id].count}</span>
-            <span className="money">{formatCzkRound(stats[item.id].total)}</span>
-          </button>
-        ))}
-      </div>
-      <div className="toolbar">
-        <label className="search">
-          <span className="visually-hidden">Hledat podle čísla, odběratele, IČO, položky nebo částky</span>
-          <IconSearch size={18} />
-          <input
-            type="search"
-            placeholder="Hledat fakturu"
-            maxLength={100}
-            value={query}
-            onChange={(event) => change({ query: event.target.value })}
-          />
-        </label>
-        <label className="visually-hidden" htmlFor="invoice-sort">
-          Řadit faktury
-        </label>
-        <select
-          id="invoice-sort"
-          className="input sort"
-          value={sortValue(sort)}
-          onChange={(event) => {
-            const chosen = SORTS.find((option) => sortValue(option) === event.target.value);
-            if (chosen) change({ sort: { key: chosen.key, direction: chosen.direction } });
-          }}
-        >
-          {SORTS.map((option) => (
-            <option key={sortValue(option)} value={sortValue(option)}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        {tools}
-      </div>
+      {tools ? (
+        <>
+          <div className="tally" role="group" aria-label="Filtr podle stavu">
+            {filters.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="filter"
+                data-state={item.id}
+                aria-pressed={filter === item.id}
+                onClick={() => {
+                  if (item.id !== filter) change({ filter: item.id });
+                }}
+              >
+                <i className="tally__swatch" aria-hidden="true" />
+                <span>{item.label}</span>
+                <span className="filter__count">{stats[item.id].count}</span>
+                <span className="money">{formatCzkRound(stats[item.id].total)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="toolbar">
+            <label className="search">
+              <span className="visually-hidden">Hledat podle čísla, odběratele, IČO, položky nebo částky</span>
+              <IconSearch size={18} />
+              <input
+                type="search"
+                placeholder="Hledat fakturu"
+                maxLength={100}
+                value={query}
+                onChange={(event) => change({ query: event.target.value })}
+              />
+            </label>
+            <label className="visually-hidden" htmlFor="invoice-sort">
+              Řadit faktury
+            </label>
+            <select
+              id="invoice-sort"
+              className="input sort"
+              value={sortValue(sort)}
+              onChange={(event) => {
+                const chosen = SORTS.find((option) => sortValue(option) === event.target.value);
+                if (chosen) change({ sort: { key: chosen.key, direction: chosen.direction } });
+              }}
+            >
+              {SORTS.map((option) => (
+                <option key={sortValue(option)} value={sortValue(option)}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            {reports}
+          </div>
+        </>
+      ) : null}
 
       {/* Always in the page: a live region that appears together with its text is not announced. */}
       <p className="visually-hidden" role="status">
@@ -335,6 +349,8 @@ export function InvoiceBrowser({ invoices, rows, stats, today, onViewChange, too
           </button>
         </div>
       ) : null}
+
+      {tools ? null : <div className="list-reports">{reports}</div>}
     </section>
   );
 }
