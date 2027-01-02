@@ -106,7 +106,6 @@ export function senderReport(state: SenderState, aside: readonly AsideKind[]): {
   if (state !== 'draftLeft' && state !== 'versionsLeft' && state !== 'bothLeft') {
     return { text: SENDER_TEXT[state], advice: false };
   }
-  // "Ostatní" would take in the other stored data, which is not at invoo.cz.
   const draft = offered
     ? 'Rozepsaná faktura zůstala jen tady'
     : 'Přenos na invoo.cz proběhl, ale rozepsaná faktura zůstala jen tady';
