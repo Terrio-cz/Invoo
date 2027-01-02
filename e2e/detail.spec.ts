@@ -170,6 +170,32 @@ test.describe('the flight and the paper', () => {
     await expect.poll(() => paperOpacity(page)).toBe('1');
   });
 
+  test('a hidden tab ends the flight and the paper is whole', async ({ page }) => {
+    await openReadyToFly(page);
+    await holdClock(page);
+    await sentButton(page).click();
+    await expect(flight(page)).toHaveCount(1);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(flight(page)).toHaveCount(0);
+  });
+
+  test('slow frames do not cut the flight off in mid-air', async ({ page }) => {
+    await openReadyToFly(page);
+    await holdClock(page);
+    await page.evaluate(() => {
+      // A frame a second, as a very slow machine draws.
+      window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 1000);
+      window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+    });
+    await sentButton(page).click();
+    await expect(flight(page)).toHaveCount(1);
+    await page.clock.runFor(6000);
+    await expect(flight(page)).toHaveCount(1);
+  });
+
   test('leaving the page ends the flight', async ({ page }) => {
     await openReadyToFly(page);
     await sentButton(page).click();

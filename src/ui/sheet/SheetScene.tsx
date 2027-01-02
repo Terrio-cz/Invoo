@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Invoice } from '../../domain/invoice';
 import { drawInvoice, printFonts } from './invoicePrint';
+import { paused, STOPPED, tick } from './sceneClock';
 import { sheetRenderer, VIEW_HEIGHT, type SheetPose, type SheetRenderer } from './sheetRenderer';
 
 export interface SceneSize {
@@ -27,8 +28,6 @@ interface SheetSceneProps {
 }
 
 const MAX_DENSITY = 2;
-/** A slow frame or a hidden tab moves the scene on by no more than this, so it never jumps. */
-const LONGEST_FRAME = 0.05;
 
 /** A logo that does not decode is left off the sheet. */
 async function decoded(source: string | null): Promise<HTMLImageElement | null> {
@@ -66,23 +65,19 @@ export function SheetScene({ invoice, logo, stamp, example = false, frame, onFai
       return;
     }
     let request = 0;
-    let printed = false;
     let started = false;
-    let seconds = 0;
-    let last: number | undefined;
+    let clock = STOPPED;
     let onScreen = true;
     const draw = (now?: number) => {
       const { clientWidth: width, clientHeight: height } = element;
-      // A sheet without its picture would flash white.
-      if (!printed || width === 0 || height === 0) return;
+      if (width === 0 || height === 0) return;
+      const next = tick(clock, now);
+      if (!next) return;
+      clock = next;
       const density = Math.min(window.devicePixelRatio || 1, MAX_DENSITY);
       const [w, h] = [Math.round(width * density), Math.round(height * density)];
       if (element.width !== w || element.height !== h) Object.assign(element, { width: w, height: h });
-      if (now !== undefined) {
-        if (last !== undefined) seconds += Math.min((now - last) / 1000, LONGEST_FRAME);
-        last = now;
-      }
-      made.draw(latest.current.frame(seconds, { width, height, half: (VIEW_HEIGHT / 2) * (width / height) }));
+      made.draw(latest.current.frame(clock.seconds, { width, height, half: (VIEW_HEIGHT / 2) * (width / height) }));
       if (!started) {
         started = true;
         latest.current.onStart?.();
@@ -91,7 +86,7 @@ export function SheetScene({ invoice, logo, stamp, example = false, frame, onFai
     scene.current = {
       renderer: made,
       show: () => {
-        printed = true;
+        clock = { ...clock, printed: true };
         draw();
       },
     };
@@ -101,7 +96,7 @@ export function SheetScene({ invoice, logo, stamp, example = false, frame, onFai
     };
     const wake = () => {
       cancelAnimationFrame(request);
-      last = undefined;
+      clock = paused(clock);
       request = onScreen && !document.hidden ? requestAnimationFrame(loop) : 0;
     };
     const watcher = new IntersectionObserver(([entry]) => {

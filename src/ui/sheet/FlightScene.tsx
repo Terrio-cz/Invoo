@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Invoice } from '../../domain/invoice';
 import { flightPose, type FlightBox, type FlightKind } from './flightPose';
+import { paperBox } from './paperBox';
 import { clamp } from './pose';
 import { SheetScene, type SceneSize } from './SheetScene';
 
@@ -18,13 +19,13 @@ export interface Flight {
 const LENGTH: Record<FlightKind, number> = { send: 2.5, land: 2.1 };
 /** A moment on the paper before it moves. */
 const HOLD = 0.06;
+/** This long without a frame and the flight is over: lost frames must not leave a plane hanging. */
+const STALLED_MS = 1500;
 
 /** The invoice in the air above the page: once, for a moment, with nothing to press. */
 export function FlightScene({ flight, onDone }: { flight: Flight; onDone: () => void }) {
   const [gone, setGone] = useState(false);
   const [started, setStarted] = useState(false);
-  const overlay = useRef<HTMLDivElement>(null);
-  const first = useRef<DOMRect | null>(null);
   const began = useRef<SceneSize | null>(null);
   const done = useRef(onDone);
   useEffect(() => {
@@ -38,45 +39,48 @@ export function FlightScene({ flight, onDone }: { flight: Flight; onDone: () => 
     setGone(true);
     done.current();
   }, []);
+  const watchdog = useRef<number | undefined>(undefined);
+  const awaitFrame = useCallback(() => {
+    window.clearTimeout(watchdog.current);
+    watchdog.current = window.setTimeout(finish, STALLED_MS);
+  }, [finish]);
   useEffect(() => {
-    // For a hidden tab or lost frames, when the flight's own end never comes.
-    const timer = window.setTimeout(finish, (LENGTH[flight.kind] + 1) * 1000);
-    return () => window.clearTimeout(timer);
-  }, [finish, flight.kind]);
+    // Nobody sees a hidden tab; on the way back the paper is simply there.
+    const unseen = () => {
+      if (document.hidden) finish();
+    };
+    unseen();
+    awaitFrame();
+    document.addEventListener('visibilitychange', unseen);
+    return () => {
+      window.clearTimeout(watchdog.current);
+      document.removeEventListener('visibilitychange', unseen);
+    };
+  }, [finish, awaitFrame]);
 
   /** Where the invoice lies now: the page may have been scrolled or turned since the click. */
   const paperNow = useCallback((): FlightBox => {
-    const { from } = flight;
-    // The same element detail.css hides while the overlay is there.
-    const paper = overlay.current?.classList.contains('flight-overlay')
-      ? document.querySelector('.case__paper .paper')
-      : null;
-    if (!paper) return from;
-    const rect = paper.getBoundingClientRect();
-    // Measured against the first look while it is hidden, which cancels the shift the style gives it then.
-    first.current ??= rect;
-    const grown = rect.width / first.current.width || 1;
-    return {
-      left: from.left + rect.left - first.current.left,
-      top: from.top + rect.top - first.current.top,
-      width: from.width * grown,
-      height: from.height * grown,
-    };
+    // The same elements detail.css shifts and hides while the overlay is there.
+    const paper = document.querySelector('.case__paper .paper');
+    const holder = paper?.closest('.case__paper');
+    if (!paper || !holder) return flight.from;
+    return paperBox(paper.getBoundingClientRect(), getComputedStyle(holder).transform);
   }, [flight]);
 
   const frame = useCallback(
     (seconds: number, size: SceneSize) => {
       const t = clamp((seconds - HOLD) / LENGTH[flight.kind]);
+      awaitFrame();
       if (t === 1) finish();
       began.current ??= size;
       return [flightPose(flight.kind, flight.from, t, size, paperNow(), began.current)];
     },
-    [flight, finish, paperNow],
+    [flight, finish, paperNow, awaitFrame],
   );
   if (gone) return null;
   return createPortal(
     // The page hides its paper by the class, so it comes only with the first picture.
-    <div ref={overlay} className={started ? 'flight-overlay' : 'flight-wait'} aria-hidden="true">
+    <div className={started ? 'flight-overlay' : 'flight-wait'} aria-hidden="true">
       <SheetScene
         invoice={flight.invoice}
         logo={flight.logo}
