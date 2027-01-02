@@ -6,7 +6,13 @@ import { hasOwnIco } from '../../domain/ownSupplier';
 import type { SupplierProfile } from '../../domain/supplierProfile';
 import { documentCount } from '../czechPlural';
 import { toHash } from '../router';
-import { INCOME_ALL_SUPPLIERS, INCOME_NOTE, INCOME_REFUNDS, INCOME_UNSAVED_PROFILE, LUMP_SUM_ACTIVITY } from '../texts';
+import {
+  INCOME_ALL_SUPPLIERS,
+  INCOME_NOTE,
+  INCOME_REFUNDS,
+  INCOME_UNSAVED_PROFILE,
+  LUMP_SUM_ACTIVITY,
+} from '../incomeText';
 import { undatedAdvice } from '../undatedAdvice';
 
 interface TableProps {

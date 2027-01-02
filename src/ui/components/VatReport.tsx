@@ -4,7 +4,7 @@ import { hasOwnIco } from '../../domain/ownSupplier';
 import type { SupplierProfile } from '../../domain/supplierProfile';
 import { vatPeriodDate, type VatEntry, type VatGroup, type VatSummary } from '../../domain/vatSummary';
 import { toHash } from '../router';
-import { INCOME_ALL_SUPPLIERS, INCOME_UNSAVED_PROFILE } from '../texts';
+import { INCOME_ALL_SUPPLIERS, INCOME_UNSAVED_PROFILE } from '../incomeText';
 import {
   nonPayerText,
   VAT_CREDIT_NOTE,

@@ -4,13 +4,13 @@ import { lumpSum, type LumpSumRate } from '../domain/lumpSum';
 import { hasOwnIco } from '../domain/ownSupplier';
 import type { SupplierProfile } from '../domain/supplierProfile';
 import {
-  documentKind,
   INCOME_ALL_SUPPLIERS,
   INCOME_NOTE,
   INCOME_REFUNDS,
   INCOME_UNSAVED_PROFILE,
   LUMP_SUM_ACTIVITY,
-} from './texts';
+} from './incomeText';
+import { documentKind } from './texts';
 
 const HEADER: CsvCell[] = [
   'Zaplaceno dne',

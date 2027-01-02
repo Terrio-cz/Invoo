@@ -6,7 +6,7 @@ import { formatCzk } from '../../domain/money';
 import type { SupplierProfile } from '../../domain/supplierProfile';
 import { documentCount } from '../czechPlural';
 import { isFlag, isOneOf, isWholeWithin, usePanelChoice, type ChoiceChecks } from '../panelChoice';
-import { LUMP_SUM_ACTIVITY } from '../texts';
+import { LUMP_SUM_ACTIVITY } from '../incomeText';
 import { Field } from './Field';
 import { YearlyPanel } from './YearlyPanel';
 
