@@ -110,9 +110,9 @@ klikneš na odkaz, a faktury na tvůj vlastní Google Disk, když si ho připoj�
 - **Předvyplněné daňové přiznání** pod přehledem příjmů: soubor XML, který nahraješ na portál MOJE daně. Pro OSVČ
   s výdaji procentem a jednou sazbou, ne pro paušální daň ani firmu. Z částek obsahuje jen řádek 37 a přílohu č. 1
   (příjmy, výdaje paušálem a jejich rozdíl v celých korunách); dobropisy je snižují stejně jako v přehledu. K nim rok,
-  finanční úřad podle kraje trvalého pobytu (Invoo se na kraj zeptá a neukládá ho) a dva předpoklady: je to řádné
-  přiznání a nepodává ho za tebe daňový poradce. Když to neplatí, změň na portálu řádek 03 nebo 05. Jde za roky 2024
-  a 2025, rok 2026 Invoo odmítne, dokud Finanční správa nezveřejní podobu souboru. Ostatní, třeba jméno, adresu, DIČ
+  finanční úřad podle kraje trvalého pobytu (Invoo se na kraj zeptá a neukládá ho) a tři předpoklady: je to řádné
+  přiznání, nepodává ho za tebe daňový poradce a nemáš povinný audit. Co neplatí, změň na portálu v řádku 03, 05 nebo
+  05a. Jde za roky 2024 a 2025, rok 2026 Invoo odmítne, dokud Finanční správa nezveřejní podobu souboru. Ostatní, třeba jméno, adresu, DIČ
   nebo rodné číslo, hlavní činnost, další příjmy, slevy a zálohy, doplníš na portálu. Je to jen předvyplnění: Invoo nic
   nepodává, přiznání zkontroluješ a podáš ty
 - **DPH za měsíc nebo čtvrtletí** v přehledu faktur, jen pro plátce DPH: podle DUZP sečte základ a daň po sazbách z
