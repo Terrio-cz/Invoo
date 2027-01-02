@@ -80,7 +80,7 @@ test('an open old tab keeps what is being written and shows the moved page only 
   const url = await address.open();
   await openOldApp(page, url);
   await page.goto(`${url}#nova-faktura`);
-  await page.getByLabel('Název nebo jméno').fill('Rozepsaný odběratel');
+  await editor.customerName(page).fill('Rozepsaný odběratel');
   await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY)).toContain('Rozepsaný');
   const before = await stored(page);
 
@@ -88,7 +88,7 @@ test('an open old tab keeps what is being written and shows the moved page only 
   await lookForNewVersion(page);
   const load = page.getByRole('button', { name: 'Načíst novou verzi' });
   await expect(load).toBeVisible();
-  await expect(page.getByLabel('Název nebo jméno')).toHaveValue('Rozepsaný odběratel');
+  await expect(editor.customerName(page)).toHaveValue('Rozepsaný odběratel');
   await load.click();
 
   await expect(moved(page)).toBeVisible();
