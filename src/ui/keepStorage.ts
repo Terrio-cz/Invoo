@@ -5,7 +5,10 @@ const KEY = 'invoo.keepStorage.v1';
 export interface KeepingBrowser {
   readonly userAgent: string;
   readonly storage?: Partial<Pick<StorageManager, 'persist' | 'persisted'>>;
+  readonly permissions?: { query(permission: { name: 'persistent-storage' }): Promise<{ state: PermissionState }> };
 }
+
+const LONGEST_WAIT_MS = 2000;
 
 let underWay: Promise<boolean> | null = null;
 
@@ -44,8 +47,10 @@ export function askOnceToKeep(storage: Storage, browser: KeepingBrowser = naviga
   underWay = askToKeep(browser);
 }
 
-/** The browser's current answer, once a request made by this page has been answered. */
+/** The browser's current answer; a request this page has under way gets a moment to be answered first. */
 export async function isKept(browser: KeepingBrowser = navigator): Promise<boolean> {
-  await underWay;
+  if (underWay !== null) {
+    await Promise.race([underWay, new Promise((resolve) => setTimeout(resolve, LONGEST_WAIT_MS))]);
+  }
   return agreement(() => browser.storage?.persisted?.());
 }

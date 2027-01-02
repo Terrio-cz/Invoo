@@ -1,15 +1,20 @@
-import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
-import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
+import { editor, fillNewInvoice, restoreBackup, saveInvoice, saveSupplier } from './forms';
 import { listPage } from './listPage';
 import { settingsPage } from './settingsPage';
 import { expect, test } from './test';
 
-const AGREED = 'Prohlížeč souhlasil, že faktury sám nesmaže, ani když mu dojde místo. Zálohu si stahuj dál.';
-const NOT_AGREED =
-  'Když prohlížeči dojde místo, může faktury smazat. Stává se to málokdy, ale zálohu si pro jistotu stáhni.';
+const AGREED = 'Prohlížeč souhlasil, že faktury nesmaže, když mu dojde místo. Zálohu si stahuj dál.';
+const NOT_AGREED = 'Prohlížeč může faktury někdy sám smazat, třeba když mu dojde místo. Zálohu si pro jistotu stáhni.';
 const REFUSED = 'Prohlížeč teď nesouhlasil. Faktury tu máš dál, nic se nezměnilo.';
 const HINT = 'Prohlížeč se tě na to zeptá. Vyber Povolit.';
+const WAITING = 'Prohlížeč se teď ptá. Vyber Povolit.';
+
+/** The questions a fake browser holds open, answered by the test. */
+type Held = Window & { answers?: ((agreed: boolean) => void)[] };
+const answerQuestion = (page: Page, index: number, agreed: boolean) =>
+  page.evaluate(([at, yes]) => (window as Held).answers![at as number]!(yes as boolean), [index, agreed]);
 
 const askButton = (page: Page) => page.getByRole('button', { name: 'Požádat prohlížeč, ať faktury nechá' });
 /** Session storage keeps the count and the answer over a reload. */
@@ -20,11 +25,16 @@ async function fakeKeeping(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
     StorageManager.prototype.persist = () => {
       sessionStorage.setItem('test.persistCalls', String(Number(sessionStorage.getItem('test.persistCalls') ?? 0) + 1));
+      if (sessionStorage.getItem('test.hold') === 'yes') {
+        return new Promise<boolean>((resolve) => ((window as Held).answers ??= []).push(resolve));
+      }
       const agree = sessionStorage.getItem('test.agree') === 'yes';
       if (agree) sessionStorage.setItem('test.kept', 'yes');
       return Promise.resolve(agree);
     };
     StorageManager.prototype.persisted = () => Promise.resolve(sessionStorage.getItem('test.kept') === 'yes');
+    Permissions.prototype.query = () =>
+      Promise.resolve({ state: sessionStorage.getItem('test.denied') ?? 'prompt' } as PermissionStatus);
   });
 }
 
@@ -43,17 +53,6 @@ test.beforeEach(({ page }) => {
   });
 });
 test.afterEach(() => expect(errors).toEqual([]));
-
-async function screenshots(page: Page, name: string): Promise<void> {
-  const directory = process.env.KEEP_SCREENSHOTS;
-  if (!directory) return;
-  mkdirSync(directory, { recursive: true });
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.locator('#sekce-data').screenshot({ path: `${directory}/${name}-${width}.png` });
-  }
-  await page.setViewportSize({ width: 1280, height: 720 });
-}
 
 test('the browser is asked once, after the first saved invoice, and a refusal changes nothing', async ({
   page,
@@ -87,7 +86,6 @@ test('Settings ask again by a button, say the answer and keep the focus', async 
   await settingsPage.open(page);
   await expect(page.getByText(NOT_AGREED)).toBeVisible();
   await expect(page.getByText(HINT)).toBeHidden();
-  await screenshots(page, 'not-agreed');
 
   await askButton(page).click();
   await expect(page.getByRole('status').filter({ hasText: REFUSED })).toBeVisible();
@@ -95,12 +93,11 @@ test('Settings ask again by a button, say the answer and keep the focus', async 
 
   await willAgree(page);
   await askButton(page).press('Enter');
-  const answer = page.getByRole('status').filter({ hasText: AGREED });
-  await expect(answer).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: AGREED })).toBeVisible();
+  await expect(page.locator('.vault__keep')).toBeFocused();
   await expect(askButton(page)).toBeHidden();
   await expect(page.getByText(REFUSED)).toBeHidden();
   expect(await asked(page)).toBe(3);
-  await screenshots(page, 'agreed');
 });
 
 test.describe('Firefox, which asks the user', () => {
@@ -120,6 +117,47 @@ test.describe('Firefox, which asks the user', () => {
     await expect(page.getByText(HINT)).toBeHidden();
     expect(await asked(page)).toBe(1);
   });
+
+  test('says it is asking, asks again on a second press and gives up once refused for good', async ({
+    page,
+    context,
+  }) => {
+    await fakeKeeping(context);
+    await page.goto('./');
+    await saveSupplier(page);
+    await addInvoice(page);
+    await settingsPage.open(page);
+    await page.evaluate(() => sessionStorage.setItem('test.hold', 'yes'));
+    await askButton(page).click();
+    await expect(page.getByRole('status').filter({ hasText: WAITING })).toBeVisible();
+    await expect(page.getByText(HINT)).toBeHidden();
+    await askButton(page).click();
+    expect(await asked(page)).toBe(2);
+    // The answer to the dropped question changes nothing.
+    await answerQuestion(page, 0, true);
+    await expect(page.getByText(WAITING)).toBeVisible();
+    await expect(page.getByText(AGREED)).toBeHidden();
+
+    await page.evaluate(() => sessionStorage.setItem('test.denied', 'denied'));
+    await answerQuestion(page, 1, false);
+    await expect(page.getByText(REFUSED)).toBeVisible();
+    await expect(page.getByText(WAITING)).toBeHidden();
+    await expect(page.getByText(HINT)).toBeHidden();
+    await expect(askButton(page)).toBeHidden();
+    await expect(page.locator('.vault__keep')).toBeFocused();
+  });
+});
+
+test('a restored invoice that is the first data here asks once and Settings show the answer', async ({
+  page,
+  context,
+}) => {
+  await fakeKeeping(context);
+  await page.goto('./');
+  await willAgree(page);
+  await restoreBackup(page, join(import.meta.dirname, 'fixtures', 'backup-v1.json'));
+  await expect(page.getByText(AGREED)).toBeVisible();
+  expect(await asked(page)).toBe(1);
 });
 
 test('a real Chromium saves the invoice and Settings say its answer', async ({ page }) => {

@@ -87,7 +87,7 @@ export function DataSection({ settings }: { settings: SettingsState }) {
             </div>
           </div>
         ) : null}
-        {storing ? <KeepStorageNote invoices={data.invoices} /> : null}
+        {storing && file.link.kind !== 'paused' ? <KeepStorageNote invoices={data.invoices} /> : null}
       </div>
       <LinkedFileOption />
     </section>

@@ -91,6 +91,18 @@ describe('isKept', () => {
     await expect(answer).resolves.toBe(true);
   });
 
+  it('reads the answer after 2 s when the request is never answered', async () => {
+    vi.useFakeTimers();
+    const browser = fakeBrowser({ persist: () => new Promise<boolean>(() => undefined), kept: true });
+    keep.askOnceToKeep(new MemoryStorage(), browser);
+    const answer = keep.isKept(browser);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(browser.storage.persisted).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(answer).resolves.toBe(true);
+    vi.useRealTimers();
+  });
+
   it('says what the browser says now, not that it was once asked', async () => {
     const storage = new MemoryStorage();
     const browser = fakeBrowser({ kept: false });
@@ -104,5 +116,24 @@ describe('isKept', () => {
       storage: { persisted: () => Promise.reject(new Error('blocked')) },
     };
     await expect(keep.isKept(browser)).resolves.toBe(false);
+  });
+});
+
+describe('isKeepDenied', () => {
+  const answering = (state: PermissionState) => () => Promise.resolve({ state });
+
+  it.each([
+    ['Firefox that was refused for good', FIREFOX, answering('denied'), true],
+    ['Firefox that may still ask', FIREFOX, answering('prompt'), false],
+    ['Firefox without the query', FIREFOX, () => Promise.reject<{ state: PermissionState }>(new TypeError()), false],
+    ['a silent browser, which can agree later', CHROME, answering('denied'), false],
+  ])('%s', async (_, userAgent, query, denied) => {
+    const { isKeepDenied } = await import('./keepRefusal');
+    await expect(isKeepDenied({ userAgent, permissions: { query } })).resolves.toBe(denied);
+  });
+
+  it('is false in a browser without permissions', async () => {
+    const { isKeepDenied } = await import('./keepRefusal');
+    await expect(isKeepDenied({ userAgent: FIREFOX })).resolves.toBe(false);
   });
 });
