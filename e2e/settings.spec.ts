@@ -123,7 +123,11 @@ for (const from of ['bar', 'question'] as const) {
     await page.locator('#s-logo').setInputFiles(logoFile());
     await expect(page.getByRole('img', { name: 'Vybrané logo' })).toBeVisible();
     await settingsPage.supplierName(page).fill('Ukázka s.r.o.');
-    if (from === 'question') await listPage.open(page);
+    if (from === 'question') {
+      await listPage.open(page);
+      // Before it opens, the last save button is the one of the page, which it then covers.
+      await expect(page.getByRole('dialog')).toBeVisible();
+    }
 
     await settingsPage.save(page).last().click();
 
