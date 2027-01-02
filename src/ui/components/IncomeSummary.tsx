@@ -36,7 +36,8 @@ export function IncomeSummary({ invoices, profile, profileSaved }: IncomeSummary
   // Read here, not handed down: opening the panel renders only this component, and the list page's day is as old as
   // its last own render.
   const today = todayIso();
-  const year = choice.year ?? defaultIncomeYear(today);
+  // `Number` shows the compiler's lint that the year is a value of its own, which the memo below may depend on.
+  const year = Number(choice.year ?? defaultIncomeYear(today));
   const rate = choice.rate ?? 60;
   const ico = profile?.party.ico ?? '';
   const summary = useMemo(() => incomeSummary(invoices, ico, year), [invoices, ico, year]);
