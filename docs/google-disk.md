@@ -75,7 +75,8 @@ Bez ověření ukazuje Google při přihlášení jen adresu webu, ne jméno Inv
 Google chce mít ověřené **všechny** domény z **Authorized domains**. Stará `terrio-cz.github.io` ověřit nejde, protože jen
 přesměrovává na invoo.cz. Před ověřením proto u klienta `Invoo web` smaž obě adresy, které začínají
 `https://terrio-cz.github.io`, a pak ji v **Branding** odeber z **Authorized domains**. Přihlášení na invoo.cz se to
-netýká.
+netýká. Jen kdo má v prohlížeči ještě uložené Invoo ze staré adresy, už se v něm k Disku nepřihlásí; faktury mu v tom
+prohlížeči zůstanou.
 
 1. Otevři <https://search.google.com/search-console> se **stejným účtem Google**, který vlastní projekt **Invoo**.
 2. Přidej službu typu **Doména** s hodnotou `invoo.cz`. Google ukáže řádek, který začíná `google-site-verification=`.
@@ -100,13 +101,13 @@ záznamy domény **Proxy status** nastavený na **DNS only** a v repozitáři na
 **Enforce HTTPS**. Zaškrtnout to jde, až GitHub vydá certifikát, což může trvat hodiny.
 
 1. Otevři <https://console.cloud.google.com/auth/branding>, nahoře zkontroluj projekt **Invoo** a do **Authorized
-   domains** přidej `invoo.cz`. Starou doménu nech. Úvodní stránku a odkaz na Soukromí změň podle tabulky v kroku 2.
+   domains** přidej `invoo.cz`. Starou doménu zatím nech. Úvodní stránku a odkaz na Soukromí změň podle tabulky v kroku 2.
    **Save**.
 2. Otevři <https://console.cloud.google.com/auth/clients> a klikni na `Invoo web`.
 3. **Authorized JavaScript origins**, **Add URI**: `https://invoo.cz` (bez lomítka na konci).
 4. **Authorized redirect URIs**, **Add URI**: `https://invoo.cz/` (s lomítkem na konci).
-5. Původní adresy `https://terrio-cz.github.io` a `https://terrio-cz.github.io/Invoo/` nech, jak jsou. Kdo má Invoo ze
-   staré adresy uložené v prohlížeči, přihlašuje se pořád přes ně.
+5. Původní adresy `https://terrio-cz.github.io` a `https://terrio-cz.github.io/Invoo/` zatím nech. Kdo má Invoo ze
+   staré adresy uložené v prohlížeči, přihlašuje se pořád přes ně. Smažou se až před ověřením jména a loga (výš).
 6. Klikni na **Save**. Změna může začít platit až za 5 minut až několik hodin.
 
 Výsledek: připojení Google Disku v nastavení Invoo na <https://invoo.cz/> otevře přihlášení. Stránka s
