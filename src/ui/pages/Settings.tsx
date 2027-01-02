@@ -13,11 +13,12 @@ import { LookSection } from './settings/LookSection';
 import { RecordsSection } from './settings/RecordsSection';
 import { SaveBar } from './settings/SaveBar';
 import { SupplierSection } from './settings/SupplierSection';
+import { useAccountEntry } from './settings/useAccountEntry';
 import { useSettings } from './settings/useSettings';
 import { VatSection } from './settings/VatSection';
 
 export function Settings() {
-  const settings = useSettings();
+  const { settings, account } = useAccountEntry(useSettings());
   useDocumentTitle('Nastavení');
 
   return (
@@ -29,7 +30,7 @@ export function Settings() {
         </header>
         <JumpLinks />
         <SupplierSection settings={settings} />
-        <AccountSection settings={settings} />
+        <AccountSection account={account} />
         <VatSection settings={settings} />
         <LookSection settings={settings} />
         {/* Right after what it saves, for the keyboard; CSS keeps it at the foot of the page. */}

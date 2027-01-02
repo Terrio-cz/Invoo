@@ -26,7 +26,7 @@ test('a downloaded backup restores the invoice and the supplier in another brows
   await other.goto('./');
   await restoreBackup(other, file);
   await expect(settingsPage.supplierName(other)).toHaveValue('Ukázka s.r.o.');
-  await expect(settingsPage.accountNumber(other)).toHaveValue('2000145399');
+  await expect(settingsPage.accountNumber(other)).toHaveValue('19-2000145399/0800');
   await listPage.open(other);
   await listPage.openInvoice(other, '2026-09-001').click();
   const paper = detailPage.paper(other, '2026-09-001');
