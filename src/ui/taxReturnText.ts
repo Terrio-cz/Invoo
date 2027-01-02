@@ -18,8 +18,12 @@ export const TAX_RETURN_VAT_PAYER = 'U faktur s DPH je v souboru částka bez DP
 /** Opens the portal's dialog for loading a file. */
 export const TAX_RETURN_PORTAL_URL = 'https://mojedane.gov.cz/pmd/epo/formulare?nacteni=1';
 
-export const TAX_RETURN_MORE = [
-  'Přiznání za tento rok už máš podané? V řádku 03 vyber dodatečné a doplň datum, kdy se na změnu přišlo.',
+/** The cases the file does not cover, for the return of `year`. */
+export const taxReturnMore = (year: number): string[] => [
+  `Přiznání za rok ${year} už máš podané? Dokud běží lhůta pro podání, nech v řádku 03 Řádné a přidej Opravné. ` +
+    'Po lhůtě vyber Dodatečné, doplň datum, kdy se na změnu přišlo, poslední známou daň (řádek 78) a důvody.',
+  `Byly v přiznání za rok ${year - 1} skutečné výdaje? Když za rok ${year} přecházíš na výdaje procentem, uprav ` +
+    `přiznání za rok ${year - 1} dodatečným přiznáním.`,
   'Podává za tebe přiznání daňový poradce? V řádku 05 vyber Ano.',
   'Máš z podnikání i příjmy, které v Invoo nejsou? V příloze č. 1 uprav příjmy i výdaje.',
 ];

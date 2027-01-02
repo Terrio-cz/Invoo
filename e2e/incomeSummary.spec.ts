@@ -211,7 +211,9 @@ test('the prefilled tax return asks for the region, downloads and keeps nothing 
   const region = box.getByLabel('Kraj trvalého pobytu');
   const button = box.getByRole('button', { name: 'Stáhnout soubor pro přiznání' });
   await button.click();
-  await expect(box.getByRole('alert')).toHaveText('Vyber kraj, podle něj se pozná tvůj finanční úřad.');
+  await expect(box.getByRole('alert')).toHaveText(
+    'Vyber kraj, podle něj se pozná tvůj finanční úřad. Nemáš v Česku trvalý pobyt? Vyber kraj, kde se převážně zdržuješ.',
+  );
   await expect(region).toBeFocused();
   expect(downloads).toEqual([]);
 

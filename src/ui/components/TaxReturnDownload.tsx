@@ -8,7 +8,6 @@ import { taxReturnFigures } from '../../domain/taxReturnFigures';
 import { downloadText } from '../../storage/backupFile';
 import { czechPlural, INVOICES } from '../czechPlural';
 import {
-  TAX_RETURN_MORE,
   TAX_RETURN_PORTAL_URL,
   TAX_RETURN_PREFILL_ONLY,
   TAX_RETURN_REGION_HINT,
@@ -16,6 +15,7 @@ import {
   TAX_RETURN_TITLE,
   TAX_RETURN_VAT_PAYER,
   TAX_RETURN_WHO,
+  taxReturnMore,
   taxReturnStarted,
 } from '../taxReturnText';
 import { INCOME_ALL_SUPPLIERS, INCOME_UNSAVED_PROFILE } from '../texts';
@@ -82,7 +82,7 @@ export function TaxReturnDownload({ summary, rate, profileSaved }: TaxReturnDown
               <dd>{formatCzkRound(figures.lines.income * 100)}</dd>
             </div>
             <div>
-              <dt>Výdaje paušálem</dt>
+              <dt>Výdaje paušálem {rate} %</dt>
               <dd>{formatCzkRound(figures.lines.expenses * 100)}</dd>
             </div>
             <div>
@@ -104,7 +104,7 @@ export function TaxReturnDownload({ summary, rate, profileSaved }: TaxReturnDown
             label="Kraj trvalého pobytu"
             htmlFor="tr-region"
             hint={TAX_RETURN_REGION_HINT}
-            error={missing ? TAX_RETURN_REGION_MISSING : null}
+            error={missing ? `${TAX_RETURN_REGION_MISSING} ${TAX_RETURN_REGION_HINT}` : null}
             className="tax-return__region"
           >
             <select
@@ -151,15 +151,16 @@ export function TaxReturnDownload({ summary, rate, profileSaved }: TaxReturnDown
                 na ně nikdy neptá. Stiskni „Úprava ve formuláři“.
               </li>
               <li>
-                Doplň jméno, adresu, DIČ nebo rodné číslo, hlavní činnost a počet měsíců činnosti, ostatní příjmy,
-                slevy, děti a zaplacené zálohy. Přiznání tam zkontroluj a podej.
+                Doplň územní pracoviště, jméno, adresu, DIČ nebo rodné číslo, hlavní činnost a počet měsíců činnosti,
+                další příjmy (třeba ze zaměstnání nebo nájmu), slevy, děti a zaplacené zálohy. Přiznání tam zkontroluj a
+                podej.
               </li>
             </ol>
           </div>
           <details className="tax-return__more">
             <summary>Platí pro tebe něco z tohohle?</summary>
             <ul className="tax-return__list">
-              {TAX_RETURN_MORE.map((text) => (
+              {taxReturnMore(summary.year).map((text) => (
                 <li key={text}>{text}</li>
               ))}
             </ul>

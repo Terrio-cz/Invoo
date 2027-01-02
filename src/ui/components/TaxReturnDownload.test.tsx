@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { incomeSummary } from '../../domain/incomeSummary';
 import type { Invoice } from '../../domain/invoice';
+import type { LumpSumRate } from '../../domain/lumpSum';
 import { fixtureDiscounted, fixtureInvoice, fixtureItem } from '../../test/invoiceFixture';
 import { TaxReturnDownload } from './TaxReturnDownload';
 
@@ -15,9 +16,17 @@ const { supplier } = fixtureInvoice();
 const otherSupplier = { ...supplier, party: { ...supplier.party, ico: '90000005' } };
 
 /** Text as read: the Czech number formats use non-breaking spaces. */
-function render(invoices: Invoice[], { ico = OWN, profileSaved = true, year = 2025 } = {}): string {
+function render(
+  invoices: Invoice[],
+  {
+    ico = OWN,
+    profileSaved = true,
+    year = 2025,
+    rate = 60,
+  }: { ico?: string; profileSaved?: boolean; year?: number; rate?: LumpSumRate } = {},
+): string {
   return renderToStaticMarkup(
-    <TaxReturnDownload summary={incomeSummary(invoices, ico, year)} rate={60} profileSaved={profileSaved} />,
+    <TaxReturnDownload summary={incomeSummary(invoices, ico, year)} rate={rate} profileSaved={profileSaved} />,
   ).replaceAll('\u00a0', ' ');
 }
 
@@ -32,6 +41,16 @@ describe('TaxReturnDownload', () => {
     // 12 345,00 at 60 %: 12 345, 7 407 and 4 938, the lines of src/test/epo/priznani-2025.xml.
     const amounts = [...render([paid(1_234_500)]).matchAll(/<dd>([^<]*)<\/dd>/g)].map((match) => match[1]);
     expect(amounts).toEqual(['12 345 Kč', '7 407 Kč', '4 938 Kč']);
+  });
+
+  it('names the chosen rate beside the expenses', () => {
+    expect(render([paid(1_234_500)], { rate: 40 })).toContain('<dt>Výdaje paušálem 40 %</dt><dd>4 938 Kč</dd>');
+  });
+
+  it.each([2024, 2025])('names the years the advice is about in the return of %i', (year) => {
+    const html = render([paid(100_000, { paidAt: `${year}-03-01` })], { year });
+    expect(html).toContain(`Přiznání za rok ${year} už máš podané?`);
+    expect(html).toContain(`Byly v přiznání za rok ${year - 1} skutečné výdaje?`);
   });
 
   const NOTICES = {
