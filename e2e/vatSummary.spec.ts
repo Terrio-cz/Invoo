@@ -89,7 +89,7 @@ test('each summary prints alone, whichever was printed before without an afterpr
   for (const selector of beside) await expect(page.locator(selector)).toBeHidden();
   await expect(page).toHaveTitle('DPH září 2026');
 
-  // No PDF before this: making one ends in `afterprint`, and the income panel must win over a mark left behind.
+  // No PDF before this: making one ends in `afterprint`, and the next print must clear the mark left behind.
   await expect(panel).toHaveAttribute('data-printing', '');
   await print(income, income, panel);
   await print(panel, panel, income);

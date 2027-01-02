@@ -52,7 +52,7 @@ export function Reports() {
           ) : null}
           <StatsPanel invoices={invoices} profile={profile} today={today} showTurnover={!warned} />
           <VatSummary invoices={invoices} profile={profile} profileSaved={saved} />
-          <IncomeSummary invoices={invoices} profile={profile} profileSaved={saved} today={today} />
+          <IncomeSummary invoices={invoices} profile={profile} profileSaved={saved} />
           <AccountantExport invoices={invoices} vatPayer={profile?.vatPayer ?? false} today={today} />
         </>
       )}

@@ -4,7 +4,8 @@ import { hasOwnIco } from '../domain/ownSupplier';
 import type { SupplierProfile } from '../domain/supplierProfile';
 import { vatPeriodKey, type VatPeriod } from '../domain/vatPeriod';
 import { vatPeriodDate, type VatEntry, type VatSummary } from '../domain/vatSummary';
-import { documentKind, INCOME_ALL_SUPPLIERS, INCOME_UNSAVED_PROFILE } from './texts';
+import { INCOME_ALL_SUPPLIERS, INCOME_UNSAVED_PROFILE } from './incomeText';
+import { documentKind } from './texts';
 import {
   nonPayerText,
   VAT_CREDIT_NOTE,
