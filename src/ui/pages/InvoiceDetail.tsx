@@ -30,7 +30,7 @@ import { printInvoice } from '../printInvoice';
 import { navigate, toHash } from '../router';
 import { sentenceAmount } from '../sentenceAmount';
 import { useStore } from '../StoreProvider';
-import { stateLabel, withStoredNote } from '../texts';
+import { stateLabel, paymentMessage, withStoredNote } from '../texts';
 import { useCalmMotion } from '../useCalmMotion';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useDuplicateInvoice } from '../useDuplicateInvoice';
@@ -92,8 +92,9 @@ export function InvoiceDetail({ id }: { id: string }) {
   const credits = creditsOf(data.invoices, invoice.id);
   const lock = editLock(data.invoices, invoice);
   const totalCents = invoiceTotals(invoice).totalCents;
-  // Credit notes lower what is still to pay; a paid invoice shows what was paid.
-  const owedCents = invoice.paid ? totalCents : (balance?.owedCents ?? totalCents);
+  // Credit notes that lower the payment count before and after it; a refund goes back apart.
+  const owedCents = balance?.owedCents ?? totalCents;
+  const lowering = credits.filter(({ creditOf }) => !creditOf?.refund);
   const cancelled = status === 'credited';
   const creditable = totalCents > 0 && totalCents - (balance?.creditedCents ?? 0) > 0;
   const next = cancelled
@@ -152,12 +153,12 @@ export function InvoiceDetail({ id }: { id: string }) {
       return dispatch({ type: 'invoice/setPaid', id: invoice.id, paidAt });
     });
     if (paidAt === null) {
-      toast(withStoredNote(`Faktura ${invoice.number} je zpátky mezi nezaplacenými.`, done));
+      toast(withStoredNote(paymentMessage(invoice, false), done));
       return;
     }
     if (done.result !== 'rejected') fly('land', `Zaplaceno ${formatCzechDate(paidAt)}`);
     const tone = done.result === 'stored' ? 'happy' : 'watch';
-    toast(withStoredNote(`Faktura ${invoice.number} je zaplacená. Dobrá práce.`, done), tone);
+    toast(withStoredNote(paymentMessage(invoice, true), done), tone);
   };
 
   const markSent = (sent: boolean) => {
@@ -232,9 +233,9 @@ export function InvoiceDetail({ id }: { id: string }) {
                 Faktura {invoice.number}
                 {amountInSentence || cancelled ? null : <>, {amount}</>}
               </span>
-              {!invoice.paid && !cancelled && owedCents !== totalCents ? (
+              {!cancelled && owedCents !== totalCents ? (
                 <span>
-                  z {sentenceAmount(totalCents)} po {credits.length === 1 ? 'dobropisu' : 'dobropisech'}
+                  z {sentenceAmount(totalCents)} po {lowering.length === 1 ? 'dobropisu' : 'dobropisech'}
                 </span>
               ) : null}
             </p>
