@@ -9,9 +9,9 @@ import { documentCount } from '../czechPlural';
 import { printElement } from '../printElement';
 import { vatSummaryCsv, vatSummaryFileName } from '../vatSummaryCsv';
 import { vatPeriodLabel } from '../vatSummaryText';
-import { IconDownload } from './Icons';
 import { useToast } from './Toast';
 import { VatReport } from './VatReport';
+import { YearlyActions } from './YearlyActions';
 
 interface VatSummaryBodyProps {
   invoices: Invoice[];
@@ -47,15 +47,7 @@ export function VatSummaryBody({ invoices, profile, profileSaved, today, panel, 
         {formatCzk(summary.counted.vatCents)}
       </p>
       <VatReport summary={summary} profile={profile} profileSaved={profileSaved} today={today} />
-      <div className="yearly__actions vat-summary__actions">
-        <button type="button" className="btn btn--dark" onClick={print}>
-          Vytisknout nebo uložit PDF
-        </button>
-        <button type="button" className="btn btn--light" onClick={download}>
-          <IconDownload />
-          Stáhnout přehled CSV
-        </button>
-      </div>
+      <YearlyActions className="vat-summary__actions" onPrint={print} onDownload={download} />
     </>
   );
 }

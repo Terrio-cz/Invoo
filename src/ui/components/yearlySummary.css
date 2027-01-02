@@ -209,7 +209,7 @@
   }
 
   .yearly__amount,
-  .vat-summary .yearly__date {
+  .yearly__duzp {
     order: 2;
   }
 
@@ -231,7 +231,7 @@
     margin-left: auto;
   }
 
-  .vat-summary .yearly__date::before {
+  .yearly__duzp::before {
     content: 'DUZP ';
   }
 
