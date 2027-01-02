@@ -226,11 +226,12 @@ test('when the receiving page breaks it says so and the old address neither wait
     if (window.location.origin !== 'https://invoo.cz') return;
     window.addEventListener('message', (event: MessageEvent<{ step?: string } | null>) => {
       if (event.data?.step !== 'data') return;
-      const show = Element.prototype.replaceChildren;
-      Element.prototype.replaceChildren = () => {
-        Element.prototype.replaceChildren = show;
+      const show = Object.getOwnPropertyDescriptor(Element.prototype, 'replaceChildren');
+      const broken = () => {
+        Object.defineProperty(Element.prototype, 'replaceChildren', { ...show });
         throw new TypeError('A later Invoo broke here.');
       };
+      Object.defineProperty(Element.prototype, 'replaceChildren', { ...show, value: broken });
     });
   });
   await store(context, OLD, { [DATA_KEY]: JSON.stringify(TWO) });
