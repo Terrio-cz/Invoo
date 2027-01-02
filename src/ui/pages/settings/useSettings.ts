@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { CatalogItem, Invoice, Party } from '../../../domain/invoice';
 import { isCompleteSupplier } from '../../../domain/invoiceValidation';
@@ -204,7 +204,9 @@ export function useSettings() {
   };
   // Read through a ref: after "Uložit údaje" they must see the data as saved, not as it was at the press.
   const starts = useRef<Record<'keeping' | 'anew', (customer: Party) => void>>({ keeping: () => {}, anew: () => {} });
+  const unsaved = useRef(dirty);
   useLayoutEffect(() => {
+    unsaved.current = dirty;
     starts.current = {
       keeping: (customer) => {
         const draft = loadDraft();
@@ -216,23 +218,30 @@ export function useSettings() {
   });
   useEffect(() => draftQuestion.current?.focus(), [asked]);
   /** Unsaved changes are answered first: nothing is written into the draft before the page may be left. */
-  const onceLeft = (go: () => void) => {
-    if (dirty) setHeld({ go });
+  const onceLeft = useCallback((go: () => void) => {
+    if (unsaved.current) setHeld({ go });
     else go();
-  };
-  const newInvoiceFor = (customer: Party) => onceLeft(() => starts.current.keeping(customer));
+  }, []);
+  // The long lists of saved records take these: new functions at every key typed would redraw them.
+  const newInvoiceFor = useCallback((customer: Party) => onceLeft(() => starts.current.keeping(customer)), [onceLeft]);
   const newInvoiceAnew = (customer: Party) => onceLeft(() => starts.current.anew(customer));
   const openDraft = () => navigate({ name: 'nova' });
 
-  const deleteCustomer = (customer: Party) => {
-    if (!window.confirm(`Smazat uloženého odběratele ${customer.name}? Vystavené faktury zůstanou.`)) return;
-    dispatch({ type: 'customer/delete', customer });
-  };
+  const deleteCustomer = useCallback(
+    (customer: Party) => {
+      if (!window.confirm(`Smazat uloženého odběratele ${customer.name}? Vystavené faktury zůstanou.`)) return;
+      dispatch({ type: 'customer/delete', customer });
+    },
+    [dispatch],
+  );
 
-  const deleteItem = (item: CatalogItem) => {
-    if (!window.confirm(`Smazat uloženou položku ${item.description}? Vystavené faktury zůstanou.`)) return;
-    dispatch({ type: 'catalog/delete', description: item.description });
-  };
+  const deleteItem = useCallback(
+    (item: CatalogItem) => {
+      if (!window.confirm(`Smazat uloženou položku ${item.description}? Vystavené faktury zůstanou.`)) return;
+      dispatch({ type: 'catalog/delete', description: item.description });
+    },
+    [dispatch],
+  );
 
   const removeLogo = () => {
     setLogo(null);
