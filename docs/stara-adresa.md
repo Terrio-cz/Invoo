@@ -6,21 +6,27 @@ invoo.cz** s jedním tlačítkem, které je přenese. Na staré adrese se nic ne
 
 ## Zveřejnění stránky
 
-Pořadí je důležité. Repozitář se nahrává dřív, než se přejmenuje ten s aplikací, aby stará adresa nebyla ani chvíli
+Udělej kroky 1 až 7 hned po nasazení nové verze na invoo.cz, všechny v jeden den. Aplikace už na přenos odkazuje, ale
+dokud nepřejmenuješ repozitář v kroku 6, tlačítko **Přenést ze staré adresy** vrátí člověka bez vysvětlení zpátky na
+invoo.cz.
+
+Pořadí je důležité. Nový repozitář se naplní dřív, než se přejmenuje ten s aplikací, aby stará adresa nebyla ani chvíli
 prázdná.
 
 1. Otevři <https://invoo.cz/prenos.html>. Musí se ukázat **Přenos faktur na invoo.cz** bez varování prohlížeče. Když se
    neukáže, dál nepokračuj. Na tlačítko **Přenést ze staré adresy** tam zatím **neklikej** a odkaz na starou adresu nikomu
    neposílej: dokud na ní stránka není, prohlížeč si zapamatuje přesměrování a příště ji už nemusí ukázat.
 2. U vývojáře si vyžádej složku `Invoo` (vznikne příkazem `pnpm build:old-address` v `dist-old-address/`) a zapiš si,
-   ze kterého commitu ji sestavil. Podle něj se později pozná, co přesně na staré adrese běží.
-3. Na GitHubu založ v organizaci `Terrio-cz` nový **veřejný** repozitář s názvem `terrio-cz.github.io`.
-4. Nahraj do něj celou složku `Invoo` (**Add file**, **Upload files**, složku přetáhni do okna, **Commit changes**).
-   V repozitáři pak musí být `Invoo/index.html` a `Invoo/sw.js`.
-5. V tomhle novém repozitáři otevři **Settings**, **Pages**. **Source**: **Deploy from a branch**, **Branch**: `main` a
+   ze kterého commitu ji sestavil. Podle něj se později pozná, co přesně na staré adrese běží. Přijde-li složka zabalená
+   jako `.zip`, nejdřív ji rozbal (ve Windows pravým tlačítkem na soubor a **Extrahovat vše**).
+3. Na GitHubu založ v organizaci `Terrio-cz` nový **veřejný** repozitář s názvem `terrio-cz.github.io`. Při zakládání
+   zaškrtni **Add a README file**, jinak bude repozitář prázdný a tlačítko z dalšího kroku v něm nebude.
+4. V novém repozitáři klikni na **Add file**, **Upload files**, přetáhni do okna celou složku `Invoo` (složku samotnou,
+   ne jen soubory z ní) a klikni na **Commit changes**. V repozitáři pak musí být `Invoo/index.html` a `Invoo/sw.js`.
+5. Pořád v novém repozitáři otevři **Settings**, **Pages**. **Source**: **Deploy from a branch**, **Branch**: `main` a
    `/ (root)`, **Save**. Pole **Custom domain** nech **prázdné**, jinak by se přesměrovaly všechny projekty organizace.
-6. Teprve teď přejmenuj repozitář s aplikací z `Invoo` na `Invoo-app` (**Settings**, **General**, **Repository name**,
-   **Rename**). Nový repozitář s názvem `Invoo` už nikdy nezakládej, obsadil by starou adresu.
+6. Teprve teď otevři repozitář s aplikací (`Terrio-cz/Invoo`) a přejmenuj ho na `Invoo-app` (**Settings**, **General**,
+   **Repository name**, **Rename**). Nový repozitář s názvem `Invoo` už nikdy nezakládej, obsadil by starou adresu.
 7. Počkej asi 10 minut, otevři **nové soukromé (anonymní) okno** a v něm zkontroluj obě adresy:
    - <https://invoo.cz/> otevře aplikaci jako dřív,
    - <https://terrio-cz.github.io/Invoo/sw.js> ukáže text programu a adresa nahoře se **nezmění**. Když tě přesměruje
@@ -60,7 +66,7 @@ starou adresu s jiným číslem na konci (`?prenos=…`), takže nevadí, když 
   podívat se do druhého okna; pozdější odpověď ještě přijme. Selže-li stránka `prenos.html` chybou, napíše to a staré
   adrese odpoví, že výsledek není známý.
 - Když se okno neotevře, stáhne si zálohu a vybere ji na <https://invoo.cz/prenos.html>. Tam se přidá k fakturám, které
-  na invoo.cz už jsou. **Obnovit ze souboru** v Nastavení by je naopak nahradilo.
+  na invoo.cz už jsou. **Vrátit data ze zálohy** v Nastavení by je naopak nahradilo.
 - Google Disk ani připojený soubor se nepřenáší, na invoo.cz je potřeba je připojit znovu.
 
 ## Pro vývojáře
