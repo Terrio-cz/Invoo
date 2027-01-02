@@ -15,6 +15,16 @@ function passesMod11(digits: string, weights: number[]): boolean {
   return sum % 11 === 0;
 }
 
+/** The check of the part before the dash; an empty or all-zero prefix passes. */
+export function passesPrefixCheck(prefix: string): boolean {
+  return passesMod11(prefix, PREFIX_WEIGHTS);
+}
+
+/** The check of the account number itself; an all-zero number passes, though it is no account. */
+export function passesNumberCheck(number: string): boolean {
+  return passesMod11(number, NUMBER_WEIGHTS);
+}
+
 function mod97(numeric: string): number {
   let rest = 0;
   for (const ch of numeric) rest = (rest * 10 + Number(ch)) % 97;
@@ -40,7 +50,9 @@ export function czechAccountToIban(account: string): string | null {
   const parts = parseCzechAccount(account);
   if (!parts) return null;
   const { prefix, number, bankCode } = parts;
-  if (!passesMod11(prefix, PREFIX_WEIGHTS) || !passesMod11(number, NUMBER_WEIGHTS)) return null;
+  // Zeros pass mod 11, but no such account exists.
+  if (/^0+$/.test(number)) return null;
+  if (!passesPrefixCheck(prefix) || !passesNumberCheck(number)) return null;
   const bban = bankCode + prefix.padStart(6, '0') + number.padStart(10, '0');
   // C = 12, Z = 35
   const check = 98 - mod97(`${bban}123500`);
