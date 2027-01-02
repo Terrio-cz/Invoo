@@ -4,6 +4,7 @@ import { creditPage } from './creditPage';
 import { detailPage } from './detailPage';
 import { editor, fillNewInvoice, saveInvoice, saveSupplier } from './forms';
 import { listPage } from './listPage';
+import { reportsPage } from './reportsPage';
 import { settingsPage } from './settingsPage';
 import { expect, test } from './test';
 
@@ -44,11 +45,13 @@ test('a price agreed with VAT is the total in the form, the list, the paper, the
 
   await listPage.open(page);
   await expect(listPage.rowOf(page, '2026-09-001')).toContainText(/100(,00)?\sKč/);
-  await listPage.accountantExport(page).click();
+  await reportsPage.link(page).click();
+  await reportsPage.accountantExport(page).click();
   await page.getByLabel('Měsíc', { exact: true }).selectOption({ label: 'Září' });
   const csv = await downloaded(page, page.getByRole('button', { name: 'Stáhnout CSV' }));
   expect(csv).toContain(';"82,64";"17,36";;;;;;;100;');
 
+  await listPage.open(page);
   await listPage.openInvoice(page, '2026-09-001').click();
   await creditPage.start(page).click();
   await creditPage.more(page).click();

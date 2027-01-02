@@ -111,7 +111,7 @@ test('nothing scrolls sideways on a narrow screen, the year and its reports incl
   await expect(listPage.rowOf(page, '2026-09-001').getByText(czk('zbývá 11 495,00 Kč'))).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(0);
   await reportsPage.link(page).click();
-  await page.getByText('Příjmy pro daňové přiznání').click();
+  await page.locator('.income-summary').getByText('Příjmy pro daňové přiznání').click();
   await expect(page.getByText(/Dobropis snižuje obrat roku/)).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(0);
 });
